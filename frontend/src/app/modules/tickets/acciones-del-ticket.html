@@ -28,15 +28,6 @@
       (valorChange)="elegir($event)"
     />
 
-    <!--
-      **El aviso del resultado, junto a su control**. Mientras la ventana está abierta no se pinta
-      aquí, porque los avisos de la ventana salen dentro de ella.
-    -->
-    @if (pendiente() === null) {
-      @if (mensaje(); as aviso) {
-        <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
-      }
-    }
   </div>
 
   <!--
@@ -59,6 +50,14 @@
       <!-- Lo que el cambio arrastra además del estado: hoy, la devolución del interno a Soporte. -->
       @if (ventana().consecuencia) {
         <p class="text-sm text-apagado">{{ ventana().consecuencia }}</p>
+      }
+
+      @if (opcionesResultado().length) {
+        <app-conmutador
+          [etiqueta]="t().tickets.resultadoResolucion"
+          [opciones]="opcionesResultado()"
+          [(valor)]="resultado"
+        />
       }
 
       @if (ventana().campo) {

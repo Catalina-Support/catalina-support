@@ -1,6 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 
-import { Toast } from './toast';
+import { Toast, ToastService } from './toast';
+
+describe('ToastService', () => {
+  it('muestra el resultado más reciente y lo cierra', () => {
+    const servicio = TestBed.inject(ToastService);
+
+    servicio.mostrar({ forma: 'exito', texto: 'Primero' });
+    expect(servicio.mensaje()?.texto).toBe('Primero');
+
+    servicio.mostrar({ forma: 'error', texto: 'Segundo' });
+    expect(servicio.mensaje()).toEqual({ forma: 'error', texto: 'Segundo' });
+
+    servicio.cerrar();
+    expect(servicio.mensaje()).toBeNull();
+  });
+});
 
 describe('Toast', () => {
   beforeEach(async () => {

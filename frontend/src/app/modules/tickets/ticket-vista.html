@@ -18,7 +18,12 @@
           tickets a la vista, cada uno tiene su estado y desde un solo control de arriba no se sabría a
           cuál se le cambia. Es el mismo componente que la fila de arriba de la página.
         -->
-        <app-acciones-del-ticket class="ml-auto" [ticket]="ticket()" (cambio)="avisarDelCambio()" />
+        <app-acciones-del-ticket
+          class="ml-auto"
+          [ticket]="ticket()"
+          [cierreBloqueado]="cierreBloqueado()"
+          (cambio)="avisarDelCambio()"
+        />
       }
 
       @if (ticket().subjectEditedAt) {
@@ -78,10 +83,6 @@
       </p>
     }
   </header>
-
-  @if (mensaje(); as aviso) {
-    <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
-  }
 
   <div
     [class]="soloLaConversacion() ? 'grid grid-cols-1 gap-4' : 'grid gap-4 lg:grid-cols-[2fr_1fr]'"
@@ -743,6 +744,16 @@
         que hacer, así que la tarjeta **sólo se pinta cuando ese aviso aplica**: una tarjeta vacía
         parecería un control que no carga.
       -->
+        @if (ticket().internal && ticket().resolutionKind === 'devuelto') {
+          <app-tarjeta nivel="h2">
+            <p class="text-sm text-apagado">{{ t().tickets.devueltoASoporte }}</p>
+          </app-tarjeta>
+        }
+        @if (cierreBloqueado()) {
+          <app-tarjeta nivel="h2">
+            <p class="text-sm text-apagado">{{ t().tickets.cierreBloqueado }}</p>
+          </app-tarjeta>
+        }
         @if (!hayAcciones()) {
           <app-tarjeta nivel="h2">
             <p class="text-sm text-apagado">{{ t().tickets.sinAcciones }}</p>
@@ -873,10 +884,3 @@
     }
   </app-dialogo>
 </article>
-@if (toastPrioridad(); as toast) {
-  <app-toast
-    [mensaje]="toast"
-    [etiquetaCerrar]="t().comun.cerrar"
-    (cerrado)="toastPrioridad.set(null)"
-  />
-}

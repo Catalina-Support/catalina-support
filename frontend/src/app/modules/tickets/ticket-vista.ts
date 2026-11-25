@@ -36,7 +36,7 @@ import {
 import { Estado } from '../../shared/components/estado';
 import { Selector, type OpcionSelector } from '../../shared/components/selector';
 import { Tarjeta } from '../../shared/components/tarjeta';
-import { Toast } from '../../shared/components/toast';
+import { ToastService } from '../../shared/components/toast';
 import { claveDelError } from '../../shared/errores';
 import {
   AccionesDelTicket,
@@ -164,7 +164,6 @@ interface Pendiente {
     MejorarRedaccion,
     Selector,
     Tarjeta,
-    Toast,
   ],
   templateUrl: './ticket-vista.html',
 })
@@ -179,6 +178,9 @@ export class TicketVista implements OnDestroy {
    * y, para actuar o mirar la ficha, se elige ese ticket con el conmutador.
    */
   readonly soloLaConversacion = input(false);
+
+  /** Si el principal no puede cerrarse porque su interno sigue pendiente. */
+  readonly cierreBloqueado = input(false);
 
   /**
    * Si esta vista pinta **su propia cabecera** con el número y el estado.
@@ -228,8 +230,7 @@ export class TicketVista implements OnDestroy {
   >([]);
 
   protected readonly trabajando = signal(false);
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
-  protected readonly toastPrioridad = signal<MensajeDePantalla | null>(null);
+  private readonly toast = inject(ToastService);
   private readonly resumenesLocales = signal<Insights | undefined>(undefined);
 
   protected readonly editando = signal<number | null>(null);
@@ -568,7 +569,7 @@ export class TicketVista implements OnDestroy {
   /** Abre o cierra el buscador de personas del «Añadir». */
   protected alternarBuscadorDeObservadores(): void {
     this.buscandoObservador.set('');
-    this.mensaje.set(null);
+    this.toast.cerrar();
     this.eligiendoObservador.update((abierto) => !abierto);
   }
 
@@ -712,7 +713,7 @@ export class TicketVista implements OnDestroy {
   }
 
   protected mostrarErrorDeRedaccion(texto: string): void {
-    this.toastPrioridad.set({ forma: 'error', texto });
+    this.toast.mostrar({ forma: 'error', texto });
   }
 
   /**
@@ -765,6 +766,7 @@ export class TicketVista implements OnDestroy {
     esUsuario: this.esUsuario(),
     esSuyo: this.esSuyo(),
     soloLectura: this.soloLectura(),
+    cierreBloqueado: this.cierreBloqueado(),
   }));
 
   /**
@@ -955,7 +957,7 @@ export class TicketVista implements OnDestroy {
     const archivos = editor.archivos();
 
     if (!editor.textoPlano() && !archivos.length) {
-      this.mensaje.set({ forma: 'error', texto: this.t().tickets.comentarioVacio });
+      this.toast.mostrar({ forma: 'error', texto: this.t().tickets.comentarioVacio });
       return;
     }
 
@@ -1041,7 +1043,7 @@ export class TicketVista implements OnDestroy {
 
   /** El lápiz del asunto: lo convierte en un campo **en el sitio**, con lo que hay ahora puesto. */
   protected empezarEdicionDelAsunto(): void {
-    this.mensaje.set(null);
+    this.toast.cerrar();
     this.asuntoEditado.set(this.ticket().subject);
     this.editandoAsunto.set(true);
   }
@@ -1051,7 +1053,7 @@ export class TicketVista implements OnDestroy {
    * se lee** (decisión 74): el texto y sus archivos se cambian ahí, no en un diálogo.
    */
   protected empezarEdicionDeLaDescripcion(): void {
-    this.mensaje.set(null);
+    this.toast.cerrar();
     this.descripcionEditada.set(this.ticket().description);
     this.editandoDescripcion.set(true);
   }
@@ -1064,7 +1066,7 @@ export class TicketVista implements OnDestroy {
     const asunto = this.asuntoEditado().trim();
 
     if (!asunto) {
-      this.mensaje.set({ forma: 'error', texto: this.t().tickets.obligatorios });
+      this.toast.mostrar({ forma: 'error', texto: this.t().tickets.obligatorios });
       return;
     }
 
@@ -1089,7 +1091,7 @@ export class TicketVista implements OnDestroy {
     const archivos = editor?.archivos() ?? [];
 
     if (!editor || (!editor.textoPlano() && !archivos.length)) {
-      this.mensaje.set({ forma: 'error', texto: this.t().tickets.obligatorios });
+      this.toast.mostrar({ forma: 'error', texto: this.t().tickets.obligatorios });
       return;
     }
 
@@ -1127,7 +1129,7 @@ export class TicketVista implements OnDestroy {
     const editor = this.elDeLaEdicion();
 
     if (!editor || !editor.textoPlano()) {
-      this.mensaje.set({ forma: 'error', texto: this.t().tickets.comentarioVacio });
+      this.toast.mostrar({ forma: 'error', texto: this.t().tickets.comentarioVacio });
       return;
     }
 
@@ -1165,7 +1167,7 @@ export class TicketVista implements OnDestroy {
    * comentario es de un comentario y no del ticket, así que se queda con la conversación.
    */
   protected abrir(accion: Accion, comentarioID?: number): void {
-    this.mensaje.set(null);
+    this.toast.cerrar();
     this.pendiente.set({ accion, comentarioID });
   }
 
@@ -1223,7 +1225,7 @@ export class TicketVista implements OnDestroy {
    * paso, y quien no quiera cambiar nada cancela (quinta enmienda del 2026-09-29, punto 2).
    */
   protected abrirAsignacion(): void {
-    this.mensaje.set(null);
+    this.toast.cerrar();
     const responsable = this.ticket().assignee;
     this.elegido.set(responsable ? String(responsable.id) : '');
     this.mostrandoAsignacion.set(true);
@@ -1341,7 +1343,7 @@ export class TicketVista implements OnDestroy {
 
     const categoria = Number(valor);
     if (!categoria) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error('tickets.category.required') });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error('tickets.category.required') });
       return;
     }
 
@@ -1409,7 +1411,7 @@ export class TicketVista implements OnDestroy {
       );
       this.editandoPrioridad.set(false);
       if (respuesta.warning) {
-        this.toastPrioridad.set({
+        this.toast.mostrar({
           forma: 'atencion',
           texto: this.t().tickets.prioridadAvisoFallido,
         });
@@ -1721,7 +1723,7 @@ export class TicketVista implements OnDestroy {
       enlace.download = adjunto.filename;
       enlace.click();
     } catch {
-      this.mensaje.set({ forma: 'error', texto: this.t().tickets.archivoNoTraido });
+      this.toast.mostrar({ forma: 'error', texto: this.t().tickets.archivoNoTraido });
     }
   }
 
@@ -1776,7 +1778,7 @@ export class TicketVista implements OnDestroy {
 
   /** Hace la acción y deja la pantalla avisada de lo que pasó, bien o mal. */
   /**
-   * Hace una acción y deja su mensaje en pantalla.
+   * Hace una acción y deja su resultado en el toast global.
    *
    * El mensaje puede ser **nulo**: hay acciones que ya avisan donde ha pasado —el comentario publicado
    * con un archivo que no subió lo dice junto a su caja, con su botón de reintentar—, y repetirlo
@@ -1787,14 +1789,15 @@ export class TicketVista implements OnDestroy {
    */
   private async actuar(accion: () => Promise<MensajeDePantalla | null>): Promise<boolean> {
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
-      this.mensaje.set(await accion());
+      const resultado = await accion();
+      if (resultado) this.toast.mostrar(resultado);
       this.cambio.emit();
       return true;
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
       return false;
     } finally {
       this.trabajando.set(false);

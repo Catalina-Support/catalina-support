@@ -5,6 +5,7 @@ import { TranslationService } from '../../core/i18n/translation.service';
 import { BrandService } from '../../core/services/brand.service';
 import { SessionService } from '../../core/services/session.service';
 import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
+import { ToastService } from '../../shared/components/toast';
 import { Boton } from '../../shared/components/boton';
 import { Icono } from '../../shared/components/icono';
 import { Dialogo } from '../../shared/components/dialogo';
@@ -329,14 +330,16 @@ export class UserPage implements OnInit {
     this.origenElegido.set(cuenta.origin);
   }
 
+  private readonly toast = inject(ToastService);
+
   private async actuar(accion: () => Promise<MensajeDePantalla>): Promise<void> {
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
-      this.mensaje.set(await accion());
+      this.toast.mostrar(await accion());
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }

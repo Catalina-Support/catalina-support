@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
+import { ToastService } from '../../shared/components/toast';
 import { Boton } from '../../shared/components/boton';
 import { Campo } from '../../shared/components/campo';
 import { Dialogo } from '../../shared/components/dialogo';
@@ -47,6 +48,7 @@ const ESPERA_DE_VISTA_PREVIA = 700;
 export class CorreosPage {
   private readonly mail = inject(MailService);
   private readonly textos = inject(TranslationService);
+  private readonly toast = inject(ToastService);
 
   protected readonly plantillas = signal<readonly Plantilla[]>([]);
   protected readonly elegida = signal('ticket.created');
@@ -193,7 +195,7 @@ export class CorreosPage {
     }
 
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
       const respuesta = await this.mail.guardar(
@@ -204,10 +206,10 @@ export class CorreosPage {
       );
 
       this.ponerPlantilla(respuesta.template, respuesta.missing);
-      this.mensaje.set({ forma: 'exito', texto: this.t().correos.guardado });
+      this.toast.mostrar({ forma: 'exito', texto: this.t().correos.guardado });
       await this.pedirVista(idioma);
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }
@@ -222,15 +224,15 @@ export class CorreosPage {
 
     this.restaurando.set('');
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
       const respuesta = await this.mail.restaurar(this.elegida(), idioma);
       this.ponerPlantilla(respuesta.template, respuesta.missing);
-      this.mensaje.set({ forma: 'exito', texto: this.t().correos.restaurarHecho });
+      this.toast.mostrar({ forma: 'exito', texto: this.t().correos.restaurarHecho });
       await this.pedirVista(idioma);
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }
@@ -239,16 +241,16 @@ export class CorreosPage {
   /** Manda una prueba **a tu propio correo**: es lo único que admite el endpoint. */
   protected async enviarPrueba(idioma: string): Promise<void> {
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
       const respuesta = await this.mail.enviarPrueba(this.elegida(), idioma);
-      this.mensaje.set({
+      this.toast.mostrar({
         forma: 'exito',
         texto: this.t().correos.pruebaEnviada.replace('{correo}', respuesta.sentTo),
       });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }

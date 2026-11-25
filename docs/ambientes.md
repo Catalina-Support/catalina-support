@@ -338,7 +338,7 @@ recoge lo que he propuesto yo.
 | | Desarrollo | Producción |
 | --- | --- | --- |
 | **Dominio** | `dev.catalina-support.com` | `support.example.com` |
-| **Puertos** | frontend 11001, backend 11002, base 11003 | frontend 21001, backend 21002, base 21003 |
+| **Puertos** | frontend 11001, backend 11002, base 11003 | frontend 31001, backend 31002, base 31003 |
 | **Código** | Montado como volumen: se edita y el contenedor recarga | **Artefactos construidos** en `/srv/catalina-support` |
 | **Recarga** | Angular y `air` recargan al guardar | Hay que desplegar |
 | **Base de datos** | Volumen de Compose, se puede vaciar sin pensar | Datos reales: **la migración se aplica una sola vez**, al cerrar la 1.0.0 |

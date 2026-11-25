@@ -556,13 +556,23 @@ func (s *Service) aTicket(ticket repositories.Ticket, porID map[int64]auth.Accou
 // aTicketInterno traduce un interno, que **hereda del principal** el asunto, la descripción, la
 // categoría y las etiquetas (decisión 67).
 func (s *Service) aTicketInterno(interno repositories.InternalTicket, principal repositories.Ticket, porID map[int64]auth.Account, categoria *Category, subcategoria *Subcategory, etiquetas []string) Ticket {
+	estado := interno.State
+	if interno.ClosedAt != nil {
+		estado = repositories.StateCerrado
+	}
+	resolutionKind := ""
+	if interno.ResolutionKind != nil {
+		resolutionKind = *interno.ResolutionKind
+	}
+
 	return Ticket{
 		ID:               interno.ID,
 		Number:           interno.Number,
 		Internal:         true,
 		Subject:          principal.Subject,
 		Description:      principal.Description,
-		State:            interno.State,
+		State:            estado,
+		ResolutionKind:   resolutionKind,
 		Priority:         principal.Priority,
 		EscalationReason: interno.EscalationReason,
 		Parent:           principal.Number,

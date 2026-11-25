@@ -86,6 +86,12 @@ export class Armazon {
   protected readonly versionDelSistema = this.marca.versionDelSistema;
   protected readonly avisoCompartido = this.marca.avisoCompartido;
 
+  /** El aviso compartido se puede cerrar; al recargar vuelve. */
+  private readonly avisoCompartidoCerrado = signal(false);
+  protected readonly mostrarAvisoCompartido = computed(
+    () => !!this.avisoCompartido() && !this.avisoCompartidoCerrado(),
+  );
+
   /** Si el menú está recogido: la tira de iconos. Es una elección, y se recuerda. */
   private readonly plegado = signal(leerPlegado());
 
@@ -178,6 +184,10 @@ export class Armazon {
 
   protected cerrarCajon(): void {
     this.cajonAbierto.set(false);
+  }
+
+  protected cerrarAvisoCompartido(): void {
+    this.avisoCompartidoCerrado.set(true);
   }
 
   /**

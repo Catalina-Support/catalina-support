@@ -39,7 +39,7 @@ func (s *Service) ChangePriority(number, value string, actor auth.Identity) (Tic
 			if result.RowsAffected == 0 {
 				return ErrTicketNotFound
 			}
-			if internal.State == repositories.StateCerrado {
+			if internal.ClosedAt != nil {
 				return ErrClosed
 			}
 			result = tx.Clauses(clause.Locking{Strength: "UPDATE"}).

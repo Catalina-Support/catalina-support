@@ -3,7 +3,9 @@
 [Español](../es/propósito-y-alcance.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-10-19
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket has four states; its close is shared and the main ticket is not closed while it is unresolved.
 >
 > **Correction approved, implemented and verified on 2026-10-19.** The Dashboard is exclusively
 > statistical: it does not list or link individual tickets. Detail remains in the existing
@@ -121,9 +123,9 @@ detail (transition table, endpoints and screens) belongs to `modules/tickets.md`
 | Type | States |
 | --- | --- |
 | Main ticket | `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
-| Internal ticket | `nuevo`, `en progreso`, `en espera`, `resuelto`, `cerrado` |
+| Internal ticket | `nuevo`, `en progreso`, `en espera`, `resuelto` |
 
-Six statuses for the main ticket and five for the internal one, and **not one more**: each extra
+Six statuses for the main ticket and four for the internal one, and **not one more**: each extra
 status has to be explained, maintained on the screens and assigned to someone who can set it.
 
 `en espera` means waiting for someone outside, and that someone is not the same in each type:
@@ -150,10 +152,12 @@ The rules that force the two tickets not to contradict each other:
 6. If the **main ticket moves to `en espera`** (Support asked the user for information), the
    **internal ticket is not touched**: it stays where it is. What is being waited for belongs to the
    user, and Development has no reason to stop because of that.
-7. **The user and Support close and reopen.** Development does not close tickets: it resolves them
-   and returns them.
-8. **Closing the internal ticket without resolving it returns the main ticket to `en progreso`**:
-   it is the return to Support, for when Development sees that it is not a code change.
+7. **The user and Support close and reopen.** Development does not close tickets: it resolves the
+   internal ticket (`trabajo`) or returns it (`devuelto`). The internal ticket has no close of its own.
+8. **Returning the internal ticket** —"not a code change"— leaves it in `resuelto` with result
+   `devuelto` and returns the main ticket to `en progreso` if it was `escalado`. **The main ticket is
+   not closed while the internal ticket is unresolved**; closing it sets `closed_at` on the internal
+   ticket.
 
 Reading rule: **the user never sees the internal ticket.** What they see is their main ticket, with
 the notices Support decides to write to them.

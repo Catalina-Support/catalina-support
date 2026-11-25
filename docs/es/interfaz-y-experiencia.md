@@ -3,7 +3,12 @@
 [English](../en/interfaz-y-experiencia.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-11-22
+> **Última actualización:** 2026-11-23
+>
+> **Versión 1.0.3, implementada y verificada el 2026-11-23.** La sección 15 amplía el toast a todos
+> los resultados del backend del producto y la sección 53 define la vista rápida de tickets y la
+> corrección del doble desplazamiento; las secciones 36 y 51 describen la tabla anterior y quedan
+> subordinadas a la 53.
 >
 > **Decisión del responsable, 2026-11-05.** Las fechas se leen en **ISO `AAAA-MM-DD hh:mm`**, en 24
 > horas y con el mismo orden en español y en inglés. En móvil y tableta vertical el conmutador de la
@@ -1620,8 +1625,9 @@ junto al campo si una pantalla los presenta así.
 - `docs/README.md` y `AGENTS.md` reflejan el estado de la enmienda.
 - La implementación vive en `frontend/src/app/shared/components/**` y en las dos páginas afectadas.
 
-Quedan fuera el backend, sus respuestas y códigos, la persistencia, las reglas de validación, los
-mensajes de las demás pantallas y un servicio global de notificaciones para toda la aplicación.
+La extensión de la 1.0.3 (sección 15.9) amplía este alcance a los resultados del backend de todo el
+producto y sustituye la exclusión anterior de un servicio global. Quedan fuera el backend, sus
+códigos, la persistencia y las reglas de validación; los mensajes de campo conservan su sitio.
 
 ### 15.5 Criterios de aceptación
 
@@ -1667,6 +1673,26 @@ documentos con «Apruebo» el 2026-10-06. La implementación respeta el alcance 
 - Los 20 casos Playwright seleccionados pasan en PC y móvil; 4 se omiten porque los servicios
   opcionales de directorio e IA no estaban levantados. La preparación de la instalación vacía
   comprobó también el toast de `/setup` en ambos anchos.
+
+### 15.9 Extensión 1.0.3: toast para todo el producto
+
+La versión 1.0.3 lleva la misma política a **todos los resultados del backend del
+producto**, no sólo a Configuración y al asistente. Un único `ToastService` compartido y un único
+host en el armazón sustituyen los mensajes generales de cada pantalla; las pantallas no crean sus
+propios toast ni sus propios temporizadores.
+
+- **Qué va a toast:** el éxito y el error de una acción del backend —guardar, crear, editar, borrar,
+  asignar, mover, comentar, subir un adjunto, probar una conexión, generar una propuesta de IA—, con
+  la clave de error traducida al idioma de quien lee. Es el mismo mensaje para todas las pantallas.
+- **Qué sigue inline:** el fallo de carga que impide pintar la pantalla, el estado vacío, la ayuda
+  de un formulario, el aviso persistente de una condición —por ejemplo, el aviso de entorno
+  compartido o una explicación dentro de una tarjeta— y el error de validación que ya vive junto a
+  su campo. No se duplica el mismo texto en los dos sitios.
+- **Comportamiento:** uno a la vez, el nuevo sustituye al anterior, cierre manual, diez segundos como
+  máximo, éxito e información con `status`, error y atención con `alert`, sin mover el foco.
+- **Cobertura:** bandejas, detalle y alta de tickets, usuarios, configuración, asistente y redacción
+  asistida. La entrada y las pantallas de contraseña conservan su error de formulario junto al campo,
+  que es el sitio donde se corrige.
 
 ## 16. Implementación: idioma global y configuración guiada de IA
 
@@ -3025,3 +3051,49 @@ la URL y las filas vuelven a mostrarse juntos cuando termina la consulta vigente
 
 En `/users`, cada ancho expone un único botón **Nueva cuenta** al foco y al árbol de accesibilidad.
 Las variantes responsivas no producen controles duplicados para lectores de pantalla ni pruebas.
+
+## 53. Vista rápida de tickets y desplazamiento de las bandejas
+
+> **Implementado y verificado en la versión 1.0.3 el 2026-11-23.** El responsable eligió
+> 1A (cuatro columnas), 2C (vista rápida con el último comentario), 3A (Summary sólo al cambiar
+> asunto o descripción), 4A (toast global) y 5C (aviso demo compacto).
+
+### 53.1 Filas en tarjeta y vista rápida
+
+Las cuatro bandejas dejan la tabla de once columnas por **cuatro columnas con filas en forma de
+tarjeta**: Ticket (número, prioridad y estado), Asunto (el texto del caso, clasificación y personas), Resumen (Motivo y Última acción) y Actualizado (fecha y **Abrir**). El detalle del contrato
+vive en `docs/modules/tickets.md`, sección 23.
+
+La fila entera abre una **vista rápida** en el diálogo nativo: datos de la fila, descripción, Motivo,
+Última acción, personas y fechas, más **el último comentario no borrado que la persona puede ver**,
+pedido en segundo plano y mostrado en texto plano sin adjuntos. Mientras llega, el bloque lo dice; si
+no hay comentarios visibles o la petición falla, el bloque desaparece sin romper la vista. **Abrir**
+navega al detalle completo y es el único acceso directo.
+
+La fila se enfoca y se abre con Enter o Espacio; Escape cierra y devuelve el foco. **Abrir** es un
+enlace real y detiene la propagación del clic. En móvil la tarjeta se apila y conserva **Abrir** al
+final.
+
+### 53.2 Un solo desplazamiento
+
+La tabla anterior desbordaba su contenedor y seguía sumando altura al documento: había scroll de
+lista y scroll de página. Al bajar la página, el menú y la cabecera salían de la vista. La lista nueva
+usa un único contenedor desplazable, recorta su contenido con `contain: paint` y mantiene la cabecera
+visible; la página no crece con las filas.
+
+### 53.3 Verificación
+
+Las 275 pruebas del frontend y la compilación pasan; las seis pruebas de navegador de la vista rápida
+y los resúmenes pasan en PC y móvil. La comprobación manual en Chromium confirmó que la página no
+crece con la lista y que la cabecera sigue visible. El aviso demo se simuló a 390 px: quedó en
+`y: 80` con la cabecera en `y: 0–59`, se cerró y volvió al recargar.
+
+### 53.4 Criterios de aceptación
+
+1. En PC se ven cuatro columnas y, por debajo de 768 px, tarjetas apiladas; no hay desplazamiento
+   horizontal en móvil.
+2. Un clic o Enter/Espacio en la fila abre la vista rápida; **Abrir** navega a `/tickets/{number}`.
+3. La vista rápida muestra el último comentario visible o nada, sin impedir el resto.
+4. `documentElement.scrollHeight` no supera el alto visible con una lista larga; sólo se desplaza el
+   contenedor de la lista y el menú lateral permanece fijo.
+5. Teclado, foco, Escape, contraste y los ocho temas se comprueban en PC y móvil.

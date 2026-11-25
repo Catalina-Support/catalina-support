@@ -4,6 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type WritableSignal, signal } from '@angular/core';
 
 import { TranslationService } from '../../core/i18n/translation.service';
+import { ToastService } from '../../shared/components/toast';
 import { SessionService } from '../../core/services/session.service';
 import { CategoriasPage } from './categorias-page';
 
@@ -69,6 +70,7 @@ describe('CategoriasPage', () => {
 
     // La pantalla se prueba en español, que es el idioma con el que se lee en el documento.
     TestBed.inject(TranslationService).cambiar('es');
+    TestBed.inject(ToastService).cerrar();
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -191,7 +193,7 @@ describe('CategoriasPage', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Subcategoría creada.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Subcategoría creada.');
   });
 
   it('retira y vuelve a poner una subcategoría desde su fila', async () => {
@@ -221,7 +223,7 @@ describe('CategoriasPage', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Subcategoría retirada.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toContain('Subcategoría retirada.');
   });
 
   it('a Soporte no se le enseña retirar; al Administrador sí, en las dos mitades', async () => {
@@ -272,7 +274,7 @@ describe('CategoriasPage', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Etiqueta creada.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Etiqueta creada.');
   });
 
   it('un nombre que queda vacío al normalizar avisa en vez de mandarlo', async () => {
@@ -329,7 +331,7 @@ describe('CategoriasPage', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Etiqueta retirada y quitada de sus tickets.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Etiqueta retirada y quitada de sus tickets.');
   });
 
   it('renombrar una etiqueta manda el nombre que se está viendo y el nuevo', async () => {

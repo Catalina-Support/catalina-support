@@ -3,7 +3,16 @@
 [Español](../es/ambientes.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-11-22
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The schema adds `v1.0.4.sql`: the
+> internal ticket loses the `cerrado` state, gains `resolution_kind`, and gains the `devuelto` event;
+> the application version moves to `1.0.4`. The migration was applied in development with a prior
+> backup.
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** The schema adds `v1.0.3.sql` with the
+> comment-visibility event admitted by `ticket_history_event_check`; the application version moves
+> to `1.0.3`. The migration was applied in development with a prior backup.
 >
 > **Amended on 2026-11-22 for version 1.0.2:** the schema adds `v1.0.2.sql` with the subcategories,
 > and both seeders leave six of them, with no ticket missing one when its category requires it.
@@ -346,7 +355,7 @@ collects what I proposed.
 | | Development | Production |
 | --- | --- | --- |
 | **Domain** | `dev.catalina-support.com` | `support.example.com` |
-| **Ports** | frontend 11001, backend 11002, database 11003 | frontend 21001, backend 21002, database 21003 |
+| **Ports** | frontend 11001, backend 11002, database 11003 | frontend 31001, backend 31002, database 31003 |
 | **Code** | Mounted as a volume: it is edited and the container reloads | **Built artifacts** in `/srv/catalina-support` |
 | **Reload** | Angular and `air` reload on save | It has to be deployed |
 | **Database** | Compose volume, it can be wiped without thinking | Real data: **the migration is applied only once**, when 1.0.0 closes |
@@ -696,6 +705,8 @@ deployment piecemeal and fills `migrations/` with scraps.
 | `v1.0.0.sql` | The tables, the indexes and their constraints **and what the application needs to work**: the two settings rows —the installation one and the tickets one— and the twenty mail templates. Without the settings row neither the language nor the name can be read; without a template no mail goes out | **Development and production** |
 | `v1.0.1.sql` | The fourteenth mail template for an account created from a ticket | **Development and production** |
 | `v1.0.2.sql` | **Subcategories**: `ticket_subcategories` and `tickets.subcategory_id`, with the composite foreign key and its indexes | **Development and production** |
+| `v1.0.3.sql` | **Comment visibility**: adds `comment_visibility_changed` to the `ticket_history` event constraint, so switching from public to private does not abort the transaction | **Development and production** |
+| `v1.0.4.sql` | **The internal ticket without its own close**: converts `cerrado` to `resuelto`, adds `resolution_kind` (`trabajo`, `devuelto`, `cierre_principal`) and the `devuelto` event; keeps `closed_at` as the shared close | **Development and production** |
 | `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` | The **example data**: eleven accounts (five requesters, three Support and three Development), 25 tickets with their history —assignments, reassignments, comments, escalations with their internal ticket, attachments—, **six subcategories** (General and Printers have none), the numbering counter and **the demo summaries** of all of them | **Only development**, with `docker compose -f dev.yml run --rm seed-en|seed-es` (`scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh` on Linux and macOS) |
 
 **The script deletes and recreates the AI engine summaries** (`ai_insights`): the table is kept **by

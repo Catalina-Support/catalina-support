@@ -347,6 +347,7 @@ export const ES = {
     unanswered: 'sin respuesta',
     resolution: 'Resolución',
     reopens: 'Reaperturas',
+    returnedToSupport: 'devueltos a Soporte',
     category: 'Categoría',
     assignee: 'Responsable',
     ticket: 'Ticket',
@@ -652,11 +653,15 @@ export const ES = {
     columnaEstado: 'Estado',
     columnaSolicitante: 'Solicitante',
     columnaResponsable: 'Responsable',
-    columnaActualizado: 'Fecha actualización',
+    columnaActualizado: 'Actualizado',
     columnaAccion: 'Acción',
     summary: 'Resumen',
     resumenes: 'De qué va el ticket',
     columnaUltimaAccion: 'Última acción',
+    vistaRapida: 'Vista rápida',
+    abrirTicket: 'Abrir ticket',
+    ultimoComentario: 'Último comentario',
+    cargandoUltimoComentario: 'Cargando el último comentario…',
 
     // Los estados de los dos campos que redacta el motor de IA (docs/modules/ai.md). **La pantalla
     // nunca enseña una clave**: si el motor no está o falló, lo dice en castellano.
@@ -868,6 +873,11 @@ export const ES = {
     escalando: 'Escalando…',
     pedirAlgo: 'Necesito algo de Soporte',
     devolver: 'No es un cambio de código',
+    resultadoResolucion: 'Resultado',
+    resultadoTrabajo: 'Trabajo terminado',
+    resultadoDevuelto: 'No es un cambio de código',
+    cierreBloqueado: 'El ticket interno debe estar resuelto antes de cerrar.',
+    devueltoASoporte: 'Este interno se devolvió a Soporte: no es un cambio de código.',
     devolverPregunta: '¿Devolver el caso a Soporte?',
     devolverConsecuencia:
       'El ticket principal vuelve a la bandeja de Soporte, que es quien habla con el usuario, y se le avisa.',
@@ -1251,6 +1261,9 @@ export const ES = {
     'tickets.reason.required':
       'Escribe por qué se escala: sin el motivo, Desarrollo no sabe qué hace falta.',
     'tickets.comment.required': 'Escribe un comentario.',
+    'tickets.close.internalPending': 'El ticket interno debe estar resuelto antes de cerrar.',
+    'tickets.devolution.commentRequired': 'Explica por qué el caso vuelve a Soporte.',
+    'tickets.resolution.unknown': 'El resultado de la resolución no es válido.',
     'tickets.state.unknown': 'Ese estado no existe.',
     'tickets.priority.unknown': 'Esa prioridad no existe.',
     'tickets.priority.notificationFailed':

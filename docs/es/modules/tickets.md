@@ -3,7 +3,20 @@
 [English](../en/modules/tickets.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-11-22
+> **Última actualización:** 2026-11-24
+>
+> **Versión 1.0.4, implementada y verificada el 2026-11-24.** El interno ya no tiene un cierre
+> propio: termina en `resuelto` y el cierre del principal marca `closed_at` en el interno. El
+> principal no se cierra mientras el interno no esté resuelto; al resolver el principal, el interno
+> abierto se resuelve con resultado `cierre_principal`. «No es un cambio de código» resuelve el
+> interno con resultado `devuelto` y no cuenta como resolución de Desarrollo. La vuelta manual de
+> `resuelto` a `en progreso` es de Soporte y deja el primer `resuelto` en el historial. Pasaron la
+> suite backend, las pruebas del frontend, la compilación y las migraciones `v1.0.4`.
+>
+> **Versión 1.0.3, implementada y verificada el 2026-11-23.** Las bandejas tienen cuatro columnas
+> en tarjeta y la fila abre la vista rápida con el último comentario visible; el cambio de
+> visibilidad de un comentario deja historial; Summary sólo se regenera al cambiar asunto o
+> descripción; los resultados del backend se muestran como toast.
 >
 > **Enmienda de subcategorías, implementada en la 1.0.2 el 2026-11-22.** Las secciones 2.3.3, 2.4, 2.5,
 > 5 y la tabla de decisiones recogen el segundo nivel opcional y sus ocho claves de error.
@@ -315,22 +328,16 @@
 > (editar, borrar), los adjuntos (subir, descargar, la extensión que no vale, el svg, los 25 MB) y los
 > permisos de los cuatro papeles. **Faltan las pantallas.**
 
-## 0. El cierre del interno, y un hueco en un documento aprobado
+## 0. El cierre del interno, actualizado en 1.0.4
 
-Las ocho reglas de sincronización de `docs/propósito-y-alcance.md` **no dicen quién cierra el
-ticket interno**. Se decidió que **se cierra a mano**, y no como consecuencia de cerrar el
-principal:
+El interno **ya no se cierra**. Su ciclo de trabajo termina en `resuelto`; el cierre del principal
+marca `internal_tickets.closed_at` y la API lo presenta como `cerrado`, pero el estado almacenado
+sigue siendo `resuelto`. El principal **no se cierra mientras el interno no esté resuelto**.
 
-- Lo cierran **Desarrollo o Soporte**, cuando lo dan por terminado.
-- **Cerrar el interno no cambia el estado del principal.**
-- **Re-escalar el principal lo reabre**, aunque estuviera cerrado (regla 3 de
-  `docs/propósito-y-alcance.md`).
-
-Eso **no contradice** el documento aprobado, así que no hay que enmendarlo. Y el permiso que faltaba
-—**cerrar el ticket interno**— **ya está en la matriz** desde la enmienda del 2026-09-22
-(`docs/usuarios-y-permisos.md`, sección 3): esta sección decía lo contrario y queda corregida
-(2026-09-24). Al implementarlo se añadió además la fila de **reabrir el interno**, que es la otra
-mitad de lo mismo.
+- Al resolver el principal, el interno abierto pasa a `resuelto` con resultado `cierre_principal`.
+- Si Desarrollo reabre el interno (`resuelto → en progreso`), el principal no cambia; si estaba
+  `resuelto`, sigue `resuelto`.
+- Re-escalar el principal devuelve el interno a `en progreso` y limpia la fecha de resolución.
 
 ## 1. Alcance de este documento
 
@@ -380,12 +387,13 @@ tiene sólo sus columnas, sin ninguna de relleno.
 | `id` | `bigserial` | |
 | `ticket_id` | `bigint` | Su principal. **Único**: es lo que garantiza un solo interno por principal |
 | `number` | `text` | `INT-ACME-2026-0042`. **Único** |
-| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`, `cerrado` |
+| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`. El cierre **no** es un estado propio |
 | `escalation_reason` | `text` | Por qué se escaló. Obligatorio, y no se edita |
 | `created_by_id` | `bigint` | Quien escaló |
 | `assignee_id` | `bigint` | Responsable en Desarrollo |
-| `resolved_at` | `timestamptz` | |
-| `closed_at` | `timestamptz` | |
+| `resolved_at` | `timestamptz` | Cuándo se resolvió. Se limpia al reabrir el interno |
+| `resolution_kind` | `text` | `trabajo`, `devuelto` o `cierre_principal` |
+| `closed_at` | `timestamptz` | **Cierre compartido**: lo pone el cierre del principal y se limpia al reabrirlo |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 Decisiones que van con las tablas:
@@ -631,7 +639,7 @@ de nadie.
 | `ticket_id` | `bigint` | El principal, o nulo |
 | `internal_ticket_id` | `bigint` | El interno, o nulo. Nunca los dos |
 | `actor_id` | `bigint` | Quién provocó el cambio. Nulo si lo hizo el sistema |
-| `event` | `text` | `creado`, `editado`, `asignado`, `estado`, `escalado`, `resuelto`, `cerrado`, `reabierto` |
+| `event` | `text` | `creado`, `editado`, `asignado`, `estado`, `escalado`, `resuelto`, `devuelto`, `cerrado`, `reabierto`, `comment_visibility_changed` |
 | `from_state`, `to_state` | `text` | Nulos cuando el cambio no es de estado |
 | `detail` | `text` | Texto libre: a quién se asignó, por qué se escaló… |
 | `created_at` | `timestamptz` | |
@@ -907,24 +915,29 @@ cambio.
 | `en espera` | `en progreso` | Soporte o el usuario (al responder) | |
 | `en progreso` | `escalado` | Soporte | Crea el interno. Exige motivo. Correo a Desarrollo |
 | `en espera` | `escalado` | Soporte | Igual que el anterior |
-| `en progreso` | `resuelto` | Soporte | Resuelto **sin escalar**, o después de que Desarrollo resolviera el interno. Correo al usuario |
+| `en progreso` | `resuelto` | Soporte | Resuelto **sin escalar**, o después de que Desarrollo resolviera el interno. **Si el interno sigue abierto, se resuelve en la misma transacción**. Correo al usuario |
 | `en espera` | `resuelto` | Soporte | Llegó lo que se esperaba. **No hace falta pasar por `en progreso`** |
-| `nuevo`, `en progreso` o `en espera` | `cerrado` | Soporte o el usuario (el suyo) | **Cerrar sin resolver**: duplicados, pruebas, tickets creados por error |
+| `nuevo`, `en progreso` o `en espera` | `cerrado` | Soporte o el usuario (el suyo) | **Cerrar sin resolver**: duplicados, pruebas, tickets creados por error. **Sólo si no hay interno o ya está resuelto** |
 | `escalado` | `en progreso` | Sistema | Lo provoca el interno al pasar a `en espera` (regla 2) |
 | `escalado` | `en progreso` | Sistema | Lo provoca el interno al resolverse: **el caso vuelve a Soporte** (regla 5), que explica al usuario qué se hizo y lo resuelve |
-| `resuelto` | `escalado` | Soporte | Re-escalar sin reabrir: el interno vuelve a `en progreso` |
-| `resuelto` | `cerrado` | Soporte o el usuario | **No toca el interno**: ese se cierra aparte (sección 3.2). **Correo al usuario** |
-| `cerrado` | `en progreso` | Soporte o el usuario | Reabrir. Volver a escalar exige pasar por aquí |
+| `resuelto` | `escalado` | Soporte | Re-escalar sin reabrir: el interno vuelve a `en progreso` y se limpia `resolved_at` del principal |
+| `resuelto` | `cerrado` | Soporte o el usuario | Cierra también el interno resuelto con `closed_at` (sección 3.2). **Correo al usuario** |
+| `resuelto` | `en progreso` | Soporte | **Vuelta manual sin cerrar**: limpia `resolved_at`; el primer `resuelto` queda en el historial |
+| `cerrado` | `en progreso` | Soporte o el usuario | Reabrir. Limpia `closed_at` del interno. Volver a escalar exige pasar por aquí |
 
-Cuatro reglas que salen de la tabla:
+Reglas que salen de la tabla:
 
 - **Un ticket cerrado no se escala.** Para volver a escalarlo, primero se reabre.
 - **Nadie salta de `nuevo` a `resuelto`**: si se resolvió, es que alguien lo trabajó.
 - **Cerrar sin resolver sí se puede**, desde cualquier estado abierto, y la diferencia queda en el
   historial: no hay un estado `cancelado` porque «seis estados y ni uno más», y porque un ticket
   cerrado sin resolución no se comporta distinto de uno cerrado después de resolverlo.
-- **Al reabrir se limpian `resolved_at` y `closed_at`**, para que la pantalla no diga «resuelto el»
-  con una fecha vieja. El historial conserva cuándo pasó cada cosa.
+- **El principal no se cierra con el interno pendiente.** Si existe un interno y no está `resuelto`,
+  el cierre responde `tickets.close.internalPending`.
+- **Sólo Soporte resuelve el principal, y sólo manualmente.** Ningún movimiento del interno lo lleva
+  a `resuelto`; a lo sumo, mientras el principal está `escalado`, lo devuelve a `en progreso`.
+- **Al reabrir se limpian `resolved_at` y `closed_at`**, y también el `closed_at` del interno. El
+  historial conserva cuándo pasó cada cosa.
 
 ### 3.2 Ticket interno
 
@@ -932,25 +945,31 @@ Cuatro reglas que salen de la tabla:
 | --- | --- | --- | --- |
 | — | `nuevo` | Sistema | Lo crea el escalado del principal, con su motivo |
 | `nuevo` | `en progreso` | Desarrollo | Al asignárselo o al empezar |
-| `en progreso` | `en espera` | Desarrollo | Desarrollo necesita algo de Soporte. El principal pasa a `en progreso` (regla 2). **Correo a Soporte** |
+| `en progreso` | `en espera` | Desarrollo | Desarrollo necesita algo de Soporte. El principal pasa a `en progreso` si estaba `escalado` (regla 2). **Correo a Soporte** |
 | `en espera` | `en progreso` | Soporte o Desarrollo | Soporte responde |
-| `en progreso` | `resuelto` | Desarrollo | **El principal vuelve a `en progreso`**, a manos de Soporte (regla 5). **Aviso a Soporte** |
-| `en espera` | `resuelto` | Desarrollo | Llegó lo que se esperaba. **No hace falta pasar por `en progreso`** |
-| `nuevo`, `en progreso` o `en espera` | `cerrado` | Desarrollo o Soporte | **Cerrar sin resolver** (por ejemplo, escalado por error). **Devuelve el principal a `en progreso`** (regla 8). **Aviso a Soporte** |
-| `resuelto` | `cerrado` | Desarrollo o Soporte | **A mano**, cuando lo dan por terminado. No cambia nada del principal |
-| `cerrado` | `en progreso` | Soporte | Reabrir el interno: **es volver a escalar**. El principal pasa a `escalado` (regla 3) |
+| `en progreso` | `resuelto` | Desarrollo | Resultado `trabajo`. **El principal vuelve a `en progreso`** si estaba `escalado` (regla 5). **Aviso a Soporte** |
+| `en espera` | `resuelto` | Desarrollo | Resultado `trabajo`. Llegó lo que se esperaba. **No hace falta pasar por `en progreso`** |
+| `nuevo`, `en progreso` o `en espera` | `resuelto` | Desarrollo o Soporte | **«No es un cambio de código»**: resultado `devuelto`; exige comentario. El principal vuelve a `en progreso` si estaba `escalado`. **Aviso a Soporte** |
+| `resuelto` | `en progreso` | Desarrollo | Reabre el interno. **El principal no cambia**, aunque esté `resuelto` |
+| — | `cerrado` | — | **No existe como transición del interno**: el cierre es compartido |
 
-El interno **no tiene `escalado`**: el interno *es* la escalación. Y su cierre es **manual**, no
-consecuencia del principal: se cierra cuando Desarrollo o Soporte lo dan por terminado, y re-escalar
-lo devuelve a `en progreso` aunque estuviera cerrado.
+El interno **no tiene `escalado`**: el interno *es* la escalación. Tampoco tiene `cerrado`: cuando el
+principal se cierra, el interno recibe `closed_at` y la API lo presenta como `cerrado`, pero en la
+tabla sigue `resuelto`. Ese cierre compartido **no cambia el estado** y se limpia si el principal se
+reabre.
 
-**Cerrar el interno sin resolverlo devuelve el principal a `en progreso`** (regla 8): es la
-devolución a Soporte. Si lo dejara en `escalado`, el ticket se quedaría en el estado que significa
-«lo tiene Desarrollo» sin que nadie de Desarrollo lo esté mirando.
+**Resolver el principal resuelve el interno abierto** con resultado `cierre_principal` y una entrada
+de historial de sistema. Si el interno ya estaba resuelto, no se toca. Al revés, **resolver o
+reabrir el interno nunca cambia un principal que ya está `resuelto`**: soporte decide a mano si
+vuelve a `en progreso`.
 
-**Y resolver el interno no devuelve el caso al usuario por sí solo**: el principal pasa a
-`en progreso` para que Soporte escriba qué se hizo. La explicación que lee el usuario no puede ser
-el motivo del escalado ni las notas de Desarrollo.
+**«No es un cambio de código» ya no cierra el interno**: lo deja en `resuelto` con resultado
+`devuelto`, que exige explicación. Así el principal puede cerrarse (su interno está resuelto) sin
+contar ese caso como trabajo resuelto por Desarrollo.
+
+**Y resolver el interno no devuelve el caso al usuario por sí solo**: si el principal estaba
+`escalado`, pasa a `en progreso` para que Soporte escriba qué se hizo. La explicación que lee el
+usuario no puede ser el motivo del escalado ni las notas de Desarrollo.
 
 ### 3.3 El reparto de los tickets nuevos
 
@@ -1082,7 +1101,7 @@ diciendo cosas distintas.
 | `GET /api/tickets/{number}/attachments/{id}` | Descarga, con comprobación de permisos | Quien pueda ver el ticket |
 | `PATCH /api/tickets/{number}` | Edita el asunto, la descripción o la categoría, con su marca. **Si el cuerpo trae sólo `tags`**, es la puerta de las etiquetas: **Desarrollo puede usarla desde el número de un interno**, y el cambio va **al ticket principal**, que es de quien son las etiquetas (decisión 85) | El solicitante y Soporte, en el principal. **Sólo etiquetas**: también Desarrollo, desde el interno |
 | `POST /api/tickets/{number}/assign` | Asigna responsable | Soporte; Desarrollo en los internos |
-| `POST /api/tickets/{number}/state` | Mueve el estado: `en progreso`, `en espera`, `resuelto`, `cerrado`, con `{ "state": "…", "comment": "…" }` —**el estado también se admite en `to`**, que es el nombre de esta tabla, y valen los dos—. **Al cerrar, el comentario es obligatorio** (decisión 81): sin él responde **422** con `tickets.cierre.sinComentario`, y con él **queda como un comentario de la conversación** | Quien pueda ese movimiento (sección 3) |
+| `POST /api/tickets/{number}/state` | Mueve el estado: `en progreso`, `en espera`, `resuelto`, `cerrado`, con `{ "state": "…", "comment": "…" }` —**el estado también se admite en `to`**, que es el nombre de esta tabla, y valen los dos—. Al resolver un interno se admite `resolutionKind`: `trabajo` o `devuelto`. **Al cerrar, el comentario es obligatorio** (decisión 81); **al devolver también**. Sin comentario responde 422 con `tickets.cierre.sinComentario` o `tickets.devolution.commentRequired`, y con él queda como un comentario de la conversación. Cerrar con el interno pendiente responde `tickets.close.internalPending` | Quien pueda ese movimiento (sección 3) |
 | `POST /api/tickets/{number}/escalate` | Escala. Exige motivo. Crea el interno o lo reabre | Soporte |
 | `POST /api/tickets/{number}/reopen` | Reabre un principal cerrado | Soporte o el solicitante |
 | `GET /api/tickets?view=…` | Además de los filtros de siempre, **`view`**: `assigned` (asignados a mí), `watching` (los que observo actualmente) o vacío (la unión de ambos). Es el selector de «Mis tickets». **`view` matiza «lo mío», no lo sustituye**: `mine=1` sigue siendo el interruptor, y `assigned`/`watching` lo implican por sí solos. Las listas generales no mandan ni `mine` ni `view` y siguen devolviendo todo (sección 29) |
@@ -1317,7 +1336,7 @@ Los huecos del segundo repaso (11 al 15) están aplicados en los vhosts, en `dev
 | 71 | **«Qué se puede hacer» se va** | **Corrección del responsable, 2026-09-27**: el título de la tarjeta de acciones de la ficha **se malinterpretaba** y se retira. Los botones siguen diciendo lo que hacen, que es lo que hacía falta |
 | 72 | **Las etiquetas se mantienen, con el mismo peso que las categorías** | **Corrección del responsable, 2026-09-27**: en la pantalla no había forma de **crear ni de corregir** una etiqueta y **las categorías se llevaban todo el protagonismo**. Se elige **una pantalla con dos mitades iguales** —no dos módulos—, y las etiquetas se pueden **crear**, **renombrar** y **retirar**. Renombrar **vale para todos los tickets** que la lleven, y retirar **la quita de ellos**, avisando antes de a cuántos afecta: una etiqueta vive en muchos tickets, y cambiar una no puede cambiar sólo uno. **Siguen naciendo solas** al escribirlas en un ticket |
 | 73 | **Quién mantiene las etiquetas** —**corregida por la 83**: lo mantiene sólo el Administrador** — | **Propuesta histórica, 2026-09-27**, implementada inicialmente el 2026-09-28: crear y renombrar correspondían a Soporte y al Administrador; retirar, sólo al Administrador. La decisión 83 la reemplazó y cerró expresamente: hoy todo el catálogo lo mantiene únicamente el Administrador |
-| 80 | **El control de estados, y el comentario obligatorio al cerrar** | **Corrección del responsable, 2026-09-29**, sobre la 78: el desplegable **no es una lista de acciones**, es **para cambiar de estado el ticket**, y se presenta **la lista de estados** en los principales y en los internos. Y **cerrar siempre se confirma en una ventana y pide un comentario obligatorio**, también desde el backend (ver la 81). La lista enseña **los estados a los que el ticket puede pasar ahora**, con **el actual como primera opción** (marcado, sin poder elegirlo), y **el que necesita un texto lo pide en esa misma ventana**: el motivo al escalar, qué se ha hecho al resolver, la pregunta al ponerse en espera, y **el comentario al cerrar**. **Las acciones con nombre no desaparecen: son estados** —lo comprobó quien lo implementó en el propio código—: en un interno, **«En espera» es devolver el caso a Soporte sin cerrarlo** (regla 2 de la sección 3.3) y **«Cerrado» sin resolver es devolverlo y cerrarlo** (regla 8), que es lo que hacían «Necesito algo de Soporte» y «No es un cambio de código»; y en un principal, **«En espera» es preguntarle al usuario** y **«Cerrado» desde cerrado es reabrirlo**, que es lo que hacían «Preguntar al usuario» y «Reabrir» |
+| 80 | **El control de estados, y el comentario obligatorio al cerrar** | **Corrección del responsable, 2026-09-29**, sobre la 78: el desplegable **no es una lista de acciones**, es **para cambiar de estado el ticket**, y se presenta **la lista de estados** en los principales y en los internos. Y **cerrar siempre se confirma en una ventana y pide un comentario obligatorio**, también desde el backend (ver la 81). La lista enseña **los estados a los que el ticket puede pasar ahora**, con **el actual como primera opción** (marcado, sin poder elegirlo), y **el que necesita un texto lo pide en esa misma ventana**: el motivo al escalar, qué se ha hecho al resolver, la pregunta al ponerse en espera, y **el comentario al cerrar**. **Las acciones con nombre no desaparecen: son estados** —lo comprobó quien lo implementó en el propio código—: en un interno, **«En espera» es devolver el caso a Soporte sin cerrarlo** (regla 2 de la sección 3.3) y **«Cerrado» sin resolver era devolverlo y cerrarlo** (regla 8), que es lo que hacían «Necesito algo de Soporte» y «No es un cambio de código»; **en 1.0.4 la devolución ya no cierra: deja el interno en `resuelto` con resultado `devuelto`**; y en un principal, **«En espera» es preguntarle al usuario** y **«Cerrado» desde cerrado es reabrirlo**, que es lo que hacían «Preguntar al usuario» y «Reabrir» |
 | 82 | **Las etiquetas son de Soporte y Desarrollo, y el alta no las pide** | **Decisión del responsable, 2026-09-29**: **el usuario no pone etiquetas** —ni las ve en su ticket—: son una forma de **clasificar y filtrar** que usan **Soporte y Desarrollo**. Así que **el alta no lleva campo de etiquetas** (la categoría sí, que es obligatoria y la elige quien abre el ticket) y **la línea de etiquetas de la ficha no se le enseña al usuario**. Y se etiqueta **mejor**: en la ficha, un botón abre **un modal con todas las etiquetas del catálogo** —con cuántos tickets lleva cada una—, un **buscador**, y **casillas para marcar y desmarcar varias a la vez**; las que el ticket ya lleva salen marcadas y **«Guardar» aplica todo de una vez** (y «Cancelar» no cambia nada) |
 | 90 | **El número manda, y el cartel de «interno» sobra** | **Decisión del responsable, 2026-09-29**: en la cabecera del ticket, **el número se ve más** —es el texto más grande de la fila, y crece en pantallas anchas— y **desaparece el cartel «El ticket interno»** que iba al lado: con el número del interno y su estado ya se sabe cuál se está mirando, y el cartel era ruido. **Y los botones de sólo icono se achican**: medían 44 px y los lápices de la ficha pesaban demasiado; ahora 36, que sigue por encima de lo que se puede pulsar |
 | 89 | **La lista de a quién etiquetar, junto al cursor** | **Decisión del responsable, 2026-09-29**: al escribir `@` en un comentario, la lista de personas **sale junto al cursor** —donde se está escribiendo— y no encima del bloque del comentario, que es donde estaba y donde el ojo no la encuentra. La lista se coloca **bajo la línea que se escribe**, y si no cabe ahí, **encima**, siempre dentro de la pantalla. El **botón «Etiquetar»** sigue abriendo la misma lista en su sitio de siempre, para quien no use el atajo |
@@ -1656,7 +1675,7 @@ reinicio. No cambian transiciones, comentario obligatorio al cerrar, permisos, c
 DTO público ni interfaz.
 
 La prueba de cierre confirma que comentario e historial comparten el identificador dentro de la
-transacción; la prueba de contexto confirma que el interno cerrado toma su propio estado, actor y
+transacción; la prueba de contexto confirma que el interno con cierre compartido toma su propio estado, actor y
 comentario vinculados. Las pruebas afectadas pasan. La suite completa conserva el fallo previo y
 ajeno de prioridad desde un interno, sin relación con el contexto o los resúmenes.
 
@@ -1666,6 +1685,12 @@ Crear un principal solicita `summary` y `lastAction`. Editar su título o descri
 `summary`; la edición conserva también el movimiento que actualiza `lastAction`. Ninguna otra
 acción solicita Summary. Crear el interno solicita su Summary a partir de `escalationReason` y su
 Last action; una futura edición de `escalationReason` volvería a solicitar ambos campos.
+
+**Corrección implementada en la 1.0.3.** El código se ajusta a esta regla: crear un ticket y editar
+asunto o descripción piden `summary` y `lastAction`; comentar, editar o borrar un comentario, cambiar
+categoría o etiquetas, asignar, mover, reabrir o cerrar piden sólo `ultima_accion`. Antes, comentar y
+editar un comentario volvían a pedir Summary y multiplicaban la cola del motor. Las versiones
+pública e interna del principal se conservan.
 
 El contrato público de insights cambia de `motivo` a `summary`. El campo del interno cambia de
 `reason` a `escalationReason` en DTO, servicios y frontend; la columna SQL ya existente
@@ -1679,59 +1704,91 @@ como actual. Las pruebas cubren la matriz de disparadores, ambos tipos de ticket
 rechazo de nombres anteriores, desaparición de la ruta manual y continuidad de borradores locales
 durante el sondeo automático.
 
-## 23. Contrato visible de la tabla resumen
+## 23. Presentación en tarjetas y vista rápida
 
-Las cuatro bandejas comparten el mismo orden amplio:
+Las cuatro bandejas dejan la tabla de once columnas y presentan **cuatro columnas con filas en forma
+de tarjeta**: separadas por 8 px, con borde, esquinas redondeadas y sin líneas internas ni rayado. La
+cabecera es una fila ligera de cuatro rótulos, visible desde 768 px.
 
-`Ticket · Priority · State · Subject · Classification · Summary · Last action · Requested by · Assignee · Update date · Action`.
+Las cuatro columnas son:
 
-No cambia el conjunto de datos ni su significado. Ticket no salta ni se trunca; Subject, Summary y
-Last action tienen dos líneas como máximo y permiten consultar el texto completo; Classification
-limita sus chips a dos líneas y resume el resto como `+N`; las personas admiten dos líneas y usan
-`—` si faltan; Update date separa fecha y hora. Priority y State se centran; el encabezado Action se
-alinea a la izquierda y su botón se centra. Las tres columnas ajustan su ancho al contenido.
+- **Ticket**: número, prioridad y estado, apilados. Es la columna estrecha.
+- **Asunto**: el texto que describe el caso (dos líneas), la clasificación en chips y una línea
+  apagada con solicitante y responsable. Es la columna ancha.
+- **Resumen**: Motivo (dos líneas) y Última acción (dos líneas, en apagado).
+- **Actualizado**: fecha y hora, y el botón **Abrir**.
 
-El texto completo truncado y las etiquetas reunidas en `+N` son accesibles con cursor y teclado.
-`+N` enumera las etiquetas ocultas también en su nombre accesible. El cambio a tarjetas depende del
-ancho real del contenedor, incluido el espacio que deja el menú lateral. No se incorporan nuevas
-formas de ordenar Priority ni Update date.
+Los anchos de escritorio son **12 / 31 / 46 / 11 %** desde 1280 px, **20 / 34 / 28 / 18 %**
+entre 1024 y 1279 px y **24 / 30 / 27 / 19 %** en tablet. La lista ocupa el alto disponible y deja
+16 px con el borde inferior, el mismo margen que separa la tabla del menú lateral.
 
-Las bandejas de escritorio conservan una última columna para abrir el ticket. Su contrato visible
-es **Action/Acción** en la cabecera y **Open/Abrir** en cada fila. La cabecera se alinea a la izquierda
-y el contenido se centra; la columna se ajusta al ancho mínimo del botón en vez de reservar una
-medida fija.
+La fila entera abre la vista rápida con ratón y con teclado (Enter o Espacio desde la fila
+enfocada), con foco visible. **Abrir** es un enlace real a `/tickets/{number}` y detiene la
+propagación del clic. El número y el asunto ya no navegan por su cuenta. Por debajo de 768 px la
+tarjeta se apila en el mismo orden y conserva **Abrir** al final; no hay tabla ni desplazamiento
+horizontal.
 
-No se traslada la acción a la columna Ticket ni se elimina: el número y el botón siguen siendo dos
-enlaces explícitos al mismo detalle. Tampoco se convierte la fila completa en enlace. En las
-tarjetas móviles, el botón permanece al final como hoy.
+Se conservan filtros, búsqueda, orden, paginación incremental, permisos, rutas y datos. El cambio es
+exclusivamente de presentación.
 
-En ancho intermedio sólo salen Requested by y Assignee; las otras nueve columnas permanecen. Desde
-768 px la tabla conserva sus medidas y admite desplazamiento horizontal nativo. Sólo por debajo de
-ese umbral cambia a tarjetas, que muestran los mismos datos en el mismo orden conceptual y conservan
-Open/Abrir al final.
+### 23.1 Vista rápida
 
-El cambio es exclusivamente de presentación. No modifica endpoint, `routerLink`, autorización,
-consulta, paginación, filtros, orden, datos de Summary o Last action ni modelo persistente. Las
-pruebas del componente verifican orden, visibilidad responsive, límites, valores ausentes,
-encabezado en ambos idiomas, celda final y variante móvil; la comprobación de navegador cubre PC
-amplio, ancho intermedio y móvil y confirma que el botón se percibe como parte de la tabla.
+Al abrir una fila se muestra un diálogo nativo con:
 
-## 24. Identidad de fila durante el desplazamiento horizontal
+- número, asunto y chips de estado, prioridad, categoría, subcategoría y etiquetas;
+- descripción completa, con scroll interno si hace falta;
+- Motivo y Última acción;
+- solicitante, responsable, creado y actualizado;
+- **el último comentario no borrado que la persona puede ver**, con autor y fecha, en texto plano y
+  sin adjuntos;
+- **Cerrar** y **Abrir ticket**.
 
-La columna **Ticket** es la referencia fija de cada fila en las tablas amplia e intermedia. Su
-encabezado y sus celdas permanecen en el borde inicial al desplazar horizontalmente las demás
-columnas. Conservan el ancho, el texto sin salto y el enlace existentes.
+El diálogo se titula **sólo con el número del ticket**. La vista se abre al instante con los datos de la fila, que ya incluyen la descripción. El último
+comentario se pide en segundo plano a `GET /api/tickets/{number}`; mientras llega, el bloque dice que
+se está cargando. Si no hay comentarios visibles, el bloque no aparece. La petición se cachea por
+ticket mientras la bandeja está montada y se descarta al recargar la lista. Un fallo de esa petición
+no impide ver el resto ni muestra un toast: el bloque del comentario simplemente no aparece.
 
-La tabla existe desde 768 px y, si sus columnas superan el ancho disponible, usa el desplazamiento
-horizontal nativo del contenedor sin degradado ni aviso adicional. Sólo por debajo usa tarjetas.
+El diálogo usa `app-dialogo`, atrapa el foco, se cierra con Escape y devuelve el foco a la fila.
+**Abrir ticket** navega al detalle completo, que sigue siendo el único sitio con conversación y
+adjuntos.
 
-Las celdas Ticket del cuerpo se fijan sólo en horizontal; su encabezado se fija en ambos ejes según
-la sección 26. No incluye otra columna y no cambia la variante de tarjetas. La superficie opaca y el
-separador derecho proceden del tema para impedir que el contenido desplazado se vea detrás del
-número. No cambia API, autorización, navegación, datos ni orden.
+### 23.2 Corrección del doble scroll
 
-La prueba de interfaz verifica el comportamiento en los ocho temas y en los dos anchos de tabla,
-incluidos el foco y la activación del enlace.
+La tabla anterior podía superar el alto de su contenedor y, en Chromium, su desbordamiento seguía
+contando para el scroll del documento. El resultado eran dos desplazamientos: el de la lista y el de
+la página. Al desplazar la página, la cabecera y el menú lateral salían de la vista y la lista
+parecía rota.
+
+La nueva lista fija un solo desplazamiento: el de su propio contenedor. La página no crece con las
+filas; el contenedor recorta su contenido con `contain: paint` además de `overflow: auto`, y la
+cabecera de la lista permanece visible. El menú lateral vuelve a quedarse fijo. La prueba de
+navegador comprueba `documentElement.scrollHeight === clientHeight` con una lista larga, en PC y en
+móvil, y que al llegar al final sólo se mueve el contenedor de la lista.
+
+### 23.3 Registro de decisiones
+
+El responsable eligió el 2026-11-23: **1A** (cuatro columnas), **2C** (vista rápida con el último
+comentario), **3A** (Summary sólo al cambiar asunto o descripción), **4A** (toast global) y **5C**
+(aviso demo compacto y cerrable). No quedan decisiones abiertas.
+
+### 23.4 Verificación
+
+La suite backend completa y `go vet` pasan; las 275 pruebas Angular y la compilación de producción
+también. Las seis pruebas de navegador de la vista rápida y de los resúmenes pasan en PC y móvil. En
+Chromium, con veinte filas, `documentElement.scrollHeight` quedó en 821 px, igual que el alto visible,
+y la cabecera siguió en `y: 71` tras desplazar la lista 1.200 px. La migración `v1.0.3.sql` se aplicó
+en desarrollo con respaldo previo y el cambio público→privado quedó cubierto contra PostgreSQL.
+
+## 24. Identidad de fila sin columnas fijas
+
+La sección anterior sustituye la identidad de la columna Ticket por la identidad de la tarjeta
+completa: no hay columnas fijas ni desplazamiento horizontal. La fila enfocada, su borde de foco y el
+número son la referencia; **Abrir** sigue en el extremo final de la tarjeta.
+
+La navegación, la autorización, los datos y el orden no cambian. La prueba de interfaz verifica la
+fila enfocada, la apertura de la vista rápida con teclado, el cierre con Escape y la navegación de
+**Abrir** en PC y móvil, en los ocho temas.
 
 ## 25. Consumo incremental de las listas
 
@@ -1755,21 +1812,21 @@ La variante de tabla y la de tarjetas comparten esta lógica. El indicador, el e
 el anuncio de cuántos elementos se añadieron son presentación; no generan notificaciones ni eventos
 del ticket.
 
-## 26. Carga incremental dentro de la tabla desplazable
+## 26. Carga incremental dentro de la lista desplazable
 
-En las variantes de tabla, el contenedor de la lista pasa a ser la raíz visible de la carga
-incremental. El marcador del siguiente bloque se evalúa respecto de su scroll vertical interno y
-mantiene la anticipación existente. Alcanzarlo solicita exactamente la página posterior; varios
-cruces no crean solicitudes paralelas y el total continúa marcando el final silencioso.
+En la lista de escritorio, el contenedor pasa a ser la raíz visible de la carga incremental. El
+marcador del siguiente bloque se evalúa respecto de su scroll vertical interno y mantiene la
+anticipación existente. Alcanzarlo solicita exactamente la página posterior; varios cruces no crean
+solicitudes paralelas y el total continúa marcando el final silencioso.
 
-La tabla conserva la respuesta paginada existente, bloques de 20 y deduplicación por número. El
-nuevo alto disponible, los encabezados fijos, el separador y los tooltips son presentación y no
-alteran endpoint, parámetros, orden, filtros, autorización ni estructura JSON. En tarjetas, el
-marcador sigue observándose respecto del desplazamiento normal de la página.
+La lista conserva la respuesta paginada existente, bloques de 20 y deduplicación por número. El
+nuevo alto disponible, la cabecera visible y los tooltips son presentación y no alteran endpoint,
+parámetros, orden, filtros, autorización ni estructura JSON. En móvil, el marcador se observa
+respecto del desplazamiento normal de la página.
 
 Al volver desde un detalle se restauran los bloques acumulados y la posición del contenedor que
-corresponda: scroll interno en tabla y scroll de página en tarjetas. La memoria permanece efímera y
-se descarta al recargar o cerrar la pestaña, como en la sección 25.
+corresponda: scroll interno en escritorio y scroll de página en móvil. La memoria permanece efímera
+y se descarta al recargar o cerrar la pestaña, como en la sección 25.
 
 Las pruebas verifican la raíz de observación en ambas variantes, carga anticipada, exclusión de
 concurrencia, restauración del desplazamiento correcto y continuidad de error/reintento. No cambia
@@ -1897,7 +1954,11 @@ su acceso sin duplicar archivos.
 
 Sólo el autor, mientras conserve permiso para comentar, puede editar el cuerpo o alternar la
 visibilidad. El cambio vale inmediatamente en ambos sentidos. El historial añade una entrada con
-actor, visibilidad anterior, nueva e instante, sin copiar el contenido. Pasar de público a privado
+actor, visibilidad anterior, nueva e instante, sin copiar el contenido. **Corrección implementada en la 1.0.3:** el evento `comment_visibility_changed` no estaba admitido por
+`ticket_history_event_check`, así que PostgreSQL abortaba la transacción y la pantalla mostraba el
+error genérico. La migración `v1.0.3.sql` añade el evento a la restricción sin cambiar el dato ni el
+filtrado del historial; el cambio en ambos sentidos queda cubierto por una prueba contra
+PostgreSQL. Pasar de público a privado
 no puede retirar un correo ya entregado ni borrar el hecho auditado, pero no presenta confirmación
 ni advertencia adicional. El borrado lógico conserva las reglas actuales.
 
@@ -1960,6 +2021,9 @@ necesario y su columna final puede permanecer fuera de la captura aunque exista 
 no coincide con la presentación completa que necesita el producto.
 
 ### 32.2 Contrato de escritorio
+
+> **La 1.0.3 sustituye esta presentación.** La sección 23 reemplaza la tabla de once columnas por
+> cuatro columnas en tarjeta; lo que sigue describe el contrato anterior y se conserva como historia.
 
 **Mis tickets** y las vistas general, principal e interna usan todo el ancho que les entrega el
 armazón. El menú lateral conserva su estado y su comportamiento actuales; plegarlo no es requisito
@@ -2196,3 +2260,24 @@ y se consume una sola vez; no se pasa por la URL.
   la verificación de la demo comprueba los mismos recuentos.
 - Pasan las pruebas del backend, `go vet`, las del frontend, la compilación de producción y el
   recorrido de interfaz en PC y móvil.
+
+
+## 36. Flujo 1.0.4: cierre compartido y devoluciones auditables
+
+**Implementado y verificado el 2026-11-24, con la migración `v1.0.4`.**
+
+- **El interno no se cierra solo ni a mano**: sus estados terminan en `resuelto`. El cierre del
+  principal marca `internal_tickets.closed_at`; la API y la interfaz muestran `cerrado`, pero el
+  estado almacenado sigue siendo `resuelto`.
+- **El principal no se cierra con el interno pendiente.** La comprobación vive en el backend; la
+  interfaz no ofrece `cerrado` y explica por qué.
+- **Resolver el principal resuelve el interno abierto** con `resolution_kind = cierre_principal`.
+  Si después Desarrollo mueve el interno, el principal no cambia.
+- **La vuelta manual `resuelto → en progreso` del principal es de Soporte.** Limpia `resolved_at`,
+  pero el historial conserva el primer `resuelto`.
+- **«No es un cambio de código»** deja el interno en `resuelto` con `resolution_kind = devuelto` y
+  exige comentario. No es un cierre y no cuenta como resolución de Desarrollo.
+- **Estadística**: el tiempo medio de resolución excluye los internos `devuelto` y
+  `cierre_principal`. El Dashboard muestra el contador de devueltos y el XLSX lo exporta.
+- **Datos existentes**: los internos en `cerrado` se convierten a `resuelto`; conservan o reciben
+  `closed_at` si su principal ya estaba cerrado. La migración es la `v1.0.4.sql`.

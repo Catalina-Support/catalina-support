@@ -3,7 +3,20 @@
 [Español](../es/modules/tickets.md) · **English**
 
 > **Status:** as-built
-> **Last updated:** 2026-11-22
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket no longer has its
+> own close: it ends in `resuelto`, and closing the main ticket sets `closed_at` on the internal one.
+> The main ticket cannot be closed while the internal ticket is unresolved; resolving the main
+> ticket resolves the open internal ticket with result `cierre_principal`. "Not a code change"
+> resolves the internal ticket with result `devuelto` and does not count as Development resolution.
+> The manual `resuelto` back to `en progreso` move belongs to Support and leaves the first
+> `resuelto` in history. The backend suite, frontend tests, build, and `v1.0.4` migration passed.
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** Queues have four card columns and the
+> row opens the quick view with the last visible comment; changing a comment's visibility leaves
+> history; Summary is regenerated only when the subject or description changes; backend results are
+> shown as toasts.
 >
 > **Subcategory amendment, implemented in 1.0.2 on 2026-11-22.** Sections 2.3.3, 2.4, 2.5, 5, and the
 > decision table include the optional second level and its eight error keys.
@@ -312,22 +325,18 @@
 > (edit, delete), attachments (upload, download, the invalid extension, the svg, the 25 MB), and the
 > permissions of the four roles. **The screens are missing.**
 
-## 0. Closing the internal ticket, and a gap in an approved document
+## 0. Closing the internal ticket, updated in 1.0.4
 
-The eight synchronization rules in `docs/propósito-y-alcance.md` **do not say who closes the
-internal ticket**. It was decided that **it is closed by hand**, and not as a consequence of closing the
-main ticket:
+The internal ticket **is no longer closed**. Its work cycle ends in `resuelto`; closing the main
+ticket sets `internal_tickets.closed_at` and the API presents it as `cerrado`, but the stored state
+remains `resuelto`. The main ticket **is not closed while the internal ticket is unresolved**.
 
-- **Development or Support** closes it, when they consider it finished.
-- **Closing the internal ticket does not change the state of the main ticket.**
-- **Re-escalating the main ticket reopens it**, even if it was closed (rule 3 of
-  `docs/propósito-y-alcance.md`).
-
-That **does not contradict** the approved document, so it does not need to be amended. And the missing permission
-—**closing the internal ticket**— **is already in the matrix** since the 2026-09-22 amendment
-(`docs/usuarios-y-permisos.md`, section 3): this section said the opposite and is corrected
-(2026-09-24). When implementing it, the row for **reopening the internal ticket** was also added, which is the other
-half of the same thing.
+- Resolving the main ticket moves the open internal ticket to `resuelto` with result
+  `cierre_principal`.
+- If Development reopens the internal ticket (`resuelto → en progreso`), the main ticket does not
+  change; if it was `resuelto`, it remains `resuelto`.
+- Re-escalating the main ticket returns the internal ticket to `en progreso` and clears the
+  resolution date.
 
 ## 1. Scope of this document
 
@@ -377,12 +386,13 @@ has only its own columns, with none for padding.
 | `id` | `bigserial` | |
 | `ticket_id` | `bigint` | Its main ticket. **Unique**: this is what guarantees one internal ticket per main ticket |
 | `number` | `text` | `INT-ACME-2026-0042`. **Unique** |
-| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`, `cerrado` |
+| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`. Closing is **not** a state of its own |
 | `escalation_reason` | `text` | Why it was escalated. Required, and not edited |
 | `created_by_id` | `bigint` | The person who escalated it |
 | `assignee_id` | `bigint` | Assignee in Development |
-| `resolved_at` | `timestamptz` | |
-| `closed_at` | `timestamptz` | |
+| `resolved_at` | `timestamptz` | When it was resolved. Cleared when the internal ticket is reopened |
+| `resolution_kind` | `text` | `trabajo`, `devuelto`, or `cierre_principal` |
+| `closed_at` | `timestamptz` | **Shared close**: set by closing the main ticket and cleared when it is reopened |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 Decisions that go with the tables:
@@ -626,7 +636,7 @@ table because there are **many per ticket** and because the list must be able to
 | `ticket_id` | `bigint` | The main ticket, or null |
 | `internal_ticket_id` | `bigint` | The internal ticket, or null. Never both |
 | `actor_id` | `bigint` | Who caused the change. Null if the system did it |
-| `event` | `text` | `creado`, `editado`, `asignado`, `estado`, `escalado`, `resuelto`, `cerrado`, `reabierto` |
+| `event` | `text` | `creado`, `editado`, `asignado`, `estado`, `escalado`, `resuelto`, `devuelto`, `cerrado`, `reabierto`, `comment_visibility_changed` |
 | `from_state`, `to_state` | `text` | Null when the change is not of state |
 | `detail` | `text` | Free text: who it was assigned to, why it was escalated… |
 | `created_at` | `timestamptz` | |
@@ -903,24 +913,29 @@ change.
 | `en espera` | `en progreso` | Support or the user (upon replying) | |
 | `en progreso` | `escalado` | Support | Creates the internal ticket. Requires a reason. Email to Development |
 | `en espera` | `escalado` | Support | Same as the previous one |
-| `en progreso` | `resuelto` | Support | Resolved **without escalating**, or after Development resolved the internal ticket. Email to the user |
+| `en progreso` | `resuelto` | Support | Resolved **without escalating**, or after Development resolved the internal ticket. **If the internal ticket is still open, it is resolved in the same transaction**. Email to the user |
 | `en espera` | `resuelto` | Support | What was expected arrived. **There is no need to go through `en progreso`** |
-| `nuevo`, `en progreso`, or `en espera` | `cerrado` | Support or the user (their own) | **Close without resolving**: duplicates, tests, tickets created by mistake |
+| `nuevo`, `en progreso`, or `en espera` | `cerrado` | Support or the user (their own) | **Close without resolving**: duplicates, tests, tickets created by mistake. **Only if there is no internal ticket or it is already resolved** |
 | `escalado` | `en progreso` | System | Caused by the internal ticket when it moves to `en espera` (rule 2) |
 | `escalado` | `en progreso` | System | Caused by the internal ticket when it is resolved: **the case returns to Support** (rule 5), which explains to the user what was done and resolves it |
-| `resuelto` | `escalado` | Support | Re-escalate without reopening: the internal ticket returns to `en progreso` |
-| `resuelto` | `cerrado` | Support or the user | **Does not touch the internal ticket**: that one is closed separately (section 3.2). **Email to the user** |
-| `cerrado` | `en progreso` | Support or the user | Reopen. Escalating again requires going through here |
+| `resuelto` | `escalado` | Support | Re-escalate without reopening: the internal ticket returns to `en progreso` and the main ticket's `resolved_at` is cleared |
+| `resuelto` | `cerrado` | Support or the user | Also closes the resolved internal ticket with `closed_at` (section 3.2). **Email to the user** |
+| `resuelto` | `en progreso` | Support | **Manual return without closing**: clears `resolved_at`; the first `resuelto` stays in history |
+| `cerrado` | `en progreso` | Support or the user | Reopen. Clears the internal `closed_at`. Escalating again requires going through here |
 
-Four rules that come out of the table:
+Rules that come out of the table:
 
 - **A closed ticket is not escalated.** To escalate it again, it is first reopened.
 - **Nobody jumps from `nuevo` to `resuelto`**: if it was resolved, someone worked on it.
 - **Closing without resolving is possible**, from any open state, and the difference remains in the
   history: there is no `cancelado` state because "six states and not one more", and because a ticket
   closed without resolution does not behave differently from one closed after resolving it.
-- **On reopening, `resolved_at` and `closed_at` are cleared**, so the screen does not say "resolved on"
-  with an old date. The history preserves when each thing happened.
+- **The main ticket is not closed with a pending internal ticket.** If an internal ticket exists and
+  is not `resuelto`, closing responds `tickets.close.internalPending`.
+- **Only Support resolves the main ticket, and only manually.** No internal move takes it to
+  `resuelto`; at most, while the main ticket is `escalado`, it returns it to `en progreso`.
+- **On reopening, `resolved_at` and `closed_at` are cleared**, and the internal `closed_at` too. The
+  history preserves when each thing happened.
 
 ### 3.2 Internal ticket
 
@@ -928,25 +943,31 @@ Four rules that come out of the table:
 | --- | --- | --- | --- |
 | — | `nuevo` | System | Created by the escalation of the main ticket, with its reason |
 | `nuevo` | `en progreso` | Development | When assigning it or when starting |
-| `en progreso` | `en espera` | Development | Development needs something from Support. The main ticket moves to `en progreso` (rule 2). **Email to Support** |
+| `en progreso` | `en espera` | Development | Development needs something from Support. The main ticket moves to `en progreso` if it was `escalado` (rule 2). **Email to Support** |
 | `en espera` | `en progreso` | Support or Development | Support replies |
-| `en progreso` | `resuelto` | Development | **The main ticket returns to `en progreso`**, in the hands of Support (rule 5). **Notice to Support** |
-| `en espera` | `resuelto` | Development | What was expected arrived. **There is no need to go through `en progreso`** |
-| `nuevo`, `en progreso`, or `en espera` | `cerrado` | Development or Support | **Close without resolving** (for example, escalated by mistake). **Returns the main ticket to `en progreso`** (rule 8). **Notice to Support** |
-| `resuelto` | `cerrado` | Development or Support | **By hand**, when they consider it finished. Changes nothing about the main ticket |
-| `cerrado` | `en progreso` | Support | Reopen the internal ticket: **it is escalating again**. The main ticket moves to `escalado` (rule 3) |
+| `en progreso` | `resuelto` | Development | Result `trabajo`. **The main ticket returns to `en progreso`** if it was `escalado` (rule 5). **Notice to Support** |
+| `en espera` | `resuelto` | Development | Result `trabajo`. What was expected arrived. **There is no need to go through `en progreso`** |
+| `nuevo`, `en progreso`, or `en espera` | `resuelto` | Development or Support | **"Not a code change"**: result `devuelto`; requires a comment. The main ticket returns to `en progreso` if it was `escalado`. **Notice to Support** |
+| `resuelto` | `en progreso` | Development | Reopens the internal ticket. **The main ticket does not change**, even if it is `resuelto` |
+| — | `cerrado` | — | **Does not exist as an internal transition**: closing is shared |
 
-The internal ticket **has no `escalado`**: the internal ticket *is* the escalation. And its closing is **manual**, not
-a consequence of the main ticket: it is closed when Development or Support considers it finished, and re-escalating
-returns it to `en progreso` even if it was closed.
+The internal ticket **has no `escalado`**: the internal ticket *is* the escalation. It has no
+`cerrado` either: when the main ticket is closed, the internal ticket receives `closed_at` and the
+API presents it as `cerrado`, but in the table it remains `resuelto`. That shared close **does not
+change the state** and is cleared if the main ticket is reopened.
 
-**Closing the internal ticket without resolving it returns the main ticket to `en progreso`** (rule 8): it is the
-return to Support. If it were left in `escalado`, the ticket would remain in the state that means
-"Development has it" without anyone from Development looking at it.
+**Resolving the main ticket resolves the open internal ticket** with result `cierre_principal` and a
+system history entry. If the internal ticket was already resolved, it is left alone. Conversely,
+**resolving or reopening the internal ticket never changes a main ticket that is already
+`resuelto`**: Support decides by hand whether it returns to `en progreso`.
 
-**And resolving the internal ticket does not return the case to the user by itself**: the main ticket moves to
-`en progreso` so that Support writes what was done. The explanation the user reads cannot be
-the escalation reason or Development's notes.
+**"Not a code change" no longer closes the internal ticket**: it leaves it in `resuelto` with result
+`devuelto`, which requires an explanation. That way the main ticket can be closed (its internal
+ticket is resolved) without counting the case as work resolved by Development.
+
+**And resolving the internal ticket does not return the case to the user by itself**: if the main
+ticket was `escalado`, it moves to `en progreso` so Support writes what was done. The explanation
+the user reads cannot be the escalation reason or Development's notes.
 
 ### 3.3 Dispatch of new tickets
 
@@ -1309,7 +1330,7 @@ The gaps of the second review (11 to 15) are applied in the vhosts, in `dev.yml`
 | 71 | **"What can be done" goes away** | **Owner correction, 2026-09-27**: the title of the card's actions card **was misinterpreted** and is removed. The buttons still say what they do, which is what was needed |
 | 72 | **Tags are maintained, with the same weight as categories** | **Owner correction, 2026-09-27**: on the screen there was no way to **create or correct** a tag and **categories took all the spotlight**. **A screen with two equal halves** is chosen —not two modules—, and tags can be **created**, **renamed**, and **retired**. Renaming **applies to all tickets** that carry it, and retiring **removes it from them**, warning beforehand how many are affected: a tag lives in many tickets, and changing one cannot change only one. **They still emerge on their own** when written in a ticket |
 | 73 | **Who maintains tags** —**corrected by 83: only the Administrator maintains them** — | **Historical proposal, 2026-09-27**, initially implemented on 2026-09-28: creating and renaming corresponded to Support and the Administrator; retiring, only the Administrator. Decision 83 replaced it and expressly closed it: today the entire catalog is maintained only by the Administrator |
-| 80 | **The state control, and the mandatory comment when closing** | **Owner correction, 2026-09-29**, over 78: the dropdown **is not a list of actions**, it is **for changing the ticket state**, and **the list of states** is presented on main and internal tickets. And **closing is always confirmed in a window and asks for a mandatory comment**, also from the backend (see 81). The list shows **the states the ticket can move to now**, with **the current one as the first option** (marked, and not selectable), and **the one that needs a text asks for it in that same window**: the reason when escalating, what was done when resolving, the question when putting it on hold, and **the comment when closing**. **Named actions do not disappear: they are states** — verified by whoever implemented it in the code itself—: on an internal ticket, **"On hold" is returning the case to Support without closing it** (rule 2 of section 3.3) and **"Closed" without resolving is returning it and closing it** (rule 8), which is what "I need something from Support" and "It is not a code change" did; and on a main ticket, **"On hold" is asking the user** and **"Closed" from closed is reopening it**, which is what "Ask the user" and "Reopen" did |
+| 80 | **The state control, and the mandatory comment when closing** | **Owner correction, 2026-09-29**, over 78: the dropdown **is not a list of actions**, it is **for changing the ticket state**, and **the list of states** is presented on main and internal tickets. And **closing is always confirmed in a window and asks for a mandatory comment**, also from the backend (see 81). The list shows **the states the ticket can move to now**, with **the current one as the first option** (marked, and not selectable), and **the one that needs a text asks for it in that same window**: the reason when escalating, what was done when resolving, the question when putting it on hold, and **the comment when closing**. **Named actions do not disappear: they are states** — verified by whoever implemented it in the code itself—: on an internal ticket, **"On hold" is returning the case to Support without closing it** (rule 2 of section 3.3) and **"Closed" without resolving used to return it and close it** (rule 8), which is what "I need something from Support" and "It is not a code change" did; **in 1.0.4 the return no longer closes it: it leaves the internal ticket in `resuelto` with result `devuelto`**; and on a main ticket, **"On hold" is asking the user** and **"Closed" from closed is reopening it**, which is what "Ask the user" and "Reopen" did |
 | 82 | **Tags belong to Support and Development, and the create form does not ask for them** | **Owner decision, 2026-09-29**: **the user does not set tags** —nor sees them in their ticket—: they are a way of **classifying and filtering** used by **Support and Development**. So **the create form has no tags field** (the category does, which is mandatory and chosen by whoever opens the ticket) and **the tags line of the card is not shown to the user**. And tagging is **better**: in the card, a button opens **a modal with all catalog tags** —with how many tickets each one carries—, a **search**, and **checkboxes to mark and unmark several at once**; those the ticket already carries appear checked and **"Save" applies everything at once** (and "Cancel" changes nothing) |
 | 90 | **The number rules, and the "internal" sign is unnecessary** | **Owner decision, 2026-09-29**: in the ticket header, **the number is more visible** —it is the largest text of the row, and it grows on wide screens— and **the "The internal ticket" sign** next to it **disappears**: with the internal number and its state you already know which one is being looked at, and the sign was noise. **And icon-only buttons are shrunk**: they measured 44 px and the card pencils weighed too much; now 36, which is still above what can be tapped |
 | 89 | **The list of whom to tag, next to the cursor** | **Owner decision, 2026-09-29**: when writing `@` in a comment, the list of people **appears next to the cursor** —where writing is happening— and not above the comment block, which is where it was and where the eye does not find it. The list is placed **below the line being written**, and if it does not fit there, **above**, always within the screen. The **"Tag" button** still opens the same list in its usual place, for those who do not use the shortcut |
@@ -1658,6 +1679,12 @@ Creating a main ticket requests `summary` and `lastAction`. Editing its title or
 action requests Summary. Creating the internal ticket requests its Summary from `escalationReason` and its
 Last action; a future edit of `escalationReason` would request both fields again.
 
+**1.0.3 correction, implemented.** The code follows this rule: creating a ticket and editing the
+subject or description request `summary` and `lastAction`; commenting, editing or deleting a
+comment, changing category or tags, assigning, moving, reopening, or closing request only
+`ultima_accion`. Previously, commenting and editing a comment requested Summary again and multiplied
+the engine queue. The public and internal versions of the main ticket are preserved.
+
 The public insights contract changes from `motivo` to `summary`. The internal field changes from
 `reason` to `escalationReason` in DTOs, services, and frontend; the existing SQL column
 `escalation_reason` keeps its English name. Previous aliases are neither accepted nor emitted because
@@ -1670,59 +1697,90 @@ as current. The tests cover the trigger matrix, both ticket types, new JSON,
 rejection of previous names, disappearance of the manual route, and continuity of local drafts
 during automatic polling.
 
-## 23. Visible contract of the summary table
+## 23. Card presentation and quick view
 
-The four queues share the same broad order:
+The four queues drop the eleven-column table and present **four columns with card-like rows**:
+8 px apart, with a border, rounded corners, and no internal lines or striping. The header is a light
+four-label row, visible from 768 px.
 
-`Ticket · Priority · State · Subject · Classification · Summary · Last action · Requested by · Assignee · Update date · Action`.
+The four columns are:
 
-The data set and its meaning do not change. Ticket is not skipped or truncated; Subject, Summary, and
-Last action have at most two lines and allow consulting the full text; Classification
-limits its chips to two lines and summarizes the rest as `+N`; people allow two lines and use
-`—` if missing; Update date separates date and time. Priority and State are centered; the Action header
-is left-aligned and its button is centered. The three columns adjust their width to the content.
+- **Ticket**: number, priority, and state, stacked. This is the narrow column.
+- **Subject**: the text describing the case (two lines), classification chips, and a muted line
+  with requester and assignee. This is the wide column.
+- **Summary**: Reason (two lines) and Last action (two lines, muted).
+- **Updated**: date and time, plus the **Open** button.
 
-The full truncated text and the tags gathered in `+N` are accessible with cursor and keyboard.
-`+N` lists the hidden tags also in its accessible name. Switching to cards depends on the
-real width of the container, including the space left by the side menu. No new
-ways of sorting Priority or Update date are incorporated.
+Desktop widths are **12 / 31 / 46 / 11%** from 1280 px, **20 / 34 / 28 / 18%** between 1024 and
+1279 px, and **24 / 30 / 27 / 19%** on tablet. The list fills the available height and leaves 16 px
+at the bottom, the same margin that separates the table from the sidebar.
 
-Desktop queues keep a last column to open the ticket. Its visible contract
-is **Action** in the header and **Open** in each row. The header is aligned to the left
-and the content is centered; the column adjusts to the minimum width of the button instead of reserving a fixed
-measure.
+The whole row opens the quick view with a mouse and with the keyboard (Enter or Space from the
+focused row), with a visible focus ring. **Open** is a real link to `/tickets/{number}` and stops
+click propagation. The number and subject no longer navigate on their own. Below 768 px the card
+stacks in the same order and keeps **Open** at the end; there is no table or horizontal scrolling.
 
-The action is not moved to the Ticket column nor eliminated: the number and the button remain two
-explicit links to the same detail. Nor is the entire row turned into a link. In mobile
-cards, the button remains at the end as today.
+Filters, search, order, incremental pagination, permissions, routes, and data are preserved. The
+change is exclusively presentational.
 
-At intermediate width only Requested by and Assignee appear; the other nine columns remain. From
-768 px the table preserves its measurements and admits native horizontal scrolling. Only below
-that threshold does it change to cards, which show the same data in the same conceptual order and preserve
-Open at the end.
+### 23.1 Quick view
 
-The change is exclusively presentational. It does not modify endpoint, `routerLink`, authorization,
-query, pagination, filters, order, Summary or Last action data, or persistent model. The
-component tests verify order, responsive visibility, limits, missing values,
-header in both languages, final cell, and mobile variant; the browser check covers wide PC,
-intermediate width, and mobile and confirms that the button is perceived as part of the table.
+Opening a row shows a native dialog with:
 
-## 24. Row identity during horizontal scrolling
+- number, subject, and chips for state, priority, category, subcategory, and tags;
+- the full description, with internal scrolling if needed;
+- Reason and Last action;
+- requester, assignee, created, and updated;
+- **the last non-deleted comment the person is allowed to see**, with author and date, as plain
+  text and without attachments;
+- **Close** and **Open ticket**.
 
-The **Ticket** column is the fixed reference of each row in the wide and intermediate tables. Its
-header and its cells remain at the leading edge when the other columns are scrolled horizontally.
-They preserve the width, the unbroken text, and the existing link.
+The dialog is titled **with the ticket number only**. The view opens instantly with the row data, which already includes the description. The last comment
+is requested in the background from `GET /api/tickets/{number}`; while it arrives, the block says it
+is loading. If there are no visible comments, the block does not appear. The request is cached per
+ticket while the queue is mounted and discarded when the list reloads. A failure of that request
+does not prevent seeing the rest and does not show a toast: the comment block simply does not
+appear.
 
-The table exists from 768 px and, if its columns exceed the available width, uses the container's native
-horizontal scrolling without a gradient or additional notice. Only below that does it use cards.
+The dialog uses `app-dialogo`, traps focus, closes with Escape, and returns focus to the row.
+**Open ticket** navigates to the full detail, which remains the only place with the conversation and
+attachments.
 
-The Ticket cells of the body are fixed only horizontally; their header is fixed on both axes according to
-section 26. It does not include another column and does not change the card variant. The opaque surface and the
-right separator come from the theme to prevent scrolled content from being seen behind the
-number. API, authorization, navigation, data, and order do not change.
+### 23.2 Double-scroll fix
 
-The interface test verifies the behavior in the eight themes and in the two table widths,
-including focus and link activation.
+The previous table could exceed its container's height and, in Chromium, its overflow still counted
+toward the document scroll. The result was two scrolls: the list's and the page's. Scrolling the page
+took the header and the sidebar out of view and made the list look broken.
+
+The new list has a single scroll: its own container. The page does not grow with the rows; the
+container clips its content with `contain: paint` in addition to `overflow: auto`, and the list
+header remains visible. The sidebar stays fixed again. The browser test checks
+`documentElement.scrollHeight === clientHeight` with a long list, on PC and mobile, and that reaching
+the end only moves the list container.
+
+### 23.3 Decision record
+
+On 2026-11-23 the owner chose **1A** (four columns), **2C** (quick view with the last comment),
+**3A** (Summary only when the subject or description changes), **4A** (global toast), and **5C**
+(compact dismissible demo notice). No open decisions remain.
+
+### 23.4 Verification
+
+The full backend suite and `go vet` pass; the 275 Angular tests and the production build do too. The
+six browser tests for the quick view and summaries pass on PC and mobile. In Chromium, with twenty
+rows, `documentElement.scrollHeight` was 821 px, equal to the visible height, and the header stayed at
+`y: 71` after scrolling the list 1,200 px. Migration `v1.0.3.sql` was applied in development with a
+prior backup, and the public→private change is covered against PostgreSQL.
+
+## 24. Row identity without fixed columns
+
+The previous section replaces the identity of the Ticket column with the identity of the whole card:
+there are no fixed columns or horizontal scrolling. The focused row, its focus ring, and the number
+are the reference; **Open** remains at the end of the card.
+
+Navigation, authorization, data, and order do not change. The interface test verifies the focused
+row, opening the quick view with the keyboard, closing with Escape, and **Open** navigation on PC and
+mobile, across the eight themes.
 
 ## 25. Incremental consumption of lists
 
@@ -1746,20 +1804,20 @@ The table variant and the card variant share this logic. The indicator, the retr
 the announcement of how many items were added are presentation; they generate no notifications or ticket
 events.
 
-## 26. Incremental loading inside the scrollable table
+## 26. Incremental loading inside the scrollable list
 
-In the table variants, the list container becomes the visible root of incremental
-loading. The marker for the next block is evaluated against its internal vertical scroll and
-keeps the existing anticipation. Reaching it requests exactly the next page; several
-crossings do not create parallel requests and the total continues to mark the silent end.
+In the desktop list, the container becomes the visible root of incremental loading. The marker for
+the next block is evaluated against its internal vertical scroll and keeps the existing anticipation.
+Reaching it requests exactly the next page; several crossings do not create parallel requests and
+the total continues to mark the silent end.
 
-The table preserves the existing paginated response, blocks of 20, and deduplication by number. The
-new available height, fixed headers, separator, and tooltips are presentation and do not
-alter endpoint, parameters, order, filters, authorization, or JSON structure. In cards, the
-marker continues to be observed against the normal page scroll.
+The list preserves the existing paginated response, blocks of 20, and deduplication by number. The
+new available height, visible header, and tooltips are presentation and do not alter endpoint,
+parameters, order, filters, authorization, or JSON structure. On mobile, the marker is observed
+against the normal page scroll.
 
 When returning from a detail, the accumulated blocks and the position of the corresponding container are restored:
-internal scroll in the table and page scroll in cards. Memory remains ephemeral and
+internal scroll on desktop and page scroll on mobile. Memory remains ephemeral and
 is discarded on reload or closing the tab, as in section 25.
 
 The tests verify the observation root in both variants, anticipated loading, exclusion of
@@ -1887,7 +1945,11 @@ its access without duplicating files.
 
 Only the author, while retaining permission to comment, can edit the body or toggle
 visibility. The change applies immediately in both directions. The history adds an entry with
-actor, previous visibility, new visibility, and instant, without copying the content. Changing from public to private
+actor, previous visibility, new visibility, and instant, without copying the content. **1.0.3 correction, implemented:** the `comment_visibility_changed` event was not admitted by
+`ticket_history_event_check`, so PostgreSQL aborted the transaction and the screen showed the
+generic error. Migration `v1.0.3.sql` adds the event to the constraint without changing the data or
+the history filtering; the change in both directions is covered by a test against PostgreSQL.
+Changing from public to private
 cannot withdraw an email already delivered or erase the audited fact, but it presents no additional confirmation
 or warning. Logical deletion preserves the current rules.
 
@@ -1950,6 +2012,9 @@ necessary and its final column may remain outside the capture even though physic
 does not match the full presentation the product needs.
 
 ### 32.2 Desktop contract
+
+> **1.0.3 supersedes this presentation.** Section 23 replaces the eleven-column table with four
+> card columns; what follows describes the previous contract and is kept as history.
 
 **My tickets** and the general, main, and internal views use all the width given to them by the
 shell. The side menu preserves its current state and behavior; collapsing it is not a requirement
@@ -2185,3 +2250,26 @@ and is consumed only once; it is not passed through the URL.
 - Both seeders leave six subcategories and no ticket missing one when its category requires it; the demo
   verification checks the same counts.
 - Backend tests, `go vet`, frontend tests, the production build, and the PC/mobile interface journey pass.
+
+
+## 36. Flow 1.0.4: shared close and auditable returns
+
+**Implemented and verified on 2026-11-24, with migration `v1.0.4`.**
+
+- **The internal ticket is neither closed by itself nor by hand**: its states end in `resuelto`.
+  Closing the main ticket sets `internal_tickets.closed_at`; the API and UI show `cerrado`, but the
+  stored state remains `resuelto`.
+- **The main ticket is not closed with a pending internal ticket.** The check lives in the backend;
+  the UI does not offer `cerrado` and explains why.
+- **Resolving the main ticket resolves the open internal ticket** with
+  `resolution_kind = cierre_principal`. If Development moves the internal ticket afterwards, the main
+  ticket does not change.
+- **The manual `resuelto → en progreso` return of the main ticket belongs to Support.** It clears
+  `resolved_at`, but history keeps the first `resuelto`.
+- **"Not a code change"** leaves the internal ticket in `resuelto` with
+  `resolution_kind = devuelto` and requires a comment. It is not a close and does not count as
+  Development resolution.
+- **Reporting**: average resolution time excludes internal `devuelto` and `cierre_principal`
+  tickets. The Dashboard shows the returned count and the XLSX exports it.
+- **Existing data**: internal tickets in `cerrado` become `resuelto`; they keep or receive
+  `closed_at` if their main ticket was already closed. The migration is `v1.0.4.sql`.

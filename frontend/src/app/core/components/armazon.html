@@ -1,14 +1,6 @@
 <!--
   El armazón: el menú lateral y el contenido, sin barra superior (interfaz-y-experiencia, 3.1).
 -->
-@if (avisoCompartido(); as aviso) {
-  <div
-    class="sticky top-0 z-[60] border-b border-borde bg-superficie px-4 py-2 text-center text-sm text-texto"
-    role="status"
-  >
-    {{ aviso }}
-  </div>
-}
 <div class="flex min-h-dvh">
   @if (avisoAdministrativo()) {
     <div class="fixed right-4 top-4 z-[70] max-w-md">
@@ -230,6 +222,23 @@
         : 'min-w-0 flex-1 px-5 pb-10 pt-20 lg:px-10 lg:pt-8'
     "
   >
+    @if (mostrarAvisoCompartido()) {
+      <div
+        class="mb-4 flex items-start gap-3 rounded-lg border border-aviso bg-aviso-suave px-3 py-2 text-sm text-aviso"
+        role="status"
+      >
+        <span class="min-w-0 flex-1">{{ avisoCompartido() }}</span>
+        <button
+          type="button"
+          class="-m-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-superficie"
+          [attr.aria-label]="t().comun.cerrar"
+          (click)="cerrarAvisoCompartido()"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    }
+
     <router-outlet />
   </main>
 </div>

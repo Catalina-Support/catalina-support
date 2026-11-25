@@ -16,6 +16,7 @@ function summary(closed: number): DashboardSummary {
     averageResolutionMinutes: metric,
     reopens: metric,
     unanswered: 0,
+    returnedToSupport: 0,
     grouping: 'day',
     createdClosed: [{ key: '2026-10-19', value: 3, secondary: closed }],
     byState: [],

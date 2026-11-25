@@ -107,3 +107,25 @@ func TestTimelineUsesDaysThroughThirtyOneDaysAndWeeksAfter(t *testing.T) {
 		t.Fatalf("32 days grouped as %q", got)
 	}
 }
+
+func TestReturnedInternalsDoNotCountAsDevelopmentResolution(t *testing.T) {
+	now := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
+	resolvedAt := now.Add(-time.Hour)
+	rows := []Row{
+		{Number: "INT-1", Type: "internal", State: "resuelto", Priority: "medium", CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now, FirstResolutionAt: &resolvedAt, ResolutionKind: "trabajo"},
+		{Number: "INT-2", Type: "internal", State: "resuelto", Priority: "medium", CreatedAt: now.Add(-5 * time.Hour), UpdatedAt: now, FirstResolutionAt: &resolvedAt, ResolutionKind: "devuelto"},
+		{Number: "INT-3", Type: "internal", State: "resuelto", Priority: "medium", CreatedAt: now.Add(-5 * time.Hour), UpdatedAt: now, FirstResolutionAt: &resolvedAt, ResolutionKind: "cierre_principal"},
+	}
+	service := NewService(&sourceStub{rows: rows})
+	service.now = func() time.Time { return now }
+	summary, err := service.Summary(Filters{From: now.Add(-24 * time.Hour), To: now}, auth.Identity{Role: auth.RoleSoporte})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.ReturnedToSupport != 1 {
+		t.Fatalf("devueltos = %d, se esperaba 1", summary.ReturnedToSupport)
+	}
+	if !summary.AverageResolutionMinutes.Available || summary.AverageResolutionMinutes.Value != 60 {
+		t.Fatalf("resolución media = %+v, se esperaba sólo los 60 minutos del trabajo", summary.AverageResolutionMinutes)
+	}
+}

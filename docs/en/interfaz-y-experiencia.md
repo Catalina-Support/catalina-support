@@ -3,7 +3,11 @@
 [Español](../es/interfaz-y-experiencia.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-11-22
+> **Last updated:** 2026-11-23
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** Section 15 extends the toast to all
+> backend results in the product and section 53 defines the ticket quick view and the double-scroll
+> fix; sections 36 and 51 describe the previous table and are superseded by 53.
 >
 > **Owner's decision, 2026-11-05.** Dates are read in **ISO `AAAA-MM-DD hh:mm`**, in 24-hour
 > format and in the same order in Spanish and English. On mobile and in vertical tablet the double
@@ -1620,8 +1624,9 @@ next to the field if a screen presents them that way.
 - `docs/README.md` and `AGENTS.md` reflect the state of the amendment.
 - The implementation lives in `frontend/src/app/shared/components/**` and in the two affected pages.
 
-Out of scope are the backend, its responses and codes, persistence, validation rules,
-the messages of the other screens and a global notification service for the whole application.
+The 1.0.3 extension (section 15.9) broadens this scope to backend results across the whole product
+and replaces the previous exclusion of a global service. The backend, its codes, persistence and
+validation rules remain out; field messages keep their place.
 
 ### 15.5 Acceptance criteria
 
@@ -1667,6 +1672,25 @@ documents with “I approve” on 2026-10-06. The implementation respects the ap
 - The 20 selected Playwright cases pass on PC and mobile; 4 are skipped because the optional
   directory and AI services were not running. The empty-installation preparation
   also checked the `/setup` toast at both widths.
+
+### 15.9 1.0.3 extension: toasts across the product
+
+Version 1.0.3 applies the same policy to **every backend result in the product**, not
+only Settings and the wizard. A single shared `ToastService` and a single host in the shell replace
+each screen's general message; screens no longer create their own toast or their own timers.
+
+- **What becomes a toast:** the success and error of a backend action —save, create, edit, delete,
+  assign, move, comment, upload an attachment, test a connection, generate an AI suggestion— with
+  the error key translated into the reader's language. It is the same message on every screen.
+- **What stays inline:** the load failure that prevents painting the screen, the empty state, a
+  form's help text, the persistent notice of a condition —such as the shared-environment notice or
+  an explanation inside a card— and the validation error already next to its field. The same text
+  is not duplicated in both places.
+- **Behaviour:** one at a time, the new one replaces the previous one, manual close, ten seconds at
+  most, success and information with `status`, error and attention with `alert`, without moving
+  focus.
+- **Coverage:** ticket queues, detail and creation, users, settings, the wizard, and AI writing. The
+  entry and password screens keep their form error next to the field, which is where it is fixed.
 
 ## 16. Implementation: global language and guided AI configuration
 
@@ -3021,3 +3045,49 @@ the URL and the rows are shown together again when the current query finishes.
 
 In `/users`, each width exposes a single **New account** button to focus and to the accessibility tree.
 The responsive variants do not produce duplicate controls for screen readers or tests.
+
+## 53. Ticket quick view and inbox scrolling
+
+> **Implemented and verified in version 1.0.3 on 2026-11-23.** The owner chose 1A (four columns),
+> 2C (quick view with the last comment), 3A (Summary only when the subject or description changes),
+> 4A (global toast) and 5C (compact demo notice).
+
+### 53.1 Card rows and quick view
+
+The four queues replace the eleven-column table with **four columns and card-like rows**: Ticket
+(number, priority, and state), Subject (the case text, classification and people),
+Summary (Reason and Last action), and Updated (date and **Open**). The contract detail lives in
+`docs/modules/tickets.md`, section 23.
+
+The whole row opens a **quick view** in the native dialog: row data, description, Reason, Last
+action, people and dates, plus **the last non-deleted comment the person is allowed to see**,
+requested in the background and shown as plain text without attachments. While it arrives, the block
+says so; if there are no visible comments or the request fails, the block disappears without breaking
+the view. **Open** navigates to the full detail and is the only direct access.
+
+The row is focusable and opens with Enter or Space; Escape closes and returns focus. **Open** is a
+real link and stops click propagation. On mobile the card stacks and keeps **Open** at the end.
+
+### 53.2 A single scroll
+
+The previous table overflowed its container and still added height to the document: there was a list
+scroll and a page scroll. Scrolling the page took the menu and header out of view. The new list uses a
+single scroll container, clips its content with `contain: paint`, and keeps the header visible; the
+page does not grow with the rows.
+
+### 53.3 Verification
+
+The 275 frontend tests and the build pass; the six browser tests for the quick view and summaries pass
+on PC and mobile. Manual Chromium checks confirmed that the page does not grow with the list and that
+the header stays visible. The demo notice was simulated at 390 px: it sat at `y: 80` with the header
+at `y: 0–59`, closed, and returned on reload.
+
+### 53.4 Acceptance criteria
+
+1. On PC four columns are visible and, below 768 px, stacked cards; there is no horizontal scrolling
+   on mobile.
+2. A click or Enter/Space on the row opens the quick view; **Open** navigates to `/tickets/{number}`.
+3. The quick view shows the last visible comment or nothing, without blocking the rest.
+4. `documentElement.scrollHeight` does not exceed the visible height with a long list; only the list
+   container scrolls and the sidebar remains fixed.
+5. Keyboard, focus, Escape, contrast and the eight themes are checked on PC and mobile.

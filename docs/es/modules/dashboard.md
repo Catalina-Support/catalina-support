@@ -3,7 +3,11 @@
 [English](../en/modules/dashboard.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-10-19
+> **Última actualización:** 2026-11-24
+>
+> **Versión 1.0.4, implementada y verificada el 2026-11-24.** El tiempo medio de resolución excluye
+> los internos devueltos a Soporte (`devuelto`) y los resueltos sólo porque se resolvió el principal
+> (`cierre_principal`). El Dashboard muestra cuántos internos se devolvieron y el XLSX los exporta.
 >
 > **Enmienda aprobada, implementada y verificada el 2026-10-19: lectura directa de entradas y
 > cierres.** La revisión del
@@ -59,7 +63,8 @@ tiempo real. Categoría y responsable permanecen como desgloses, no como filtros
 
 La cabecera muestra abiertos, críticos abiertos, atrasados, tiempo medio de primera respuesta,
 tiempo medio de resolución y reaperturas. Cada uno compara con el periodo inmediatamente anterior
-de igual duración.
+de igual duración. La tarjeta de resolución muestra además cuántos internos se devolvieron a Soporte
+en el periodo.
 
 Abierto significa cualquier estado distinto de cerrado. Un valor inexistente se presenta con guion;
 un ticket pendiente de respuesta dice Sin respuesta. Las medias nunca convierten ausencias en cero.
@@ -70,7 +75,9 @@ un ticket pendiente de respuesta dice Sin respuesta. Las medias nunca convierten
 - Primera respuesta del interno: primer comentario humano de Desarrollo.
 - La media usa sólo tickets que ya recibieron respuesta y muestra aparte los pendientes.
 - Resolución: tiempo desde la creación hasta la primera resolución; la media incluye las primeras
-  resoluciones ocurridas en el periodo.
+  resoluciones ocurridas en el periodo, **salvo** los internos con resultado `devuelto` o
+  `cierre_principal`, que no son trabajo resuelto por Desarrollo.
+- Devueltos a Soporte: internos con resultado `devuelto` cuya primera resolución cayó en el periodo.
 - Reaperturas se cuentan aparte.
 - Entradas usan la fecha de creación; cierres usan la fecha del evento de cierre.
 - La antigüedad acumula mientras el ticket está pendiente, se detiene al resolver y vuelve a

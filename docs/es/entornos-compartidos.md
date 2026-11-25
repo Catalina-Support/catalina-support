@@ -3,7 +3,11 @@
 [English](../en/entornos-compartidos.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-10-21
+> **Última actualización:** 2026-11-23
+>
+> **Versión 1.0.3, implementada y verificada el 2026-11-23.** El aviso de entorno compartido dejó de
+> tapar la cabecera y el contenido en móvil: se presenta compacto y cerrable dentro del flujo, y
+> vuelve al recargar.
 
 ## 1. Alcance
 
@@ -19,8 +23,20 @@ propio repositorio operativo.
 
 `SHARED_ENVIRONMENT=true` marca la instalación como compartida. La marca pública entrega el aviso y
 la referencia de restauración configurados mediante `SHARED_ENVIRONMENT_NOTICE` y
-`SHARED_ENVIRONMENT_RESET`. El frontend enseña el aviso antes de entrar y de forma persistente en el
-armazón autenticado. En este modo oculta los formularios de recuperación y cambio de contraseña.
+`SHARED_ENVIRONMENT_RESET`. El frontend enseña el aviso antes de entrar y, en el armazón autenticado,
+como un **bloque compacto y cerrable dentro del flujo del contenido**, debajo de la cabecera móvil.
+No flota sobre la cabecera ni sobre el contenido: no usa `fixed` ni `sticky` encima de ellos. Al
+cerrarlo no vuelve a aparecer mientras la pestaña siga abierta; al recargar, el aviso vuelve. La
+referencia de restauración sigue disponible en el propio aviso. En este modo se ocultan los
+formularios de recuperación y cambio de contraseña.
+
+**Implementado en la 1.0.3.** Este cambio corrige el aviso que en móvil tapaba la
+cabecera y el inicio de la lista. La prueba de navegador comprueba a 390 px que el aviso no se
+superpone a la cabecera ni al contenido, que puede cerrarse con teclado y que el cierre se conserva
+hasta recargar.
+
+La comprobación manual a 390 px confirmó que el aviso queda debajo de la cabecera, que se puede cerrar
+con el botón y que vuelve al recargar. No se solapa con la cabecera ni con el contenido.
 
 ## 3. Cuentas compartidas
 

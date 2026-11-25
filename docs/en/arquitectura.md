@@ -705,7 +705,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | Environment | Domain | Vhost | Containers behind |
 | --- | --- | --- | --- |
 | Development | `dev.catalina-support.com` | `catalina-support-dev.conf` | frontend `11001`, backend `11002` |
-| Production | `support.example.com` | `catalina-support-prod.conf` | frontend `21001`, backend `21002` |
+| Production | `support.example.com` | `catalina-support-prod.conf` | frontend `31001`, backend `31002` |
 
 - The frontend calls `/api/**` **relatively** and never to a host: the same code serves in development
   and in production without changes and without CORS.
@@ -748,7 +748,7 @@ sudo nginx -t && sudo systemctl reload nginx
   - backend: `golang:1.27-alpine` compiles a static binary and the final image is `alpine` with the
     binary (no Go, no `air`, no source code).
   - frontend: `node:24-alpine` compiles with `npm ci && npm run build` and the static result is served
-    by nginx inside the `frontend` container (port 21001).
+    by nginx inside the `frontend` container (port 31001).
 - The production vhost is already installed and with a certificate. While the postponement lasts the
   domain responds **503 with a notice** («this version is still in development») instead of the 502
   that nginx gives when there is nothing behind: a 502 looks like a broken website. The response keeps

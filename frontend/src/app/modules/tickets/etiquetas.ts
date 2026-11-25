@@ -30,14 +30,11 @@ export const ESTADOS_DEL_PRINCIPAL = [
   'cerrado',
 ] as const;
 
-/** Los cinco del interno: el interno **es** la escalación, así que no tiene ese estado. */
-export const ESTADOS_DEL_INTERNO = [
-  'nuevo',
-  'en progreso',
-  'en espera',
-  'resuelto',
-  'cerrado',
-] as const;
+/** Los cuatro del interno: el interno **es** la escalación y su cierre es compartido. */
+export const ESTADOS_DEL_INTERNO = ['nuevo', 'en progreso', 'en espera', 'resuelto'] as const;
+
+/** Para filtros y chips: el interno cerrado se presenta como `cerrado`, aunque en base siga resuelto. */
+export const ESTADOS_DEL_INTERNO_FILTRO = [...ESTADOS_DEL_INTERNO, 'cerrado'] as const;
 
 /** Los tipos de adjunto que se pueden ver dentro del ticket. Lo demás se descarga siempre. */
 const PREVISUALIZABLES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'];
@@ -66,7 +63,7 @@ export function opcionesDeEstado(
   interno: boolean,
   esUsuario: boolean,
 ): readonly OpcionConmutador[] {
-  const estados = interno ? ESTADOS_DEL_INTERNO : ESTADOS_DEL_PRINCIPAL;
+  const estados = interno ? ESTADOS_DEL_INTERNO_FILTRO : ESTADOS_DEL_PRINCIPAL;
 
   return [
     { valor: '', etiqueta: textos.tickets.todosLosEstados },

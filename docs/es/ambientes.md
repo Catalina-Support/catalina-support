@@ -3,7 +3,15 @@
 [English](../en/ambientes.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-11-22
+> **Última actualización:** 2026-11-24
+>
+> **Versión 1.0.4, implementada y verificada el 2026-11-24.** El esquema añade `v1.0.4.sql`: el
+> interno pierde el estado `cerrado`, gana `resolution_kind` y el evento `devuelto`; la versión de la
+> aplicación pasa a `1.0.4`. La migración se aplicó en desarrollo con respaldo previo.
+>
+> **Versión 1.0.3, implementada y verificada el 2026-11-23.** El esquema añade `v1.0.3.sql` con el
+> evento de visibilidad de comentarios admitido por `ticket_history_event_check`; la versión de la
+> aplicación pasa a `1.0.3`. La migración se aplicó en desarrollo con respaldo previo.
 >
 > **Enmendado el 2026-11-22 para la versión 1.0.2:** el esquema añade `v1.0.2.sql` con las
 > subcategorías, y los dos seeders dejan seis, sin ningún ticket sin la suya cuando la categoría la exige.
@@ -342,7 +350,7 @@ recoge lo que he propuesto yo.
 | | Desarrollo | Producción |
 | --- | --- | --- |
 | **Dominio** | `dev.catalina-support.com` | `support.example.com` |
-| **Puertos** | frontend 11001, backend 11002, base 11003 | frontend 21001, backend 21002, base 21003 |
+| **Puertos** | frontend 11001, backend 11002, base 11003 | frontend 31001, backend 31002, base 31003 |
 | **Código** | Montado como volumen: se edita y el contenedor recarga | **Artefactos construidos** en `/srv/catalina-support` |
 | **Recarga** | Angular y `air` recargan al guardar | Hay que desplegar |
 | **Base de datos** | Volumen de Compose, se puede vaciar sin pensar | Datos reales: **la migración se aplica una sola vez**, al cerrar la 1.0.0 |
@@ -694,6 +702,8 @@ despliegue y llena `migrations/` de retales.
 | `v1.0.0.sql` | Las tablas, los índices y sus restricciones **y lo que la aplicación necesita para funcionar**: las dos filas de configuración —la de la instalación y la de los tickets— y las veinte plantillas de correo. Sin la fila de configuración no se puede leer ni el idioma ni el nombre; sin plantilla no sale ningún correo | **Desarrollo y producción** |
 | `v1.0.1.sql` | La decimocuarta plantilla de correo, la de la cuenta creada desde un ticket | **Desarrollo y producción** |
 | `v1.0.2.sql` | **Las subcategorías**: `ticket_subcategories` y `tickets.subcategory_id`, con la clave ajena compuesta y sus índices | **Desarrollo y producción** |
+| `v1.0.3.sql` | **La visibilidad de un comentario**: añade `comment_visibility_changed` a la restricción de eventos de `ticket_history`, para que cambiar de público a privado no aborte la transacción | **Desarrollo y producción** |
+| `v1.0.4.sql` | **El interno sin cierre propio**: convierte `cerrado` a `resuelto`, añade `resolution_kind` (`trabajo`, `devuelto`, `cierre_principal`) y el evento `devuelto`; mantiene `closed_at` como cierre compartido | **Desarrollo y producción** |
 | `v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql` | Los **datos de ejemplo**: once cuentas (cinco que piden, tres de Soporte y tres de Desarrollo), 25 tickets con su historia —asignaciones, reasignaciones, comentarios, escalados con su interno, adjuntos—, **seis subcategorías** (General e Impresoras no tienen), el contador de la numeración y **los resúmenes de demostración** de todos ellos | **Sólo desarrollo**, con `docker compose -f dev.yml run --rm seed-en|seed-es` (`scripts/dev-seed-en.sh` o `scripts/dev-seed-es.sh` en Linux y macOS) |
 
 **El guion borra y vuelve a crear los resúmenes del motor de IA** (`ai_insights`): la tabla se lleva

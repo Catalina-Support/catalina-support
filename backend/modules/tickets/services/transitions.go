@@ -128,7 +128,8 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 	}
 
 	ahora := s.now()
-	cambio := ticket.Subject != asunto || descripcionCambia || categoriaCambia || subcategoriaCambia || etiquetasCambian
+	asuntoCambia := ticket.Subject != asunto
+	cambio := asuntoCambia || descripcionCambia || categoriaCambia || subcategoriaCambia || etiquetasCambian
 	if !cambio {
 		return detalle.Ticket, nil
 	}
@@ -190,9 +191,13 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 	// correo es un aviso, no la acción.
 	s.avisarEtiquetado(number, ticket.Subject, diferencia(menciones, anteriores))
 
-	// Al editar el texto cambian las dos cosas que redacta el motor: de qué va el ticket —el motivo— y
-	// qué fue lo último que pasó —la edición— (docs/modules/ai.md, decisiones 4 y 7).
-	s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+	// La edición siempre cuenta como último movimiento, pero **Summary sólo se recalcula cuando cambia
+	// el texto que lo alimenta**: el asunto o la descripción (docs/modules/tickets.md, sección 22).
+	tipos := []string{TipoUltimaAccion}
+	if asuntoCambia || descripcionCambia {
+		tipos = append([]string{TipoSummary}, tipos...)
+	}
+	s.pedirAlMotor(number, tipos...)
 
 	actualizado, err := s.detalleDePrincipal(ticket, actor)
 	if err != nil {
@@ -436,6 +441,13 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 // `tickets.cierre.sinComentario`. En los demás estados el comentario es opcional, y si viene se guarda
 // igual; si no viene, nada cambia respecto a antes.
 func (s *Service) Move(number, to, comment string, actor auth.Identity) (Ticket, error) {
+	return s.MoveWithResolution(number, to, comment, "", actor)
+}
+
+// MoveWithResolution es Move con el resultado de una resolución de interno. El resultado sólo se admite
+// al resolver un interno: `trabajo` para el trabajo terminado y `devuelto` para «no es un cambio de
+// código». El principal no lleva resultado.
+func (s *Service) MoveWithResolution(number, to, comment, resolutionKind string, actor auth.Identity) (Ticket, error) {
 	ticket, interno, _, err := s.porNumero(number)
 	if err != nil {
 		return Ticket{}, err
@@ -447,14 +459,34 @@ func (s *Service) Move(number, to, comment string, actor auth.Identity) (Ticket,
 
 	// El estado del que se parte es **el del ticket que se mueve**: en un interno, el suyo, que no
 	// tiene por qué ser el del principal.
-	internoActual, _, err := s.tickets.InternalByTicket(ticket.ID)
+	internoActual, hayInterno, err := s.tickets.InternalByTicket(ticket.ID)
 	if err != nil {
 		return Ticket{}, err
 	}
 
 	desde := ticket.State
 	if interno {
+		// El cierre del interno es compartido: mientras el principal esté cerrado, el interno no se
+		// mueve aunque en la tabla siga `resuelto`.
+		if internoActual.ClosedAt != nil || ticket.State == repositories.StateCerrado {
+			return Ticket{}, ErrClosed
+		}
 		desde = internoActual.State
+	}
+
+	// El resultado sólo existe en la resolución de un interno.
+	if to == repositories.StateResuelto && interno {
+		if resolutionKind == "" {
+			resolutionKind = ResolutionTrabajo
+		}
+		if resolutionKind != ResolutionTrabajo && resolutionKind != ResolutionDevuelto {
+			return Ticket{}, ErrResolutionUnknown
+		}
+		if resolutionKind == ResolutionDevuelto && strings.TrimSpace(comment) == "" {
+			return Ticket{}, ErrDevolucionSinComentario
+		}
+	} else if resolutionKind != "" {
+		return Ticket{}, ErrResolutionUnknown
 	}
 
 	// Primero, si ese movimiento existe: lo que no está en la tabla no se hace, y da igual quién lo
@@ -463,8 +495,14 @@ func (s *Service) Move(number, to, comment string, actor auth.Identity) (Ticket,
 	if !transicionExiste(interno, desde, to) {
 		return Ticket{}, ErrTransitionNotAllowed
 	}
-	if !s.puedeMover(actor, ticket, interno, desde, to) {
+	if !s.puedeMoverConResultado(actor, ticket, interno, desde, to, resolutionKind) {
 		return Ticket{}, ErrForbidden
+	}
+
+	// **El principal no se cierra con el interno sin resolver**: el cierre es compartido y el interno
+	// tiene que haber llegado a `resuelto` antes.
+	if !interno && to == repositories.StateCerrado && hayInterno && internoActual.State != repositories.StateResuelto {
+		return Ticket{}, ErrCierreConInternoPendiente
 	}
 
 	texto, menciones, err := s.prepararComentarioDelMovimiento(to, comment, actor)
@@ -472,7 +510,7 @@ func (s *Service) Move(number, to, comment string, actor auth.Identity) (Ticket,
 		return Ticket{}, err
 	}
 
-	err = s.mover(ticket, internoActual, interno, to, actor, texto, menciones)
+	err = s.mover(ticket, internoActual, interno, to, actor, texto, menciones, resolutionKind)
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -558,7 +596,7 @@ func (s *Service) comentarioDelMovimiento(tx *gorm.DB, destino repositories.Dest
 
 // mover hace el cambio de estado y sus efectos, todo en una transacción: **el estado, el comentario del
 // cierre y lo que se sincronice con el principal, o nada** (decisión 81).
-func (s *Service) mover(principal repositories.Ticket, internoActual repositories.InternalTicket, esInterno bool, to string, actor auth.Identity, comentario string, menciones []int64) error {
+func (s *Service) mover(principal repositories.Ticket, internoActual repositories.InternalTicket, esInterno bool, to string, actor auth.Identity, comentario string, menciones []int64, resolutionKind string) error {
 	return s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		ahora := s.now()
 
@@ -572,11 +610,13 @@ func (s *Service) mover(principal repositories.Ticket, internoActual repositorie
 			interno.State = to
 			if to == repositories.StateResuelto {
 				interno.ResolvedAt = &ahora
+				kind := resolutionKind
+				interno.ResolutionKind = &kind
 			}
-			if to == repositories.StateCerrado {
-				interno.ClosedAt = &ahora
+			if desde == repositories.StateResuelto && to == repositories.StateEnProgreso {
+				interno.ResolvedAt = nil
+				interno.ResolutionKind = nil
 			}
-
 			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
 				return err
 			}
@@ -588,14 +628,17 @@ func (s *Service) mover(principal repositories.Ticket, internoActual repositorie
 				return err
 			}
 
-			if err := s.historialDeEstado(tx, repositories.DestinoDeInterno(interno.ID), &actor.ID, desde, to, comentarioID); err != nil {
+			evento := ""
+			detalle := ""
+			if to == repositories.StateResuelto && resolutionKind == ResolutionDevuelto {
+				evento = "devuelto"
+				detalle = "devuelto a Soporte"
+			}
+			if err := s.historialDeEstadoConEvento(tx, repositories.DestinoDeInterno(interno.ID), &actor.ID, desde, to, evento, detalle, comentarioID); err != nil {
 				return err
 			}
 
-			// Las reglas que obligan a que los dos tickets no se contradigan: el interno manda cuando
-			// se pone en espera (regla 2), cuando se resuelve (regla 5) y cuando se cierra sin resolver
-			// (regla 8, la devolución a Soporte).
-			return s.sincronizarConElPrincipal(tx, principal, interno, desde, to, actor)
+			return s.sincronizarConElPrincipal(tx, principal, interno, desde, to)
 		}
 
 		desde := principal.State
@@ -609,9 +652,55 @@ func (s *Service) mover(principal repositories.Ticket, internoActual repositorie
 		if to == repositories.StateCerrado {
 			principal.ClosedAt = &ahora
 		}
+		if to == repositories.StateEnProgreso && desde == repositories.StateResuelto {
+			principal.ResolvedAt = nil
+		}
 
 		if err := s.tickets.UpdateTicket(tx, principal); err != nil {
 			return err
+		}
+
+		// **Resolver el principal resuelve el interno abierto**: el cierre ya no es cosa independiente
+		// del interno, y así no queda un interno en marcha con el principal esperando a cerrarse.
+		if to == repositories.StateResuelto && internoActual.ID != 0 && internoActual.State != repositories.StateResuelto {
+			anterior := internoActual.State
+			kind := ResolutionCierrePrincipal
+			internoActual.State = repositories.StateResuelto
+			internoActual.ResolvedAt = &ahora
+			internoActual.ResolutionKind = &kind
+			internoActual.ClosedAt = nil
+			if err := s.tickets.UpdateInternal(tx, internoActual); err != nil {
+				return err
+			}
+			if err := s.conversation.AddHistory(tx, repositories.Anotar(
+				repositories.DestinoDeInterno(internoActual.ID),
+				nil,
+				"resuelto",
+				anterior,
+				repositories.StateResuelto,
+				"lo provocó la resolución del principal "+principal.Number,
+			)); err != nil {
+				return err
+			}
+		}
+
+		// **Cerrar el principal cierra el interno resuelto**: el estado del interno sigue siendo
+		// resuelto y `closed_at` es el cierre compartido.
+		if to == repositories.StateCerrado && internoActual.ID != 0 && internoActual.ClosedAt == nil {
+			internoActual.ClosedAt = &ahora
+			if err := s.tickets.UpdateInternal(tx, internoActual); err != nil {
+				return err
+			}
+			if err := s.conversation.AddHistory(tx, repositories.Anotar(
+				repositories.DestinoDeInterno(internoActual.ID),
+				nil,
+				"cerrado",
+				repositories.StateResuelto,
+				repositories.StateCerrado,
+				"cierre compartido con el principal "+principal.Number,
+			)); err != nil {
+				return err
+			}
 		}
 
 		// La descripción del principal cuenta como un cuerpo de su hilo, como en un comentario normal:
@@ -625,14 +714,14 @@ func (s *Service) mover(principal repositories.Ticket, internoActual repositorie
 	})
 }
 
-// sincronizarConElPrincipal aplica las reglas 2, 5 y 8: es lo que hace que el principal no se quede
-// diciendo «lo tiene Desarrollo» cuando Desarrollo ya no lo tiene.
-func (s *Service) sincronizarConElPrincipal(tx *gorm.DB, principal repositories.Ticket, interno repositories.InternalTicket, desde, to string, actor auth.Identity) error {
+// sincronizarConElPrincipal aplica las reglas 2 y 5: el principal deja de decir «lo tiene Desarrollo»
+// cuando el interno vuelve a Soporte. **Sólo actúa desde `escalado`**: un principal `resuelto` o
+// `cerrado` nunca se mueve por un cambio del interno.
+func (s *Service) sincronizarConElPrincipal(tx *gorm.DB, principal repositories.Ticket, interno repositories.InternalTicket, desde, to string) error {
 	devuelve := false
 
 	switch {
-	// Regla 2: si el interno espera a Soporte, el principal pasa a `en progreso` —lo que se espera es
-	// cosa de Desarrollo—.
+	// Regla 2: si el interno espera a Soporte, el principal pasa a `en progreso`.
 	case to == repositories.StateEnEspera:
 		devuelve = true
 
@@ -640,16 +729,9 @@ func (s *Service) sincronizarConElPrincipal(tx *gorm.DB, principal repositories.
 	// al usuario qué se hizo.
 	case to == repositories.StateResuelto && desde != repositories.StateResuelto:
 		devuelve = true
-
-	// Regla 8: cerrar el interno **sin resolverlo** es la devolución a Soporte. Cerrarlo después de
-	// resolverlo es sólo orden, y no toca al principal.
-	case to == repositories.StateCerrado && desde != repositories.StateResuelto:
-		devuelve = true
 	}
 
-	// Un principal **cerrado** no se reabre solo: eso sería automatismo, y aquí no lo hay
-	// (docs/flujos.md, sección 10). El interno sigue su vida y Soporte decide si reabre.
-	if !devuelve || principal.State == repositories.StateEnProgreso || principal.State == repositories.StateCerrado {
+	if !devuelve || principal.State != repositories.StateEscalado {
 		return nil
 	}
 
@@ -720,17 +802,19 @@ func (s *Service) Escalate(number, motivo string, actor auth.Identity) (Ticket, 
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		if hay {
-			// El mismo ticket interno, no uno nuevo: vuelve a `en progreso` aunque estuviera cerrado
-			// (regla 4 del modelo).
+			// El mismo ticket interno, no uno nuevo: vuelve a `en progreso` aunque estuviera resuelto
+			// o con el cierre compartido del principal.
+			anterior := interno.State
 			interno.State = repositories.StateEnProgreso
 			interno.ResolvedAt = nil
 			interno.ClosedAt = nil
+			interno.ResolutionKind = nil
 
 			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
 				return err
 			}
 
-			return s.historialDeEstado(tx, repositories.DestinoDeInterno(interno.ID), &actor.ID, "", repositories.StateEnProgreso)
+			return s.historialDeEstado(tx, repositories.DestinoDeInterno(interno.ID), &actor.ID, anterior, repositories.StateEnProgreso)
 		}
 
 		creado, err := s.tickets.CreateInternal(tx, repositories.CreateInternalInput{
@@ -763,6 +847,9 @@ func (s *Service) Escalate(number, motivo string, actor auth.Identity) (Ticket, 
 	if principal.State != repositories.StateEscalado {
 		anterior := principal.State
 		principal.State = repositories.StateEscalado
+		// Re-escalar un principal resuelto lo saca de `resuelto`: la fecha deja de aplicar y el
+		// historial conserva el primer resuelto.
+		principal.ResolvedAt = nil
 
 		err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 			if err := s.tickets.UpdateTicket(tx, principal); err != nil {
@@ -837,8 +924,34 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 		if err := s.tickets.UpdateTicket(tx, ticket); err != nil {
 			return err
 		}
+		if err := s.historialDeEstado(tx, repositories.DestinoDePrincipal(ticket.ID), &actor.ID, anterior, repositories.StateEnProgreso); err != nil {
+			return err
+		}
 
-		return s.historialDeEstado(tx, repositories.DestinoDePrincipal(ticket.ID), &actor.ID, anterior, repositories.StateEnProgreso)
+		// El cierre era compartido: al reabrir el principal, el interno deja de estar cerrado, pero
+		// conserva su estado resuelto.
+		interno, hay, err := s.tickets.InternalByTicket(ticket.ID)
+		if err != nil {
+			return err
+		}
+		if hay && interno.ClosedAt != nil {
+			interno.ClosedAt = nil
+			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
+				return err
+			}
+			if err := s.conversation.AddHistory(tx, repositories.Anotar(
+				repositories.DestinoDeInterno(interno.ID),
+				&actor.ID,
+				"reabierto",
+				repositories.StateCerrado,
+				repositories.StateResuelto,
+				"reabierto con el principal "+ticket.Number,
+			)); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 	if err != nil {
 		return Ticket{}, err
@@ -872,16 +985,16 @@ func transicionExiste(esInterno bool, desde, to string) bool {
 	if esInterno {
 		switch {
 		case to == repositories.StateEnProgreso:
-			// `cerrado → en progreso` **no** se hace por aquí: reabrir un interno es volver a escalar,
-			// y tiene su propia acción.
-			return desde == repositories.StateNuevo || desde == repositories.StateEnEspera
+			// `resuelto → en progreso` reabre el interno; el principal no cambia.
+			return desde == repositories.StateNuevo || desde == repositories.StateEnEspera ||
+				desde == repositories.StateResuelto
 		case to == repositories.StateEnEspera:
 			return desde == repositories.StateEnProgreso
 		case to == repositories.StateResuelto:
-			return desde == repositories.StateEnProgreso || desde == repositories.StateEnEspera
-		case to == repositories.StateCerrado:
+			// `nuevo → resuelto` sólo es válido con resultado `devuelto`. El permiso lo comprueba
+			// `puedeMoverInternoConResultado`.
 			return desde == repositories.StateNuevo || desde == repositories.StateEnProgreso ||
-				desde == repositories.StateEnEspera || desde == repositories.StateResuelto
+				desde == repositories.StateEnEspera
 		}
 
 		return false
@@ -889,9 +1002,10 @@ func transicionExiste(esInterno bool, desde, to string) bool {
 
 	switch {
 	case to == repositories.StateEnProgreso:
-		// Ni `escalado → en progreso` —lo provoca el interno, no una mano— ni `cerrado → en progreso`
-		// —eso es reabrir, y reabrir tiene su propia acción— se hacen por aquí.
-		return desde == repositories.StateNuevo || desde == repositories.StateEnEspera
+		// `escalado → en progreso` lo provoca el interno; `cerrado → en progreso` es reabrir, que tiene
+		// su propia acción. `resuelto → en progreso` es la vuelta manual de Soporte.
+		return desde == repositories.StateNuevo || desde == repositories.StateEnEspera ||
+			desde == repositories.StateResuelto
 	case to == repositories.StateEnEspera:
 		return desde == repositories.StateEnProgreso
 	case to == repositories.StateResuelto:
@@ -907,8 +1021,12 @@ func transicionExiste(esInterno bool, desde, to string) bool {
 
 // puedeMover es la tabla de transiciones, con quién puede cada fila.
 func (s *Service) puedeMover(actor auth.Identity, ticket repositories.Ticket, esInterno bool, desde, to string) bool {
+	return s.puedeMoverConResultado(actor, ticket, esInterno, desde, to, "")
+}
+
+func (s *Service) puedeMoverConResultado(actor auth.Identity, ticket repositories.Ticket, esInterno bool, desde, to, resolutionKind string) bool {
 	if esInterno {
-		return s.puedeMoverInterno(actor, desde, to)
+		return s.puedeMoverInternoConResultado(actor, desde, to, resolutionKind)
 	}
 
 	return s.puedeMoverPrincipal(actor, ticket, desde, to)
@@ -934,6 +1052,10 @@ func (s *Service) puedeMoverPrincipal(actor auth.Identity, ticket repositories.T
 }
 
 func (s *Service) puedeMoverInterno(actor auth.Identity, desde, to string) bool {
+	return s.puedeMoverInternoConResultado(actor, desde, to, "")
+}
+
+func (s *Service) puedeMoverInternoConResultado(actor auth.Identity, desde, to, resolutionKind string) bool {
 	esDesarrollo := actor.Role == auth.RoleDesarrollo
 	esSoporte := actor.Role == auth.RoleSoporte
 
@@ -946,11 +1068,12 @@ func (s *Service) puedeMoverInterno(actor auth.Identity, desde, to string) bool 
 		return esDesarrollo
 
 	case repositories.StateResuelto:
-		// Resolver el interno es de Desarrollo: es quien lo trabaja.
-		return esDesarrollo
-
-	case repositories.StateCerrado:
-		return esDesarrollo || esSoporte
+		if resolutionKind == ResolutionDevuelto {
+			// Devolver no es resolver trabajo: también lo puede decidir Soporte.
+			return esDesarrollo || esSoporte
+		}
+		// Resolver el trabajo es de Desarrollo, y no se resuelve desde `nuevo`.
+		return esDesarrollo && desde != repositories.StateNuevo
 	}
 
 	return false
@@ -958,6 +1081,13 @@ func (s *Service) puedeMoverInterno(actor auth.Identity, desde, to string) bool 
 
 // historialDeEstado apunta un cambio de estado. Si no cambia nada, no apunta nada.
 func (s *Service) historialDeEstado(tx *gorm.DB, destino repositories.Destino, actorID *int64, desde, to string, comentarioID ...*int64) error {
+	return s.historialDeEstadoConEvento(tx, destino, actorID, desde, to, "", "", comentarioID...)
+}
+
+// historialDeEstadoConEvento permite un evento distinto del que toca por el estado: `devuelto` para
+// una resolución de interno devuelta a Soporte, con su detalle. El resto de movimientos usan el evento
+// derivado del estado.
+func (s *Service) historialDeEstadoConEvento(tx *gorm.DB, destino repositories.Destino, actorID *int64, desde, to, eventoForzado, detalle string, comentarioID ...*int64) error {
 	if desde == to {
 		return nil
 	}
@@ -973,8 +1103,11 @@ func (s *Service) historialDeEstado(tx *gorm.DB, destino repositories.Destino, a
 			evento = "reabierto"
 		}
 	}
+	if eventoForzado != "" {
+		evento = eventoForzado
+	}
 
-	entrada := repositories.Anotar(destino, actorID, evento, desde, to, "")
+	entrada := repositories.Anotar(destino, actorID, evento, desde, to, detalle)
 	if len(comentarioID) > 0 {
 		entrada.CommentID = comentarioID[0]
 	}

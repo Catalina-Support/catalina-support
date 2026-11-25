@@ -79,6 +79,9 @@ func TestTransicionesDelPrincipal(t *testing.T) {
 		{repositories.StateEnEspera, repositories.StateEnProgreso, soporte, true},
 		{repositories.StateResuelto, repositories.StateCerrado, soporte, true},
 		{repositories.StateResuelto, repositories.StateCerrado, usuario, true},
+		// Vuelta manual de resuelto a en progreso: sólo Soporte. El historial conserva el primer resuelto.
+		{repositories.StateResuelto, repositories.StateEnProgreso, soporte, true},
+		{repositories.StateResuelto, repositories.StateEnProgreso, usuario, false},
 		// Cerrar sin resolver, desde cualquier estado abierto (decisión 7).
 		{repositories.StateEnProgreso, repositories.StateCerrado, soporte, true},
 		{repositories.StateEnEspera, repositories.StateCerrado, soporte, true},
@@ -123,10 +126,13 @@ func TestTransicionesDelInterno(t *testing.T) {
 		{repositories.StateEnEspera, repositories.StateResuelto, desarrollo, true},
 		// Resolver el interno no es de Soporte: el interno lo trabaja Desarrollo.
 		{repositories.StateEnProgreso, repositories.StateResuelto, soporte, false},
-		// El interno se cierra a mano, y lo pueden cerrar los dos.
-		{repositories.StateResuelto, repositories.StateCerrado, desarrollo, true},
-		{repositories.StateResuelto, repositories.StateCerrado, soporte, true},
-		{repositories.StateEnProgreso, repositories.StateCerrado, soporte, true},
+		// El interno ya no se cierra: su último estado es resuelto.
+		{repositories.StateResuelto, repositories.StateCerrado, desarrollo, false},
+		{repositories.StateResuelto, repositories.StateCerrado, soporte, false},
+		{repositories.StateEnProgreso, repositories.StateCerrado, soporte, false},
+		// Desarrollo reabre un interno resuelto; el principal no se mueve.
+		{repositories.StateResuelto, repositories.StateEnProgreso, desarrollo, true},
+		{repositories.StateResuelto, repositories.StateEnProgreso, soporte, false},
 		// El usuario no toca un interno: ni siquiera lo ve.
 		{repositories.StateEnProgreso, repositories.StateEnProgreso, usuario, false},
 		{repositories.StateEnProgreso, repositories.StateCerrado, usuario, false},
@@ -155,10 +161,12 @@ func TestMovimientoQueNoExiste(t *testing.T) {
 		{false, repositories.StateEnEspera, repositories.StateResuelto, true},
 		{false, repositories.StateResuelto, repositories.StateCerrado, true},
 		{true, repositories.StateEnProgreso, repositories.StateEnEspera, true},
-		{true, repositories.StateResuelto, repositories.StateCerrado, true},
+		{true, repositories.StateResuelto, repositories.StateEnProgreso, true},
+		{true, repositories.StateNuevo, repositories.StateResuelto, true},
+		{true, repositories.StateResuelto, repositories.StateCerrado, false},
 		// No existen: nadie salta de `nuevo` a `resuelto`, ni se sale de `cerrado` sin reabrir.
 		{false, repositories.StateNuevo, repositories.StateResuelto, false},
-		{false, repositories.StateResuelto, repositories.StateEnProgreso, false},
+		{false, repositories.StateResuelto, repositories.StateEnProgreso, true},
 		{false, repositories.StateCerrado, repositories.StateResuelto, false},
 		// `escalado → en progreso` lo provoca el interno, no una mano.
 		{false, repositories.StateEscalado, repositories.StateEnProgreso, false},
@@ -166,7 +174,8 @@ func TestMovimientoQueNoExiste(t *testing.T) {
 		{false, repositories.StateCerrado, repositories.StateEnProgreso, false},
 		// Reabrir un interno es volver a escalar, y tiene su propia acción.
 		{true, repositories.StateCerrado, repositories.StateEnProgreso, false},
-		{true, repositories.StateNuevo, repositories.StateResuelto, false},
+		// `nuevo → resuelto` sólo existe para la devolución con resultado devuelto.
+		{true, repositories.StateNuevo, repositories.StateResuelto, true},
 	}
 
 	for _, caso := range casos {

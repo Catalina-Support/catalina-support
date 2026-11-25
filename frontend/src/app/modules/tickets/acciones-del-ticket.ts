@@ -4,8 +4,10 @@ import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
 import { Area } from '../../shared/components/area';
 import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
+import { ToastService } from '../../shared/components/toast';
 import { Boton } from '../../shared/components/boton';
 import { Dialogo } from '../../shared/components/dialogo';
+import { Conmutador, type OpcionConmutador } from '../../shared/components/conmutador';
 import { Selector, type OpcionSelector } from '../../shared/components/selector';
 import { claveDelError } from '../../shared/errores';
 import {
@@ -44,6 +46,8 @@ export interface ContextoDeAcciones {
   readonly esUsuario: boolean;
   readonly esSuyo: boolean;
   readonly soloLectura: boolean;
+  /** El principal tiene un interno que todavía no está resuelto: no se puede cerrar. */
+  readonly cierreBloqueado: boolean;
 }
 
 /**
@@ -59,7 +63,7 @@ export interface ContextoDeAcciones {
  * duplicarlas (decisión 78).
  */
 export function accionesDisponibles(contexto: ContextoDeAcciones): readonly AccionDeEstado[] {
-  const { ticket, esSoporte, esDesarrollo, esUsuario, esSuyo, soloLectura } = contexto;
+  const { ticket, esSoporte, esDesarrollo, esUsuario, esSuyo, soloLectura, cierreBloqueado } = contexto;
   const estado = ticket.state;
   const interno = ticket.internal;
   const cerrado = estado === 'cerrado';
@@ -69,8 +73,8 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
   // Empezar a trabajarlo: `nuevo → en progreso`, y en el interno también la respuesta de Soporte.
   if (
     interno
-      ? (esDesarrollo && estado === 'nuevo') || (esSoporte && estado === 'en espera')
-      : esSoporte && (estado === 'nuevo' || estado === 'en espera')
+      ? (esDesarrollo && (estado === 'nuevo' || estado === 'resuelto')) || (esSoporte && estado === 'en espera')
+      : esSoporte && (estado === 'nuevo' || estado === 'en espera' || estado === 'resuelto')
   ) {
     acciones.push('empezar');
   }
@@ -87,7 +91,9 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
   if (!interno && esSoporte && !cerrado) {
     acciones.push('escalar');
   }
-  if (interno && (esDesarrollo || esSoporte) && !cerrado && estado !== 'resuelto') {
+  // Devolver es de Soporte: resuelve el interno con resultado `devuelto`. Desarrollo resuelve con
+  // «Resolver», donde elige resultado.
+  if (interno && esSoporte && !cerrado && estado !== 'resuelto') {
     acciones.push('devolver');
   }
 
@@ -95,14 +101,15 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
     acciones.push('resolver');
   }
 
-  // Cerrar sin resolver se puede desde cualquier estado abierto, y también desde `resuelto`: lo que
-  // no se puede es cerrar un ticket que está en manos de Desarrollo.
+  // El interno ya no se cierra: su último estado es `resuelto` y el cierre es compartido con el
+  // principal. El principal no se cierra mientras el interno no esté resuelto.
   const puedeCerrar =
+    !interno &&
     !cerrado &&
     !soloLectura &&
-    (interno
-      ? esDesarrollo || esSoporte
-      : estado !== 'escalado' && (esSoporte || (esUsuario && esSuyo)));
+    !cierreBloqueado &&
+    estado !== 'escalado' &&
+    (esSoporte || (esUsuario && esSuyo));
   if (puedeCerrar) {
     acciones.push('cerrar');
   }
@@ -121,14 +128,14 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
  * «Empezar» es `en progreso`; «Preguntar al usuario» y «Necesito algo de Soporte» son los dos `en
  * espera` —cada uno en su tipo de ticket—; «Escalar» es `escalado`; «Resolver» es `resuelto`;
  * «Cerrar» es `cerrado`; «Reabrir» es `en progreso` desde `cerrado`; y «No es un cambio de código»
- * es `cerrado` en un interno, que es la devolución a Soporte (regla 8 de la sección 3.3).
+ * también es `resuelto`, con resultado `devuelto` (regla 8 de la sección 3.3).
  */
 const ESTADO_DE_LA_ACCION: Readonly<Record<AccionDeEstado, string>> = {
   empezar: 'en progreso',
   preguntarAlUsuario: 'en espera',
   pedirAlgo: 'en espera',
   escalar: 'escalado',
-  devolver: 'cerrado',
+  devolver: 'resuelto',
   resolver: 'resuelto',
   cerrar: 'cerrado',
   reabrir: 'en progreso',
@@ -139,7 +146,7 @@ const ESTADO_DE_LA_ACCION: Readonly<Record<AccionDeEstado, string>> = {
  * (decisión 80).
  *
  * No se recalcula ninguna regla: se traducen las acciones disponibles con el mapeo de arriba y se
- * quitan los repetidos —«Devolver» y «Cerrar» llevan los dos a `cerrado` en un interno—. El orden es
+ * quitan los repetidos —«Devolver» y «Resolver» llevan los dos a `resuelto` en un interno—. El orden es
  * el canónico del tipo de ticket, para que la lista se lea igual siempre y no dependa del orden en
  * que se hayan juntado las acciones.
  */
@@ -185,12 +192,15 @@ interface VentanaDeEstado {
  */
 @Component({
   selector: 'app-acciones-del-ticket',
-  imports: [Area, Aviso, Boton, Dialogo, Selector],
+  imports: [Area, Aviso, Boton, Conmutador, Dialogo, Selector],
   templateUrl: './acciones-del-ticket.html',
 })
 export class AccionesDelTicket {
   /** El ticket al que se le cambia el estado. Basta con el ticket: el número y el estado vienen aquí. */
   readonly ticket = input.required<Ticket>();
+
+  /** Si el principal no puede cerrarse porque su interno no está resuelto. */
+  readonly cierreBloqueado = input(false);
 
   /** Lo que se acaba de hacer: quien lo puso vuelve a leer el ticket. */
   readonly cambio = output<void>();
@@ -201,21 +211,22 @@ export class AccionesDelTicket {
 
   protected readonly trabajando = signal(false);
 
-  /** El aviso del resultado, que se pinta **junto al control**, no dentro de la ventana. */
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+  /** El resultado de la acción, en el toast global del armazón. */
+  private readonly toast = inject(ToastService);
 
   /**
    * El aviso de que falta un texto obligatorio, que se pinta **dentro de la ventana**.
    *
-   * Va aparte de `mensaje` porque el ✕ y «Cancelar» de la ventana cierran y **no pueden borrar el
+   * Va aparte del toast porque el ✕ y «Cancelar» de la ventana cierran y **no pueden borrar el
    * resultado** de un cambio que ya se hizo: al cerrarse la ventana después de confirmar, el aviso de
-   * éxito tiene que seguir viéndose junto al control.
+   * éxito tiene que seguir viéndose.
    */
   protected readonly errorDeLaVentana = signal<string | null>(null);
 
   /** El estado que está esperando su ventana de confirmación. `null` es que no hay ninguna abierta. */
   protected readonly pendiente = signal<string | null>(null);
   protected readonly texto = signal('');
+  protected readonly resultado = signal<'trabajo' | 'devuelto'>('trabajo');
 
   /**
    * Cuántas veces se ha vuelto a la opción del estado actual.
@@ -249,6 +260,7 @@ export class AccionesDelTicket {
     esUsuario: this.esUsuario(),
     esSuyo: this.esSuyo(),
     soloLectura: this.soloLectura(),
+    cierreBloqueado: this.cierreBloqueado(),
   }));
 
   /** **Sólo los estados alcanzables**: ni los que ya pasaron ni los que este papel no puede mover. */
@@ -287,6 +299,18 @@ export class AccionesDelTicket {
     ];
   });
 
+  /** El resultado sólo aparece al resolver un interno y lo elige Desarrollo. */
+  protected readonly opcionesResultado = computed<readonly OpcionConmutador[]>(() => {
+    if (!this.ticket().internal || this.pendiente() !== 'resuelto' || !this.esDesarrollo()) {
+      return [];
+    }
+
+    return [
+      { valor: 'trabajo', etiqueta: this.t().tickets.resultadoTrabajo },
+      { valor: 'devuelto', etiqueta: this.t().tickets.resultadoDevuelto },
+    ];
+  });
+
   /**
    * El nombre accesible del desplegable.
    *
@@ -311,7 +335,7 @@ export class AccionesDelTicket {
    * ya no hay cambios que se hagan sin confirmar.
    */
   protected elegir(valor: string): void {
-    this.mensaje.set(null);
+    this.toast.cerrar();
     this.errorDeLaVentana.set(null);
 
     // El estado actual no es un destino: si se elige, no pasa nada.
@@ -325,6 +349,8 @@ export class AccionesDelTicket {
 
     this.texto.set('');
     this.pendiente.set(valor);
+    // Soporte sólo puede devolver; Desarrollo elige en la ventana.
+    this.resultado.set(this.ticket().internal && this.esSoporte() ? 'devuelto' : 'trabajo');
   }
 
   protected cerrarDialogo(): void {
@@ -373,9 +399,11 @@ export class AccionesDelTicket {
         };
 
       case 'resuelto':
+        // Soporte no resuelve trabajo: su «Resuelto» es la devolución a Soporte (`devuelto`), y la
+        // ventana lo dice para que no parezca que puede dar por terminado el trabajo de Desarrollo.
         return {
           titulo,
-          explicacion: textos.resolverAyuda,
+          explicacion: interno && this.esSoporte() ? textos.devolverConsecuencia : textos.resolverAyuda,
           consecuencia: '',
           campo: textos.queSeHizo,
           obligatorio: true,
@@ -407,9 +435,7 @@ export class AccionesDelTicket {
           titulo,
           // Cerrar siempre pide el porqué, y queda en la conversación (decisión 81).
           explicacion: textos.cierreAyuda,
-          // Cerrar un interno que no estaba resuelto es la devolución a Soporte (regla 8): se dice,
-          // porque el cambio no es sólo cerrar.
-          consecuencia: interno && desde !== 'resuelto' ? textos.devolverConsecuencia : '',
+          consecuencia: '',
           campo: textos.comentarioDelCierre,
           obligatorio: true,
         };
@@ -419,7 +445,7 @@ export class AccionesDelTicket {
           titulo,
           // La reapertura y el empezar explican lo suyo: los dos dejan el ticket en progreso, y no
           // significan lo mismo.
-          explicacion: desde === 'cerrado' ? textos.reabrirAyuda : textos.empezarConsecuencia,
+          explicacion: desde === 'cerrado' || desde === 'resuelto' ? textos.reabrirAyuda : textos.empezarConsecuencia,
           consecuencia: '',
           campo: '',
           obligatorio: false,
@@ -452,6 +478,10 @@ export class AccionesDelTicket {
           ? this.textos.error('tickets.cierre.sinComentario')
           : this.t().tickets.comentarioVacio,
       );
+      return;
+    }
+    if (this.ticket().internal && estado === 'resuelto' && this.resultado() === 'devuelto' && !texto) {
+      this.errorDeLaVentana.set(this.textos.error('tickets.devolution.commentRequired'));
       return;
     }
 
@@ -504,24 +534,35 @@ export class AccionesDelTicket {
    * porque esos no enseñan campo, pero es la regla— y **al cerrar va siempre**, que es lo que exige
    * el backend (decisión 81).
    */
-  private cambioA(estado: string, texto: string): { to: string; comment?: string } {
+  private cambioA(estado: string, texto: string): {
+    to: string;
+    comment?: string;
+    resolutionKind?: 'trabajo' | 'devuelto';
+  } {
+    const cambio: { to: string; comment?: string; resolutionKind?: 'trabajo' | 'devuelto' } = {
+      to: estado,
+    };
     if (texto || estado === 'cerrado') {
-      return { to: estado, comment: texto };
+      cambio.comment = texto;
+    }
+    if (this.ticket().internal && estado === 'resuelto') {
+      cambio.resolutionKind = this.resultado();
     }
 
-    return { to: estado };
+    return cambio;
   }
 
   /** Hace el cambio y deja la pantalla avisada de lo que pasó, bien o mal. */
   private async actuar(accion: () => Promise<MensajeDePantalla | null>): Promise<void> {
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
-      this.mensaje.set(await accion());
+      const resultado = await accion();
+      if (resultado) this.toast.mostrar(resultado);
       this.cambio.emit();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }

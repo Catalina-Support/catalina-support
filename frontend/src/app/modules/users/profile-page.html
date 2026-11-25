@@ -4,10 +4,6 @@
     <p class="text-sm text-apagado">{{ t().perfil.descripcion }}</p>
   </div>
 
-  @if (mensaje(); as aviso) {
-    <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
-  }
-
   <app-tarjeta>
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); guardar()">
       <app-campo

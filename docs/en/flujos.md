@@ -3,7 +3,12 @@
 [Español](../es/flujos.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-10-30
+> **Last updated:** 2026-11-25
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket ends in `resuelto`
+> and closing is shared; the main ticket is not closed while the internal ticket is pending;
+> resolving the main ticket resolves the internal one; "not a code change" is a return with result
+> `devuelto`; and a requester reply moves the main ticket from `en espera` back to `en progreso`.
 >
 > **Proposal of 2026-10-30, approved, implemented and verified.** Section 3.2 allows Support to open the ticket on behalf of a
 > person without an account, creating it in the same step. The local account does not receive access; with AD the person is required to
@@ -139,9 +144,9 @@ From there three paths open, and **Support chooses**:
 **Email**: to the user, the change to `en espera` ("we need something from you"). It is the only notice that
 exists to ask for something: there are no reminders or deadlines.
 
-**The state does not change by itself when the user writes**: the ticket remains in `en espera` until
-Support moves it. A comment is not always a reply —sometimes it is "thanks" or a new question—, and taking
-something as answered when it is not is worse than moving it by hand.
+**The state does change by itself when the user writes**: a new requester comment on a main ticket
+in `en espera` moves it back to `en progreso` in the same transaction and records the requester as
+the history actor. No extra email is sent for that reactivation.
 
 ### 4.3 It cannot be resolved: it is escalated
 
@@ -181,8 +186,10 @@ what it passes on to the user.
 1. They see the internal one —in **Internal tickets** or in **My tickets** if it is already theirs—, **assign it to themselves from
    the ticket itself** and move it to **`en progreso`**.
 2. If, on looking at it, they think **it is not a code change** —it is something Support can resolve—, they
-   **close it without resolving it** with a comment that explains it. **The main ticket returns to
+   **resolve it with result `devuelto`** and a comment that explains it. **The main ticket returns to
    Support's hands** (rule 8), and Support receives the same "it has returned to your queue" notice.
+   The internal ticket is not closed: it remains `resuelto`, and its shared `closed_at` arrives when
+   the main ticket is closed.
 3. If they need something from Support (a test, a piece of data, a confirmation), they move the internal one to
    **`en espera`** and ask for it in the conversation.
 
@@ -225,17 +232,21 @@ Development does not resolve the main ticket.
 
 **Email**: to the user, "Your ticket has been closed".
 
-**The internal one is not closed by itself.** If it is still open in `resuelto`, Support or Development **closes it by
-hand**. It is a housekeeping task, not an effect of the main ticket, and that is why it can remain pending without
-anything breaking.
+**The internal ticket is not closed.** Its lifecycle ends in `resuelto`; closing the main ticket sets
+`closed_at` on the internal ticket and the screen shows it as closed, but its stored state does not
+change. **The main ticket is not closed while the internal ticket is unresolved**: the UI does not
+offer closing and the backend responds `tickets.close.internalPending` if attempted.
 
 ### 7.2 Reopening
 
 **Who**: Support or the requester, on a `cerrado` ticket.
 
 1. It is reopened: the main ticket returns to **`en progreso`**.
-2. `resolved_at` and `closed_at` are cleared: the screen cannot say "resolved on…" with a date
-   from the previous time. The history preserves when each thing happened.
+2. `resolved_at` and `closed_at` are cleared on the main ticket, and `closed_at` on the internal
+   ticket: the screen cannot say "resolved on…" with a date from the previous time. The history
+   preserves when each thing happened.
+3. The internal ticket remains `resuelto`; if it must be worked again, Development reopens it to
+   `en progreso` and the main ticket **does not** change.
 
 **To escalate again you must reopen first**: a closed ticket is not escalated.
 
@@ -245,8 +256,8 @@ anything breaking.
 
 1. Support **escalates again**, with its reason again.
 2. The **same internal ticket** —not a new one— returns to **`en progreso`**, even if it was `resuelto`
-   or `cerrado`.
-3. The main ticket moves to `escalado`.
+   or had the main ticket's shared close.
+3. The main ticket moves to `escalado`; if it came from `resuelto`, `resolved_at` is cleared.
 
 **Email**: to Development, the escalation notice **again**: the work has reappeared, and that
 is what the notice means.
@@ -314,3 +325,100 @@ Priority and history are saved first and then the sending is attempted. If the e
 confirms the change and also communicates the failure of the notice so that the person does not believe it was sent.
 There is no automatic retry or new queue. This notice does not assign, escalate, change state or alter the
 existing notices.
+
+
+## 15. Flow 1.0.4: shared close and returns
+
+**Implemented and verified on 2026-11-24.**
+
+1. The internal ticket has no `cerrado`: it ends in `resuelto`. If Support resolves the main ticket
+   while the internal ticket is open, the internal ticket moves to `resuelto` with result
+   `cierre_principal`.
+2. The main ticket is not closed while the internal ticket is unresolved. When it is closed, the
+   internal ticket receives `closed_at` and is presented as closed without changing its state.
+3. "Not a code change" leaves the internal ticket in `resuelto` with result `devuelto` and requires an
+   explanation. It does not count as Development resolution.
+4. The manual `resuelto → en progreso` return of the main ticket belongs to Support; the first
+   `resuelto` remains in history.
+5. A later internal move does not change a `resuelto` main ticket; if the internal ticket is
+   reopened, closing the main ticket is blocked again until it is resolved.
+
+
+## 16. Complete journey, permissions, and diagram
+
+[State diagram](flujos-tickets.drawio) · draw.io format, next to this document.
+
+### 16.1 One case that visits every state
+
+The same ticket can visit all six main states and all four internal states. This is the minimal
+journey, visiting each state once:
+
+| # | Who | Action | Type | Where | Result |
+| --- | --- | --- | --- | --- | --- |
+| 0 | User | Creates the ticket | Manual | Main | `nuevo` |
+| 1 | Support | Starts working | Manual | Main | `en progreso` |
+| 2 | Support | Asks the user for information | Manual | Main | `en espera` |
+| 3 | Requester | Replies with a comment | **Automatic** | Main | `en espera → en progreso` |
+| 4 | Support | Escalates with a reason | Manual | Main + internal | `escalado`; internal `nuevo` |
+| 5 | Development | Starts the internal ticket | Manual | Internal | `nuevo → en progreso` |
+| 6 | Development | Asks Support for something | Manual | Internal | `en progreso → en espera`; **main automatically returns to `en progreso`** |
+| 7 | Support | Replies on the internal ticket | Manual | Internal | `en espera → en progreso` |
+| 8 | Development | Resolves the work | Manual | Internal | `resuelto` (`trabajo`) |
+| 9 | Support | Resolves the main ticket | Manual | Main | `resuelto`; internal was already resolved |
+| 10 | Support or requester | Closes the main ticket | Manual | Main | `cerrado`; **internal gets `closed_at` automatically** |
+| 11 | Support or requester | Reopens the main ticket | Manual | Main | `cerrado → en progreso`; **internal loses `closed_at` automatically** and remains `resuelto` |
+
+States visited: main `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, and `cerrado`;
+internal `nuevo`, `en progreso`, `en espera`, and `resuelto`. The internal ticket **does not store**
+`cerrado`: at step 10 it is presented as closed because `closed_at` is set, but it remains
+`resuelto`.
+
+Variants outside the minimal journey:
+
+- **Return**: at step 5 or 7, Development or Support resolves with result `devuelto`; the internal
+  ticket remains `resuelto`, and the main ticket returns to `en progreso` if it was `escalado`.
+- **Manual return**: after step 9, Support can move the main ticket from `resuelto` back to
+  `en progreso` without closing it. History keeps the first `resuelto`.
+- **Internal reopen**: after `resuelto`, Development can move it back to `en progreso`; the main
+  ticket does not change, even if it is `resuelto`.
+
+### 16.2 Who can move states
+
+| Action | Requester | Support | Development | Administrator | Automatic |
+| --- | --- | --- | --- | --- | --- |
+| Create the main ticket | ✅ | ✅ (on behalf of another) | ✅ | — | — |
+| `nuevo → en progreso` | — | ✅ | — | — | — |
+| `en progreso → en espera` | — | ✅ | — | — | — |
+| `en espera → en progreso` | — | ✅ | — | — | ✅ when the requester comments |
+| Escalate | — | ✅ | — | — | — |
+| `resuelto → escalado` | — | ✅ | — | — | — |
+| Resolve the main ticket | — | ✅ | — | — | — |
+| `resuelto → en progreso` | — | ✅ | — | — | — |
+| Close the main ticket | ✅ (their own) | ✅ | — | — | — |
+| Reopen the main ticket | ✅ (their own) | ✅ | — | — | — |
+| Internal `nuevo → en progreso` | — | — | ✅ | — | — |
+| Internal `en progreso → en espera` | — | — | ✅ | — | — |
+| Internal `en espera → en progreso` | — | ✅ | ✅ | — | — |
+| Internal → `resuelto` (`trabajo`) | — | — | ✅ | — | — |
+| Internal → `resuelto` (`devuelto`) | — | ✅ | ✅ | — | — |
+| Internal `resuelto → en progreso` | — | — | ✅ | — | — |
+| Internal `cerrado` | — | — | — | — | ✅ when the main ticket closes |
+| Resolve the internal ticket when the main ticket is resolved | — | — | — | — | ✅ `cierre_principal` |
+
+Assigning an assignee **does not change the state**: Support does it on the main ticket; Support
+and Development do it on the internal ticket. Closing the main ticket requires that there is no
+internal ticket or that it is `resuelto`; otherwise it responds `tickets.close.internalPending`.
+
+### 16.3 Who can comment
+
+| Comment | Requester | Support | Development | Administrator |
+| --- | --- | --- | --- | --- |
+| Main ticket, public | ✅ (their own only) | ✅ | ❌ | ❌ |
+| Main ticket, private note | ❌ | ✅ | ✅ | ❌ |
+| Internal ticket | ❌ | ✅ | ✅ | ❌ |
+| Closed main ticket | ❌ | ❌ | ❌ | ❌ |
+| Internal ticket with shared close | ❌ | ❌ | ❌ | ❌ |
+
+Development **does not publish on the main ticket**: if it comments there, the backend forces a
+private note. The requester cannot write on the internal ticket or choose a private note. The
+Administrator reads and does not comment.

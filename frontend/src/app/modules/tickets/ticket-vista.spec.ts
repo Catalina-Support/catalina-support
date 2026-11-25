@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { TranslationService } from '../../core/i18n/translation.service';
+import { ToastService } from '../../shared/components/toast';
 import { SessionService, type Usuario } from '../../core/services/session.service';
 import { TicketVista, type Responsables } from './ticket-vista';
 import { type Categoria, type DetalleDeTicket, type Persona } from './tickets.service';
@@ -142,6 +143,7 @@ describe('TicketVista', () => {
     }).compileComponents();
 
     TestBed.inject(TranslationService).cambiar('es');
+    TestBed.inject(ToastService).cerrar();
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -291,7 +293,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Ticket actualizado.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Ticket actualizado.');
   });
 
   it('el modal pide el catálogo entero y el buscador filtra por nombre', async () => {
@@ -349,7 +351,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Etiquetas guardadas.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Etiquetas guardadas.');
   });
 
   it('cancelar en el modal no manda nada', async () => {
@@ -385,7 +387,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Categoría cambiada.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Categoría cambiada.');
   });
 
   it('cambiar a una categoría con subcategorías espera a elegirla y las guarda juntas', async () => {
@@ -419,7 +421,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Clasificación cambiada.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Clasificación cambiada.');
   });
 
   it('cambiar la subcategoría la guarda sin tocar la categoría', async () => {
@@ -438,7 +440,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Subcategoría cambiada.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Subcategoría cambiada.');
   });
 
   it('el botón del responsable abre el modal y asignar llama al servicio', async () => {
@@ -468,7 +470,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Ticket asignado.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Ticket asignado.');
   });
 
   it('Soporte reasigna un interno sin responsable: el botón está y la petición va al interno', async () => {
@@ -501,7 +503,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Ticket asignado.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Ticket asignado.');
   });
 
   it('Soporte con capacidad Admin trabaja como Soporte: conserva reasignar', () => {
@@ -666,7 +668,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Observador añadido.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Observador añadido.');
   });
 
   it('a Desarrollo no se le enseña ningún lápiz ni el control de la clasificación del principal', () => {
@@ -723,7 +725,7 @@ describe('TicketVista', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Etiquetas guardadas.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Etiquetas guardadas.');
   });
 
   it('Soporte etiqueta el principal, no el interno', () => {

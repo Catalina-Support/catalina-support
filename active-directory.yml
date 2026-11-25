@@ -22,7 +22,7 @@ name: catalina-support-active-directory
 services:
   ldap:
     image: osixia/openldap:1.5.0
-    container_name: catalina_support_dev_ldap
+    container_name: dev_catalina_ldap
     # **Sin `restart: always`, y a propósito**: los guiones de arranque de este contenedor no son
     # idempotentes —al volver a arrancarlo intenta copiar los LDIF a una carpeta que ya no está y
     # muere—, así que reiniciarlo solo lo dejaría en un bucle de arranques fallidos y el camino de AD

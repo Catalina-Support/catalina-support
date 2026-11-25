@@ -3,12 +3,12 @@ import { Router } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
 import { Boton } from '../../shared/components/boton';
 import { Conmutador, type OpcionConmutador } from '../../shared/components/conmutador';
 import { Estado } from '../../shared/components/estado';
 import { claveDelError } from '../../shared/errores';
 import { consultaDeAncho } from '../../shared/pantalla';
+import { ToastService } from '../../shared/components/toast';
 import { AccionesDelTicket } from './acciones-del-ticket';
 import { etiquetaDeEstado } from './etiquetas';
 import { TicketVista, type Responsables } from './ticket-vista';
@@ -31,7 +31,7 @@ type FormaDeVer = 'principal' | 'losdos' | 'interno';
  */
 @Component({
   selector: 'app-ticket-page',
-  imports: [AccionesDelTicket, Aviso, Boton, Conmutador, Estado, TicketVista],
+  imports: [AccionesDelTicket, Boton, Conmutador, Estado, TicketVista],
   templateUrl: './ticket-page.html',
 })
 export class TicketPage implements OnInit, OnDestroy {
@@ -48,7 +48,7 @@ export class TicketPage implements OnInit, OnDestroy {
   protected readonly interno = signal<DetalleDeTicket | null>(null);
 
   protected readonly cargando = signal(true);
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+  private readonly toast = inject(ToastService);
   protected readonly responsables = signal<Responsables>({ main: [], internal: [] });
   /** El catálogo de categorías, que la ficha necesita para poder cambiar la clasificación. */
   protected readonly categorias = signal<readonly Categoria[]>([]);
@@ -70,6 +70,12 @@ export class TicketPage implements OnInit, OnDestroy {
 
   /** Desarrollo entra por el interno: es el ticket con el que trabaja. */
   protected readonly esDesarrollo = computed(() => this.sesion.usuario()?.role === 'desarrollo');
+
+  /** El principal no puede cerrarse mientras su interno no esté resuelto. */
+  protected readonly cierreBloqueado = computed(() => {
+    const interno = this.interno();
+    return interno !== null && interno.ticket.state !== 'resuelto';
+  });
 
   /** Si hay interno y quien mira puede verlo: sólo entonces existe la vista doble. */
   protected readonly hayInterno = computed(() => !this.esUsuario() && this.interno() !== null);
@@ -172,7 +178,7 @@ export class TicketPage implements OnInit, OnDestroy {
           : textos.cuentaCreadaSinAviso
         : textos.cuentaCreadaLocal;
 
-    this.mensaje.set({
+    this.toast.mostrar({
       forma: aviso.notified || aviso.origin !== 'ad' ? 'exito' : 'atencion',
       texto,
     });
@@ -245,11 +251,11 @@ export class TicketPage implements OnInit, OnDestroy {
   protected async copiar(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.numeroDeArriba());
-      this.mensaje.set(null);
+      this.toast.cerrar();
       this.copiado.set(true);
       setTimeout(() => this.copiado.set(false), 2000);
     } catch {
-      this.mensaje.set({ forma: 'atencion', texto: this.t().tickets.copiarNoSePudo });
+      this.toast.mostrar({ forma: 'atencion', texto: this.t().tickets.copiarNoSePudo });
     }
   }
 
@@ -300,7 +306,7 @@ export class TicketPage implements OnInit, OnDestroy {
     } catch (error) {
       this.principal.set(null);
       this.interno.set(null);
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.cargando.set(false);
     }

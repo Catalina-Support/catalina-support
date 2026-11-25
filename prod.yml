@@ -8,7 +8,7 @@ name: catalina-support-prod
 #   docker compose -f prod.yml --profile build run --rm builder_frontend
 #   docker compose -f prod.yml up -d
 #
-# PENDIENTE: los puertos 21001-21003, el dominio, el TLS y las rutas de artefactos
+# PENDIENTE: los puertos 31001-31003, el dominio, el TLS y las rutas de artefactos
 # (/srv/catalina-support) tienen que confirmarse en docs/ambientes.md antes del
 # primer despliegue. Este archivo todavía no se ha probado en un servidor.
 #
@@ -26,10 +26,10 @@ name: catalina-support-prod
 services:
   frontend:
     restart: always
-    container_name: catalina_support_prod_frontend
+    container_name: prod_catalina_frontend
     image: nginx:1.27-alpine
     ports:
-      - 21001:21001
+      - 31001:31001
     volumes:
       - ./frontend:/usr/share/nginx/html:ro
       - ./config/nginx/frontend.prod.conf:/etc/nginx/conf.d/default.conf:ro
@@ -39,7 +39,7 @@ services:
 
   backend:
     restart: always
-    container_name: catalina_support_prod_backend
+    container_name: prod_catalina_backend
     build:
       context: .
       dockerfile: config/dockerfiles/prod_backend_runtime.Dockerfile
@@ -52,7 +52,7 @@ services:
       migrate:
         condition: service_completed_successfully
     ports:
-      - 21002:21002
+      - 31002:31002
     volumes:
       - ./backend:/app:ro
       - ./_logs:/logs
@@ -64,21 +64,22 @@ services:
 
   database:
     image: postgres:18-alpine
-    container_name: catalina_support_prod_database
+    container_name: prod_catalina_database
     restart: always
     env_file:
       - ./config/env/prod.env
     ports:
-      - 21003:21003
+      - 31003:31003
     volumes:
       - database:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB -p 21003"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB -p 31003"]
       interval: 5s
       timeout: 5s
       retries: 12
 
   migrate:
+    container_name: prod_catalina_migrate
     build:
       context: .
       dockerfile: config/dockerfiles/prod_backend_runtime.Dockerfile
@@ -99,7 +100,7 @@ services:
 
   builder_frontend:
     profiles: ["build"]
-    container_name: catalina_support_prod_builder_frontend
+    container_name: prod_catalina_builder_frontend
     build:
       context: .
       dockerfile: config/dockerfiles/prod_frontend_builder.Dockerfile
@@ -121,7 +122,7 @@ services:
 
   builder_backend:
     profiles: ["build"]
-    container_name: catalina_support_prod_builder_backend
+    container_name: prod_catalina_builder_backend
     build:
       context: .
       dockerfile: config/dockerfiles/prod_backend_builder.Dockerfile

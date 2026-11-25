@@ -142,7 +142,9 @@ el frontend Angular 22 se sirve en desarrollo y pasa sus pruebas.
 
 La migración **`v1.0.0.sql`** está aplicada, **`v1.0.1.sql`** añade la plantilla 14 de `mail_templates`
 y **`v1.0.2.sql`** añade **las subcategorías**: la tabla `ticket_subcategories` y la columna
-`tickets.subcategory_id`. El esquema reúne **veintidós tablas** —`mail_templates` y sus
+`tickets.subcategory_id`; **`v1.0.3.sql`** admite el evento `comment_visibility_changed` en
+`ticket_history` y **`v1.0.4.sql`** convierte el cierre del interno en `closed_at`, añade
+`resolution_kind` y el evento `devuelto`. El esquema reúne **veintidós tablas** —`mail_templates` y sus
 **veintiocho** plantillas, `users`, `password_tokens`, **las cinco tablas de configuración de una fila**
 (la instalación con **el nombre y el método de entrada**, la IA, el directorio, Keycloak y los
 tickets), las dos tablas auxiliares de IA y **las once tablas de los tickets**—, y en desarrollo se
@@ -205,7 +207,7 @@ propio, el favicon usa el logo claro personalizado o el claro de fábrica. El **
 logo, el icono y el color se guardan en la instalación (módulo `settings`), con su endpoint público porque la
 entrada se pinta antes de entrar.
 
-**La instalación dice qué versión es**: una constante del backend (`shared/version`, hoy `1.0.2`) que viaja en **la marca pública** y se lee **en la fila de salir del menú lateral, a la derecha, y en el pie de la pantalla de entrada** —decisión del responsable, 2026-09-25, que eligió el pie de la entrada además del menú—.
+**La instalación dice qué versión es**: una constante del backend (`shared/version`, hoy `1.0.4`) que viaja en **la marca pública** y se lee **en la fila de salir del menú lateral, a la derecha, y en el pie de la pantalla de entrada** —decisión del responsable, 2026-09-25, que eligió el pie de la entrada además del menú—.
 
 **La pantalla de Configuración está entera**: **el nombre de la instalación**, **cómo se entra** —el
 método de entrada, el directorio de la organización y Keycloak, con sus dos botones de «Probar la
@@ -414,7 +416,7 @@ de soporte manual (decisión del responsable, 2026-09-25).
 La cuenta de fábrica entra con la contraseña de `config/env/prod.env` —que no se versiona ni aparece
 en la documentación—. La base se copia a diario y además antes de cada actualización con esquema.
 
-**Lo que queda aparcado a propósito** (decisión del responsable, 2026-09-30): **el correo saliente de producción**, y con él **el alta de Soporte y Desarrollo** —sin correo no llega el enlace para establecer la contraseña, así que hoy sólo entra la cuenta de fábrica—; **abrir el dominio**, que sigue respondiendo 503 a propósito porque **la 1.0.2 no está cerrada**; y **la etiqueta `v1.0.2`**, que el responsable no quiere crear todavía porque puede haber cambios sobre la versión. **No se retoman hasta que el producto esté terminado.**
+**Lo que queda aparcado a propósito** (decisión del responsable, 2026-09-30): **el correo saliente de producción**, y con él **el alta de Soporte y Desarrollo** —sin correo no llega el enlace para establecer la contraseña, así que hoy sólo entra la cuenta de fábrica—; **abrir el dominio**, que sigue respondiendo 503 a propósito porque **la 1.0.4 no está cerrada**; y **la etiqueta `v1.0.4`**, que el responsable no quiere crear todavía porque puede haber cambios sobre la versión. **No se retoman hasta que el producto esté terminado.**
 
 **Las tres capas de pruebas están montadas**, incluidas las de interfaz: `docker compose -f tests.yml
 run --rm e2e` ejecuta Playwright **en un contenedor** (no en la máquina) contra una instalación
@@ -611,7 +613,7 @@ sudo nginx -t && sudo systemctl reload nginx
 El vhost de producción (`https://support.example.com`) ya está instalado y con
 certificado, y **el despliegue a producción ya está hecho** (2026-09-25): los contenedores de
 `prod.yml` están levantados y verificados **por dentro** —salud, esquema aplicado y la cuenta de
-fábrica entrando—. **El dominio sigue respondiendo 503** a propósito, porque **la 1.0.2 no está
+fábrica entrando—. **El dominio sigue respondiendo 503** a propósito, porque **la 1.0.4 no está
 cerrada**: abrirlo es sustituir el bloque del aviso por el `proxy_pass` al frontend —que está
 comentado justo debajo, en `config/nginx/catalina-support-prod.conf`—, copiar el vhost y recargar
 nginx. Mientras el dominio está cerrado responde 503 con un aviso, y no un 502 de nginx, que

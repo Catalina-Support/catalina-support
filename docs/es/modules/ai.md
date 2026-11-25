@@ -3,7 +3,11 @@
 [English](../en/modules/ai.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-11-22
+> **Última actualización:** 2026-11-23
+>
+> **Versión 1.0.3, implementada y verificada el 2026-11-23.** Summary se regenera sólo al crear el
+> ticket o al cambiar asunto o descripción; comentar, editar o borrar un comentario y los demás
+> movimientos sólo regeneran Last action. La sección 27 recoge el alcance y la medición.
 >
 > **Corrección del 2026-11-22: resúmenes de demostración en los seeders.** Los datos de ejemplo traen
 > los dos campos de sus 25 tickets principales y 7 internos ya escritos, en el idioma del seeder y con
@@ -1430,3 +1434,51 @@ servidor, sin el argumento, registra `n_threads = 16` en esta máquina.
    llevar cualquier otro cambio a producción.
 4. No añadir Qwen3 al catálogo todavía: necesita desactivar razonamiento, más techo de memoria y
    ajustes de encargo.
+
+## 27. Disparadores de la 1.0.3 y medición del tiempo de respuesta
+
+> **Implementado y verificado en la versión 1.0.3 el 2026-11-23.**
+
+### 27.1 Hallazgo: el código pedía Summary de más
+
+La sección 22 de `docs/modules/tickets.md` ya describía el comportamiento correcto, pero el código
+volvía a pedir `summary` al comentar, al editar un comentario y al borrarlo. Cada petición se hace
+además para las dos versiones del principal —con y sin notas privadas—, así que un solo comentario
+podía encolar hasta cuatro llamadas al motor: `summary` y `ultima_accion` por cada versión.
+
+### 27.2 Regla de la 1.0.3
+
+- **Crear** un principal o un interno: `summary` y `ultima_accion`.
+- **Editar asunto o descripción**: `summary` y `ultima_accion`.
+- **Comentar, editar o borrar un comentario, cambiar categoría o etiquetas, asignar, mover, reabrir
+  o cerrar**: sólo `ultima_accion`.
+- El Summary del interno sigue naciendo de `escalationReason` y no se regenera con cada movimiento.
+- Las dos versiones del principal se conservan: la pública usa el contenido visible para el Usuario
+  y la interna incorpora las notas privadas.
+
+Con esta regla, un comentario baja de cuatro llamadas a dos y deja de competir en la cola por un
+texto que no ha cambiado.
+
+### 27.3 Medición
+
+En la base de desarrollo, las cuatro peticiones de un mismo movimiento tardaron **15,3 s, 28,8 s,
+37,6 s y 32,4 s**. Está dentro de lo documentado: sin GPU, el motor tarda **12–24 s por campo** y un
+ticket largo ronda el minuto y medio entre los dos campos (sección 11). **No se cambia el tiempo de
+espera de 240 s, el modelo ni la cola de dos trabajadores**: el tiempo es el del motor local en CPU.
+
+La mejora es de carga: al no pedir Summary en cada comentario, la cola atiende antes y el campo que
+sí cambió —Última acción— aparece con menos competencia. El sondeo del frontend sigue siendo de 8 s;
+no se toca en este alcance.
+
+### 27.4 Verificación
+
+La suite completa del backend pasa, incluidas las pruebas nuevas que cuentan las peticiones del motor
+para comentario, edición de comentario, borrado, cambio de categoría y edición de asunto. La
+medición de desarrollo conserva los tiempos ya registrados y no cambia el timeout ni el modelo.
+
+### 27.5 Pruebas y alcance
+
+La matriz de disparadores cubre principal e interno, creación, edición de asunto, edición de
+descripción, edición de sólo categoría o etiquetas, comentario nuevo, comentario editado, comentario
+borrado, asignación, movimiento, reapertura y cierre. No cambian la API, la tabla `ai_insights`, los
+permisos, el idioma ni la privacidad de las dos versiones.

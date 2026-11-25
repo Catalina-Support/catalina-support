@@ -699,7 +699,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | Entorno | Dominio | Vhost | Contenedores detrás |
 | --- | --- | --- | --- |
 | Desarrollo | `dev.catalina-support.com` | `catalina-support-dev.conf` | frontend `11001`, backend `11002` |
-| Producción | `support.example.com` | `catalina-support-prod.conf` | frontend `21001`, backend `21002` |
+| Producción | `support.example.com` | `catalina-support-prod.conf` | frontend `31001`, backend `31002` |
 
 - El frontend llama a `/api/**` **en relativo** y nunca a un host: el mismo código sirve en
   desarrollo y en producción sin cambios y sin CORS.
@@ -743,7 +743,7 @@ sudo nginx -t && sudo systemctl reload nginx
   - backend: `golang:1.27-alpine` compila un binario estático y la imagen final es `alpine` con
     el binario (sin Go, sin `air`, sin código fuente).
   - frontend: `node:24-alpine` compila con `npm ci && npm run build` y el resultado estático lo
-    sirve nginx dentro del contenedor `frontend` (puerto 21001).
+    sirve nginx dentro del contenedor `frontend` (puerto 31001).
 - El vhost de producción ya está instalado y con certificado. Mientras dure el aplazamiento el
   dominio responde **503 con un aviso** («esta versión todavía está en desarrollo») en lugar del 502
   que da nginx cuando no hay nada detrás:

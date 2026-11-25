@@ -112,13 +112,10 @@ func (s *Service) avisarMovimiento(principal repositories.Ticket, interno reposi
 		quienEscalo := interno.CreatedByID
 		s.avisarASoporte(CorreoTicketEsperaSoporte, interno.Number, principal, &quienEscalo, s.observadoresDe(repositories.DestinoDeInterno(interno.ID)))
 
-	// El caso vuelve a Soporte: Desarrollo lo resolvió —y hay que explicárselo al usuario— o lo cerró
-	// sin resolverlo (la devolución, regla 8). El aviso va al responsable del principal, así que los
-	// observadores que lo reciben son **los del principal**.
+	// El caso vuelve a Soporte: Desarrollo lo resolvió o lo devolvió con «no es un cambio de código».
+	// El aviso va al responsable del principal, así que los observadores que lo reciben son **los del
+	// principal**. Cerrar el interno ya no es un movimiento propio.
 	case esInterno && to == repositories.StateResuelto:
-		s.avisarASoporte(CorreoTicketVuelveASoporte, principal.Number, principal, principal.AssigneeID, s.observadoresDe(repositories.DestinoDePrincipal(principal.ID)))
-
-	case esInterno && to == repositories.StateCerrado && desde != repositories.StateResuelto:
 		s.avisarASoporte(CorreoTicketVuelveASoporte, principal.Number, principal, principal.AssigneeID, s.observadoresDe(repositories.DestinoDePrincipal(principal.ID)))
 	}
 }

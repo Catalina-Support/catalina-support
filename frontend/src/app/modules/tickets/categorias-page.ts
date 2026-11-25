@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
 import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
+import { ToastService } from '../../shared/components/toast';
 import { Boton } from '../../shared/components/boton';
 import { Campo } from '../../shared/components/campo';
 import { Dialogo } from '../../shared/components/dialogo';
@@ -92,6 +93,8 @@ export class CategoriasPage implements OnInit {
 
   /** Si quien mira es Administrador: es el único que retira y vuelve a poner. */
   protected readonly esAdministrador = this.sesion.esAdministrador;
+
+  private readonly toast = inject(ToastService);
 
   ngOnInit(): void {
     void this.cargar();
@@ -393,12 +396,12 @@ export class CategoriasPage implements OnInit {
   /** Hace una acción y deja la pantalla avisada de lo que pasó, bien o mal. */
   private async actuar(accion: () => Promise<MensajeDePantalla>): Promise<void> {
     this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
-      this.mensaje.set(await accion());
+      this.toast.mostrar(await accion());
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }

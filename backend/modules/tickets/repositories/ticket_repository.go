@@ -29,7 +29,7 @@ const (
 // Los estados que admite cada tipo de ticket (docs/modules/tickets.md, sección 2.4).
 var (
 	EstadosDelPrincipal = []string{StateNuevo, StateEnProgreso, StateEnEspera, StateEscalado, StateResuelto, StateCerrado}
-	EstadosDelInterno   = []string{StateNuevo, StateEnProgreso, StateEnEspera, StateResuelto, StateCerrado}
+	EstadosDelInterno   = []string{StateNuevo, StateEnProgreso, StateEnEspera, StateResuelto}
 )
 
 // Filtros de la lista de tickets.
@@ -493,7 +493,14 @@ func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 	}
 
 	if filtros.State != "" {
-		consulta = consulta.Where("internal_tickets.state = ?", filtros.State)
+		switch filtros.State {
+		case StateCerrado:
+			consulta = consulta.Where("internal_tickets.closed_at IS NOT NULL")
+		case StateResuelto:
+			consulta = consulta.Where("internal_tickets.state = ? AND internal_tickets.closed_at IS NULL", StateResuelto)
+		default:
+			consulta = consulta.Where("internal_tickets.state = ? AND internal_tickets.closed_at IS NULL", filtros.State)
+		}
 	}
 
 	// **«Lo mío» en un interno** (docs/modules/tickets.md, sección 29): asignado a mí o donde figuro

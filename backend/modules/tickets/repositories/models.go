@@ -67,6 +67,7 @@ type InternalTicket struct {
 	AssigneeID       *int64     `gorm:"column:assignee_id"`
 	ResolvedAt       *time.Time `gorm:"column:resolved_at"`
 	ClosedAt         *time.Time `gorm:"column:closed_at"`
+	ResolutionKind   *string    `gorm:"column:resolution_kind"`
 	CreatedAt        time.Time  `gorm:"column:created_at"`
 	UpdatedAt        time.Time  `gorm:"column:updated_at"`
 }

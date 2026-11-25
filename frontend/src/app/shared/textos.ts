@@ -11,3 +11,22 @@
 export function interpolar(plantilla: string, datos: Record<string, string>): string {
   return plantilla.replace(/\{(\w+)\}/g, (_, clave: string) => datos[clave] ?? '');
 }
+
+/**
+ * El texto legible de un cuerpo con formato, sin etiquetas ni scripts.
+ *
+ * La vista rápida de la bandeja enseña el último comentario en texto plano: no necesita el editor
+ * completo ni adjuntos, y así no se pinta HTML de nadie fuera de la ficha. `DOMParser` no ejecuta
+ * scripts; sólo se lee `textContent`.
+ */
+export function textoPlanoDeHtml(html: string): string {
+  if (!html) {
+    return '';
+  }
+
+  const documento = new DOMParser().parseFromString(html, 'text/html');
+  return (documento.body.textContent ?? '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

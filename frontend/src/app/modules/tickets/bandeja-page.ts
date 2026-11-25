@@ -34,12 +34,14 @@ import {
   opcionesDeEstado,
   textoDelResumen,
 } from './etiquetas';
+import { textoPlanoDeHtml } from '../../shared/textos';
 import {
   FILTROS_VACIOS,
   TIPO_INTERNO,
   TIPO_PRINCIPAL,
   TicketsService,
   type Categoria,
+  type Comentario,
   type FiltrosDeBandeja,
   type PaginaDeTickets,
   type Prioridad,
@@ -48,7 +50,6 @@ import {
 
 /** Anchos del contenido, no de la ventana: el menú lateral también consume espacio. */
 const ANCHO_DE_TABLA = 768;
-const ANCHO_DE_TABLA_COMPLETA = 1240;
 
 /**
  * Cuánto se espera entre relecturas y cuántas se hacen como mucho mientras el motor siga pendiente.
@@ -60,6 +61,12 @@ const ANCHO_DE_TABLA_COMPLETA = 1240;
  */
 const ESPERA_DEL_MOTOR = 8000;
 const INTENTOS_DEL_MOTOR = 8;
+
+interface UltimoComentario {
+  readonly autor: string;
+  readonly fecha: string;
+  readonly texto: string;
+}
 
 interface EstadoDeNavegacion {
   readonly filtros: FiltrosDeBandeja;
@@ -134,6 +141,13 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
   protected readonly errorCargaMas = signal<string | null>(null);
   protected readonly anuncioCarga = signal('');
   protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+
+  /** La fila cuya vista rápida está abierta, o nada. */
+  protected readonly vistaRapida = signal<Ticket | null>(null);
+  protected readonly ultimoComentario = signal<UltimoComentario | null>(null);
+  protected readonly cargandoUltimoComentario = signal(false);
+  /** Lo ya pedido en esta visita: abrir y cerrar la misma fila no vuelve a pedir la ficha. */
+  private readonly comentariosVistos = new Map<string, UltimoComentario | null>();
   protected readonly tooltipAbierto = signal<string | null>(null);
 
   /** Las relecturas que lleva hechas la vigilancia del motor y la que tiene programada, si hay alguna. */
@@ -152,10 +166,8 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
   private cambiosDeConsulta: Subscription | null = null;
   private consultaInicializada = false;
 
-  private readonly contenedor = viewChild<ElementRef<HTMLElement>>('contenedor');
   private readonly contenedorLista = viewChild<ElementRef<HTMLElement>>('contenedorLista');
   private readonly marcadorDeCarga = viewChild<ElementRef<HTMLElement>>('marcadorDeCarga');
-  private observadorDeAncho: ResizeObserver | null = null;
   private observadorDeCarga: IntersectionObserver | null = null;
   /** Invalida respuestas tardías cuando la persona cambia los filtros mientras llega una página. */
   private versionDeConsulta = 0;
@@ -167,7 +179,6 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
 
   /** Desde 768 px existe la tabla; por debajo sólo existen las tarjetas. */
   protected readonly esAncha = signal(esPantallaAncha(ANCHO_DE_TABLA));
-  protected readonly muestraPersonas = signal(true);
 
   protected readonly papel = computed(() => this.sesion.usuario()?.role ?? '');
   protected readonly esUsuario = computed(() => this.papel() === 'usuario');
@@ -249,22 +260,6 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.consultaDeTabla?.addEventListener('change', this.alCambiarAnchoDeTabla);
     if (this.esAncha()) setTimeout(() => this.llevarPaginaAlInicio(), 50);
-    const elemento = this.contenedor()?.nativeElement;
-    if (!elemento || typeof ResizeObserver === 'undefined') {
-      return;
-    }
-
-    const actualizar = (ancho: number) => {
-      // JSDOM no calcula geometría: en las pruebas se conserva la tabla completa por defecto.
-      if (ancho <= 0) return;
-      this.muestraPersonas.set(ancho >= ANCHO_DE_TABLA_COMPLETA);
-    };
-
-    actualizar(elemento.getBoundingClientRect().width);
-    this.observadorDeAncho = new ResizeObserver(([entrada]) =>
-      actualizar(entrada.contentRect.width),
-    );
-    this.observadorDeAncho.observe(elemento);
   }
 
   /**
@@ -351,6 +346,70 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected t() {
     return this.textos.textos();
+  }
+
+  /** Abre la vista rápida de una fila y pide en segundo plano su último comentario. */
+  protected abrirVistaRapida(ticket: Ticket): void {
+    this.vistaRapida.set(ticket);
+    void this.cargarUltimoComentario(ticket);
+  }
+
+  protected cerrarVistaRapida(): void {
+    this.vistaRapida.set(null);
+    this.ultimoComentario.set(null);
+    this.cargandoUltimoComentario.set(false);
+  }
+
+  protected tituloDeVistaRapida(): string {
+    return this.vistaRapida()?.number ?? '';
+  }
+
+  /** El cuerpo con formato se lee como texto: la vista rápida no es el editor de la ficha. */
+  protected descripcionPlana(ticket: Ticket): string {
+    return textoPlanoDeHtml(ticket.description) || '—';
+  }
+
+  protected fechaDeVista(iso: string): string {
+    return fechaHora(iso, this.textos.idioma(), this.marca.zonaHoraria());
+  }
+
+  private async cargarUltimoComentario(ticket: Ticket): Promise<void> {
+    const numero = ticket.number;
+    this.ultimoComentario.set(null);
+
+    if (this.comentariosVistos.has(numero)) {
+      this.ultimoComentario.set(this.comentariosVistos.get(numero) ?? null);
+      this.cargandoUltimoComentario.set(false);
+      return;
+    }
+
+    this.cargandoUltimoComentario.set(true);
+    try {
+      const detalle = await this.tickets.ficha(numero);
+      if (this.vistaRapida()?.number !== numero) {
+        return;
+      }
+
+      const comentario = [...detalle.comments].reverse().find((candidato: Comentario) => !candidato.deleted);
+      const ultimo = comentario
+        ? {
+            autor: nombreDe(comentario.author) || '—',
+            fecha: this.fechaDeVista(comentario.createdAt),
+            texto: textoPlanoDeHtml(comentario.body) || '—',
+          }
+        : null;
+      this.comentariosVistos.set(numero, ultimo);
+      this.ultimoComentario.set(ultimo);
+    } catch {
+      // El resto de la vista rápida sigue siendo útil; el bloque del comentario no aparece.
+      if (this.vistaRapida()?.number === numero) {
+        this.ultimoComentario.set(null);
+      }
+    } finally {
+      if (this.vistaRapida()?.number === numero) {
+        this.cargandoUltimoComentario.set(false);
+      }
+    }
   }
 
   protected evaluarTooltip(clave: string, contenido: HTMLElement): void {
@@ -717,6 +776,8 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
 
   private async reiniciarYCargar(): Promise<void> {
     this.versionDeConsulta += 1;
+    this.cerrarVistaRapida();
+    this.comentariosVistos.clear();
     this.filtros.update((filtros) => ({ ...filtros, page: 1 }));
     this.pagina.set({ tickets: [], total: 0, page: 1, perPage: 20 });
     this.cargandoMas.set(false);
@@ -883,8 +944,6 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
     this.cambiosDeConsulta?.unsubscribe();
     this.observadorDeCarga?.disconnect();
     this.consultaDeTabla?.removeEventListener('change', this.alCambiarAnchoDeTabla);
-    this.observadorDeAncho?.disconnect();
-    this.observadorDeAncho = null;
     if (this.temporizadorDelMotor !== null) {
       clearTimeout(this.temporizadorDelMotor);
       this.temporizadorDelMotor = null;

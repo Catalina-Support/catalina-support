@@ -3,7 +3,9 @@
 [Español](../es/usuarios-y-permisos.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-10-20
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket is not closed: it ends in `resuelto` and its close is shared. Support can only return it (`devuelto`); Development resolves `trabajo` or `devuelto` and reopens `resuelto → en progreso`.
 >
 > **Amendment approved, implemented and verified on 2026-10-20.** Section 18 reserves Users
 > and Classification to the Administrator capability, without taking from the teams the catalogs
@@ -95,7 +97,9 @@
 > **Amended on 2026-09-22** in two things, when writing `docs/modules/tickets.md`:
 >
 > 1. The action of **closing the internal ticket** was added to the matrix (Development and Support): it was
->    decided that its closing is manual, not a consequence of closing the main ticket.
+>    decided that its closing is manual, not a consequence of closing the main ticket. **In 1.0.4 the
+>    internal ticket is no longer closed**: it ends in `resuelto` and its close is shared with the main
+>    ticket.
 > 2. The action of **configuring the numbering prefix** was added (only Administrator), and
 >    section 6 no longer says that the prefix is server configuration: it is changed from the
 >    application.
@@ -157,9 +161,8 @@ created (section 9).
 | Assign an assignee | — | ✅ | ✅ (the internal ones) | — |
 | Set `en progreso` / `en espera` | — | ✅ | ✅ (the internal ones) | — |
 | **Escalate** to Development | — | ✅ | — | — |
-| **Resolve** the internal ticket | — | — | ✅ | — |
-| **Close** the internal ticket | — | ✅ | ✅ | — |
-| **Reopen** the internal ticket *(it is escalating again)* | — | ✅ | — | — |
+| **Resolve** the internal ticket (`trabajo` or `devuelto`) | — | ✅ (`devuelto` only) | ✅ | — |
+| **Reopen** the internal ticket (`resuelto` → `en progreso`) | — | — | ✅ | — |
 | Mark the main ticket as `resuelto` **without escalating** | — | ✅ | — | — |
 | **Close and reopen** the main ticket | ✅ (their own) | ✅ | — | — |
 | **Choose the ticket category** | ✅ (their own) | ✅ | — | — |
@@ -199,9 +202,10 @@ Five rules that the matrix cannot express and that go separately:
    `administrador`, the highest role would stop being protected. Handing out `soporte`, `desarrollo` and
    `administrador` is an Administrator's business.
 
-Closing the internal ticket is manual on purpose: Development or Support consider it finished, and
-**closing it does not change the state of the main ticket**. Re-escalating the main ticket returns it to `en progreso`.
-The detail is in `docs/modules/tickets.md`, section 3.2.
+The internal ticket has no close of its own: it ends in `resuelto`, and closing the main ticket sets
+its shared `closed_at`. **The main ticket is not closed while the internal ticket is unresolved.**
+Re-escalating the main ticket returns the internal ticket to `en progreso`. The detail is in
+`docs/modules/tickets.md`, section 3.2.
 
 ## 4. The three entry paths
 

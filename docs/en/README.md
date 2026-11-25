@@ -578,13 +578,13 @@ written without an approved document first.
 | `modules/mail.md` | **as-built** | Internal notice of a private comment without sensitive content |
 | `modules/auth.md` | **as-built** | Verification of consecutive password links |
 | `modules/users.md` | **as-built** | A single accessible control to create accounts |
-| `interfaz-y-experiencia.md` | **as-built** | Consistent states in settings, inboxes and creation |
+| `interfaz-y-experiencia.md` | **as-built** | 1.0.3 ticket quick view, single scroll and global toast |
 | `primer-arranque.md` | **as-built** (8 previous amendments) | Missing local catalog without a false server-down |
-| `ambientes.md` | **propuesta** | Explicit `seed-en` and `seed-es` services and commands |
-| `modules/ai.md` | **as-built** | Verifiable professional writing and rejection of deficient proposals |
-| `modules/tickets.md` | **as-built** | Main and internal consistency, and optional subcategories with mandatory selection when offered |
+| `ambientes.md` | **as-built** | `v1.0.4.sql` migration and version 1.0.4 |
+| `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
+| `modules/tickets.md` | **as-built** | 1.0.4 card queues, quick view, shared close and returns |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |
-| `entornos-compartidos.md` | **as-built** | Generic capabilities for shared public installations |
+| `entornos-compartidos.md` | **as-built** | Compact dismissible shared notice on mobile |
 
 The product chain **is complete**: seven documents that cover what is built, how it
 behaves, how it looks and how it is deployed. In addition, **each module has its document**, which is written

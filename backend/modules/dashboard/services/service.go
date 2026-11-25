@@ -41,6 +41,7 @@ type Row struct {
 	ClosedAt          *time.Time `json:"closedAt"`
 	AgeMinutes        int64      `json:"ageMinutes"`
 	Reopens           int        `json:"reopens"`
+	ResolutionKind    string     `json:"resolutionKind,omitempty"`
 }
 
 type Source interface {
@@ -73,6 +74,7 @@ type Summary struct {
 	AverageResolutionMinutes    Metric     `json:"averageResolutionMinutes"`
 	Reopens                     Metric     `json:"reopens"`
 	Unanswered                  int        `json:"unanswered"`
+	ReturnedToSupport           int        `json:"returnedToSupport"`
 	CreatedClosed               []Point    `json:"createdClosed"`
 	ByState                     []Point    `json:"byState"`
 	ByPriority                  []Point    `json:"byPriority"`
@@ -159,8 +161,15 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 			result.Unanswered++
 		}
 		if row.FirstResolutionAt != nil && !row.FirstResolutionAt.Before(from) && row.FirstResolutionAt.Before(to) {
-			resolutionTotal += row.FirstResolutionAt.Sub(row.CreatedAt).Minutes()
-			resolutionCount++
+			if row.Type == "internal" && row.ResolutionKind == "devuelto" {
+				result.ReturnedToSupport++
+			}
+			// Un interno devuelto o resuelto sólo porque se resolvió el principal no es trabajo de
+			// Desarrollo: no entra en el tiempo medio de resolución.
+			if row.Type != "internal" || (row.ResolutionKind != "devuelto" && row.ResolutionKind != "cierre_principal") {
+				resolutionTotal += row.FirstResolutionAt.Sub(row.CreatedAt).Minutes()
+				resolutionCount++
+			}
 		}
 		result.Reopens.Value += float64(row.Reopens)
 		result.Reopens.Available = true

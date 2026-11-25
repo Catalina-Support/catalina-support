@@ -4,6 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type WritableSignal, signal } from '@angular/core';
 
 import { TranslationService } from '../../core/i18n/translation.service';
+import { ToastService } from '../../shared/components/toast';
 import { SessionService, type Usuario } from '../../core/services/session.service';
 import { AccionesDelTicket } from './acciones-del-ticket';
 import { type Ticket } from './tickets.service';
@@ -94,6 +95,7 @@ describe('AccionesDelTicket', () => {
     }).compileComponents();
 
     TestBed.inject(TranslationService).cambiar('es');
+    TestBed.inject(ToastService).cerrar();
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -108,7 +110,7 @@ describe('AccionesDelTicket', () => {
   }
 
   /** Monta el desplegable con ese ticket y ese papel. */
-  function montar(ticket: Ticket, rol: string): ComponentFixture<AccionesDelTicket> {
+  function montar(ticket: Ticket, rol: string, cierreBloqueado = false): ComponentFixture<AccionesDelTicket> {
     usuario.set({
       id: 1,
       name: 'María',
@@ -121,6 +123,7 @@ describe('AccionesDelTicket', () => {
 
     const fixture = TestBed.createComponent(AccionesDelTicket);
     fixture.componentRef.setInput('ticket', ticket);
+    fixture.componentRef.setInput('cierreBloqueado', cierreBloqueado);
     fixture.detectChanges();
 
     return fixture;
@@ -216,7 +219,49 @@ describe('AccionesDelTicket', () => {
     const host = montar(INTERNO, 'desarrollo').nativeElement as HTMLElement;
 
     // `en espera` (pedirle algo a Soporte), `resuelto` y `cerrado` (que sin resolver devuelve el caso).
-    expect(estados(host)).toEqual(['en espera', 'resuelto', 'cerrado']);
+    expect(estados(host)).toEqual(['en espera', 'resuelto']);
+  });
+
+  it('Soporte devuelve el interno sin cerrarlo y manda el resultado devuelto', async () => {
+    const fixture = montar({ ...INTERNO, state: 'en espera' }, 'soporte');
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(estados(host)).toEqual(['en progreso', 'resuelto']);
+    elegir(fixture, 'resuelto');
+    escribir(fixture, 'No es un cambio de código.');
+    pulsarTexto(host, 'Confirmar');
+
+    const peticion = http.expectOne('/api/tickets/INT-CS-2026-0001/state');
+    expect(peticion.request.body).toEqual({
+      to: 'resuelto',
+      comment: 'No es un cambio de código.',
+      resolutionKind: 'devuelto',
+    });
+    peticion.flush({ ticket: { ...INTERNO, state: 'resuelto', resolutionKind: 'devuelto' } });
+    await esperar();
+  });
+
+  it('Desarrollo elige el resultado al resolver un interno', () => {
+    const fixture = montar(INTERNO, 'desarrollo');
+    const host = fixture.nativeElement as HTMLElement;
+
+    elegir(fixture, 'resuelto');
+
+    expect(host.textContent).toContain('Trabajo terminado');
+    expect(host.textContent).toContain('No es un cambio de código');
+  });
+
+  it('Desarrollo reabre un interno resuelto sin tocar el principal', () => {
+    const host = montar({ ...INTERNO, state: 'resuelto' }, 'desarrollo').nativeElement as HTMLElement;
+
+    expect(estados(host)).toEqual(['en progreso']);
+  });
+
+  it('un principal con interno pendiente no ofrece cerrar', () => {
+    const host = montar(EN_PROGRESO, 'soporte', true).nativeElement as HTMLElement;
+
+    expect(estados(host)).not.toContain('cerrado');
+    expect(estados(host)).toContain('resuelto');
   });
 
   it('el usuario lee los estados con el lenguaje de su pantalla, no con la jerga interna', () => {
@@ -303,7 +348,7 @@ describe('AccionesDelTicket', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Ticket escalado. Se ha avisado a Desarrollo.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Ticket escalado. Se ha avisado a Desarrollo.');
   });
 
   it('cerrado no deja confirmar sin comentario y lo avisa', async () => {
@@ -333,7 +378,7 @@ describe('AccionesDelTicket', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Ticket cerrado.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Ticket cerrado.');
   });
 
   it('en progreso sólo confirma: la ventana no pide ningún texto', async () => {
@@ -355,7 +400,7 @@ describe('AccionesDelTicket', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('El ticket ha cambiado de estado.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('El ticket ha cambiado de estado.');
   });
 
   it('reabrir un cerrado explica lo que va a pasar y usa la reapertura', async () => {
@@ -375,7 +420,7 @@ describe('AccionesDelTicket', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Ticket reabierto.');
+    expect(TestBed.inject(ToastService).mensaje()?.texto).toBe('Ticket reabierto.');
   });
 
   it('elegir la opción del estado actual no hace nada', () => {

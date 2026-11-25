@@ -503,10 +503,11 @@ func (c *TicketController) State(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ticket, err := c.service.Move(
+	ticket, err := c.service.MoveWithResolution(
 		r.PathValue("number"),
 		estadoSolicitado(entrada),
 		entrada.Comment,
+		entrada.ResolutionKind,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
@@ -886,6 +887,12 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrClosed):
 		// El ticket está cerrado: para escribir, primero se reabre.
 		httpx.WriteError(w, http.StatusConflict, "tickets.closed")
+	case errors.Is(err, services.ErrCierreConInternoPendiente):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.close.internalPending")
+	case errors.Is(err, services.ErrDevolucionSinComentario):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.devolution.commentRequired")
+	case errors.Is(err, services.ErrResolutionUnknown):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.resolution.unknown")
 	case errors.Is(err, services.ErrCommentNotYours), errors.Is(err, services.ErrRequesterNotYours),
 		errors.Is(err, services.ErrForbidden):
 		// Son permisos y no erratas: quien los recibe ha pedido algo que no le corresponde.

@@ -92,6 +92,8 @@ export interface CambioDeEstado {
   readonly state?: string;
   readonly to?: string;
   readonly comment?: string;
+  /** Sólo al resolver un interno: `trabajo` o `devuelto`. */
+  readonly resolutionKind?: 'trabajo' | 'devuelto';
 }
 
 export interface Ticket {
@@ -127,6 +129,8 @@ export interface Ticket {
   readonly descriptionEditedAt?: string;
   readonly resolvedAt?: string;
   readonly closedAt?: string;
+  /** Resultado de la resolución de un interno: trabajo, devuelto o cierre_principal. */
+  readonly resolutionKind?: 'trabajo' | 'devuelto' | 'cierre_principal';
   readonly createdAt: string;
   readonly updatedAt: string;
 

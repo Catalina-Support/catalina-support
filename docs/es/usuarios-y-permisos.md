@@ -3,7 +3,9 @@
 [English](../en/usuarios-y-permisos.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-10-20
+> **Última actualización:** 2026-11-24
+>
+> **Versión 1.0.4, implementada y verificada el 2026-11-24.** El interno no se cierra: termina en `resuelto` y su cierre es compartido. Soporte sólo puede devolverlo (`devuelto`); Desarrollo resuelve `trabajo` o `devuelto` y reabre `resuelto → en progreso`.
 >
 > **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 18 reserva Usuarios
 > y Clasificación a la capacidad Administrador, sin retirar a los equipos los catálogos necesarios
@@ -83,9 +85,10 @@
 > `docs/modules/settings.md`, sección 5.8, y en `docs/modules/auth.md`, secciones 5.0 y 5.5.
 >
 > **Enmendado el 2026-09-24**, al empezar a implementar `tickets`: la matriz estrena la fila de
-> **reabrir el ticket interno** (Soporte), que es la mitad que faltaba de «cerrar el interno»: la
-> transición existe en `docs/modules/tickets.md`, sección 3.2 —`cerrado` → `en progreso`, y equivale a
-> volver a escalar— y aquí no se veía.
+> **reabrir el ticket interno** (Soporte), que era la mitad que faltaba de «cerrar el interno»: la
+> transición existe en `docs/modules/tickets.md`, sección 3.2 —`cerrado` → `en progreso`— y aquí no se
+> veía. **En 1.0.4 el interno ya no se cierra**: su vuelta a `en progreso` desde `resuelto` es de
+> Desarrollo.
 >
 > Aprobado por el responsable el 2026-09-22, con las siete decisiones de la antigua sección 10
 > confirmadas tal como estaban propuestas. Desbloquea `modules/tickets.md` y `flujos.md`, y con ellos los
@@ -156,9 +159,8 @@ El papel es **uno por cuenta** y no se cambia desde la pantalla: se decide al da
 | Asignar responsable | — | ✅ | ✅ (los internos) | — |
 | Poner `en progreso` / `en espera` | — | ✅ | ✅ (los internos) | — |
 | **Escalar** a Desarrollo | — | ✅ | — | — |
-| **Resolver** el ticket interno | — | — | ✅ | — |
-| **Cerrar** el ticket interno | — | ✅ | ✅ | — |
-| **Reabrir** el ticket interno *(es volver a escalar)* | — | ✅ | — | — |
+| **Resolver** el ticket interno (`trabajo` o `devuelto`) | — | ✅ (sólo `devuelto`) | ✅ | — |
+| **Reabrir** el ticket interno (`resuelto` → `en progreso`) | — | — | ✅ | — |
 | Marcar el principal como `resuelto` **sin escalar** | — | ✅ | — | — |
 | **Cerrar y reabrir** el principal | ✅ (el suyo) | ✅ | — | — |
 | **Elegir la categoría** del ticket | ✅ (el suyo) | ✅ | — | — |
@@ -198,9 +200,10 @@ Cinco reglas que la matriz no puede expresar y que van aparte:
    `administrador`, el papel más alto dejaría de estar protegido. Repartir `soporte`, `desarrollo` y
    `administrador` es cosa de un Administrador.
 
-El cierre del ticket interno es manual a propósito: lo dan por terminado Desarrollo o Soporte, y
-**cerrarlo no cambia el estado del principal**. Re-escalar el principal lo devuelve a `en progreso`.
-El detalle está en `docs/modules/tickets.md`, sección 3.2.
+El interno no tiene cierre propio: termina en `resuelto`, y el cierre del principal marca su
+`closed_at` compartido. **El principal no se cierra mientras el interno no esté resuelto**. Re-escalar
+el principal devuelve el interno a `en progreso`. El detalle está en `docs/modules/tickets.md`,
+sección 3.2.
 
 ## 4. Los tres caminos de entrada
 

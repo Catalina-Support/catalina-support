@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
+import { ToastService } from '../../shared/components/toast';
 import { Boton } from '../../shared/components/boton';
 import { Campo } from '../../shared/components/campo';
 import { Tarjeta } from '../../shared/components/tarjeta';
@@ -24,7 +24,7 @@ import { UsersService, type CambiosDePerfil } from './users.service';
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [RouterLink, Aviso, Boton, Campo, Tarjeta],
+  imports: [RouterLink, Boton, Campo, Tarjeta],
   templateUrl: './profile-page.html',
 })
 export class ProfilePage {
@@ -34,7 +34,7 @@ export class ProfilePage {
   protected readonly esAdministrador = this.sesion.esAdministrador;
 
   protected readonly guardando = signal(false);
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+  private readonly toast = inject(ToastService);
 
   protected readonly nombre = signal(this.sesion.usuario()?.name ?? '');
   protected readonly apellidos = signal(this.sesion.usuario()?.lastName ?? '');
@@ -76,7 +76,7 @@ export class ProfilePage {
     }
 
     this.guardando.set(true);
-    this.mensaje.set(null);
+    this.toast.cerrar();
 
     try {
       const respuesta = await this.users.cambiarPerfil(this.cambios());
@@ -84,9 +84,9 @@ export class ProfilePage {
       this.sesion.actualizar(respuesta.user);
       this.nombre.set(respuesta.user.name);
       this.apellidos.set(respuesta.user.lastName);
-      this.mensaje.set({ forma: 'exito', texto: this.t().perfil.guardado });
+      this.toast.mostrar({ forma: 'exito', texto: this.t().perfil.guardado });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.guardando.set(false);
     }

@@ -2,6 +2,7 @@ name: ${AI_PROJECT_NAME:-catalina-support-ai-dev}
 
 services:
   ai:
+    container_name: dev_catalina_ai
     build:
       context: .
       dockerfile: config/dockerfiles/ai.Dockerfile

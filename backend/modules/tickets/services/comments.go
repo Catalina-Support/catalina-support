@@ -83,13 +83,13 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 		return Comment{}, ErrForbidden
 	}
 
-	// El interno se cierra aparte del principal: cada uno tiene su propio estado que respetar.
+	// El cierre del interno es compartido: lo marca `closed_at` cuando el principal se cierra.
 	if esInterno {
 		interno, _, err := s.tickets.InternalByTicket(principal.ID)
 		if err != nil {
 			return Comment{}, err
 		}
-		if interno.State == repositories.StateCerrado {
+		if interno.ClosedAt != nil {
 			return Comment{}, ErrClosed
 		}
 	}
@@ -119,8 +119,8 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 
 	// Comentar cambia lo último que ha pasado, así que **la última acción se vuelve a redactar**
 	// (docs/modules/ai.md, decisión 4). El motivo no: de qué va el ticket no cambia porque alguien
-	// conteste.
-	s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+	// conteste. La 1.0.3 deja de pedir Summary aquí y en la edición y el borrado de comentarios.
+	s.pedirAlMotor(number, TipoUltimaAccion)
 
 	return comentario, nil
 }
@@ -327,7 +327,7 @@ func (s *Service) EditCommentWithVisibility(number string, commentID int64, body
 
 	// Sólo se avisa de lo que se menciona **de nuevo**: quitar una mención no manda ningún correo.
 	s.avisarEtiquetado(number, principal.Subject, diferencia(menciones, anteriores))
-	s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+	s.pedirAlMotor(number, TipoUltimaAccion)
 
 	return Comment{
 		ID:         comentario.ID,
@@ -377,7 +377,7 @@ func (s *Service) DeleteComment(number string, commentID int64, actor auth.Ident
 		return s.conversation.UpdateComment(tx, comentario)
 	})
 	if err == nil {
-		s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+		s.pedirAlMotor(number, TipoUltimaAccion)
 	}
 	return err
 }

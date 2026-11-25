@@ -61,7 +61,7 @@ func (s *Service) Attach(number string, file multipart.File, cabecera *multipart
 		return Attachment{}, ErrForbidden
 	}
 
-	estado := principal.State
+	cerrado := principal.State == repositories.StateCerrado
 	// El número con el que se nombra la carpeta es **el del ticket de verdad**, no lo que haya escrito
 	// quien sube el archivo: el interno tiene el suyo (`INT-…`) y el principal el suyo.
 	numero := principal.Number
@@ -70,10 +70,10 @@ func (s *Service) Attach(number string, file multipart.File, cabecera *multipart
 		if err != nil {
 			return Attachment{}, err
 		}
-		estado = interno.State
+		cerrado = interno.ClosedAt != nil || principal.State == repositories.StateCerrado
 		numero = interno.Number
 	}
-	if estado == repositories.StateCerrado {
+	if cerrado {
 		return Attachment{}, ErrClosed
 	}
 

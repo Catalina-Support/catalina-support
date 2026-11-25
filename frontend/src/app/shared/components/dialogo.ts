@@ -45,7 +45,7 @@ export class Dialogo {
    * ticket—, y **`grande` es el visor de un adjunto** (decisión 48): una imagen o un PDF necesitan
    * sitio para verse, y el ancho de una ventana de formulario no lo es.
    */
-  readonly tamano = input<'normal' | 'grande'>('normal');
+  readonly tamano = input<'normal' | 'grande' | 'vista'>('normal');
 
   readonly cerrado = output<void>();
 
@@ -83,6 +83,7 @@ export class Dialogo {
       'm-auto max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-auto rounded-lg border border-borde bg-superficie p-0 text-texto backdrop:bg-black/40';
     const anchos: Record<string, string> = {
       normal: 'w-[min(32rem,calc(100vw-2rem))]',
+      vista: 'w-[min(44rem,calc(100vw-2rem))]',
       grande: 'w-[min(72rem,calc(100vw-2rem))]',
     };
 

@@ -20,14 +20,17 @@ name: catalina-support-dev
 services:
   frontend:
     restart: always
-    container_name: catalina_support_dev_frontend
+    container_name: dev_catalina_frontend
     build:
       context: .
       dockerfile: config/dockerfiles/frontend.Dockerfile
     # Los hosts admitidos por el servidor de desarrollo están en angular.json
     # (serve.options.allowedHosts): el CLI no acepta la lista por línea de comandos y, sin
     # ella, el servidor de Angular rechaza con 403 el Host del dominio de desarrollo.
-    command: ["npm", "start", "--", "--host", "0.0.0.0", "--port", "11001"]
+    # `--prebundle=false` + sin HMR: el prebundle de Vite 8 genera URLs `/@fs/...`
+    # que este dev-server no sirve (404), dejando la app en blanco. Sin HMR el
+    # bundle no importa `/@vite/client`, así que no depende de esas URLs.
+    command: ["npm", "start", "--", "--host", "0.0.0.0", "--port", "11001", "--prebundle=false", "--live-reload=false", "--hmr=false"]
     ports:
       - 11001:11001
     volumes:
@@ -39,7 +42,7 @@ services:
 
   backend:
     restart: always
-    container_name: catalina_support_dev_backend
+    container_name: dev_catalina_backend
     build:
       context: .
       dockerfile: config/dockerfiles/backend.Dockerfile
@@ -78,7 +81,7 @@ services:
   # correos (publicado en 11004 para no chocar con Calibyou).
   mail:
     image: axllent/mailpit:latest
-    container_name: catalina_support_dev_mail
+    container_name: dev_catalina_mail
     restart: always
     ports:
       - 11004:8025
@@ -91,7 +94,7 @@ services:
 
   database:
     image: postgres:18-alpine
-    container_name: catalina_support_dev_database
+    container_name: dev_catalina_database
     restart: always
     env_file:
       - ./config/env/dev.env
@@ -125,6 +128,7 @@ services:
   # `database`).
   # Sólo el esquema: no borra, no carga ejemplos y no sella una base nueva.
   migrate:
+    container_name: dev_catalina_migrate
     build:
       context: .
       dockerfile: config/dockerfiles/backend.Dockerfile
@@ -145,7 +149,7 @@ services:
 
   seed-en:
     image: postgres:18-alpine
-    container_name: catalina_support_dev_seed_en
+    container_name: dev_catalina_seed_en
     profiles: ["seed-en"]
     working_dir: /app
     entrypoint: ["bash", "scripts/dev-seed-en.sh"]
@@ -167,7 +171,7 @@ services:
 
   seed-es:
     image: postgres:18-alpine
-    container_name: catalina_support_dev_seed_es
+    container_name: dev_catalina_seed_es
     profiles: ["seed-es"]
     working_dir: /app
     entrypoint: ["bash", "scripts/dev-seed-es.sh"]

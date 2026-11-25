@@ -3,3 +3,11 @@
 }
 
 <router-outlet />
+
+@if (toast.mensaje(); as mensaje) {
+  <app-toast
+    [mensaje]="mensaje"
+    [etiquetaCerrar]="t().comun.cerrar"
+    (cerrado)="toast.cerrar()"
+  />
+}

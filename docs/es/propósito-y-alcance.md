@@ -3,7 +3,9 @@
 [English](../en/propósito-y-alcance.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-10-19
+> **Última actualización:** 2026-11-24
+>
+> **Versión 1.0.4, implementada y verificada el 2026-11-24.** El interno tiene cuatro estados; su cierre es compartido y el principal no se cierra mientras no esté resuelto.
 >
 > **Corrección aprobada, implementada y verificada el 2026-10-19.** El Dashboard es exclusivamente
 > estadístico: no lista ni enlaza tickets individuales. El detalle continúa en las bandejas y fichas
@@ -24,6 +26,8 @@
 > tickets, la numeración y los estados— **está implementado** en el módulo `tickets`, backend y
 > pantallas, y verificado de extremo a extremo. Se cambia el estado, no el contenido: lo que dice
 > sigue siendo lo que el código hace.
+>
+> **Enmendado el 2026-11-24 para 1.0.4:** el interno ya no tiene `cerrado`; termina en `resuelto` y el cierre del principal marca `closed_at` compartido. La devolución «no es un cambio de código» se registra como `resuelto` con resultado `devuelto`. El principal no se cierra con el interno pendiente.
 >
 > **Enmendado el 2026-09-22**, al escribir `docs/flujos.md`: la **regla 5** cambia
 > —cuando Desarrollo resuelve el interno, el principal **vuelve a Soporte** en lugar de quedar
@@ -123,9 +127,9 @@ Esta es la parte que más consecuencias tiene, y por eso queda escrita aquí aun
 | Tipo | Estados |
 | --- | --- |
 | Ticket principal | `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
-| Ticket interno | `nuevo`, `en progreso`, `en espera`, `resuelto`, `cerrado` |
+| Ticket interno | `nuevo`, `en progreso`, `en espera`, `resuelto` |
 
-Seis estados para el principal y cinco para el interno, y **ni uno más**: cada estado de más hay
+Seis estados para el principal y cuatro para el interno, y **ni uno más**: cada estado de más hay
 que explicarlo, mantenerlo en las pantallas y decidir quién puede ponerlo.
 
 `en espera` significa esperar a alguien de fuera, y ese alguien no es el mismo en cada tipo:
@@ -146,16 +150,17 @@ Las reglas que obligan a que los dos tickets no se contradigan:
 3. Si el **principal se vuelve a escalar**, el ticket interno vuelve a `en progreso`.
 4. **Soporte puede reabrir el ticket interno** volviendo a escalar: el mismo ticket interno, no uno
    nuevo.
-5. Cuando el interno se resuelve, **el principal vuelve a `en progreso`**. Desarrollo ha terminado,
-   pero quien cierra el caso con el usuario es Soporte: escribe en el principal qué se hizo y lo
-   resuelve.
+5. Cuando el interno se resuelve o se devuelve, **si el principal estaba `escalado`, vuelve a
+   `en progreso`**. Desarrollo ha terminado, pero quien cierra el caso con el usuario es Soporte:
+   escribe en el principal qué se hizo y lo resuelve.
 6. Si el **principal pasa a `en espera`** (Soporte pidió información al usuario), el **interno no se
    toca**: sigue donde esté. Lo que se espera es del usuario, y Desarrollo no tiene por qué pararse
    por eso.
-7. **Cierran y reabren el usuario y Soporte.** Desarrollo no cierra tickets: los resuelve y los
-   devuelve.
-8. **Cerrar el interno sin resolverlo devuelve el principal a `en progreso`**: es la devolución a
-   Soporte, para cuando Desarrollo ve que no es un cambio de código.
+7. **Cierran y reabren el usuario y Soporte.** Desarrollo no cierra tickets: resuelve el interno
+   (`trabajo`) o lo devuelve (`devuelto`). El interno no tiene cierre propio.
+8. **La devolución del interno** —«no es un cambio de código»— lo deja en `resuelto` con resultado
+   `devuelto` y devuelve el principal a `en progreso` si estaba `escalado`. **El principal no se
+   cierra mientras el interno no esté resuelto**; al cerrarlo, el interno recibe `closed_at`.
 
 Regla de lectura: **el usuario nunca ve el ticket interno.** Lo que ve es su principal, con los
 avisos que Soporte decida escribirle.

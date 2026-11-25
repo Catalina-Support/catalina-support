@@ -3,7 +3,12 @@
 [English](../en/flujos.md) · **Español**
 
 > **Estado:** as-built
-> **Última actualización:** 2026-10-30
+> **Última actualización:** 2026-11-25
+>
+> **Versión 1.0.4, implementada y verificada el 2026-11-24.** El interno termina en `resuelto` y el
+> cierre es compartido; el principal no se cierra con el interno pendiente; resolver el principal
+> resuelve el interno; «no es un cambio de código» es una devolución con resultado `devuelto`; y la
+> respuesta del solicitante sí devuelve el principal de `en espera` a `en progreso`.
 >
 > **Propuesta del 2026-10-30, aprobada, implementada y verificada.** La sección 3.2 permite que Soporte abra el ticket a nombre de una
 > persona sin cuenta, creándola en el mismo paso. La cuenta local no recibe acceso; con AD se exige
@@ -139,9 +144,9 @@ De ahí salen tres caminos, y **Soporte elige**:
 **Correo**: al usuario, el cambio a `en espera` («necesitamos algo de ti»). Es el único aviso que
 existe para pedirle algo: no hay recordatorios ni plazos.
 
-**El estado no cambia solo cuando el usuario escribe**: el ticket sigue en `en espera` hasta que
-Soporte lo mueve. Un comentario no siempre es una respuesta —a veces es «gracias» o una pregunta
-nueva—, y dar por respondido algo que no lo está es peor que moverlo a mano.
+**El estado sí cambia solo cuando el usuario escribe**: un comentario nuevo del solicitante en un
+principal `en espera` lo devuelve a `en progreso` en la misma transacción, y deja el historial con
+el solicitante como actor. No se manda un correo extra por esa reactivación.
 
 ### 4.3 No se puede resolver: se escala
 
@@ -181,8 +186,9 @@ qué traslada al usuario.
 1. Ve el interno —en **Tickets internos** o en **Mis tickets** si ya es suyo—, **se lo asigna desde el
    propio ticket** y lo pasa a **`en progreso`**.
 2. Si al mirarlo cree que **no es un cambio de código** —es algo que Soporte puede resolver—, lo
-   **cierra sin resolver** con un comentario que lo explique. **El principal vuelve a manos de
-   Soporte** (regla 8), y Soporte recibe el mismo aviso de «ha vuelto a tu bandeja».
+   **resuelve con resultado `devuelto`** y un comentario que lo explique. **El principal vuelve a
+   manos de Soporte** (regla 8), y Soporte recibe el mismo aviso de «ha vuelto a tu bandeja». El
+   interno no se cierra: queda `resuelto` y su `closed_at` compartido llegará al cerrar el principal.
 3. Si necesita algo de Soporte (una prueba, un dato, una confirmación), pasa el interno a
    **`en espera`** y lo pide en la conversación.
 
@@ -225,17 +231,21 @@ Desarrollo no resuelva el principal.
 
 **Correo**: al usuario, «Tu ticket se ha cerrado».
 
-**El interno no se cierra solo.** Si sigue abierto en `resuelto`, Soporte o Desarrollo **lo cierran a
-mano**. Es una tarea de orden, no un efecto del principal, y por eso puede quedar pendiente sin que
-nada se rompa.
+**El interno no se cierra.** Su ciclo termina en `resuelto`; el cierre del principal marca
+`closed_at` en el interno y la pantalla lo enseña como cerrado, pero no cambia su estado almacenado.
+**El principal no se cierra mientras el interno no esté resuelto**: la interfaz no ofrece cerrar y
+el backend responde `tickets.close.internalPending` si se intenta.
 
 ### 7.2 Reapertura
 
 **Quién**: Soporte o el solicitante, sobre un ticket `cerrado`.
 
 1. Se reabre: el principal vuelve a **`en progreso`**.
-2. Se limpian `resolved_at` y `closed_at`: la pantalla no puede decir «resuelto el…» con una fecha
-   de la vez anterior. El historial conserva cuándo pasó cada cosa.
+2. Se limpian `resolved_at` y `closed_at` del principal, y `closed_at` del interno: la pantalla no
+   puede decir «resuelto el…» con una fecha de la vez anterior. El historial conserva cuándo pasó
+   cada cosa.
+3. El interno sigue `resuelto`; si hay que seguir trabajándolo, Desarrollo lo reabre a
+   `en progreso` y el principal **no** cambia.
 
 **Para volver a escalar hay que reabrir primero**: un ticket cerrado no se escala.
 
@@ -245,8 +255,8 @@ nada se rompa.
 
 1. Soporte **vuelve a escalar**, con su motivo otra vez.
 2. El **mismo ticket interno** —no uno nuevo— vuelve a **`en progreso`**, aunque estuviera `resuelto`
-   o `cerrado`.
-3. El principal pasa a `escalado`.
+   o con el cierre compartido del principal.
+3. El principal pasa a `escalado`; si venía de `resuelto`, se limpia `resolved_at`.
 
 **Correo**: a Desarrollo, el aviso de escalado **otra vez**: el trabajo ha vuelto a aparecer, y eso
 es lo que el aviso significa.
@@ -261,13 +271,13 @@ tampoco decían quién explica al usuario qué se hizo. Las dos cosas obligaron 
 
 | # | Decisión | Quedó así |
 | --- | --- | --- |
-| 1 | **La devolución a Soporte** | Cerrar el interno sin resolverlo **devuelve el principal a `en progreso`**. Es la **regla 8**, nueva |
-| 2 | **Quién resuelve el principal** | **Soporte, siempre**, y con su explicación para el usuario. La **regla 5** cambió: el interno resuelto devuelve el principal a `en progreso`, no a `resuelto` |
+| 1 | **La devolución a Soporte** | **No es un cambio de código** resuelve el interno con resultado `devuelto` (no lo cierra) y **devuelve el principal a `en progreso`** si estaba escalado. Es la **regla 8**, actualizada en 1.0.4 |
+| 2 | **Quién resuelve el principal** | **Soporte, siempre**, y manualmente. El interno resuelto devuelve el principal a `en progreso` si estaba escalado; nunca lo resuelve. El principal no se cierra con el interno pendiente |
 | 3 | **Comentar en un ticket cerrado** | No se puede: para seguir hablando hay que reabrirlo |
 | 4 | **Plazo para reabrir** | Ninguno: se puede reabrir un ticket cerrado haga el tiempo que haga |
 | 5 | **El ticket creado en nombre de otro** | Lo ve el solicitante en «Mis tickets» y no recibe aviso de su creación: no lo creó él |
 | 6 | **El formato de los correos** | Texto plano, con el número, el asunto y el enlace |
-| 7 | **El aviso a Soporte cuando el ticket vuelve** | **Séptimo aviso**: cubre los dos caminos por los que el principal vuelve a Soporte (Desarrollo resolvió el interno, o lo devolvió sin resolver) |
+| 7 | **El aviso a Soporte cuando el ticket vuelve** | **Séptimo aviso**: cubre los caminos por los que el principal vuelve a Soporte (Desarrollo resolvió el interno con `trabajo`, o lo devolvió con `devuelto`) |
 | 8 | **Asignarse el interno** | Desarrollo puede asignarse los internos, y Soporte puede asignárselos a alguien |
 | 9 | **Dónde se asignan los tickets** | **Dentro del ticket**, en su ficha: en el principal reasigna Soporte a cualquier técnico, y en el interno Soporte y Desarrollo a cualquier desarrollador. **La bandeja no asigna** (decisión del responsable, 2026-09-26) |
 
@@ -314,3 +324,98 @@ Primero se guardan prioridad e historial y después se intenta enviar. Si el cor
 confirma el cambio y además comunica el fallo del aviso para que la persona no crea que se envió.
 No hay reintento automático ni cola nueva. Este aviso no asigna, escala, cambia estado ni altera los
 avisos existentes.
+
+
+## 15. Flujo 1.0.4: cierre compartido y devolución
+
+**Implementado y verificado el 2026-11-24.**
+
+1. El interno no tiene `cerrado`: termina en `resuelto`. Si Soporte resuelve el principal con el
+   interno abierto, este pasa a `resuelto` con resultado `cierre_principal`.
+2. El principal no se cierra mientras el interno no esté resuelto. Cuando se cierra, el interno
+   recibe `closed_at` y se presenta como cerrado sin cambiar su estado.
+3. «No es un cambio de código» deja el interno en `resuelto` con resultado `devuelto` y pide
+   explicación. No cuenta como resolución de Desarrollo.
+4. La vuelta manual del principal `resuelto → en progreso` es de Soporte; el primer `resuelto`
+   queda en el historial.
+5. Un movimiento posterior del interno no cambia un principal `resuelto`; si el interno se reabre,
+   el cierre del principal vuelve a quedar bloqueado hasta que se resuelva.
+
+
+## 16. Recorrido completo, permisos y diagrama
+
+[Diagrama de estados](flujos-tickets.drawio) · formato draw.io, junto a este documento.
+
+### 16.1 Un caso que pasa por todos los estados
+
+El mismo ticket puede recorrer los seis estados del principal y los cuatro del interno. Este es el
+recorrido mínimo, con una sola vuelta por cada estado:
+
+| # | Quién | Acción | Tipo | Dónde | Resultado |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Usuario | Crea el ticket | Manual | Principal | `nuevo` |
+| 1 | Soporte | Empieza a trabajarlo | Manual | Principal | `en progreso` |
+| 2 | Soporte | Pide información al usuario | Manual | Principal | `en espera` |
+| 3 | Solicitante | Responde con un comentario | **Automático** | Principal | `en espera → en progreso` |
+| 4 | Soporte | Escala con motivo | Manual | Principal + interno | `escalado`; interno `nuevo` |
+| 5 | Desarrollo | Empieza el interno | Manual | Interno | `nuevo → en progreso` |
+| 6 | Desarrollo | Pide algo a Soporte | Manual | Interno | `en progreso → en espera`; **el principal pasa automáticamente a `en progreso`** |
+| 7 | Soporte | Responde en el interno | Manual | Interno | `en espera → en progreso` |
+| 8 | Desarrollo | Resuelve el trabajo | Manual | Interno | `resuelto` (`trabajo`) |
+| 9 | Soporte | Resuelve el principal | Manual | Principal | `resuelto`; el interno ya estaba resuelto |
+| 10 | Soporte o solicitante | Cierra el principal | Manual | Principal | `cerrado`; **el interno recibe `closed_at` automáticamente** |
+| 11 | Soporte o solicitante | Reabre el principal | Manual | Principal | `cerrado → en progreso`; **el interno pierde `closed_at` automáticamente** y sigue `resuelto` |
+
+Estados visitados: principal `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto` y
+`cerrado`; interno `nuevo`, `en progreso`, `en espera` y `resuelto`. El interno **no guarda**
+`cerrado`: en el paso 10 se presenta como cerrado porque su `closed_at` está puesto, pero sigue
+siendo `resuelto`.
+
+Variantes que no forman parte del recorrido mínimo:
+
+- **Devolución**: en el paso 5 o 7, Desarrollo o Soporte resuelven con resultado `devuelto`; el
+  interno queda `resuelto` y el principal vuelve a `en progreso` si estaba `escalado`.
+- **Vuelta manual**: después del paso 9, Soporte puede devolver el principal de `resuelto` a
+  `en progreso` sin cerrarlo. El historial conserva el primer `resuelto`.
+- **Reapertura del interno**: después de `resuelto`, Desarrollo puede devolverlo a `en progreso`;
+  el principal no cambia, aunque esté `resuelto`.
+
+### 16.2 Quién puede mover estados
+
+| Acción | Usuario solicitante | Soporte | Desarrollo | Administrador | Automático |
+| --- | --- | --- | --- | --- | --- |
+| Crear el principal | ✅ | ✅ (en nombre de otro) | ✅ | — | — |
+| `nuevo → en progreso` | — | ✅ | — | — | — |
+| `en progreso → en espera` | — | ✅ | — | — | — |
+| `en espera → en progreso` | — | ✅ | — | — | ✅ al comentar el solicitante |
+| Escalar | — | ✅ | — | — | — |
+| `resuelto → escalado` | — | ✅ | — | — | — |
+| Resolver el principal | — | ✅ | — | — | — |
+| `resuelto → en progreso` | — | ✅ | — | — | — |
+| Cerrar el principal | ✅ (el suyo) | ✅ | — | — | — |
+| Reabrir el principal | ✅ (el suyo) | ✅ | — | — | — |
+| Interno `nuevo → en progreso` | — | — | ✅ | — | — |
+| Interno `en progreso → en espera` | — | — | ✅ | — | — |
+| Interno `en espera → en progreso` | — | ✅ | ✅ | — | — |
+| Interno → `resuelto` (`trabajo`) | — | — | ✅ | — | — |
+| Interno → `resuelto` (`devuelto`) | — | ✅ | ✅ | — | — |
+| Interno `resuelto → en progreso` | — | — | ✅ | — | — |
+| Interno `cerrado` | — | — | — | — | ✅ al cerrar el principal |
+| Resolver el interno al resolver el principal | — | — | — | — | ✅ `cierre_principal` |
+
+Asignar responsable **no cambia el estado**: en el principal lo hace Soporte; en el interno,
+Soporte y Desarrollo. El cierre del principal exige que no haya interno o que esté `resuelto`; si
+no, responde `tickets.close.internalPending`.
+
+### 16.3 Quién puede comentar
+
+| Comentario | Usuario solicitante | Soporte | Desarrollo | Administrador |
+| --- | --- | --- | --- | --- |
+| Principal, público | ✅ (sólo el suyo) | ✅ | ❌ | ❌ |
+| Principal, nota privada | ❌ | ✅ | ✅ | ❌ |
+| Interno | ❌ | ✅ | ✅ | ❌ |
+| Principal cerrado | ❌ | ❌ | ❌ | ❌ |
+| Interno con cierre compartido | ❌ | ❌ | ❌ | ❌ |
+
+Desarrollo **no publica en el principal**: si comenta allí, el backend fuerza la nota privada. El
+Usuario no puede escribir en el interno ni elegir nota privada. El Administrador lee y no comenta.

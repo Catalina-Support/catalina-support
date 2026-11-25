@@ -3,7 +3,11 @@
 [Español](../es/entornos-compartidos.md) · **English**
 
 > **Status:** as-built
-> **Last updated:** 2026-10-21
+> **Last updated:** 2026-11-23
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** The shared-environment notice no longer
+> covers the header or the content on mobile: it is compact, dismissible, and inside the content
+> flow, and returns on reload.
 
 ## 1. Scope
 
@@ -20,8 +24,20 @@ repository.
 
 `SHARED_ENVIRONMENT=true` marks the installation as shared. The public branding delivers the notice
 and the reset reference configured through `SHARED_ENVIRONMENT_NOTICE` and
-`SHARED_ENVIRONMENT_RESET`. The frontend shows the notice before login and persistently in the
-authenticated shell. In this mode it hides the password recovery and change forms.
+`SHARED_ENVIRONMENT_RESET`. The frontend shows the notice before login and, in the authenticated
+shell, as a **compact dismissible block inside the content flow**, below the mobile header. It does
+not float over the header or the content: it uses neither `fixed` nor `sticky` above them. Once
+closed it does not reappear while the tab remains open; on reload the notice returns. The reset
+reference remains available inside the notice. In this mode the password recovery and change forms
+are hidden.
+
+**Implemented in 1.0.3.** This change fixes the notice that covered the header and the
+start of the list on mobile. The browser test checks at 390 px that the notice does not overlap the
+header or the content, that it can be closed with the keyboard, and that the closure persists until
+reload.
+
+The manual check at 390 px confirmed that the notice sits below the header, can be closed with its
+button, and returns on reload. It does not overlap the header or the content.
 
 ## 3. Shared accounts
 

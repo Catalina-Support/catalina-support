@@ -1,6 +1,27 @@
-import { Component, effect, input, output } from '@angular/core';
+import { Component, Injectable, effect, input, output, signal } from '@angular/core';
 
 import { Aviso, type MensajeDePantalla } from './aviso';
+
+/**
+ * El resultado transitorio de una acción, en un solo sitio para todo el producto.
+ *
+ * Las pantallas no crean su propio toast: piden el mensaje y el host del armazón lo pinta. Así el
+ * comportamiento —uno a la vez, diez segundos, cierre manual— es el mismo en todas.
+ */
+@Injectable({ providedIn: 'root' })
+export class ToastService {
+  private readonly actual = signal<MensajeDePantalla | null>(null);
+
+  readonly mensaje = this.actual.asReadonly();
+
+  mostrar(mensaje: MensajeDePantalla): void {
+    this.actual.set(mensaje);
+  }
+
+  cerrar(): void {
+    this.actual.set(null);
+  }
+}
 
 /**
  * Un resultado transitorio que permanece visible aunque la acción ocurra al final de una pantalla.

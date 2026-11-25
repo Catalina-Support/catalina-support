@@ -3,7 +3,12 @@
 [Español](../es/modules/dashboard.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-10-19
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** Average resolution time excludes
+> internal tickets returned to Support (`devuelto`) and those resolved only because the main ticket
+> was resolved (`cierre_principal`). The Dashboard shows how many internal tickets were returned and
+> the XLSX exports the count.
 >
 > **Amendment approved, implemented and verified on 2026-10-19: direct reading of entries and
 > closures.** The review of the
@@ -70,7 +75,9 @@ a ticket awaiting a response says No response. Averages never turn absences into
 - First response on the internal ticket: first human comment by Development.
 - The average uses only tickets that have already received a response and shows the pending ones separately.
 - Resolution: time from creation to the first resolution; the average includes the first
-  resolutions that occurred in the period.
+  resolutions that occurred in the period, **except** internal tickets with `devuelto` or
+  `cierre_principal`, which are not work resolved by Development.
+- Returned to Support: internal tickets with `devuelto` whose first resolution fell in the period.
 - Reopenings are counted separately.
 - Entries use the creation date; closures use the date of the closing event.
 - Age accumulates while the ticket is pending, stops on resolution and accumulates again

@@ -69,14 +69,14 @@
       }
 
       @if (detalleUnico(); as detalle) {
-        <app-acciones-del-ticket [ticket]="detalle.ticket" (cambio)="recargar()" />
+        <app-acciones-del-ticket
+          [ticket]="detalle.ticket"
+          [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
+          (cambio)="recargar()"
+        />
       }
     </div>
   </div>
-
-  @if (mensaje(); as aviso) {
-    <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
-  }
 
   @if (cargando()) {
     <p class="text-sm text-apagado">{{ t().tickets.cargandoTicket }}</p>
@@ -85,6 +85,7 @@
       [detalle]="detalle"
       [responsables]="responsables()"
       [categorias]="categorias()"
+      [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
       (cambio)="recargar()"
     />
   } @else if (forma() === 'interno' && interno(); as detalle) {
@@ -92,6 +93,7 @@
       [detalle]="detalle"
       [responsables]="responsables()"
       [categorias]="categorias()"
+      [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
       (cambio)="recargar()"
     />
   } @else if (forma() === 'losdos') {
@@ -108,6 +110,7 @@
           [detalle]="detalle"
           [responsables]="responsables()"
           [categorias]="categorias()"
+          [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
           [soloLaConversacion]="true"
           [conCabecera]="true"
           (cambio)="recargar()"
@@ -123,6 +126,7 @@
           [detalle]="detalle"
           [responsables]="responsables()"
           [categorias]="categorias()"
+          [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
           [soloLaConversacion]="true"
           [conCabecera]="true"
           (cambio)="recargar()"

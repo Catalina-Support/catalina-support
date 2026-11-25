@@ -2,6 +2,7 @@ import { ES } from '../../core/i18n/es';
 import { EN } from '../../core/i18n/en';
 import {
   ESTADOS_DEL_INTERNO,
+  ESTADOS_DEL_INTERNO_FILTRO,
   ESTADOS_DEL_PRINCIPAL,
   etiquetaDeEstado,
   etiquetasDeTexto,
@@ -45,7 +46,7 @@ describe('las etiquetas del módulo tickets', () => {
   it('el interno no tiene `escalado` entre sus estados: el interno **es** la escalación', () => {
     expect(ESTADOS_DEL_PRINCIPAL).toContain('escalado');
     expect(ESTADOS_DEL_INTERNO).not.toContain('escalado');
-    expect(ESTADOS_DEL_INTERNO.length).toBe(ESTADOS_DEL_PRINCIPAL.length - 1);
+    expect(ESTADOS_DEL_INTERNO.length).toBe(4);
   });
 
   it('los chips del estado llevan «todos» delante y los del tipo de ticket', () => {
@@ -56,6 +57,7 @@ describe('las etiquetas del módulo tickets', () => {
 
     const delInterno = opcionesDeEstado(ES, true, false);
     expect(delInterno.map((opcion) => opcion.valor)).not.toContain('escalado');
+    expect(ESTADOS_DEL_INTERNO_FILTRO).toContain('cerrado');
 
     const delUsuario = opcionesDeEstado(ES, false, true);
     expect(delUsuario.find((opcion) => opcion.valor === 'en espera')?.etiqueta).toBe('Esperándote');

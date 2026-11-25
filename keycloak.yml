@@ -33,7 +33,7 @@ services:
     # Como el directorio, **sin `restart: always`**: son los dos servicios de pruebas y se levantan a
     # mano (docs/modules/auth.md, sección 11).
     image: quay.io/keycloak/keycloak:26.0
-    container_name: catalina_support_dev_keycloak
+    container_name: dev_catalina_keycloak
     # `start-dev` es el modo de desarrollo: sin TLS propio y sin clúster, que es lo que tiene al lado.
     command: start-dev --import-realm
     environment:

@@ -577,13 +577,13 @@ escribe código sin un documento aprobado antes.
 | `modules/mail.md` | **as-built** | Aviso interno de comentario privado sin contenido sensible |
 | `modules/auth.md` | **as-built** | Verificación de enlaces consecutivos de contraseña |
 | `modules/users.md` | **as-built** | Un solo control accesible para crear cuentas |
-| `interfaz-y-experiencia.md` | **as-built** | Estados coherentes en configuración, bandejas y altas |
+| `interfaz-y-experiencia.md` | **as-built** | Vista rápida de tickets, un solo scroll y toast global de la 1.0.3 |
 | `primer-arranque.md` | **as-built** (8 enmiendas previas) | Catálogo local ausente sin falso servidor caído |
-| `ambientes.md` | **propuesta** | Servicios y comandos explícitos `seed-en` y `seed-es` |
-| `modules/ai.md` | **as-built** | Redacción profesional verificable y rechazo de propuestas deficientes |
-| `modules/tickets.md` | **as-built** | Coherencia al alternar principales e internos, y subcategorías opcionales con elección obligatoria cuando existen |
+| `ambientes.md` | **as-built** | Migración `v1.0.4.sql` y versión 1.0.4 |
+| `modules/ai.md` | **as-built** | Disparadores de Summary y medición del tiempo de respuesta de la 1.0.3 |
+| `modules/tickets.md` | **as-built** | Bandejas en tarjetas, vista rápida, cierre compartido y devoluciones de la 1.0.4 |
 | `modules/dashboard.md` | **as-built** | Dashboard agregado, métricas, gráficos y XLSX localizado |
-| `entornos-compartidos.md` | **as-built** | Capacidades genéricas para instalaciones públicas compartidas |
+| `entornos-compartidos.md` | **as-built** | Aviso compartido compacto y cerrable en móvil |
 
 La cadena de producto **está completa**: siete documentos que cubren qué se construye, cómo se
 comporta, cómo se ve y cómo se despliega. Además, **cada módulo tiene su documento**, que se escribe

@@ -3,7 +3,11 @@
 [Español](../es/modules/ai.md) · **English**
 
 > **State:** as-built
-> **Last updated:** 2026-11-22
+> **Last updated:** 2026-11-23
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** Summary is regenerated only when the
+> ticket is created or its subject or description changes; commenting, editing or deleting a comment
+> and other movements only regenerate Last action. Section 27 defines the scope and the measurement.
 >
 > **Correction of 2026-11-22: demo summaries in the seeders.** The example tickets already carry both
 > fields, in the seeder language and with `provider='demo'` and `model='demo-seed'`. They do not depend
@@ -1423,3 +1427,52 @@ server, without the argument, records `n_threads = 16` on this machine.
    other change to production.
 4. Do not add Qwen3 to the catalogue yet: it needs reasoning disabled, a higher memory ceiling and task
    adjustments.
+
+## 27. 1.0.3 triggers and response-time measurement
+
+> **Implemented and verified in version 1.0.3 on 2026-11-23.**
+
+### 27.1 Finding: the code requested Summary too often
+
+Section 22 of `docs/modules/tickets.md` already described the correct behaviour, but the code
+requested `summary` again when commenting, editing a comment, and deleting it. Each request is also
+made for both versions of the main ticket —with and without private notes—, so a single comment could
+queue up to four engine calls: `summary` and `ultima_accion` for each version.
+
+### 27.2 1.0.3 rule
+
+- **Creating** a main or internal ticket: `summary` and `ultima_accion`.
+- **Editing the subject or description**: `summary` and `ultima_accion`.
+- **Commenting, editing or deleting a comment, changing category or tags, assigning, moving,
+  reopening, or closing**: only `ultima_accion`.
+- The internal Summary still comes from `escalationReason` and is not regenerated on every movement.
+- Both versions of the main ticket are preserved: the public one uses the content visible to the
+  User and the internal one includes private notes.
+
+With this rule, a comment drops from four calls to two and stops competing in the queue for text
+that has not changed.
+
+### 27.3 Measurement
+
+In the development database, the four requests of the same movement took **15.3 s, 28.8 s, 37.6 s,
+and 32.4 s**. This is within the documented range: without a GPU, the engine takes **12–24 s per
+field** and a long ticket takes about a minute and a half for both fields (section 11). **The
+240-second timeout, the model, and the two-worker queue do not change**: the time is that of the
+local CPU engine.
+
+The improvement is in load: by not requesting Summary on every comment, the queue serves sooner and
+the field that did change —Last action— appears with less competition. The frontend polling remains
+at 8 s; it is not touched in this scope.
+
+### 27.4 Verification
+
+The full backend suite passes, including the new tests that count engine requests for commenting,
+editing a comment, deleting it, changing the category, and editing the subject. The development
+measurement keeps the recorded times and does not change the timeout or the model.
+
+### 27.5 Tests and scope
+
+The trigger matrix covers main and internal tickets, creation, subject edit, description edit,
+category-only or tag-only edit, new comment, edited comment, deleted comment, assignment, movement,
+reopening, and closing. The API, the `ai_insights` table, permissions, language, and the privacy of
+both versions do not change.

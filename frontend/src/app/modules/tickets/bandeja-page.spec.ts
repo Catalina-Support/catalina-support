@@ -7,7 +7,7 @@ import { provideRouter } from '@angular/router';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService, type Usuario } from '../../core/services/session.service';
 import { BandejaPage } from './bandeja-page';
-import { type PaginaDeTickets, type Ticket } from './tickets.service';
+import { type DetalleDeTicket, type PaginaDeTickets, type Ticket } from './tickets.service';
 
 /**
  * **La tabla de resumen de las bandejas** (decisión 86) y **el refresco de los dos resúmenes del motor**
@@ -46,6 +46,42 @@ const CON_CLASIFICACION: Ticket = {
 };
 
 const PAGINA: PaginaDeTickets = { tickets: [CON_CLASIFICACION], total: 1, page: 1, perPage: 20 };
+
+const DETALLE: DetalleDeTicket = {
+  ticket: CON_CLASIFICACION,
+  comments: [
+    {
+      id: 1,
+      author: ANA,
+      body: '<p>Comentario visible</p>',
+      visibility: 'public',
+      edited: false,
+      deleted: false,
+      createdAt: '2026-09-28T08:30:00Z',
+    },
+    {
+      id: 2,
+      author: ANA,
+      body: '<p>Comentario borrado que no debe salir</p>',
+      visibility: 'public',
+      edited: false,
+      deleted: true,
+      createdAt: '2026-09-28T08:40:00Z',
+    },
+  ],
+  attachments: [],
+  history: [],
+};
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+});
 
 /** El mismo ticket, pero con el motor todavía trabajando: es lo que dispara la relectura. */
 const PAGINA_PENDIENTE: PaginaDeTickets = {
@@ -160,118 +196,86 @@ describe('BandejaPage', () => {
     expect(cabecera?.textContent).not.toContain('1 filtro');
   });
 
-  it('ordena toda la tabla según el contrato y deja la acción como columna visible', async () => {
+  it('presenta cuatro columnas en tarjeta y conserva el número, la clasificación y la acción', async () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(encabezados(host)).toEqual([
-      'Ticket',
-      'Prioridad',
-      'Estado',
-      'Asunto',
-      'Clasificación',
-      'Resumen',
-      'Última acción',
-      'Solicitante',
-      'Responsable',
-      'Fecha actualización',
-      'Acción',
-    ]);
+    expect(encabezados(host)).toEqual(['Ticket', 'Asunto', 'Resumen', 'Actualizado']);
 
     const celdas = celdasDeLaFila(host);
+    expect(celdas).toHaveLength(4);
 
-    // **El número solo**: ni la categoría ni las etiquetas van debajo.
-    expect(celdas[0].textContent?.trim()).toBe('CS-2026-0001');
-    expect(celdas[0].classList).toContain('sticky');
-    expect(celdas[0].classList).toContain('left-0');
-    expect(celdas[0].classList).toContain('pl-4');
-    expect(celdas.at(-1)?.classList).toContain('sticky');
-    expect(celdas.at(-1)?.classList).toContain('right-0');
-    expect(celdas.at(-1)?.classList).toContain('pr-4');
-    expect(host.querySelector('thead th:last-child')?.classList).toContain('w-[6rem]');
-    expect(host.querySelector('main')?.classList).toContain('lg:-mx-6');
-    expect(host.querySelector('thead th')?.classList).toContain('sticky');
+    // La primera columna es estrecha: número, prioridad y estado.
+    expect(celdas[0].textContent).toContain('CS-2026-0001');
+    expect(celdas[0].textContent).toContain('Media');
+    expect(celdas[0].querySelector('app-estado')).not.toBeNull();
+
+    // La segunda reúne el texto y la clasificación, con las personas.
+    expect(celdas[1].textContent).toContain('No va la red');
+    expect(celdas[1].textContent).toContain('Red');
+    expect(celdas[1].textContent).toContain('red-wifi');
+    expect(celdas[1].textContent).toContain('urgente');
+    expect(celdas[1].textContent).toContain('+1');
+    expect(celdas[1].textContent).toContain('Ana Ruiz');
+    expect(celdas[1].querySelector('app-estado')).toBeNull();
+
+    // Resumen y última acción, los dos textos del motor.
+    expect(celdas[2].textContent).toContain('No va la red');
+    expect(celdas[2].textContent).toContain('Se avisó');
+
+    // Fecha y Abrir, en el extremo.
+    expect(celdas[3].textContent).toContain('2026-09-28');
+    expect(celdas[3].textContent?.trim()).toContain('Abrir');
+
+    // La fila es la tarjeta y se puede abrir con teclado.
+    const fila = host.querySelector('tbody tr') as HTMLElement;
+    expect(fila.getAttribute('tabindex')).toBe('0');
+    expect(fila.getAttribute('aria-label')).toContain('Vista rápida');
+    expect(host.querySelector('section')?.classList).toContain('[contain:paint]');
     expect(host.querySelector('section')?.classList).toContain('md:overflow-auto');
-    expect(host.querySelector('section')?.classList).toContain('md:min-h-60');
-    expect(host.querySelector('section')?.classList).toContain('pb-4');
-    expect(host.querySelector('section')?.getAttribute('tabindex')).toBe('0');
-    expect(celdas[0].querySelector('span[aria-hidden="true"]')).not.toBeNull();
-    expect(celdas[0].textContent).not.toContain('Red');
-    expect(celdas[0].textContent).not.toContain('red-wifi');
-
-    // **La clasificación los agrupa**: el chip de la categoría y el de cada etiqueta.
-    const clasificacion = celdas[4];
-    expect(clasificacion.textContent).toContain('Red');
-    expect(clasificacion.textContent).toContain('red-wifi');
-    expect(clasificacion.textContent).toContain('urgente');
-    expect(clasificacion.textContent).toContain('+1');
-    expect(clasificacion.querySelector('[aria-label="oficina-norte"]')).not.toBeNull();
-
-    // **El estado sigue en su columna**, con su chip.
-    const estado = celdas[2];
-    expect(estado.querySelector('app-estado')).not.toBeNull();
-    // Y no se ha colado en la clasificación.
-    expect(clasificacion.querySelector('app-estado')).toBeNull();
-
-    expect(celdas[10].textContent?.trim()).toBe('Abrir');
+    expect(host.querySelector('main')?.classList).toContain('lg:-mx-6');
   });
 
-  it('fija las cabeceras, mantiene Ticket en ambos ejes y elimina los title duplicados', async () => {
+  it('mantiene la cabecera visible y no reintroduce columnas fijas', async () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
-    const cabeceras = [...host.querySelectorAll('thead th')] as HTMLElement[];
+    const cabecera = host.querySelector('thead') as HTMLElement;
 
-    expect(cabeceras.every((cabecera) => cabecera.classList.contains('top-0'))).toBe(true);
-    expect(cabeceras[0].classList).toContain('left-0');
-    expect(cabeceras[0].classList).toContain('z-30');
-    expect(cabeceras[0].querySelector('.bg-borde')).not.toBeNull();
-    expect(celdasDeLaFila(host)[0].querySelector('.bg-borde')).not.toBeNull();
-
-    const celdasConAyuda = [3, 5, 6].map((indice) =>
-      celdasDeLaFila(host)[indice].querySelector('[tabindex="0"]'),
-    );
-    expect(celdasConAyuda.every((celda) => !celda?.hasAttribute('title'))).toBe(true);
+    expect(cabecera.classList).toContain('sticky');
+    expect(cabecera.classList).toContain('top-0');
+    expect(cabecera.classList).toContain('bg-superficie');
+    expect(celdasDeLaFila(host)[0].classList).not.toContain('sticky');
+    expect(host.querySelectorAll('.bg-borde')).toHaveLength(0);
   });
 
-  it('muestra una sola ayuda propia únicamente cuando el texto está truncado', async () => {
+  it('abre la vista rápida y muestra sólo el último comentario no borrado', async () => {
     const fixture = await montar();
-    const componente = fixture.componentInstance as unknown as {
-      evaluarTooltip(clave: string, contenido: HTMLElement): void;
-      cerrarTooltip(clave: string): void;
-    };
-    const contenido = document.createElement('span');
-    Object.defineProperties(contenido, {
-      scrollHeight: { configurable: true, value: 50 },
-      clientHeight: { configurable: true, value: 20 },
-      scrollWidth: { configurable: true, value: 100 },
-      clientWidth: { configurable: true, value: 100 },
-    });
+    const host = fixture.nativeElement as HTMLElement;
 
-    componente.evaluarTooltip('CS-2026-0001:summary', contenido);
+    (host.querySelector('tbody tr') as HTMLElement).click();
     fixture.detectChanges();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('[role="tooltip"]'),
-    ).toHaveLength(2);
 
-    componente.cerrarTooltip('CS-2026-0001:summary');
-    Object.defineProperty(contenido, 'scrollHeight', { configurable: true, value: 20 });
-    componente.evaluarTooltip('CS-2026-0001:summary', contenido);
+    const peticion = http.expectOne('/api/tickets/CS-2026-0001');
+    peticion.flush(DETALLE);
+    await esperar();
     fixture.detectChanges();
-    // Sólo queda la ayuda permanente de las etiquetas reunidas en +N.
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('[role="tooltip"]'),
-    ).toHaveLength(1);
+
+    const dialogo = host.querySelector('dialog[open]') as HTMLDialogElement;
+    expect(dialogo).not.toBeNull();
+    expect(dialogo.getAttribute('aria-label')).toBe('CS-2026-0001');
+    expect(dialogo.textContent).not.toContain('Vista rápida');
+    expect(dialogo.textContent).toContain('Comentario visible');
+    expect(dialogo.textContent).not.toContain('Comentario borrado que no debe salir');
+    expect(dialogo.textContent).toContain('Abrir ticket');
   });
 
-  it('presenta también el encabezado singular de acción en inglés', async () => {
+  it('presenta las cuatro cabeceras en inglés', async () => {
     TestBed.inject(TranslationService).cambiar('en');
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
-    const encabezado = [...host.querySelectorAll('thead th')].at(-1) as HTMLElement;
-    expect(encabezado.textContent?.trim()).toBe('Action');
-    expect(encabezado.classList).toContain('text-left');
-    expect(encabezado.classList).not.toContain('text-center');
-    expect(celdasDeLaFila(host).at(-1)?.classList).toContain('text-center');
+
+    expect(encabezados(host)).toEqual(['Ticket', 'Subject', 'Summary', 'Updated']);
+    expect(celdasDeLaFila(host).at(-1)?.textContent).toContain('Open');
   });
 
   it('presenta Waiting for you al usuario que debe responder', async () => {

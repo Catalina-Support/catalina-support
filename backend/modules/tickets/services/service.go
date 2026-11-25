@@ -29,6 +29,12 @@ var (
 	// haga Soporte, Desarrollo o el propio solicitante— exige un comentario, y lo exige el servidor, no
 	// la pantalla: lo que no puede faltar lo garantiza el backend, como la categoría obligatoria.
 	ErrCierreSinComentario = errors.New("tickets.cierre.sinComentario")
+	// ErrCierreConInternoPendiente: el principal no se cierra mientras su interno no esté resuelto.
+	ErrCierreConInternoPendiente = errors.New("tickets.close.internalPending")
+	// ErrDevolucionSinComentario: devolver el interno a Soporte exige explicar por qué.
+	ErrDevolucionSinComentario = errors.New("tickets.devolution.commentRequired")
+	// ErrResolutionUnknown: el resultado de resolución del interno no es válido.
+	ErrResolutionUnknown = errors.New("tickets.resolution.unknown")
 	// ErrTransitionNotAllowed: el movimiento no existe en la tabla de transiciones.
 	ErrTransitionNotAllowed = errors.New("tickets.transition.notAllowed")
 	// ErrForbidden: el movimiento existe, pero no es de quien lo pide. Es un permiso y no una errata.
@@ -264,13 +270,22 @@ type Ticket struct {
 	DescriptionEditedAt *time.Time
 	ResolvedAt          *time.Time
 	ClosedAt            *time.Time
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	// ResolutionKind es el resultado del interno resuelto: trabajo, devuelto o cierre_principal.
+	ResolutionKind string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 
 	// Resumen son los dos campos que redacta el motor de IA: el **motivo** y la **última acción**
 	// (docs/modules/ai.md). Si el motor no está, van vacíos y con su estado.
 	Resumen Resumenes
 }
+
+// Los resultados de la resolución de un ticket interno.
+const (
+	ResolutionTrabajo         = "trabajo"
+	ResolutionDevuelto        = "devuelto"
+	ResolutionCierrePrincipal = "cierre_principal"
+)
 
 // Comment es un comentario de la conversación.
 type Comment struct {

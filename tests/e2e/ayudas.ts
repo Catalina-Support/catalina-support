@@ -309,6 +309,14 @@ export async function metodoDeEntrada(peticion: APIRequestContext): Promise<stri
  * Los dos botones se llaman «Buscar» —el que abre y el que aplica—, así que el de dentro se busca
  * **dentro del diálogo**: es lo que hace una persona, que ve uno antes y otro después.
  */
+/** Abre un ticket desde la lista: la fila abre la vista rápida y el botón del modal navega al detalle. */
+export async function abrirDesdeLaLista(page: Page, numero: string): Promise<void> {
+  const fila = page.locator('tr, li').filter({ hasText: numero }).last();
+  await expect(fila).toBeVisible();
+  await fila.click();
+  await page.getByRole('link', { name: 'Abrir ticket' }).click();
+}
+
 export async function buscarEnLaLista(page: Page, texto: string): Promise<void> {
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
 

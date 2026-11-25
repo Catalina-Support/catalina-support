@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 import {
+  abrirDesdeLaLista,
   abrirMenuSiEsCajon,
   asignarA,
   buscarEnLaLista,
@@ -571,6 +572,10 @@ test.describe('El recorrido de un ticket', () => {
     page,
     request,
   }, info) => {
+    // El recorrido encadena cuatro papeles y ahora incluye la devolución y el cierre compartido:
+    // necesita más que los 30 s por defecto.
+    test.setTimeout(60_000);
+
     const soporte = await crearCuentaLista(request, { role: 'soporte' });
     const desarrollo = await crearCuentaLista(request, { role: 'desarrollo' });
     const ana = await crearCuentaLista(request);
@@ -593,10 +598,10 @@ test.describe('El recorrido de un ticket', () => {
     await page.goto('/tickets?type=principal');
     await expect(page.getByRole('heading', { name: 'Tickets' })).toBeVisible();
     await buscarEnLaLista(page, numero);
-    await expect(page.getByRole('link', { name: numero })).toBeVisible();
+    await expect(page.locator('tr, li').filter({ hasText: numero }).last()).toBeVisible();
 
-    // Entra al detalle desde la lista.
-    await page.getByRole('link', { name: numero }).first().click();
+    // Entra al detalle desde la vista rápida de la fila.
+    await abrirDesdeLaLista(page, numero);
     await expect(page).toHaveURL(new RegExp(`/tickets/${numero}$`));
 
     // Primero se empieza a trabajarlo: nadie pregunta sin haberlo mirado, y la tabla de transiciones
@@ -673,11 +678,11 @@ test.describe('El recorrido de un ticket', () => {
     await page.goto('/tickets?type=interno');
     await expect(page.getByRole('heading', { name: 'Tickets' })).toBeVisible();
     await buscarEnLaLista(page, `INT-${numero}`);
-    await expect(page.getByRole('link', { name: `INT-${numero}` })).toBeVisible();
+    await expect(page.locator('tr, li').filter({ hasText: `INT-${numero}` }).last()).toBeVisible();
     // En los internos no está el principal: son listas distintas, y esa es la gracia.
-    await expect(page.getByRole('link', { name: numero, exact: true })).toHaveCount(0);
+    await expect(page.getByText(numero, { exact: true })).toHaveCount(0);
 
-    await page.getByRole('link', { name: `INT-${numero}` }).first().click();
+    await abrirDesdeLaLista(page, `INT-${numero}`);
     await expect(page.getByText('Motivo del escalado:')).toBeVisible();
 
     // **Se lo asigna desde el propio ticket** (decisión 50): el atajo de la lista ya no existe, y
@@ -688,34 +693,52 @@ test.describe('El recorrido de un ticket', () => {
     await page.goto('/my-tickets');
     await expect(page.getByRole('heading', { name: 'Mis tickets' })).toBeVisible();
     await buscarEnLaLista(page, `INT-${numero}`);
-    await expect(page.getByRole('link', { name: `INT-${numero}` })).toBeVisible();
+    await expect(page.locator('tr, li').filter({ hasText: `INT-${numero}` }).last()).toBeVisible();
 
-    await page.getByRole('link', { name: `INT-${numero}` }).first().click();
+    await abrirDesdeLaLista(page, `INT-${numero}`);
     await expect(page.getByText('Motivo del escalado:')).toBeVisible();
     // **Acotado a la línea de tiempo**, y no a la página entera: desde el 2026-09-27 el motivo del
     // escalado se enseña también en la ficha del interno, y en esta prueba el texto del motivo y el de
     // la descripción son el mismo, así que buscar en toda la pantalla encuentra dos.
     await expect(page.getByRole('main').getByText('Probado en local y en el navegador').first()).toBeVisible();
 
-    // **«No es un cambio de código» es «Cerrado» en un interno** (decisión 80): devuelve el caso a
-    // Soporte y lo cierra, y el porqué va en el comentario obligatorio del cierre.
-    await elegirEstado(page, `INT-${numero}`, 'cerrado');
-    await page.getByLabel('Comentario del cierre').fill(
+    // Primero se empieza a trabajarlo: no se resuelve desde `nuevo`.
+    await elegirEstado(page, `INT-${numero}`, 'en progreso');
+    await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await expect(page.getByText('En progreso').first()).toBeVisible();
+
+    // **«No es un cambio de código» resuelve el interno con resultado `devuelto`** (1.0.4): no lo
+    // cierra, devuelve el caso a Soporte y el porqué va en el comentario obligatorio.
+    await elegirEstado(page, `INT-${numero}`, 'resuelto');
+    await page
+      .getByRole('group', { name: 'Resultado' })
+      .getByRole('button', { name: 'No es un cambio de código' })
+      .click();
+    await page.getByLabel('Qué se ha hecho').fill(
       'Es una duda de uso: se resuelve explicándole cómo entrar.',
     );
     await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
 
-    await expect(page.getByText('Cerrado').first()).toBeVisible();
+    await expect(page.getByText('Resuelto').first()).toBeVisible();
+    await expect(page.getByText('Este interno se devolvió a Soporte')).toBeVisible();
 
-    // **El chip de la cabecera sigue al número que se enseña**: en el interno cerrado, el `INT-…`
-    // lleva «Cerrado» y no el «En progreso» del principal.
+    // **El chip de la cabecera sigue al número que se enseña**: en el interno resuelto, el `INT-…`
+    // lleva «Resuelto» y no el «En progreso» del principal.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`INT-${numero}`);
-    await expect(page.locator('main app-estado').first()).toContainText('Cerrado');
+    await expect(page.locator('main app-estado').first()).toContainText('Resuelto');
 
     // Y el caso ha vuelto a Soporte: el principal ya no está escalado.
     await entrarComo(page, soporte.email);
     await page.goto(`/tickets/${numero}`);
     await expect(page.getByText('En progreso').first()).toBeVisible();
+
+    // El cierre del principal es compartido: el interno resuelto pasa a mostrarse cerrado.
+    await elegirEstado(page, numero, 'cerrado');
+    await page.getByLabel('Comentario del cierre').fill('Cerrado tras la devolución de Desarrollo.');
+    await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await expect(page.getByText('Cerrado').first()).toBeVisible();
+    await page.goto(`/tickets/INT-${numero}`);
+    await expect(page.locator('main app-estado').first()).toContainText('Cerrado');
   });
 });
 
@@ -1848,23 +1871,48 @@ test.describe('Los resúmenes del motor de IA', () => {
     if (info.project.name === 'pc') {
       await expect(page.locator('table thead th')).toHaveText([
         'Ticket',
-        'Prioridad',
-        'Estado',
         'Asunto',
-        'Clasificación',
         'Resumen',
-        'Última acción',
-        'Fecha actualización',
-        'Acción',
+        'Actualizado',
       ]);
-      await expect(page.locator('table tbody tr').first().locator('td').first()).toHaveText(
-        /^\s*[A-Z]+-\d{4}-\d+\s*$/,
+      await expect(page.locator('table tbody tr').first().locator('td').first()).toContainText(
+        /[A-Z]+-\d{4}-\d+/,
       );
+      await expect(page.locator('table tbody tr').first()).toContainText('Para mirar las columnas');
     } else {
       const tarjeta = page.locator('li').filter({ hasText: 'Para mirar las columnas' }).last();
       await expect(tarjeta).toContainText('Resumen');
       await expect(tarjeta).toContainText('Última acción');
     }
+  });
+
+  test('la fila abre la vista rápida y Abrir navega al detalle', async ({ page, request }, info) => {
+    const ana = await crearCuentaLista(request);
+    const { numero } = await ticketDePrueba(
+      request,
+      await tokenDe(request, ana.email),
+      'Para abrir la vista rápida',
+    );
+
+    await entrarComo(page, ana.email);
+    await page.goto('/my-tickets');
+    await expect(page.getByRole('heading', { name: 'Mis tickets' })).toBeVisible();
+
+    const fila =
+      info.project.name === 'pc'
+        ? page.locator('table tbody tr').first()
+        : page.locator('li').filter({ hasText: 'Para abrir la vista rápida' }).last();
+    await fila.click();
+
+    const dialogo = page.locator('dialog[open]');
+    await expect(dialogo).toBeVisible();
+    await expect(dialogo).toHaveAttribute('aria-label', numero);
+    await expect(dialogo).not.toContainText('Vista rápida');
+    await expect(dialogo).toContainText('Para abrir la vista rápida');
+    await expect(dialogo.getByRole('link', { name: 'Abrir ticket' })).toBeVisible();
+
+    await dialogo.getByRole('link', { name: 'Abrir ticket' }).click();
+    await expect(page).toHaveURL(new RegExp(`/tickets/${numero}$`));
   });
 
   test('el resumen y la última acción se redactan y aparecen en la lista', async ({

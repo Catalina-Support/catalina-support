@@ -13,7 +13,7 @@ import {
 import { Selector, type OpcionSelector } from '../../shared/components/selector';
 import { Icono } from '../../shared/components/icono';
 import { Tarjeta } from '../../shared/components/tarjeta';
-import { Toast } from '../../shared/components/toast';
+import { Toast, ToastService } from '../../shared/components/toast';
 import { claveDelError } from '../../shared/errores';
 import { interpolar, opcionesDeCategoria, opcionesDeSubcategoria } from './etiquetas';
 import { TicketsService, type Categoria, type Prioridad, type Subcategoria } from './tickets.service';
@@ -72,6 +72,7 @@ export class NuevoTicketPage implements OnInit {
   protected readonly trabajando = signal(false);
   protected readonly mensaje = signal<MensajeDePantalla | null>(null);
   protected readonly toast = signal<MensajeDePantalla | null>(null);
+  private readonly avisos = inject(ToastService);
 
   /** El número del ticket recién creado, cuando los adjuntos no han subido todos. */
   protected readonly creado = signal('');
@@ -254,7 +255,7 @@ export class NuevoTicketPage implements OnInit {
       // creó tiene que enterarse antes de irse.
       if (fallidos.length) {
         this.creado.set(numero);
-        this.mensaje.set({
+        this.avisos.mostrar({
           forma: 'atencion',
           texto: `${interpolar(this.t().tickets.creadoConAdjuntos, { numero })} ${fallidos.join(', ')}`,
         });
@@ -274,7 +275,7 @@ export class NuevoTicketPage implements OnInit {
       // Y si todo fue bien, se va al ticket: es lo que quiere ver quien acaba de crearlo.
       await this.router.navigate(['/tickets', numero]);
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.avisos.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
     }

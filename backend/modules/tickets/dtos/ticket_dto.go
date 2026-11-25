@@ -58,6 +58,8 @@ type StateRequest struct {
 	State   string `json:"state"`
 	To      string `json:"to"`
 	Comment string `json:"comment"`
+	// ResolutionKind sólo se admite al resolver un interno: trabajo o devuelto.
+	ResolutionKind string `json:"resolutionKind"`
 }
 
 type PriorityRequest struct {
@@ -153,8 +155,11 @@ type TicketResponse struct {
 	DescriptionEditedAt string `json:"descriptionEditedAt,omitempty"`
 	ResolvedAt          string `json:"resolvedAt,omitempty"`
 	ClosedAt            string `json:"closedAt,omitempty"`
-	CreatedAt           string `json:"createdAt"`
-	UpdatedAt           string `json:"updatedAt"`
+	// ResolutionKind es el resultado de la resolución de un interno: trabajo, devuelto o
+	// cierre_principal. En el principal va vacío.
+	ResolutionKind string `json:"resolutionKind,omitempty"`
+	CreatedAt      string `json:"createdAt"`
+	UpdatedAt      string `json:"updatedAt"`
 
 	// Insights son los dos campos que redacta el motor de IA: el motivo y la última acción, con sus
 	// dos idiomas y su estado (docs/modules/ai.md). Viajan siempre, también vacíos: la pantalla necesita
@@ -435,6 +440,7 @@ func NewTicketResponse(ticket services.Ticket) TicketResponse {
 		DescriptionEditedAt: fecha(ticket.DescriptionEditedAt),
 		ResolvedAt:          fecha(ticket.ResolvedAt),
 		ClosedAt:            fecha(ticket.ClosedAt),
+		ResolutionKind:      ticket.ResolutionKind,
 		CreatedAt:           ticket.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:           ticket.UpdatedAt.UTC().Format(time.RFC3339),
 		Insights:            NewInsightsResponse(ticket.Resumen),
