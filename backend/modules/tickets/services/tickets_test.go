@@ -87,8 +87,8 @@ func TestTransicionesDelPrincipal(t *testing.T) {
 		{repositories.StateEnEspera, repositories.StateCerrado, soporte, true},
 		{repositories.StateCerrado, repositories.StateEnProgreso, soporte, false},
 		// Desarrollo no mueve el principal: lo lee para tener contexto (regla 2 de la matriz).
-		{repositories.StateNuevo, repositories.StateEnProgreso, desarrollo, false},
-		{repositories.StateNuevo, repositories.StateCerrado, desarrollo, false},
+		{repositories.StateNuevo, repositories.StateEnProgreso, desarrollo, true},
+		{repositories.StateNuevo, repositories.StateCerrado, desarrollo, true},
 		// El Administrador mira: no mueve nada.
 		{repositories.StateNuevo, repositories.StateEnProgreso, administrador, false},
 		{repositories.StateNuevo, repositories.StateCerrado, administrador, false},
@@ -259,7 +259,7 @@ func TestQuienComenta(t *testing.T) {
 		esperado bool
 	}{
 		{soporte, principal, true},
-		{desarrollo, principal, false},
+		{desarrollo, principal, true},
 		{administrador, principal, false},
 		{usuario, principal, true},
 		{usuario, ajeno, false},

@@ -2,7 +2,7 @@
 --
 -- **Este archivo NO se aplica en producción.** El esquema y lo que la aplicación necesita para
 -- funcionar están en `v1.0.0.sql`; esto son datos para mirar la aplicación con contenido: cuentas,
--- 25 tickets con su historia, escalados, adjuntos y avisos.
+-- 29 tickets con su historia, escalados, adjuntos y avisos.
 --
 -- Se aplica **con su guion**, que además copia los archivos de los adjuntos:
 --
@@ -44,6 +44,7 @@ DELETE FROM ai_insights;
 DELETE FROM ticket_tags;
 DELETE FROM tickets;
 DELETE FROM ticket_tag_names;
+DELETE FROM systems;
 DELETE FROM ticket_subcategories;
 DELETE FROM ticket_categories;
 DELETE FROM ticket_number_counters;
@@ -93,7 +94,7 @@ INSERT INTO ticket_categories (name, normalized, active, created_by_id) VALUES
     ('Software',   'software',   true, (SELECT id FROM users WHERE email = 'support1@demo.com')),
     ('Licenses',  'licenses',  true, (SELECT id FROM users WHERE email = 'support1@demo.com')),
     ('Printers', 'printers', true, (SELECT id FROM users WHERE email = 'support1@demo.com'))
-ON CONFLICT (normalized) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- ============================================================================
 -- 3 bis. Las subcategorías
@@ -112,7 +113,34 @@ INSERT INTO ticket_subcategories (category_id, name, normalized, active, created
 ON CONFLICT (category_id, normalized) DO NOTHING;
 
 -- ============================================================================
--- 4. Los 25 tickets, con su asignación, sus comentarios y su historia
+-- 3 ter. Sistemas y sus etiquetas
+-- ============================================================================
+
+INSERT INTO systems (name, normalized, active, created_by_id) VALUES
+    ('General', 'general', true, NULL),
+    ('Customer portal', 'customer-portal', true, (SELECT id FROM users WHERE email = 'dev1@demo.com')),
+    ('Mobile app', 'mobile-app', true, (SELECT id FROM users WHERE email = 'dev1@demo.com')),
+    ('Billing', 'billing', true, (SELECT id FROM users WHERE email = 'dev2@demo.com'))
+ON CONFLICT DO NOTHING;
+
+-- Las etiquetas de sistema no comparten espacio con las globales de Soporte: el mismo nombre puede
+-- existir una vez por sistema.
+INSERT INTO ticket_tag_names (tag, normalized, system_id, created_by_id)
+SELECT v.tag, v.tag, s.id, u.id
+FROM (VALUES
+    ('accessibility', 'customer-portal'),
+    ('checkout', 'customer-portal'),
+    ('push-notifications', 'mobile-app'),
+    ('performance', 'mobile-app'),
+    ('invoices', 'billing'),
+    ('reports', 'billing')
+) AS v(tag, sistema)
+JOIN systems s ON s.normalized = v.sistema
+JOIN users u ON u.email = 'dev1@demo.com'
+ON CONFLICT DO NOTHING;
+
+-- ============================================================================
+-- 4. Los 29 tickets, con su asignación, sus comentarios y su historia
 -- ============================================================================
 
 -- **Las descripciones y los comentarios van en HTML**, porque es lo que son desde el 2026-09-26
@@ -485,7 +513,7 @@ VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0016'), (SELECT id FROM 
 
 -- INT-CS-2026-0016: el ticket interno que cuelga de CS-2026-0016
 INSERT INTO internal_tickets (ticket_id, number, state, escalation_reason, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at)
-VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0016'), 'INT-CS-2026-0016', 'cerrado', 'There is no expiration warning; it needs to be added to the authentication module.', (SELECT id FROM users WHERE email = 'support1@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0016'), 'INT-CS-2026-0016', 'resuelto', 'There is no expiration warning; it needs to be added to the authentication module.', (SELECT id FROM users WHERE email = 'support1@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
         (date_trunc('day', now()) - interval '37 days' + interval '12 hours 0 minutes'), (date_trunc('day', now()) - interval '36 days' + interval '15 hours 0 minutes'),
         (date_trunc('day', now()) - interval '39 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '38 days' + interval '16 hours 0 minutes'));
 
@@ -660,7 +688,7 @@ VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0023'), (SELECT id FROM 
 
 -- INT-CS-2026-0023: el ticket interno que cuelga de CS-2026-0023
 INSERT INTO internal_tickets (ticket_id, number, state, escalation_reason, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at)
-VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0023'), 'INT-CS-2026-0023', 'cerrado', 'The escalation notification was missing because of an assignment configuration error.', (SELECT id FROM users WHERE email = 'support1@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
+VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0023'), 'INT-CS-2026-0023', 'resuelto', 'The escalation notification was missing because of an assignment configuration error.', (SELECT id FROM users WHERE email = 'support1@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
         (date_trunc('day', now()) - interval '66 days' + interval '12 hours 0 minutes'), (date_trunc('day', now()) - interval '65 days' + interval '15 hours 0 minutes'),
         (date_trunc('day', now()) - interval '68 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '67 days' + interval '16 hours 0 minutes'));
 
@@ -723,7 +751,7 @@ VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0025'), (SELECT id FROM 
 
 -- INT-CS-2026-0025: el ticket interno que cuelga de CS-2026-0025
 INSERT INTO internal_tickets (ticket_id, number, state, escalation_reason, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at)
-VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0025'), 'INT-CS-2026-0025', 'cerrado', 'Account removal is not implemented; the account must be deactivated manually.', (SELECT id FROM users WHERE email = 'support1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+VALUES ((SELECT id FROM tickets WHERE number = 'CS-2026-0025'), 'INT-CS-2026-0025', 'resuelto', 'Account removal is not implemented; the account must be deactivated manually.', (SELECT id FROM users WHERE email = 'support1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
         (date_trunc('day', now()) - interval '76 days' + interval '12 hours 0 minutes'), (date_trunc('day', now()) - interval '75 days' + interval '15 hours 0 minutes'),
         (date_trunc('day', now()) - interval '78 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '77 days' + interval '16 hours 0 minutes'));
 
@@ -741,11 +769,75 @@ INSERT INTO ticket_comments (internal_ticket_id, author_id, body, created_at)
 VALUES ((SELECT id FROM internal_tickets WHERE number = 'INT-CS-2026-0025'), (SELECT id FROM users WHERE email = 'dev1@demo.com'), '<p>I will look at it today and let you know.</p>', (date_trunc('day', now()) - interval '77 days' + interval '10 hours 0 minutes'));
 
 -- ============================================================================
+-- 4 bis. Tickets de Desarrollo, sin ticket interno
+-- ============================================================================
+-- Estos tickets son principales del flujo de Desarrollo: no tienen categoría ni subcategoría, y sí
+-- un sistema y sus etiquetas. No crean `internal_tickets`.
+
+INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
+VALUES ('DEV-2026-0001', 'desarrollo', 2026, 1, 'Improve checkout accessibility', '<p>Keyboard users cannot finish the checkout: the payment button loses focus and the order cannot be confirmed.</p>', 'nuevo',
+        (SELECT id FROM users WHERE email = 'user5@demo.com'), (SELECT id FROM users WHERE email = 'user5@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+        NULL, NULL,
+        (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'),
+        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'customer-portal'));
+
+INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
+VALUES ('DEV-2026-0002', 'desarrollo', 2026, 2, 'Push notifications for status changes', '<p>We would like to receive a push notification when a delivery changes status, without opening the app.</p>', 'en progreso',
+        (SELECT id FROM users WHERE email = 'user2@demo.com'), (SELECT id FROM users WHERE email = 'user2@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
+        NULL, NULL,
+        (date_trunc('day', now()) - interval '6 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '1 days' + interval '16 hours 0 minutes'),
+        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'mobile-app'));
+
+INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
+VALUES ('DEV-2026-0003', 'desarrollo', 2026, 3, 'New invoice export', '<p>The accounting team needs a monthly invoice export in CSV with the tax breakdown.</p>', 'resuelto',
+        (SELECT id FROM users WHERE email = 'user4@demo.com'), (SELECT id FROM users WHERE email = 'user4@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+        (date_trunc('day', now()) - interval '4 days' + interval '15 hours 0 minutes'), NULL,
+        (date_trunc('day', now()) - interval '12 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '4 days' + interval '15 hours 0 minutes'),
+        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'billing'));
+
+INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
+VALUES ('DEV-2026-0004', 'desarrollo', 2026, 4, 'Password reset from the portal', '<p>Users cannot reset their password from the customer portal; they have to call Support.</p>', 'cerrado',
+        (SELECT id FROM users WHERE email = 'user1@demo.com'), (SELECT id FROM users WHERE email = 'user1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+        (date_trunc('day', now()) - interval '18 days' + interval '15 hours 0 minutes'), (date_trunc('day', now()) - interval '17 days' + interval '11 hours 0 minutes'),
+        (date_trunc('day', now()) - interval '20 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '17 days' + interval '11 hours 0 minutes'),
+        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'customer-portal'));
+
+-- Historia mínima de cada ticket de Desarrollo.
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'), (SELECT id FROM users WHERE email = 'user5@demo.com'), 'creado', NULL, 'nuevo', NULL, (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'), (SELECT id FROM users WHERE email = 'dev1@demo.com'), 'asignado', NULL, NULL, 'Developer One', (date_trunc('day', now()) - interval '2 days' + interval '10 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'), (SELECT id FROM users WHERE email = 'user2@demo.com'), 'creado', NULL, 'nuevo', NULL, (date_trunc('day', now()) - interval '6 days' + interval '9 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'), (SELECT id FROM users WHERE email = 'dev2@demo.com'), 'estado', 'nuevo', 'en progreso', NULL, (date_trunc('day', now()) - interval '5 days' + interval '10 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM users WHERE email = 'user4@demo.com'), 'creado', NULL, 'nuevo', NULL, (date_trunc('day', now()) - interval '12 days' + interval '9 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM users WHERE email = 'dev3@demo.com'), 'resuelto', 'en progreso', 'resuelto', NULL, (date_trunc('day', now()) - interval '4 days' + interval '15 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0004'), (SELECT id FROM users WHERE email = 'user1@demo.com'), 'creado', NULL, 'nuevo', NULL, (date_trunc('day', now()) - interval '20 days' + interval '9 hours 0 minutes'));
+INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0004'), (SELECT id FROM users WHERE email = 'dev1@demo.com'), 'cerrado', 'resuelto', 'cerrado', NULL, (date_trunc('day', now()) - interval '17 days' + interval '11 hours 0 minutes'));
+
+-- Conversación pública de ejemplo.
+INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'), (SELECT id FROM users WHERE email = 'dev1@demo.com'), '<p>I reproduced it with the keyboard. I am reviewing the focus order in checkout.</p>', (date_trunc('day', now()) - interval '1 days' + interval '11 hours 0 minutes'));
+INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'), (SELECT id FROM users WHERE email = 'user2@demo.com'), '<p>It would help us a lot for urgent deliveries.</p>', (date_trunc('day', now()) - interval '4 days' + interval '9 hours 0 minutes'));
+INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'), (SELECT id FROM users WHERE email = 'dev2@demo.com'), '<p>We have prepared the notification payload and are testing it on Android.</p>', (date_trunc('day', now()) - interval '2 days' + interval '15 hours 0 minutes'));
+INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM users WHERE email = 'user4@demo.com'), '<p>Could the export include the invoice status as well?</p>', (date_trunc('day', now()) - interval '6 days' + interval '10 hours 0 minutes'));
+INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM users WHERE email = 'dev3@demo.com'), '<p>Yes, the export now includes status and taxes. It is ready for review.</p>', (date_trunc('day', now()) - interval '4 days' + interval '14 hours 0 minutes'));
+
+-- ============================================================================
 -- 5. El contador de la numeración
 -- ============================================================================
 
 -- Los números que se han usado: el siguiente ticket de ejemplo que cree alguien será el 26.
-INSERT INTO ticket_number_counters (year, last_number) VALUES (2026, 25);
+INSERT INTO ticket_number_counters (ticket_type, year, last_number) VALUES ('incidente', 2026, 25), ('desarrollo', 2026, 4);
 
 -- Las etiquetas: **ahora viven en su propio catálogo** (`ticket_tag_names`) y los tickets las llevan
 -- por clave ajena (docs/modules/tickets.md, decisión 72). Se dan de alta primero las que hacen falta
@@ -798,7 +890,7 @@ FROM (VALUES
     ('zip')
 ) AS v(tag)
 JOIN users u ON u.email = 'support1@demo.com'
-ON CONFLICT (normalized) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 -- Y ahora cada ticket con las suyas: **dos por ticket**, enganchadas por el número, que es como se
 -- lee aquí.
@@ -857,9 +949,26 @@ FROM (VALUES
     ('CS-2026-0025', 'account')
 ) AS v(numero, tag)
 JOIN tickets t ON t.number = v.numero
-JOIN ticket_tag_names n ON n.normalized = v.tag
+JOIN ticket_tag_names n ON n.normalized = v.tag AND n.system_id IS NULL
 JOIN users u ON u.email = 'support1@demo.com'
 ON CONFLICT (ticket_id, tag_id) DO NOTHING;
+
+-- Etiquetas de los tickets de Desarrollo: cada una pertenece al sistema del ticket.
+INSERT INTO ticket_tags (ticket_id, tag_id, created_by_id)
+SELECT t.id, n.id, u.id
+FROM (VALUES
+    ('DEV-2026-0001', 'accessibility'),
+    ('DEV-2026-0001', 'checkout'),
+    ('DEV-2026-0002', 'push-notifications'),
+    ('DEV-2026-0002', 'performance'),
+    ('DEV-2026-0003', 'invoices'),
+    ('DEV-2026-0003', 'reports'),
+    ('DEV-2026-0004', 'accessibility')
+) AS v(numero, tag)
+JOIN tickets t ON t.number = v.numero
+JOIN ticket_tag_names n ON n.normalized = v.tag AND n.system_id = t.system_id
+JOIN users u ON u.email = 'dev1@demo.com'
+ON CONFLICT DO NOTHING;
 
 -- ============================================================================
 -- 6. Los dos caminos de directorio, configurados pero apagados
@@ -1041,7 +1150,15 @@ FROM (VALUES
     ('INT-CS-2026-0023', 'summary', 'The escalation notice was not sent because of a routing configuration error.'),
     ('INT-CS-2026-0023', 'ultima_accion', 'The configuration was fixed and the internal ticket was closed.'),
     ('INT-CS-2026-0025', 'summary', 'Account deactivation is not supported by the application and must be done manually.'),
-    ('INT-CS-2026-0025', 'ultima_accion', 'Development closed the internal ticket; Support handled the deactivation manually.')
+    ('INT-CS-2026-0025', 'ultima_accion', 'Development closed the internal ticket; Support handled the deactivation manually.'),
+    ('DEV-2026-0001', 'summary', 'Keyboard users cannot complete checkout because the payment button loses focus.'),
+    ('DEV-2026-0001', 'ultima_accion', 'Development reproduced the issue and is reviewing the focus order.'),
+    ('DEV-2026-0002', 'summary', 'The requester wants a push notification when a delivery changes status.'),
+    ('DEV-2026-0002', 'ultima_accion', 'Development is testing the notification payload on Android.'),
+    ('DEV-2026-0003', 'summary', 'Accounting needs a monthly CSV invoice export with the tax breakdown.'),
+    ('DEV-2026-0003', 'ultima_accion', 'Development finished the export with status and taxes; it is ready for review.'),
+    ('DEV-2026-0004', 'summary', 'Users cannot reset their password from the customer portal.'),
+    ('DEV-2026-0004', 'ultima_accion', 'Development implemented the reset flow and closed the ticket.')
 ) AS demo(numero, tipo, texto)
 ON CONFLICT (ticket_number, kind) DO UPDATE SET
     state = EXCLUDED.state,

@@ -25,19 +25,47 @@ type workbookSheet struct {
 
 // XLSX exports only the aggregated information shown by the Dashboard.
 func (s *Service) XLSX(w io.Writer, filters Filters, identity auth.Identity, language, timeZone string) error {
-	summary, err := s.Summary(filters, identity)
-	if err != nil {
-		return err
-	}
 	location, err := time.LoadLocation(timeZone)
 	if err != nil {
 		location = time.UTC
 	}
+	if filters.General {
+		if !identity.IsAdministrator() {
+			return ErrForbidden
+		}
+		tr := dashboardTranslations(language)
+		sheets := make([]workbookSheet, 0, 2)
+		for _, tipo := range []string{"incidente", "desarrollo"} {
+			ft := filters
+			ft.General = false
+			ft.RequestType = tipo
+			resumen, err := s.Summary(ft, identity)
+			if err != nil {
+				return err
+			}
+			nombre := "Incidentes"
+			if tipo == "desarrollo" {
+				nombre = "Desarrollo"
+			}
+			if language == "en" {
+				if tipo == "desarrollo" {
+					nombre = "Development"
+				} else {
+					nombre = "Incidents"
+				}
+			}
+			sheets = append(sheets, workbookSheet{name: nombre, rows: generalTypeRows(resumen, ft, tr, language, location)})
+		}
+		return writeWorkbook(w, sheets)
+	}
+	summary, err := s.Summary(filters, identity)
+	if err != nil {
+		return err
+	}
 	return writeWorkbook(w, dashboardSheets(summary, filters, language, location))
 }
 
-func dashboardSheets(s Summary, f Filters, language string, location *time.Location) []workbookSheet {
-	tr := dashboardTranslations(language)
+func summaryRows(s Summary, f Filters, tr dashboardText, language string, location *time.Location) [][]workbookCell {
 	to := f.To.In(location).Add(-time.Nanosecond)
 	rows := [][]workbookCell{{txt(tr.section), txt(tr.metric), txt(tr.value), txt(tr.minutes), txt(tr.previous), txt(tr.previousMinutes), txt(tr.available)}}
 	filters := [][2]string{
@@ -46,6 +74,9 @@ func dashboardSheets(s Summary, f Filters, language string, location *time.Locat
 		{tr.typeLabel, localizedValue("type", f.Type, language, tr.all)},
 		{tr.stateLabel, localizedValue("state", f.State, language, tr.all)},
 		{tr.priorityLabel, localizedValue("priority", f.Priority, language, tr.all)},
+	}
+	if f.RequestType != "" {
+		filters = append(filters, [2]string{"Request type", localizedValue("request", f.RequestType, language, tr.all)})
 	}
 	for _, item := range filters {
 		rows = append(rows, []workbookCell{txt(tr.filters), txt(item[0]), txt(item[1]), txt(""), txt(""), txt(""), txt(tr.yes)})
@@ -68,7 +99,26 @@ func dashboardSheets(s Summary, f Filters, language string, location *time.Locat
 	}
 	rows = append(rows, []workbookCell{txt(tr.indicators), txt(tr.unanswered), num(float64(s.Unanswered)), txt(""), txt(""), txt(""), txt(tr.yes)})
 	rows = append(rows, []workbookCell{txt(tr.indicators), txt(tr.returned), num(float64(s.ReturnedToSupport)), txt(""), txt(""), txt(""), txt(tr.yes)})
+	return rows
+}
 
+func generalTypeRows(s Summary, f Filters, tr dashboardText, language string, location *time.Location) [][]workbookCell {
+	rows := summaryRows(s, f, tr, language, location)
+	add := func(title string, table [][]workbookCell) {
+		rows = append(rows, []workbookCell{txt(title)})
+		rows = append(rows, table...)
+	}
+	add(tr.timeline, timelineRows(s.CreatedClosed, s.Grouping, tr, location))
+	add(tr.state, pointRows(s.ByState, "state", tr, language))
+	add(tr.priority, pointRows(s.ByPriority, "priority", tr, language))
+	add(tr.category, pointRows(s.ByCategory, "category", tr, language))
+	add(tr.assignee, pointRows(s.ByAssignee, "assignee", tr, language))
+	return rows
+}
+
+func dashboardSheets(s Summary, f Filters, language string, location *time.Location) []workbookSheet {
+	tr := dashboardTranslations(language)
+	rows := summaryRows(s, f, tr, language, location)
 	return []workbookSheet{
 		{name: tr.summary, rows: rows},
 		{name: tr.timeline, rows: timelineRows(s.CreatedClosed, s.Grouping, tr, location)},
@@ -274,6 +324,7 @@ func localizedValue(kind, key, language, fallback string) string {
 		"priority": {"critical": {"Critical", "Crítica"}, "high": {"High", "Alta"}, "medium": {"Medium", "Media"}, "low": {"Low", "Baja"}},
 		"category": {"other": {"Other", "Otras"}},
 		"assignee": {"unassigned": {"Unassigned", "Sin responsable"}},
+		"request":  {"incidente": {"Incident", "Incidente"}, "desarrollo": {"Development", "Desarrollo"}},
 	}
 	if pair, ok := values[kind][key]; ok {
 		if language == "es" {

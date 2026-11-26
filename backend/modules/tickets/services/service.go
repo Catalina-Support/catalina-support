@@ -35,6 +35,20 @@ var (
 	ErrDevolucionSinComentario = errors.New("tickets.devolution.commentRequired")
 	// ErrResolutionUnknown: el resultado de resolución del interno no es válido.
 	ErrResolutionUnknown = errors.New("tickets.resolution.unknown")
+	// Errores de los tipos de solicitud.
+	ErrTicketTypeInactive  = errors.New("tickets.type.inactive")
+	ErrTicketTypeInvalid   = errors.New("tickets.type.invalid")
+	ErrTicketTypeNotFound  = errors.New("tickets.type.notFound")
+	ErrTicketTypeConflict  = errors.New("tickets.type.conflict")
+	ErrReclassifyForbidden = errors.New("tickets.reclassify.forbidden")
+	ErrReclassifySameType  = errors.New("tickets.reclassify.sameType")
+	ErrReclassifyClosed    = errors.New("tickets.reclassify.closed")
+	ErrReclassifyReason    = errors.New("tickets.reclassify.reasonRequired")
+	ErrTicketTypesEmpty    = errors.New("settings.ticketTypes.atLeastOne")
+	ErrSystemRequired      = errors.New("tickets.system.required")
+	ErrSystemInactive      = errors.New("tickets.system.inactive")
+	ErrTicketTypeDefault   = errors.New("settings.ticketTypes.defaultRequired")
+	ErrTicketPrefixDup     = errors.New("settings.ticketTypes.prefixDuplicate")
 	// ErrTransitionNotAllowed: el movimiento no existe en la tabla de transiciones.
 	ErrTransitionNotAllowed = errors.New("tickets.transition.notAllowed")
 	// ErrForbidden: el movimiento existe, pero no es de quien lo pide. Es un permiso y no una errata.
@@ -237,10 +251,44 @@ const (
 // Los internos **no repiten nada del principal** (docs/modules/tickets.md, sección 2.1): su asunto y
 // su descripción son los del principal, y aquí viajan ya resueltos para que la pantalla no tenga que
 // cruzar nada.
+func idDeCategoriaPtr(c repositories.TicketCategory, hay bool) *int64 {
+	if !hay {
+		return nil
+	}
+	id := c.ID
+	return &id
+}
+
+func idDeSistema(s *repositories.System) *int64 {
+	if s == nil {
+		return nil
+	}
+	id := s.ID
+	return &id
+}
+
+func aSistema(s *repositories.System) *System {
+	if s == nil {
+		return nil
+	}
+	return &System{ID: s.ID, Name: s.Name}
+}
+
+type System struct {
+	ID   int64
+	Name string
+}
+
 type Ticket struct {
 	ID       int64
 	Number   string
 	Internal bool
+
+	// RequestType es incidente o desarrollo. En un interno se lee del principal.
+	RequestType string
+	// PreviousTicket y ReclassifiedTo enlazan la cadena de reclasificaciones.
+	PreviousTicket *TicketLink
+	ReclassifiedTo *TicketLink
 
 	Subject     string
 	Description string
@@ -250,6 +298,8 @@ type Ticket struct {
 	// **La categoría y las etiquetas son del caso** (docs/modules/tickets.md, decisión 67): se guardan
 	// en el principal y **el interno las hereda al leerse**, como hereda el asunto.
 	Category *Category
+	// System es el sistema del ticket de Desarrollo; nulo en Incidente.
+	System *System
 	// Subcategory es el segundo nivel de la clasificación. Nula cuando la categoría no tiene
 	// subcategorías; el interno hereda la del principal.
 	Subcategory *Subcategory
@@ -286,6 +336,12 @@ const (
 	ResolutionDevuelto        = "devuelto"
 	ResolutionCierrePrincipal = "cierre_principal"
 )
+
+// TicketLink es la referencia mínima a otro ticket enlazado.
+type TicketLink struct {
+	ID     int64
+	Number string
+}
 
 // Comment es un comentario de la conversación.
 type Comment struct {
@@ -416,6 +472,19 @@ func esSuyo(actor auth.Identity, ticket Ticket) bool {
 // **El usuario sólo ve lo suyo y nunca un interno**: esa es la regla de lectura, y por eso vive aquí
 // y no en la ruta, que no sabe de quién es cada ticket.
 func puedeVer(actor auth.Identity, ticket Ticket) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
+	if ticket.RequestType == "desarrollo" && !ticket.Internal {
+		switch actor.Role {
+		case auth.RoleAdministrador, auth.RoleSoporte, auth.RoleDesarrollo:
+			return true
+		case auth.RoleUsuario:
+			return esSuyo(actor, ticket)
+		default:
+			return false
+		}
+	}
 	switch actor.Role {
 	case auth.RoleAdministrador, auth.RoleSoporte, auth.RoleDesarrollo:
 		return true
@@ -429,15 +498,23 @@ func puedeComentar(actor auth.Identity, ticket Ticket) bool {
 	if ticket.Internal {
 		return actor.Role == auth.RoleSoporte || actor.Role == auth.RoleDesarrollo
 	}
+	if ticket.RequestType == "desarrollo" {
+		switch actor.Role {
+		case auth.RoleDesarrollo:
+			return true
+		case auth.RoleUsuario:
+			return esSuyo(actor, ticket)
+		default:
+			return false
+		}
+	}
 
 	switch actor.Role {
-	case auth.RoleSoporte:
+	case auth.RoleSoporte, auth.RoleDesarrollo:
 		return true
 	case auth.RoleUsuario:
 		return esSuyo(actor, ticket)
 	default:
-		// Desarrollo lee el principal para tener contexto, y el Administrador lo mira: ninguno de los
-		// dos escribe en él (regla 2 de la matriz).
 		return false
 	}
 }
@@ -446,6 +523,9 @@ func puedeComentar(actor auth.Identity, ticket Ticket) bool {
 func puedeEditar(actor auth.Identity, ticket Ticket) bool {
 	if ticket.Internal {
 		return false
+	}
+	if ticket.RequestType == "desarrollo" {
+		return actor.Role == auth.RoleDesarrollo || (actor.Role == auth.RoleUsuario && esSuyo(actor, ticket))
 	}
 
 	switch actor.Role {

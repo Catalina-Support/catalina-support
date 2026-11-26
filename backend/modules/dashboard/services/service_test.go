@@ -32,8 +32,8 @@ func TestDeveloperIsRestrictedToInternalTickets(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range source.filters {
-		if f.Type != "internal" {
-			t.Fatalf("developer scope = %q", f.Type)
+		if !f.DevelopmentScope {
+			t.Fatalf("developer scope = %+v", f)
 		}
 	}
 }

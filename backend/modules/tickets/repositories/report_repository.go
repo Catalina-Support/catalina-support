@@ -42,6 +42,13 @@ func (r *ReportRepository) Rows(f services.Filters) ([]services.Row, error) {
 		where = append(where, "priority = ?")
 		args = append(args, f.Priority)
 	}
+	if f.RequestType != "" && f.RequestType != "all" {
+		where = append(where, "request_type = ?")
+		args = append(args, f.RequestType)
+	}
+	if f.DevelopmentScope {
+		where = append(where, "(ticket_type = 'internal' OR (ticket_type = 'main' AND request_type = 'desarrollo'))")
+	}
 	query := `WITH params AS (
  SELECT ?::timestamptz from_time, ?::timestamptz to_time
 ), state_events AS (
@@ -67,7 +74,7 @@ func (r *ReportRepository) Rows(f services.Filters) ([]services.Row, error) {
  FROM state_events WHERE event_at < (SELECT to_time FROM params)
  ORDER BY ticket_type,entity_id,event_at DESC
 ), report_rows AS (
- SELECT t.id entity_id,'main' ticket_type,t.number,t.priority,coalesce(s.state,t.state) state,t.subject,t.category_id,t.assignee_id,
+ SELECT t.id entity_id,'main' ticket_type,t.number,t.request_type,t.priority,coalesce(s.state,t.state) state,t.subject,t.category_id,t.assignee_id,
  c.name category,trim(concat(u.name,' ',u.last_name)) assignee,t.created_at,t.updated_at,'' AS resolution_kind,
  (SELECT min(tc.created_at) FROM ticket_comments tc JOIN users au ON au.id=tc.author_id,params p WHERE tc.ticket_id=t.id AND tc.deleted_at IS NULL AND au.role='soporte' AND tc.created_at<p.to_time) first_response_at,
  (SELECT min(th.created_at) FROM ticket_history th,params p WHERE th.ticket_id=t.id AND th.event='resuelto' AND th.created_at<p.to_time) first_resolution_at,
@@ -78,7 +85,7 @@ func (r *ReportRepository) Rows(f services.Filters) ([]services.Row, error) {
  LEFT JOIN active_age a ON a.ticket_type='main' AND a.entity_id=t.id
  LEFT JOIN state_at_cutoff s ON s.ticket_type='main' AND s.entity_id=t.id
  UNION ALL
- SELECT i.id,'internal',i.number,t.priority,coalesce(s.state,i.state),t.subject,t.category_id,i.assignee_id,
+ SELECT i.id,'internal',i.number,t.request_type,t.priority,coalesce(s.state,i.state),t.subject,t.category_id,i.assignee_id,
  c.name,trim(concat(u.name,' ',u.last_name)),i.created_at,i.updated_at,i.resolution_kind,
  (SELECT min(tc.created_at) FROM ticket_comments tc JOIN users au ON au.id=tc.author_id,params p WHERE tc.internal_ticket_id=i.id AND tc.deleted_at IS NULL AND au.role='desarrollo' AND tc.created_at<p.to_time),
  (SELECT min(th.created_at) FROM ticket_history th,params p WHERE th.internal_ticket_id=i.id AND th.event IN ('resuelto','devuelto') AND th.created_at<p.to_time),
@@ -88,7 +95,7 @@ func (r *ReportRepository) Rows(f services.Filters) ([]services.Row, error) {
  FROM internal_tickets i JOIN tickets t ON t.id=i.ticket_id JOIN ticket_categories c ON c.id=t.category_id LEFT JOIN users u ON u.id=i.assignee_id
  LEFT JOIN active_age a ON a.ticket_type='internal' AND a.entity_id=i.id
  LEFT JOIN state_at_cutoff s ON s.ticket_type='internal' AND s.entity_id=i.id
-) SELECT number,ticket_type AS type,priority,state,subject,category,assignee,created_at,updated_at,first_response_at,first_resolution_at,closed_at,age_minutes,reopens,resolution_kind
+) SELECT number,ticket_type AS type,request_type,priority,state,subject,category,assignee,created_at,updated_at,first_response_at,first_resolution_at,closed_at,age_minutes,reopens,resolution_kind
 FROM report_rows WHERE ` + strings.Join(where, " AND ") + `
 ORDER BY (age_minutes > CASE priority WHEN 'critical' THEN CAST(? AS bigint) WHEN 'high' THEN CAST(? AS bigint) WHEN 'medium' THEN CAST(? AS bigint) ELSE CAST(? AS bigint) END) DESC,
 CASE priority WHEN 'critical' THEN 4 WHEN 'high' THEN 3 WHEN 'medium' THEN 2 ELSE 1 END DESC, updated_at DESC`

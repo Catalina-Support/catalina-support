@@ -49,6 +49,25 @@ func (c *catalogoStub) ListAllTags() ([]repositories.TagConCuenta, error) {
 	return c.catalogo, nil
 }
 
+func (c *catalogoStub) ListSystemTags(systemID int64) ([]repositories.TagConCuenta, error) {
+	return nil, nil
+}
+
+func (c *catalogoStub) CountSystemTags(systemID int64) (int64, error) {
+	return 0, nil
+}
+
+func (c *catalogoStub) TagNameBySystemNormalized(systemID int64, normalized string) (repositories.TicketTagName, error) {
+	return repositories.TicketTagName{}, repositories.ErrTagNotFound
+}
+
+func (c *catalogoStub) TagNameByID(id int64) (repositories.TicketTagName, error) {
+	if etiqueta, hay := c.etiquetas[""]; hay && etiqueta.ID == id {
+		return etiqueta, nil
+	}
+	return repositories.TicketTagName{}, repositories.ErrTagNotFound
+}
+
 func (c *catalogoStub) TagNameByNormalized(normalized string) (repositories.TicketTagName, error) {
 	if etiqueta, hay := c.etiquetas[normalized]; hay {
 		return etiqueta, nil
@@ -542,7 +561,8 @@ func TestRenombrarCategoriaRepetida(t *testing.T) {
 // hereda de su principal al leerse (docs/modules/tickets.md, decisión 67).
 func TestInternoHeredaCategoriaYEtiquetas(t *testing.T) {
 	subcategoriaID := int64(7)
-	principal := repositories.Ticket{ID: 10, Number: "CS-2026-0001", Subject: "Asunto", CategoryID: 5, SubcategoryID: &subcategoriaID}
+	categoriaID := int64(5)
+	principal := repositories.Ticket{ID: 10, Number: "CS-2026-0001", Subject: "Asunto", CategoryID: &categoriaID, SubcategoryID: &subcategoriaID}
 	interno := repositories.InternalTicket{ID: 20, TicketID: 10, Number: "INT-CS-2026-0001", State: "nuevo"}
 
 	categoria := &Category{ID: 5, Name: "Red", Active: true}

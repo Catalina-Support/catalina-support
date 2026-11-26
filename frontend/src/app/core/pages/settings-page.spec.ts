@@ -137,6 +137,13 @@ describe('SettingsPage: la región horaria y la dirección pública', () => {
     fixture.detectChanges();
     http.expectOne('/api/settings').flush(semilla);
     await esperar();
+    http.expectOne('/api/tickets/types').flush({
+      types: [
+        { code: 'incidente', prefix: 'CS', active: true, isDefault: true },
+        { code: 'desarrollo', prefix: 'DEV', active: true, isDefault: false },
+      ],
+    });
+    await esperar();
     http.expectOne('/api/settings/ai/models').flush(CATALOGO);
     await esperar();
     fixture.detectChanges();

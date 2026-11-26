@@ -58,6 +58,10 @@ const atributoDeLaMencion = "data-mencion"
 // entrar un número que no cabría en la columna.
 var mencionValida = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
 
+// Sólo se admite un enlace relativo a la ficha de un ticket. Es lo que usa el comentario automático
+// de reclasificación y no abre la puerta a rutas arbitrarias.
+var enlaceDeTicket = regexp.MustCompile(`^/tickets/(INT-)?[A-Za-z0-9]+-[0-9]{4}-[0-9]+$`)
+
 // Los esquemas que sí puede llevar un enlace.
 var esquemasDeEnlace = []string{"http://", "https://", "mailto:"}
 
@@ -242,6 +246,9 @@ func enlaceAdmitido(destino string) bool {
 		}
 	}
 
+	if enlaceDeTicket.MatchString(strings.TrimSpace(destino)) {
+		return true
+	}
 	for _, admitido := range esquemasDeEnlace {
 		if strings.HasPrefix(valor, admitido) {
 			return true

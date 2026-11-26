@@ -38,6 +38,17 @@ func (s *Service) List(filtros repositories.Filtros, actor auth.Identity) (Page,
 		}
 	}
 
+	if actor.Role == auth.RoleSoporte && filtros.Mine != nil {
+		// La bandeja personal de Soporte sigue siendo sólo de Incidentes.
+		filtros.RequestType = "incidente"
+	}
+	if actor.Role == auth.RoleDesarrollo && filtros.Mine != nil {
+		if filtros.Type == TypePrincipal {
+			filtros.RequestType = "desarrollo"
+		} else if filtros.Type == TypeInternal {
+			filtros.RequestType = "incidente"
+		}
+	}
 	if actor.Role == auth.RoleUsuario {
 		filtros.Type = TypePrincipal
 		yo := actor.ID
@@ -55,7 +66,7 @@ func (s *Service) List(filtros repositories.Filtros, actor auth.Identity) (Page,
 	case TypeInternal:
 		return s.listaDeInternos(filtros)
 	default:
-		return s.listaDeLosDos(filtros)
+		return s.listaDeLosDos(filtros, actor)
 	}
 }
 
@@ -125,7 +136,8 @@ func (s *Service) listaDePrincipales(filtros repositories.Filtros, resumenIntern
 	}
 
 	for _, ticket := range tickets {
-		convertido := s.aTicket(ticket, porID, categorias[ticket.CategoryID], subcategoriaDe(subcategorias, ticket.SubcategoryID), etiquetas[ticket.ID])
+		convertido := s.aTicket(ticket, porID, categoriaDeMapa(categorias, ticket.CategoryID), subcategoriaDe(subcategorias, ticket.SubcategoryID), etiquetas[ticket.ID])
+		convertido.System = aSistema(s.SystemForTicket(ticket))
 		if interno, hay := internos[ticket.ID]; hay {
 			convertido.Child = interno.Number
 		}
@@ -184,14 +196,16 @@ func (s *Service) listaDeInternos(filtros repositories.Filtros) (Page, error) {
 	tickets := make([]Ticket, 0, len(internos))
 	for _, interno := range internos {
 		principal := principales[interno.TicketID]
-		tickets = append(tickets, s.aTicketInterno(
+		convertido := s.aTicketInterno(
 			interno,
 			principal,
 			porID,
-			categorias[principal.CategoryID],
+			categoriaDeMapa(categorias, principal.CategoryID),
 			subcategoriaDe(subcategorias, principal.SubcategoryID),
 			etiquetas[principal.ID],
-		))
+		)
+		convertido.System = aSistema(s.SystemForTicket(principal))
+		tickets = append(tickets, convertido)
 	}
 
 	// **Los internos también llevan sus dos campos**: el «Resumen» se redacta a partir del motivo del
@@ -207,16 +221,20 @@ func (s *Service) listaDeInternos(filtros repositories.Filtros) (Page, error) {
 // Para servir la página N basta con pedir N páginas de cada lado: lo que salga en la mezcla está, como
 // mucho, en esas N páginas de su propia lista. Así «Todos» es correcto sin traerse las dos tablas
 // enteras.
-func (s *Service) listaDeLosDos(filtros repositories.Filtros) (Page, error) {
+func (s *Service) listaDeLosDos(filtros repositories.Filtros, actor auth.Identity) (Page, error) {
 	hasta := filtros.Page * filtros.PerPage
 
 	dePrincipales := filtros
 	dePrincipales.Type = TypePrincipal
+	deInternos := filtros
+	deInternos.Type = TypeInternal
+	if actor.Role == auth.RoleDesarrollo && filtros.RequestType == "" {
+		dePrincipales.RequestType = "desarrollo"
+		deInternos.RequestType = "incidente"
+	}
 	dePrincipales.Page = 1
 	dePrincipales.PerPage = hasta
 
-	deInternos := filtros
-	deInternos.Type = TypeInternal
 	deInternos.Page = 1
 	deInternos.PerPage = hasta
 
@@ -335,7 +353,7 @@ func (s *Service) detalleDePrincipal(ticket repositories.Ticket, actor auth.Iden
 		return Detail{}, err
 	}
 
-	categorias, err := s.categoriasDe([]int64{ticket.CategoryID})
+	categorias, err := s.categoriasDe(categoriaIDs(ticket.CategoryID))
 	if err != nil {
 		return Detail{}, err
 	}
@@ -353,7 +371,9 @@ func (s *Service) detalleDePrincipal(ticket repositories.Ticket, actor auth.Iden
 		return Detail{}, err
 	}
 
-	convertido := s.aTicket(ticket, porID, categorias[ticket.CategoryID], subcategoriaDe(subcategorias, ticket.SubcategoryID), etiquetas)
+	convertido := s.aTicket(ticket, porID, categoriaDeMapa(categorias, ticket.CategoryID), subcategoriaDe(subcategorias, ticket.SubcategoryID), etiquetas)
+	convertido.System = aSistema(s.SystemForTicket(ticket))
+	s.enlazarReclasificacion(&convertido, ticket)
 
 	// Sólo se enseña lo que esa persona puede ver: para un usuario, el principal es todo lo que hay.
 	if !puedeVer(actor, convertido) {
@@ -448,7 +468,7 @@ func (s *Service) detalleDeInterno(interno repositories.InternalTicket, principa
 
 	// **La categoría y las etiquetas del interno son las del principal** (decisión 67): clasificar el
 	// mismo caso dos veces sería pedir trabajo de más.
-	categorias, err := s.categoriasDe([]int64{principal.CategoryID})
+	categorias, err := s.categoriasDe(categoriaIDs(principal.CategoryID))
 	if err != nil {
 		return Detail{}, err
 	}
@@ -466,7 +486,8 @@ func (s *Service) detalleDeInterno(interno repositories.InternalTicket, principa
 		return Detail{}, err
 	}
 
-	convertido := s.aTicketInterno(interno, principal, porID, categorias[principal.CategoryID], subcategoriaDe(subcategorias, principal.SubcategoryID), etiquetas)
+	convertido := s.aTicketInterno(interno, principal, porID, categoriaDeMapa(categorias, principal.CategoryID), subcategoriaDe(subcategorias, principal.SubcategoryID), etiquetas)
+	convertido.System = aSistema(s.SystemForTicket(principal))
 
 	// Y la ficha del interno, lo mismo: la última acción va con él (decisión 5).
 	temporal := []Ticket{convertido}
@@ -526,11 +547,24 @@ func (s *Service) principalesDe(internos []repositories.InternalTicket) (map[int
 	return porID, nil
 }
 
+// enlazarReclasificacion pone el ticket anterior y el reemplazo en la ficha.
+func (s *Service) enlazarReclasificacion(convertido *Ticket, ticket repositories.Ticket) {
+	if ticket.PreviousTicketID != nil {
+		if anterior, err := s.tickets.ByID(*ticket.PreviousTicketID); err == nil {
+			convertido.PreviousTicket = &TicketLink{ID: anterior.ID, Number: anterior.Number}
+		}
+	}
+	if siguiente, hay, err := s.tickets.ByPreviousTicketID(s.tickets.DB(), ticket.ID); err == nil && hay {
+		convertido.ReclassifiedTo = &TicketLink{ID: siguiente.ID, Number: siguiente.Number}
+	}
+}
+
 // aTicket traduce una fila a lo que ve el resto del sistema.
 func (s *Service) aTicket(ticket repositories.Ticket, porID map[int64]auth.Account, categoria *Category, subcategoria *Subcategory, etiquetas []string) Ticket {
 	convertido := Ticket{
 		ID:                  ticket.ID,
 		Number:              ticket.Number,
+		RequestType:         ticket.RequestType,
 		Subject:             ticket.Subject,
 		Description:         ticket.Description,
 		State:               ticket.State,
@@ -569,6 +603,7 @@ func (s *Service) aTicketInterno(interno repositories.InternalTicket, principal 
 		ID:               interno.ID,
 		Number:           interno.Number,
 		Internal:         true,
+		RequestType:      principal.RequestType,
 		Subject:          principal.Subject,
 		Description:      principal.Description,
 		State:            estado,
@@ -681,6 +716,20 @@ func idsDe(tickets []repositories.Ticket) []int64 {
 	return ids
 }
 
+func categoriaIDs(id *int64) []int64 {
+	if id == nil {
+		return nil
+	}
+	return []int64{*id}
+}
+
+func categoriaDeMapa(porID map[int64]*Category, id *int64) *Category {
+	if id == nil {
+		return nil
+	}
+	return porID[*id]
+}
+
 // idsDeCategorias junta las categorías de una lista de tickets, **sin repetir y sin ceros**: es lo
 // que se lee de una vez para pintar la página.
 func idsDeCategorias(tickets []repositories.Ticket) []int64 {
@@ -688,12 +737,12 @@ func idsDeCategorias(tickets []repositories.Ticket) []int64 {
 	vistas := map[int64]bool{}
 
 	for _, ticket := range tickets {
-		if ticket.CategoryID == 0 || vistas[ticket.CategoryID] {
+		if ticket.CategoryID == nil || *ticket.CategoryID == 0 || vistas[*ticket.CategoryID] {
 			continue
 		}
 
-		vistas[ticket.CategoryID] = true
-		ids = append(ids, ticket.CategoryID)
+		vistas[*ticket.CategoryID] = true
+		ids = append(ids, *ticket.CategoryID)
 	}
 
 	return ids
@@ -751,12 +800,12 @@ func idsDeCategoriasDePrincipales(internos []repositories.InternalTicket, princi
 
 	for _, interno := range internos {
 		principal, hay := principales[interno.TicketID]
-		if !hay || principal.CategoryID == 0 || vistas[principal.CategoryID] {
+		if !hay || principal.CategoryID == nil || *principal.CategoryID == 0 || vistas[*principal.CategoryID] {
 			continue
 		}
 
-		vistas[principal.CategoryID] = true
-		ids = append(ids, principal.CategoryID)
+		vistas[*principal.CategoryID] = true
+		ids = append(ids, *principal.CategoryID)
 	}
 
 	return ids

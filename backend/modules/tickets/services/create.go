@@ -13,6 +13,8 @@ import (
 
 // CreateInput es lo que llega para dar de alta un ticket.
 type CreateInput struct {
+	RequestType string
+	SystemID    *int64
 	Subject     string
 	Description string
 	Priority    string
@@ -85,20 +87,35 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 		return CreateResult{}, err
 	}
 
-	// **La categoría se comprueba antes de abrir la transacción y antes de repartir**: un ticket sin
-	// categoría no puede existir, así que no se numera ni se avisa a nadie por él. Y las etiquetas se
-	// normalizan aquí, para que un texto que no vale no llegue a la base.
-	categoria, err := s.categoriaParaTicket(entrada.CategoryID)
+	tipo, err := s.resolverTipoDeAlta(entrada.RequestType, actor)
 	if err != nil {
 		return CreateResult{}, err
 	}
 
-	// **La subcategoría se comprueba con la categoría ya validada**: si la categoría tiene
-	// subcategorías activas, es obligatoria; si no tiene, no se admite ninguna. Se hace antes de la
-	// transacción y antes de repartir, como la categoría.
-	subcategoria, err := s.subcategoriaParaTicket(categoria, entrada.SubcategoryID)
-	if err != nil {
-		return CreateResult{}, err
+	var (
+		categoria    repositories.TicketCategory
+		subcategoria *repositories.TicketSubcategory
+		sistema      *repositories.System
+	)
+	if tipo.Code == "desarrollo" {
+		// Desarrollo no usa categoría: exige un sistema activo.
+		if entrada.SystemID == nil {
+			return CreateResult{}, ErrSystemRequired
+		}
+		elegido, err := s.sistemaActivo(*entrada.SystemID)
+		if err != nil {
+			return CreateResult{}, err
+		}
+		sistema = &elegido
+	} else {
+		categoria, err = s.categoriaParaTicket(entrada.CategoryID)
+		if err != nil {
+			return CreateResult{}, err
+		}
+		subcategoria, err = s.subcategoriaParaTicket(categoria, entrada.SubcategoryID)
+		if err != nil {
+			return CreateResult{}, err
+		}
 	}
 
 	etiquetas, err := NormalizarEtiquetas(entrada.Tags)
@@ -124,7 +141,16 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 
 	// El turno se decide **antes** de abrir la transacción: preguntar a `users` con una transacción
 	// abierta es dejar una conexión esperando a otra.
-	responsable, err := s.repartir(config.MainAssignment, auth.RoleSoporte, false)
+	asignacion := config.MainAssignment
+	papel := auth.RoleSoporte
+	internos := false
+	if tipo.Code == "desarrollo" {
+		// Desarrollo entra directo: siempre intenta repartir entre el equipo de Desarrollo.
+		asignacion = AssignmentRoundRobin
+		papel = auth.RoleDesarrollo
+		internos = true
+	}
+	responsable, err := s.repartir(asignacion, papel, internos)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -138,7 +164,7 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		year := s.now().Year()
 
-		secuencia, compuesto, err := s.tickets.SiguienteNumero(tx, year, config.NumberPrefix)
+		secuencia, compuesto, err := s.tickets.SiguienteNumero(tx, tipo.Code, year, tipo.Prefix)
 		if err != nil {
 			return err
 		}
@@ -146,13 +172,15 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 
 		ticket, err = s.tickets.CreateTicket(tx, repositories.CreateTicketInput{
 			Number:        compuesto,
+			RequestType:   tipo.Code,
 			NumberYear:    year,
 			NumberSeq:     secuencia,
 			Subject:       asunto,
 			Description:   descripcion,
 			State:         repositories.StateNuevo,
 			Priority:      prioridad,
-			CategoryID:    categoria.ID,
+			CategoryID:    idDeCategoriaPtr(categoria, tipo.Code == "incidente"),
+			SystemID:      idDeSistema(sistema),
 			SubcategoryID: idDeSubcategoria(subcategoria),
 			RequesterID:   solicitante.ID,
 			CreatedByID:   actor.ID,
@@ -202,9 +230,12 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 		return CreateResult{}, err
 	}
 
-	// El aviso sale **después** de que el ticket exista: el correo es un aviso, no la acción
-	// (docs/flujos.md, sección 2).
-	s.avisarCreacion(config, numero, asunto, solicitante, responsable, ticket.ID)
+	// El aviso sale **después** de que el ticket exista: el correo es un aviso, no la acción.
+	if tipo.Code == "desarrollo" {
+		s.avisarCreacionDesarrollo(numero, asunto, solicitante, responsable, ticket.ID)
+	} else {
+		s.avisarCreacion(config, numero, asunto, solicitante, responsable, ticket.ID)
+	}
 	aviso := ""
 	if avisarCritico {
 		if err := s.avisarPrioridadCritica(ticket, solicitante); err != nil {
@@ -242,11 +273,13 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 		Ticket: Ticket{
 			ID:          ticket.ID,
 			Number:      ticket.Number,
+			RequestType: tipo.Code,
 			Subject:     ticket.Subject,
 			Description: ticket.Description,
 			State:       ticket.State,
 			Priority:    ticket.Priority,
 			Category:    aCategoria(categoria),
+			System:      aSistema(sistema),
 			Subcategory: aSubcategoriaDe(subcategoria),
 			Tags:        etiquetas,
 			Requester:   &solicitante,

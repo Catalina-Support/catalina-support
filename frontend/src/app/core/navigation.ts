@@ -60,7 +60,13 @@ export const ENTRADAS: readonly EntradaDeMenu[] = [
     ruta: '/tickets',
     clave: 'tickets',
     icono: 'principales',
-    papeles: ['soporte', 'desarrollo'],
+    papeles: ['soporte', 'desarrollo', 'administrador'],
+  },
+  {
+    ruta: '/systems',
+    clave: 'sistemas',
+    icono: 'categorias',
+    papeles: ['administrador', 'desarrollo'],
   },
   {
     // **«Categorías y etiquetas» es una pantalla de `tickets`** (decisión 64): el catálogo son datos

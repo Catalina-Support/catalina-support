@@ -283,11 +283,10 @@ describe('AccionesDelTicket', () => {
     expect(opciones(host)[0].textContent?.trim()).toBe('Cerrado');
   });
 
-  it('Desarrollo no ve el desplegable en un principal: no es cosa suya', () => {
+  it('Desarrollo también mueve estados en un principal de Incidente', () => {
     const host = montar(NUEVO, 'desarrollo').nativeElement as HTMLElement;
 
-    expect(host.querySelector('select')).toBeNull();
-    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.querySelector('select')).not.toBeNull();
   });
 
   it('el Administrador no ve el desplegable: no mueve estados', () => {

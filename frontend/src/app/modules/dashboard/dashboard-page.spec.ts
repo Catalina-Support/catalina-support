@@ -23,6 +23,7 @@ function summary(closed: number): DashboardSummary {
     byPriority: [],
     byCategory: [],
     byAssignee: [],
+    byRequestType: [],
   };
 }
 

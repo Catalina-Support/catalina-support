@@ -66,15 +66,36 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
   const { ticket, esSoporte, esDesarrollo, esUsuario, esSuyo, soloLectura, cierreBloqueado } = contexto;
   const estado = ticket.state;
   const interno = ticket.internal;
+  const esDesarrolloDirecto = !interno && ticket.requestType === 'desarrollo';
   const cerrado = estado === 'cerrado';
   const enMarcha = estado === 'en progreso' || estado === 'en espera';
   const acciones: AccionDeEstado[] = [];
+
+  if (esDesarrolloDirecto) {
+    // Flujo Desarrollo: cerrar y reabrir es sólo de Desarrollo.
+    if (esDesarrollo && (estado === 'nuevo' || estado === 'en espera' || estado === 'resuelto')) {
+      acciones.push('empezar');
+    }
+    if (esDesarrollo && estado === 'en progreso') {
+      acciones.push('preguntarAlUsuario');
+    }
+    if (esDesarrollo && enMarcha) {
+      acciones.push('resolver');
+    }
+    if (!cerrado && !soloLectura && esDesarrollo) {
+      acciones.push('cerrar');
+    }
+    if (cerrado && esDesarrollo) {
+      acciones.push('reabrir');
+    }
+    return acciones;
+  }
 
   // Empezar a trabajarlo: `nuevo → en progreso`, y en el interno también la respuesta de Soporte.
   if (
     interno
       ? (esDesarrollo && (estado === 'nuevo' || estado === 'resuelto')) || (esSoporte && estado === 'en espera')
-      : esSoporte && (estado === 'nuevo' || estado === 'en espera' || estado === 'resuelto')
+      : (esSoporte || esDesarrollo) && (estado === 'nuevo' || estado === 'en espera' || estado === 'resuelto')
   ) {
     acciones.push('empezar');
   }
@@ -97,7 +118,7 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
     acciones.push('devolver');
   }
 
-  if (interno ? esDesarrollo && enMarcha : esSoporte && enMarcha) {
+  if (interno ? esDesarrollo && enMarcha : (esSoporte || esDesarrollo) && enMarcha) {
     acciones.push('resolver');
   }
 
@@ -109,12 +130,12 @@ export function accionesDisponibles(contexto: ContextoDeAcciones): readonly Acci
     !soloLectura &&
     !cierreBloqueado &&
     estado !== 'escalado' &&
-    (esSoporte || (esUsuario && esSuyo));
+    (esSoporte || esDesarrollo || (esUsuario && esSuyo));
   if (puedeCerrar) {
     acciones.push('cerrar');
   }
 
-  if (cerrado && !interno && (esSoporte || (esUsuario && esSuyo))) {
+  if (cerrado && !interno && (esSoporte || esDesarrollo || (esUsuario && esSuyo))) {
     acciones.push('reabrir');
   }
 

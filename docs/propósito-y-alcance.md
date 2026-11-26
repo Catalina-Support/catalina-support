@@ -1,294 +1,304 @@
-# Propósito y alcance
+# Purpose and Scope
 
-> **Estado:** as-built
-> **Última actualización:** 2026-10-19
->
-> **Corrección aprobada, implementada y verificada el 2026-10-19.** El Dashboard es exclusivamente
-> estadístico: no lista ni enlaza tickets individuales. El detalle continúa en las bandejas y fichas
-> existentes. La interfaz y la API de detalle individual fueron retiradas.
->
-> **Implementado y verificado el 2026-10-18.** La sección 12 incorpora Dashboard y reportería
-> operativa sin convertir el producto en una herramienta de evaluación o SLA.
->
-> **Implementado el 2026-10-18.** La sección 11 permite sumar Administrador a Soporte o Desarrollo sin mezclar sus
-> responsabilidades operativas.
->
-> **Enmienda implementada para 1.0.0, 2026-10-14.** El responsable incorpora prioridades de ticket
-> `low`, `medium`, `high` y `critical`. Esta decisión corrige expresamente la exclusión anterior de
-> la sección 6. La sección 10 recoge el alcance acordado en las decisiones 1A–25A, con las
-> correcciones del responsable a 3A, 13A y 18A. El responsable la aprobó explícitamente.
->
-> **Pasa a as-built el 2026-09-25**: lo que este documento define —los dos equipos, el modelo de
-> tickets, la numeración y los estados— **está implementado** en el módulo `tickets`, backend y
-> pantallas, y verificado de extremo a extremo. Se cambia el estado, no el contenido: lo que dice
-> sigue siendo lo que el código hace.
->
-> **Enmendado el 2026-09-22**, al escribir `docs/flujos.md`: la **regla 5** cambia
-> —cuando Desarrollo resuelve el interno, el principal **vuelve a Soporte** en lugar de quedar
-> resuelto— y se añade la **regla 8**, la devolución a Soporte, y el **séptimo aviso** (el ticket
-> vuelve a la bandeja de Soporte), que evita que un caso resuelto por Desarrollo se quede sin
-> explicar al usuario.
->
-> **Enmendado el 2026-09-22**, al repasarlo después de escribirlo: el **sexto aviso**
-> por correo, el aviso repetido al re-escalar, el límite de **25 MB**, las marcas de editado y
-> eliminado, y la cuenta `admin` con la que nace una instalación.
->
-> **Enmendado el 2026-09-22**, al detallar el acceso: el cuarto papel `administrador`, el alta de
-> usuarios desde la aplicación, los tickets creados en nombre de otro y las tres formas de entrar.
->
-> Aprobado por el responsable el 2026-09-22, **enmendado tres veces ese mismo día** —las tres
-> entradas de arriba— tras repasarlo en forma de preguntas.
->
-> Es el primer documento de la cadena y **desbloquea** `usuarios-y-permisos.md`, `modules/tickets.md` y
-> `flujos.md`. **No habilita escribir código**: cada área necesita su documento aprobado antes
-> (Regla 0 de `AGENTS.md`).
+## 1. What problem it solves
 
-## 1. Qué problema resuelve
+Today a need arrives through whatever channel (WhatsApp, email, a call, a passing comment) and does
+not end up anywhere. Two consequences:
 
-Hoy una necesidad llega por donde caiga (WhatsApp, correo, una llamada, un comentario al pasar) y
-no queda en ningún sitio. Dos consecuencias:
+1. **The trail is lost**: there is no single place to see what was requested, what was answered and
+   how it ended.
+2. **Development receives noise**: whoever writes code learns about problems without context and
+   without knowing whether something has already been tried.
 
-1. **Se pierde el rastro**: no hay un lugar único donde ver qué se pidió, qué se contestó y en qué
-   quedó.
-2. **El desarrollo recibe ruido**: quien escribe código se entera de los problemas sin contexto y
-   sin saber si ya se intentó algo.
+Catalina-Support exists for that and only for that: **that every need has a single place, an owner
+and a history**, and that only what the first level cannot resolve reaches the second level.
 
-Catalina-Support existe para eso y sólo para eso: **que cada necesidad tenga un sitio único, un
-responsable y un historial**, y que al segundo nivel sólo llegue lo que el primero no puede
-resolver.
+## 2. For whom
 
-## 2. Para quién
+Tickets are created by **the users who need attention**: someone requesting technical support or
+requesting software development. Four roles, and no more:
 
-Los tickets los crean **los usuarios que necesitan atención**: quien pide soporte técnico o quien
-pide un desarrollo de software. Cuatro papeles, y ninguno más:
-
-| Papel | Qué hace | Contacto con el usuario |
+| Role | What it does | Contact with the user |
 | --- | --- | --- |
-| **Usuario** | Crea el ticket y responde cuando Soporte le pregunta. Ve **sólo sus tickets** y puede cerrarlos y reabrirlos. | Es él mismo |
-| **Soporte Técnico** (nivel 1) | Primer contacto. Intenta resolver la necesidad y escala lo que no puede. Además da de alta usuarios y **puede crear tickets en nombre de otro usuario**, para quien no tiene acceso a la plataforma. | **Sí**: es la cara visible del sistema |
-| **Desarrollo** (nivel 2, escalación) | Actúa cuando Soporte no puede resolver la necesidad o cuando el usuario pide un desarrollo de software. Resuelve y devuelve; **no cierra tickets**. | **No**: no habla con el usuario nunca |
-| **Administrador** | No atiende tickets: gestiona cuentas (alta y desactivación de usuarios). | — |
+| **User** | Creates the ticket and replies when Support asks. Sees **only their tickets** and can close and reopen them. | The user themselves |
+| **Technical Support** (level 1) | First contact. Tries to resolve the need and escalates what it cannot. Also creates users and **can create tickets on behalf of another user**, for those who have no access to the platform. | **Yes**: it is the visible face of the system |
+| **Development** (level 2, escalation) | Acts when Support cannot resolve the need or when the user requests software development. Resolves and returns; **does not close tickets**. | **No**: it never talks to the user |
+| **Administrator** | Does not handle tickets: manages accounts (user creation and deactivation). | — |
 
-De la tercera columna sale una regla que atraviesa todo el diseño:
+From the third column comes a rule that runs through the whole design:
 
-> **Desarrollo no tiene contacto con el usuario.** Todo lo que el usuario tenga que saber pasa por
-> Soporte Técnico; todo lo que Desarrollo necesite preguntar pasa por Soporte Técnico también.
+> **Development has no contact with the user.** Everything the user needs to know goes through
+> Technical Support; everything Development needs to ask also goes through Technical Support.
 
-Desarrollo **sí ve quién es el usuario** (nombre y correo) para tener contexto al resolver; lo que
-no hace es escribirle. «Sin contacto» significa sin interlocución, no a ciegas.
+Development **does see who the user is** (name and email) to have context when resolving; what it
+does not do is write to them. "No contact" means no dialogue, not blindly.
 
-**Quién crea un ticket no es siempre quien lo necesita.** Cuando Soporte lo crea en nombre de un
-usuario, el ticket guarda las dos cosas por separado: el **solicitante** (el usuario afectado) y
-**quién lo creó**. El solicitante es quien recibe los avisos y quien puede cerrarlo.
+**Who creates a ticket is not always who needs it.** When Support creates it on behalf of a user,
+the ticket stores the two things separately: the **requester** (the affected user) and **who created
+it**. The requester is who receives the notices and who can close it.
 
-## 3. Los dos niveles, en una frase
+## 3. The two levels, in one sentence
 
-> **Soporte resuelve todo lo que no requiera tocar código; lo que requiera un cambio de código se
-> escala a Desarrollo.**
+> **Support resolves everything that does not require touching code; anything that requires a code
+> change is escalated to Development.**
 
-De ahí salen dos reglas que se aplicarán en los documentos de tickets y de flujos:
+From that come two rules that will be applied in the ticket and flow documents:
 
-- Escalar **no** es "pasar la pelota": el ticket llega al nivel 2 con el motivo del escalado, lo
-  que ya se probó y el contexto mínimo para no empezar de cero.
-- Nada se pierde entre niveles: el historial completo se conserva y se puede leer entero.
+- Escalating is **not** "passing the buck": the ticket reaches level 2 with the reason for the
+  escalation, what has already been tried and the minimum context so as not to start from zero.
+- Nothing is lost between levels: the complete history is preserved and can be read in full.
 
-## 4. El modelo de tickets
+## 4. The ticket model
 
-Esta es la parte que más consecuencias tiene, y por eso queda escrita aquí aunque su detalle
-(tabla de transiciones, endpoints y pantallas) pertenezca a `modules/tickets.md` y a `flujos.md`.
+This is the part with the most consequences, and that is why it is written here even though its
+detail (transition table, endpoints and screens) belongs to `modules/tickets.md` and `flujo_incidente.md`.
 
-### Dos tipos de ticket, un solo número
+### Two types of ticket, one single number
 
-| Tipo | Numeración | Quién lo ve |
+| Type | Numbering | Who sees it |
 | --- | --- | --- |
-| **Ticket principal** | `XXX-YYYY-NNNN` | El usuario, Soporte y Desarrollo |
-| **Ticket interno** (el de escalación) | `INT-XXX-YYYY-NNNN` — **el mismo número** del principal, con el prefijo `INT-` delante | Soporte y Desarrollo. **El usuario no lo ve** |
+| **Main ticket** | `XXX-YYYY-NNNN` | The user, Support and Development |
+| **Internal ticket** (the escalation one) | `INT-XXX-YYYY-NNNN` — **the same number** as the main ticket, with the `INT-` prefix in front | Support and Development. **The user does not see it** |
 
-- `XXX` es un **prefijo configurable**, `YYYY` el año y `NNNN` un **secuencial por año**.
-- El ticket interno **nace cuando Soporte escala** el principal. Es la cara que ve Desarrollo: el
-  usuario no tiene que enterarse de que existe.
-- Los dos comparten número a propósito: mirando `INT-ACME-2026-0042` cualquiera sabe que su
-  principal es `ACME-2026-0042`, sin buscar nada.
-- **Hay un solo ticket interno por principal**: se crea en el primer escalado y, en los escalados
-  siguientes, se reutiliza (vuelve a `en progreso`). No hay `INT-…-1` ni `INT-…-2`: el historial
-  de todos los escalados vive en el mismo ticket.
-- El prefijo `XXX` es **uno por instalación** y lo configura quien administra.
-- Cada ticket guarda **solicitante** y **creador**, que pueden ser personas distintas: Soporte puede
-  abrir un ticket en nombre de un usuario sin acceso. El solicitante es quien recibe los correos.
+- `XXX` is a **configurable prefix**, `YYYY` the year and `NNNN` a **per-year sequential number**.
+- The internal ticket **is born when Support escalates** the main ticket. It is the face Development
+  sees: the user does not have to find out it exists.
+- The two share a number on purpose: looking at `INT-ACME-2026-0042`, anyone knows that its main
+  ticket is `ACME-2026-0042`, without searching for anything.
+- **There is a single internal ticket per main ticket**: it is created on the first escalation and,
+  on subsequent escalations, it is reused (returns to `en progreso`). There is no `INT-…-1` or
+  `INT-…-2`: the history of all escalations lives in the same ticket.
+- The `XXX` prefix is **one per installation** and is configured by whoever administers it.
+- Each ticket stores **requester** and **creator**, who may be different people: Support can open a
+  ticket on behalf of a user without access. The requester is who receives the emails.
 
-### Estados
+### States
 
-| Tipo | Estados |
+| Type | States |
 | --- | --- |
-| Ticket principal | `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
-| Ticket interno | `nuevo`, `en progreso`, `en espera`, `resuelto`, `cerrado` |
+| Main ticket | `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
+| Internal ticket | `nuevo`, `en progreso`, `en espera`, `resuelto` |
 
-Seis estados para el principal y cinco para el interno, y **ni uno más**: cada estado de más hay
-que explicarlo, mantenerlo en las pantallas y decidir quién puede ponerlo.
+Six statuses for the main ticket and four for the internal one, and **not one more**: each extra
+status has to be explained, maintained on the screens and assigned to someone who can set it.
 
-`en espera` significa esperar a alguien de fuera, y ese alguien no es el mismo en cada tipo:
+`en espera` means waiting for someone outside, and that someone is not the same in each type:
 
-| Ticket | `en espera` = esperando a |
+| Ticket | `en espera` = waiting for |
 | --- | --- |
-| Principal | El **usuario**: Soporte le pidió información o una prueba |
-| Interno | **Soporte**, que es el único interlocutor de Desarrollo |
+| Main | The **user**: Support asked them for information or a test |
+| Internal | **Support**, which is Development's only interlocutor |
 
-### Cómo se mueven los dos a la vez
+### How the two move at the same time
 
-Las reglas que obligan a que los dos tickets no se contradigan:
+The rules that force the two tickets not to contradict each other:
 
-1. Al **escalar** un principal, se crea el ticket interno (o se reabre el que ya existía) y el
-   principal pasa a `escalado`.
-2. Si el **interno pasa a `en espera`**, el principal pasa a `en progreso`: lo que se está
-   esperando es cosa de Desarrollo, no un problema abierto para el usuario.
-3. Si el **principal se vuelve a escalar**, el ticket interno vuelve a `en progreso`.
-4. **Soporte puede reabrir el ticket interno** volviendo a escalar: el mismo ticket interno, no uno
-   nuevo.
-5. Cuando el interno se resuelve, **el principal vuelve a `en progreso`**. Desarrollo ha terminado,
-   pero quien cierra el caso con el usuario es Soporte: escribe en el principal qué se hizo y lo
-   resuelve.
-6. Si el **principal pasa a `en espera`** (Soporte pidió información al usuario), el **interno no se
-   toca**: sigue donde esté. Lo que se espera es del usuario, y Desarrollo no tiene por qué pararse
-   por eso.
-7. **Cierran y reabren el usuario y Soporte.** Desarrollo no cierra tickets: los resuelve y los
-   devuelve.
-8. **Cerrar el interno sin resolverlo devuelve el principal a `en progreso`**: es la devolución a
-   Soporte, para cuando Desarrollo ve que no es un cambio de código.
+1. When **escalating** a main ticket, the internal ticket is created (or the existing one is
+   reopened) and the main ticket moves to `escalado`.
+2. If the **internal ticket moves to `en espera`**, the main ticket moves to `en progreso`: what is
+   being waited for is Development's business, not an open problem for the user.
+3. If the **main ticket is escalated again**, the internal ticket returns to `en progreso`.
+4. **Support can reopen the internal ticket** by escalating again: the same internal ticket, not a
+   new one.
+5. When the internal ticket is resolved, **the main ticket returns to `en progreso`**. Development has
+   finished, but whoever closes the case with the user is Support: it writes in the main ticket what
+   was done and resolves it.
+6. If the **main ticket moves to `en espera`** (Support asked the user for information), the
+   **internal ticket is not touched**: it stays where it is. What is being waited for belongs to the
+   user, and Development has no reason to stop because of that.
+7. **The user and Support close and reopen.** Development does not close tickets: it resolves the
+   internal ticket (`trabajo`) or returns it (`devuelto`). The internal ticket has no close of its own.
+8. **Returning the internal ticket** —"not a code change"— leaves it in `resuelto` with result
+   `devuelto` and returns the main ticket to `en progreso` if it was `escalado`. **The main ticket is
+   not closed while the internal ticket is unresolved**; closing it sets `closed_at` on the internal
+   ticket.
 
-Regla de lectura: **el usuario nunca ve el ticket interno.** Lo que ve es su principal, con los
-avisos que Soporte decida escribirle.
+Reading rule: **the user never sees the internal ticket.** What they see is their main ticket, with
+the notices Support decides to write to them.
 
-## 5. Qué entra en la 1.0.0
+## 5. What is included in 1.0.0
 
-- **Crear un ticket** con asunto, descripción y **adjuntos** (capturas incluidas). Sólo Soporte puede
-  crearlo **en nombre de otro usuario**.
-- **Numeración automática** `XXX-YYYY-NNNN` con prefijo configurable y secuencial por año.
-- **Tres bandejas**: mis tickets (usuario), bandeja de Soporte y bandeja de Desarrollo (que ve los
-  tickets internos).
-- **Conversación con historial** en los dos tipos de ticket, con autor, fecha y **marcas de editado
-  y de eliminado**.
-- **Asignación**: un ticket tiene un responsable (persona, no sólo equipo).
-- **Escalado** de principal a interno con motivo, reapertura del interno y devolución a Soporte.
-- **Los dos ciclos de vida** de la sección 4, con sus reglas de sincronización.
-- **Avisos por correo** de los siete eventos de la tabla de abajo, y de ninguno más.
-- **Los textos de los diez correos se editan desde la aplicación** (los siete avisos de ticket y los
-  tres de cuenta), con vista previa y una prueba al correo de quien los edita: los correos son la voz
-  de la institución y su texto lo cambia quien manda.
-- **Reparto automático de los tickets nuevos** entre los técnicos de Soporte, **por turnos**, y poder
-  reasignarlos después.
-- **Búsqueda y filtros básicos**: por estado, por texto en asunto o descripción y por número.
-- **Tres formas de entrar**: correo y contraseña (con el alta que hacen Administrador o Soporte),
-  **Active Directory** (alta en el primer acceso) y **Keycloak** (igual que AD). El **correo** es el
-  identificador único de una persona, y es con lo que se casa la cuenta local con la del directorio.
-- **Contraseñas, sólo con correo y contraseña**: al dar de alta a alguien se le envía un correo para
-  que establezca la suya, y quien la olvide la restablece por el mismo camino. Con Active Directory o
-  Keycloak **no hay contraseña local**: la gestiona el dominio y la aplicación no interviene.
-- **Gestión de usuarios**: alta por Administrador o Soporte. Los roles no se editan desde la
-  aplicación.
-- **Autenticación y permisos** de los **cuatro** papeles, comprobados en el backend.
-- **Una instalación nueva nace con la cuenta `admin`**, que es la que deja el sistema en marcha: dar
-  de alta a Soporte y a Desarrollo. Su contraseña viene de la configuración, así que no hay que
-  crear la primera cuenta a mano. El detalle está en `docs/usuarios-y-permisos.md`.
+- **Creating a ticket** with subject, description and **attachments** (screenshots included). Only
+  Support can create it **on behalf of another user**.
+- **Automatic numbering** `XXX-YYYY-NNNN` with a configurable prefix and a per-year sequential
+  number.
+- **Three inboxes**: my tickets (user), Support inbox and Development inbox (which sees the internal
+  tickets).
+- **Conversation with history** in both ticket types, with author, date and **edited and deleted
+  marks**.
+- **Assignment**: a ticket has an owner (a person, not just a team).
+- **Escalation** from main to internal with a reason, reopening of the internal ticket and return to
+  Support.
+- **The two lifecycles** of section 4, with their synchronization rules.
+- **Email notices** for the seven events in the table below, and for no others.
+- **The texts of the ten emails are edited from the application** (the seven ticket notices and the
+  three account ones), with preview and a test to the email of whoever edits them: emails are the
+  voice of the institution and their text is changed by whoever is in charge.
+- **Automatic distribution of new tickets** among Support technicians, **by shift**, and the ability
+  to reassign them afterwards.
+- **Basic search and filters**: by status, by text in subject or description and by number.
+- **Three ways to sign in**: email and password (with the account creation done by Administrator or
+  Support), **Active Directory** (account created on first access) and **Keycloak** (same as AD).
+  **Email** is the unique identifier of a person, and it is what matches the local account with the
+  directory one.
+- **Passwords, only with email and password**: when someone is created, an email is sent so they can
+  set theirs, and whoever forgets it resets it through the same path. With Active Directory or
+  Keycloak **there is no local password**: the domain manages it and the application does not
+  intervene.
+- **User management**: creation by Administrator or Support. Roles are not edited from the
+  application.
+- **Authentication and permissions** for the **four** roles, checked in the backend.
+- **A new installation is born with the `admin` account**, which is the one that gets the system
+  running: create Support and Development. Its password comes from configuration, so there is no
+  need to create the first account by hand. Detail is in `docs/usuarios-y-permisos.md`.
 
-Los avisos por correo son estos, y ninguno más:
+The email notices are these, and no others:
 
-| Evento | A quién |
+| Event | To whom |
 | --- | --- |
-| Se crea el ticket | **Al técnico que le toca por turno** |
-| Soporte escala a Desarrollo | A Desarrollo |
-| Soporte pide información al usuario (el principal pasa a `en espera`) | Al usuario |
-| **Desarrollo necesita algo de Soporte** (el interno pasa a `en espera`) | **A Soporte Técnico** |
-| **El ticket vuelve a Soporte** (Desarrollo resolvió el interno, o lo cerró sin resolver) | **A Soporte Técnico** |
-| El ticket queda resuelto | Al usuario |
-| El ticket se cierra | Al usuario |
+| The ticket is created | **The technician whose turn it is** |
+| Support escalates to Development | To Development |
+| Support asks the user for information (the main ticket moves to `en espera`) | To the user |
+| **Development needs something from Support** (the internal ticket moves to `en espera`) | **To Technical Support** |
+| **The ticket returns to Support** (Development resolved the internal ticket, or closed it without resolving) | **To Technical Support** |
+| The ticket is resolved | To the user |
+| The ticket is closed | To the user |
 
-El aviso de escalado se manda **también cuando se re-escala** un ticket que ya tenía interno: el
-trabajo ha vuelto a aparecer, y eso es lo que el aviso significa.
+The escalation notice is sent **also when a ticket that already had an internal ticket is
+re-escalated**: the work has appeared again, and that is what the notice means.
 
-El **cuarto** y el **séptimo** avisan hacia dentro, y son los que evitan que un ticket se quede
-parado esperando a alguien que no sabe que le toca: el cuarto cuando Desarrollo necesita algo de
-Soporte, y el séptimo cuando el ticket vuelve a la bandeja de Soporte —porque Desarrollo lo
-resolvió y hay que explicárselo al usuario, o porque lo devolvió sin resolver—.
+The **fourth** and the **seventh** notify inward, and they are the ones that prevent a ticket from
+sitting idle waiting for someone who does not know it is their turn: the fourth when Development
+needs something from Support, and the seventh when the ticket returns to the Support inbox —because
+Development resolved it and it has to be explained to the user, or because it returned it without
+resolving—.
 
-Todo lo anterior es el mínimo: si algo se cae, la 1.0.0 sigue siendo útil; si se cae la creación,
-la conversación, la escalación o los estados, no hay producto.
+All of the above is the minimum: if something fails, 1.0.0 is still useful; if creation,
+conversation, escalation or statuses fail, there is no product.
 
-## 6. Qué NO entra en la 1.0.0
+## 6. What does NOT go into 1.0.0
 
-- **SLA, plazos, métricas e informes.** Nada de tiempos de respuesta ni cuadros de mando.
-- **Base de conocimiento** y artículos de ayuda.
-- **Crear tickets por correo entrante.** El correo sale, no entra.
-- **Chat en vivo** y cualquier cosa en tiempo real más allá de recargar la pantalla.
-- **Campos personalizados** y formularios configurables: los campos son los que decida el
-  documento de tickets, y punto.
-- **Integraciones** (Slack, Teams, GitHub, hilos de conversación en otros sitios).
-- **Multi-tenant**, subdominio por cliente y aislamiento por producto.
-- **Aplicación móvil.** La web tiene que funcionar en el móvil, eso sí.
-- **Adjuntos por encima de 25 MB** o almacenamiento externo: los archivos van a disco en el servidor.
-- **Roles a medida y edición de permisos**: los cuatro papeles son fijos, no se crean roles nuevos ni
-  se cambian permisos desde la aplicación. La gestión de usuarios se limita al alta.
-- **Campos personalizados** distintos de la categoría y la prioridad cerradas para la 1.0.0.
+- **SLA, deadlines, metrics and reports.** No response times or dashboards.
+- **Knowledge base** and help articles.
+- **Creating tickets from incoming email.** Email goes out, not in.
+- **Live chat** and anything real-time beyond reloading the screen.
+- **Custom fields** and configurable forms: the fields are the ones decided by the ticket document,
+  period.
+- **Integrations** (Slack, Teams, GitHub, conversation threads elsewhere).
+- **Multi-tenant**, subdomain per client and isolation per product.
+- **Mobile application.** The web must work on mobile, yes.
+- **Attachments above 25 MB** or external storage: files go to disk on the server.
+- **Custom roles and permission editing**: the four roles are fixed, no new roles are created and
+  permissions are not changed from the application. User management is limited to account creation.
+- **Custom fields** other than the category and priority closed for 1.0.0.
 
-## 7. El criterio para decidir lo dudoso: «sin ruido»
+## 7. The criterion for deciding doubtful cases: «no noise»
 
-Cuando en los documentos siguientes haya que elegir y este documento no lo resuelva, se aplica esta
-regla, que es la del responsable y vale más que cualquier preferencia estética:
+When in the following documents a choice has to be made and this document does not resolve it, this
+rule applies, which is the owner's rule and is worth more than any aesthetic preference:
 
-- **Pocos estados y pocos campos obligatorios.** Si un campo se puede rellenar mal o deducir, no
-  es obligatorio.
-- **Nada de automatismos que no ahorren trabajo real**: ni recordatorios, ni campos calculados que
-  nadie consulta.
-- **Ningún paso que exista sólo porque un producto grande lo tiene.** Si no se puede explicar en
-  una frase por qué hace falta, no se hace.
+- **Few statuses and few required fields.** If a field can be filled in wrongly or inferred, it is
+  not required.
+- **No automatisms that do not save real work**: no reminders, no calculated fields that nobody
+  consults.
+- **No step that exists only because a large product has it.** If it cannot be explained in one
+  sentence why it is needed, it is not done.
 
-## 8. Cómo sabremos que la 1.0.0 está terminada
+## 8. How we will know that 1.0.0 is finished
 
-Cuando una necesidad real recorra el camino completo sin salirse de la aplicación: un usuario crea
-el ticket, Soporte lo atiende, lo escala si hace falta, Desarrollo lo resuelve, Soporte lo cierra y
-el historial se puede leer entero meses después. Eso, y no una lista de tareas, es el criterio para
-desplegar a producción (aplazado hasta ese momento, ver `docs/arquitectura.md`).
+When a real need travels the complete path without leaving the application: a user creates the
+ticket, Support handles it, escalates it if needed, Development resolves it, Support closes it and
+the history can be read in full months later. That, and not a task list, is the criterion for
+deploying to production (postponed until then, see `docs/arquitectura.md`).
 
-## 9. Qué habilita este documento
+## 9. What this document enables
 
-Este documento, ya aprobado, fija **qué problema se resuelve, para quién, cómo se numeran y se
-mueven los tickets y qué queda fuera**, y desbloquea los tres que dependen de él:
+This document, already approved, fixes **what problem is solved, for whom, how tickets are numbered
+and moved, and what is left out**, and unblocks the three that depend on it:
 
-1. `usuarios-y-permisos.md` — los cuatro papeles, los dos equipos y qué puede cada uno.
-2. `modules/tickets.md` — modelo de datos, tabla de transiciones de los dos ciclos de vida y la lista
-   cerrada de módulos.
-3. `flujos.md` — alta, triaje, escalado, resolución, cierre y reapertura, con los avisos por correo.
+1. `usuarios-y-permisos.md` — the four roles, the two teams and what each can do.
+2. `modules/tickets.md` — data model, transition table for the two lifecycles and the closed list of
+   modules.
+3. `flujo_incidente.md` — creation, triage, escalation, resolution, closure and reopening, with the email
+   notices.
 
-Ninguno de los tres habilita escribir código por sí solo: cada área necesita su documento aprobado
-antes de que se implemente nada (Regla 0 de `AGENTS.md`).
+None of the three enables writing code on its own: each area needs its approved document before
+anything is implemented (Rule 0 of `AGENTS.md`).
 
-## 10. Prioridad operativa para la 1.0.0
+## 10. Operational priority for 1.0.0
 
-Todo ticket principal tendrá una prioridad obligatoria: baja, media, alta o crítica. El Usuario la
-propone al crear y el valor predeterminado es media. Soporte puede corregirla; Desarrollo también
-puede hacerlo cuando exista un interno al que tenga acceso. La prioridad pertenece al principal y
-el interno siempre lee el mismo valor. Soporte y Desarrollo pueden modificarla cuantas veces sea
-necesario mientras el ticket esté abierto; al cerrarlo queda congelada.
+Every main ticket will have a mandatory priority: low, medium, high or critical. The User proposes
+it on creation and the default value is medium. Support can correct it; Development can also do so
+when there is an internal ticket it has access to. Priority belongs to the main ticket and the
+internal one always reads the same value. Support and Development can change it as many times as
+necessary while the ticket is open; on closing it, it is frozen.
 
-La prioridad sirve para identificar, filtrar y ordenar trabajo. No cambia estados, asignación,
-permisos, reparto por turnos ni tiempos de atención. La única automatización nueva es el aviso por
-correo la primera vez que un ticket llega a crítica, incluida su creación: se envía a todo Soporte
-activo y nunca bloquea la operación si falla.
+Priority serves to identify, filter and sort work. It does not change statuses, assignment,
+permissions, shift distribution or response times. The only new automation is the email notice the
+first time a ticket reaches critical, including its creation: it is sent to all active Support and
+never blocks the operation if it fails.
 
-## 11. Administrar sin abandonar el equipo
+## 11. Administering without leaving the team
 
-La 1.0.0 permite que una persona de Soporte o Desarrollo sea también Administrador. Esto no crea un
-tercer nivel ni mezcla los dos existentes: conserva un único equipo operativo y la administración
-sólo añade la gestión de la instalación.
+1.0.0 allows a Support or Development person to also be Administrator. This does not create a third
+level or mix the two existing ones: it preserves a single operational team and administration only
+adds installation management.
 
-Usuario, Soporte y Desarrollo siguen siendo excluyentes entre sí. La cuenta de fábrica permanece
-como Administrador puro y puerta de recuperación. Una cuenta combinada trabaja los tickets desde su
-nivel y ve además las herramientas administrativas. Así se evitan cuentas duplicadas y cambios de
-papel, con trazabilidad de quién concede o retira la capacidad.
+User, Support and Development remain mutually exclusive. The factory account remains as a pure
+Administrator and recovery door. A combined account works tickets from its level and also sees the
+administrative tools. This avoids duplicate accounts and role changes, with traceability of who
+grants or removes the capability.
 
-## 12. Dashboard operativo
+## 12. Operational Dashboard
 
-La 1.0.0 incorpora un Dashboard para Soporte, Desarrollo y Administrador. Resume carga, urgencia,
-antigüedad, tiempos y tendencias del trabajo que cada papel ya puede consultar. No amplía el acceso
-del Usuario, no puntúa personas y no genera automatismos. Sólo muestra estadísticas agregadas; no
-lista, identifica ni enlaza tickets. El detalle continúa exclusivamente en las bandejas y fichas del
-módulo de tickets.
+1.0.0 incorporates a Dashboard for Support, Development and Administrator. It summarizes load,
+urgency, age, times and trends of the work that each role can already consult. It does not expand
+the User's access, does not score people and does not generate automatisms. It only shows aggregated
+statistics; it does not list, identify or link tickets. Detail continues exclusively in the inboxes
+and detail views of the tickets module.
+
+## Document control
+
+> **State:** as-built
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket has four states; its close is shared and the main ticket is not closed while it is unresolved.
+>
+> **Correction approved, implemented and verified on 2026-10-19.** The Dashboard is exclusively
+> statistical: it does not list or link individual tickets. Detail remains in the existing
+> inboxes and detail views. The individual-detail interface and API were removed.
+>
+> **Implemented and verified on 2026-10-18.** Section 12 adds the Dashboard and operational
+> reporting without turning the product into an evaluation or SLA tool.
+>
+> **Implemented on 2026-10-18.** Section 11 allows adding Administrator to Support or Development
+> without mixing their operational responsibilities.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** The owner adds ticket priorities `low`, `medium`,
+> `high` and `critical`. This decision expressly corrects the previous exclusion in section 6.
+> Section 10 records the scope agreed in decisions 1A–25A, with the owner's corrections to 3A, 13A
+> and 18A. The owner explicitly approved it.
+>
+> **Becomes as-built on 2026-09-25**: what this document defines —the two teams, the ticket model,
+> numbering and statuses— **is implemented** in the `tickets` module, backend and screens, and
+> verified end to end. The state changes, not the content: what it says is still what the code does.
+>
+> **Amended on 2026-09-22**, when writing `docs/flujo_incidente.md`: **rule 5** changes
+> —when Development resolves the internal ticket, the main ticket **returns to Support** instead of
+> remaining resolved— and **rule 8** is added, the return to Support, along with the **seventh
+> notice** (the ticket returns to the Support inbox), which prevents a case resolved by Development
+> from being left unexplained to the user.
+>
+> **Amended on 2026-09-22**, when reviewing it after writing it: the **sixth email notice**, the
+> repeated notice on re-escalation, the **25 MB** limit, the edited and deleted marks, and the
+> `admin` account with which an installation is born.
+>
+> **Amended on 2026-09-22**, when detailing access: the fourth role `administrador`, user creation
+> from the application, tickets created on behalf of someone else and the three ways to sign in.
+>
+> Approved by the owner on 2026-09-22, **amended three times that same day** —the three entries
+> above— after reviewing it in the form of questions.
+>
+> It is the first document in the chain and **unblocks** `usuarios-y-permisos.md`,
+> `modules/tickets.md` and `flujo_incidente.md`. **It does not enable writing code**: each area needs its
+> approved document first (Rule 0 of `AGENTS.md`).

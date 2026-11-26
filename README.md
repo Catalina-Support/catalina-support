@@ -51,7 +51,7 @@ permanent.
 
 Demo accounts use the password **`123123123`**. Start with `user1@demo.com`, `support1@demo.com` or
 `dev1@demo.com`; the administrator account is not published. See the full
-**[demo account list](docs/en/demo-accounts.md)** used by the seeders.
+**[demo account list](docs/demo-accounts.md)** used by the seeders.
 
 ## Support the project
 
@@ -85,7 +85,7 @@ then sign in with **`admin` / `admin`**.
 from the **`ADMIN_PASSWORD`** environment variable in `config/env/prod.env`. That file is not
 versioned, and there is no default password.
 
-To load the 11 demo accounts and 25 sample tickets:
+To load the 11 demo accounts and 29 sample tickets (including Development examples):
 
 ```bash
 docker compose -f dev.yml run --rm seed-es   # or seed-en

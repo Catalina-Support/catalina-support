@@ -2,6 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import type { Sistema } from '../../shared/services/systems.service';
+
 /** Una cuenta, reducida a lo que se enseña dentro de un ticket. */
 export interface Persona {
   readonly id: number;
@@ -96,9 +98,25 @@ export interface CambioDeEstado {
   readonly resolutionKind?: 'trabajo' | 'devuelto';
 }
 
+export interface TicketLink {
+  readonly id: number;
+  readonly number: string;
+}
+
+export interface TicketType {
+  readonly code: 'incidente' | 'desarrollo';
+  readonly prefix: string;
+  readonly active: boolean;
+  readonly isDefault: boolean;
+}
+
 export interface Ticket {
   readonly number: string;
   readonly internal: boolean;
+  /** Tipo de solicitud. En un interno se lee del principal. */
+  readonly requestType?: 'incidente' | 'desarrollo';
+  readonly previousTicket?: TicketLink;
+  readonly reclassifiedTo?: TicketLink;
   readonly subject: string;
   readonly description: string;
   readonly state: string;
@@ -109,6 +127,8 @@ export interface Ticket {
    * declara opcional por si una respuesta vieja no la trae (`docs/modules/tickets.md`, decisión 67).
    */
   readonly category?: CategoriaDelTicket;
+  /** Sistema del ticket de Desarrollo. */
+  readonly system?: Sistema;
   /**
    * La **subcategoría** del caso. Nula cuando la categoría no tiene subcategorías. La hereda el
    * interno al leerse, igual que la categoría.
@@ -247,6 +267,7 @@ export interface FiltrosDeBandeja {
    * cadenas). Vacío es «todas» (`docs/interfaz-y-experiencia.md`, sección 3.3).
    */
   readonly category?: string;
+  readonly system?: string;
   /**
    * **La subcategoría** por la que se filtra, con su identificador en texto. Se combina con la
    * categoría; el alta de la lista la limpia cuando cambia la categoría.
@@ -280,6 +301,7 @@ export type Prioridad = 'low' | 'medium' | 'high' | 'critical';
 
 /** Lo que hace falta para dar de alta un ticket. */
 export interface AltaDeTicket {
+  readonly requestType?: 'incidente' | 'desarrollo';
   readonly subject: string;
   readonly description: string;
   readonly priority?: Prioridad;
@@ -287,7 +309,9 @@ export interface AltaDeTicket {
    * **La categoría**, obligatoria: no hay ticket sin clasificar (`docs/modules/tickets.md`, decisión
    * 65). Se manda su identificador, no su nombre, para que renombrar la categoría no toque los tickets.
    */
-  readonly categoryId: number;
+  readonly categoryId?: number;
+  /** Sistema obligatorio en Desarrollo. */
+  readonly systemId?: number;
   /**
    * **La subcategoría**, obligatoria sólo cuando la categoría elegida tiene subcategorías activas.
    * Se manda su identificador, no su nombre.
@@ -350,6 +374,9 @@ export class TicketsService {
     // (`docs/interfaz-y-experiencia.md`, sección 3.3).
     if (filtros.category) {
       parametros = parametros.set('category', filtros.category);
+    }
+    if (filtros.system) {
+      parametros = parametros.set('systemId', filtros.system);
     }
     if (filtros.subcategory) {
       parametros = parametros.set('subcategory', filtros.subcategory);
@@ -423,6 +450,31 @@ export class TicketsService {
   }
 
   /** Crea un ticket. `requesterId` es de Soporte: lo crea en nombre de otra persona. */
+  tipos(): Promise<{ types: readonly TicketType[] }> {
+    return firstValueFrom(this.http.get<{ types: readonly TicketType[] }>('/api/tickets/types'));
+  }
+
+  actualizarTipos(types: readonly TicketType[]): Promise<{ types: readonly TicketType[] }> {
+    return firstValueFrom(
+      this.http.put<{ types: readonly TicketType[] }>('/api/tickets/types', { types }),
+    );
+  }
+
+  reclasificar(
+    numero: string,
+    requestType: 'incidente' | 'desarrollo',
+    reason: string,
+    options: { systemId?: number; categoryId?: number; subcategoryId?: number } = {},
+  ): Promise<{ ticket: Ticket }> {
+    return firstValueFrom(
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${numero}/reclassify`, {
+        requestType,
+        reason,
+        ...options,
+      }),
+    );
+  }
+
   crear(
     alta: AltaDeTicket,
   ): Promise<{
@@ -507,7 +559,6 @@ export class TicketsService {
     );
   }
 
-  /** Crea una categoría. La mantienen Soporte y el Administrador. */
   crearCategoria(name: string): Promise<{ category: Categoria }> {
     return firstValueFrom(
       this.http.post<{ category: Categoria }>('/api/tickets/categories', { name }),

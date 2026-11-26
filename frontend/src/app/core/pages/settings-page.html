@@ -572,18 +572,6 @@
       [descripcion]="t().configuracion.numeracionAyuda"
     >
       <div class="flex flex-col gap-6">
-        <app-campo
-          identificador="prefijo"
-          [etiqueta]="t().configuracion.prefijo"
-          [ayuda]="t().configuracion.prefijoAyuda"
-          [ejemplo]="'CS'"
-          [valor]="prefijo()"
-          (valorChange)="prefijo.set($event)"
-        />
-
-        <!-- El aviso que hace falta antes de tocar el prefijo: lo que ya está emitido no se toca. -->
-        <app-aviso forma="informacion" [texto]="t().configuracion.prefijoAviso" />
-
         <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
           <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoPrincipal }}</h3>
 
@@ -631,6 +619,61 @@
             [trabajando]="guardando()"
             [deshabilitado]="!cambioDeNumeracionPendiente()"
             (pulsado)="guardarNumeracion()"
+          />
+        </div>
+      </div>
+    </app-tarjeta>
+
+    <app-tarjeta
+      nivel="h2"
+      [titulo]="t().configuracion.tiposDeSolicitud"
+      [descripcion]="t().configuracion.tiposDeSolicitudAyuda"
+    >
+      <div class="flex flex-col gap-5">
+        @for (tipo of tiposSolicitud(); track tipo.code) {
+          <div class="flex flex-col gap-3 rounded-md border border-borde bg-superficie-suave p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <strong class="text-sm text-texto">{{
+                tipo.code === 'incidente'
+                  ? t().configuracion.tipoIncidente
+                  : t().configuracion.tipoDesarrollo
+              }}</strong>
+              <label class="flex items-center gap-2 text-sm text-texto">
+                <input
+                  type="checkbox"
+                  [checked]="tipo.active"
+                  (change)="cambiarActivoTipo(tipo.code, $any($event.target).checked)"
+                />
+                {{ t().configuracion.tipoActivo }}
+              </label>
+            </div>
+            <app-campo
+              [identificador]="'prefijo-' + tipo.code"
+              [etiqueta]="t().configuracion.prefijoTipo"
+              [ejemplo]="tipo.code === 'incidente' ? 'IN' : 'DEV'"
+              [valor]="tipo.prefix"
+              (valorChange)="cambiarPrefijoTipo(tipo.code, $event)"
+            />
+            <label class="flex items-center gap-2 text-sm text-texto">
+              <input
+                type="radio"
+                name="tipo-predeterminado"
+                [checked]="tipo.isDefault"
+                [disabled]="!tipo.active"
+                (change)="marcarPredeterminado(tipo.code)"
+              />
+              {{ t().configuracion.tipoPredeterminado }}
+            </label>
+          </div>
+        }
+        <app-aviso forma="informacion" [texto]="t().configuracion.tiposAviso" />
+        <div>
+          <app-boton
+            [texto]="t().configuracion.guardarTipos"
+            [textoTrabajando]="t().configuracion.guardando"
+            [trabajando]="guardandoTipos()"
+            [deshabilitado]="!cambioTiposPendiente()"
+            (pulsado)="guardarTipos()"
           />
         </div>
       </div>

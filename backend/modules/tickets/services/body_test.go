@@ -67,6 +67,7 @@ func TestSaneadoDelCuerpo(t *testing.T) {
 		{"un enlace con blob", `<a href="blob:https://ejemplo.com/1234">x</a>`, false},
 		{"un enlace con un espacio antes del esquema", `<a href=" javascript:alert(1)">x</a>`, false},
 		{"un enlace relativo, que no es de los tres esquemas", `<a href="/tickets/1">x</a>`, false},
+		{"un enlace a la ficha de un ticket", `<a href="/tickets/IN-2026-0005">x</a>`, true},
 		// Una etiqueta que no está en la lista tampoco, y sin que importe cuál sea.
 		{"una tabla", `<table><tr><td>x</td></tr></table>`, false},
 		{"un div", `<div>Hola</div>`, false},

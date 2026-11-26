@@ -10,7 +10,7 @@
 # Qué hace:
 #
 #   1. Exige que el ejecutor versionado haya completado el esquema.
-#   2. Aplica `backend/migrations/v1.0.0_dev_${IDIOMA}.sql`: **once cuentas y 25 tickets** con su historia,
+#   2. Aplica `backend/migrations/v1.0.0_dev_${IDIOMA}.sql`: **once cuentas y 29 tickets** con su historia, incluidos los de Desarrollo,
 #      sus escalados, sus comentarios, sus adjuntos y **sus resúmenes de demostración**.
 #   3. Copia los archivos de los adjuntos (`config/seed/en/` o `config/seed/es/`) a `_files/`, en la carpeta de su ticket.
 #
@@ -138,9 +138,9 @@ echo "Subcategorías: $SUBCATEGORIAS, y ningún ticket obligado se queda sin ell
 
 # **Los resúmenes de demostración son parte del juego**: sin ellos la bandeja nace con guiones y
 # dependería de que alguien descargue un modelo y espere horas. El número es fijo porque el juego de
-# datos también lo es: 25 principales y 7 internos, dos campos por cada uno y la variante interna de
-# cada principal (docs/ambientes.md, sección 3.3).
-RESUMENES_ESPERADOS=114
+# datos también lo es: 29 principales (25 Incidente y 4 Desarrollo) y 7 internos, dos campos por cada
+# uno y la variante interna de cada principal (docs/ambientes.md, sección 3.3).
+RESUMENES_ESPERADOS=122
 RESUMENES_LISTOS="$(psql -At -c "SELECT count(*) FROM ai_insights WHERE state = 'listo'")"
 if [ "$RESUMENES_LISTOS" -ne "$RESUMENES_ESPERADOS" ]; then
     echo "Faltan resúmenes de demostración: hay $RESUMENES_LISTOS y se esperaban $RESUMENES_ESPERADOS." >&2

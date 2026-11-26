@@ -50,12 +50,16 @@ type Catalogo interface {
 	// ListAllTags es el catálogo entero, sin tope y por nombre: es el listado de mantenimiento, no el
 	// de sugerencias (docs/modules/tickets.md, decisión 72).
 	ListAllTags() ([]repositories.TagConCuenta, error)
+	ListSystemTags(systemID int64) ([]repositories.TagConCuenta, error)
+	CountSystemTags(systemID int64) (int64, error)
 	TagsByTicket(ticketID int64) ([]string, error)
 	TagsByTickets(ticketIDs []int64) (map[int64][]string, error)
 	ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, createdByID int64) error
 	// El catálogo de etiquetas: se mantiene como el de categorías, pero una etiqueta puede existir sin
 	// que ningún ticket la lleve (docs/modules/tickets.md, decisión 72).
 	TagNameByNormalized(normalized string) (repositories.TicketTagName, error)
+	TagNameBySystemNormalized(systemID int64, normalized string) (repositories.TicketTagName, error)
+	TagNameByID(id int64) (repositories.TicketTagName, error)
 	CreateTagName(nombre repositories.TicketTagName) (repositories.TicketTagName, error)
 	UpdateTagName(nombre repositories.TicketTagName) error
 	DeleteTagName(id int64) error
@@ -94,6 +98,7 @@ type SubcategoryWithCount struct {
 
 // TagCount es una etiqueta con cuántos tickets la llevan.
 type TagCount struct {
+	ID      int64
 	Tag     string
 	Tickets int64
 }
@@ -528,7 +533,7 @@ func (s *Service) Tags(q string, catalogoCompleto bool) ([]TagCount, error) {
 
 	etiquetas := make([]TagCount, 0, len(filas))
 	for _, fila := range filas {
-		etiquetas = append(etiquetas, TagCount{Tag: fila.Tag, Tickets: fila.Tickets})
+		etiquetas = append(etiquetas, TagCount{ID: fila.ID, Tag: fila.Tag, Tickets: fila.Tickets})
 	}
 
 	return etiquetas, nil
@@ -787,6 +792,9 @@ func (s *Service) subcategoriasDe(ids []int64) (map[int64]*Subcategory, error) {
 
 // aCategoria traduce una categoría del repositorio a la que viaja dentro de un ticket.
 func aCategoria(categoria repositories.TicketCategory) *Category {
+	if categoria.ID == 0 {
+		return nil
+	}
 	return &Category{ID: categoria.ID, Name: categoria.Name, Active: categoria.Active}
 }
 

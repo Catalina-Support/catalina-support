@@ -24,7 +24,7 @@ func TestPuedeMejorarRedaccionRespetaPapelEditorYCierre(t *testing.T) {
 		quiere bool
 	}{
 		{"Soporte en principal", auth.Identity{Role: auth.RoleSoporte}, principal, true},
-		{"Desarrollo en principal", auth.Identity{Role: auth.RoleDesarrollo}, principal, false},
+		{"Desarrollo en principal", auth.Identity{Role: auth.RoleDesarrollo}, principal, true},
 		{"Soporte en interno", auth.Identity{Role: auth.RoleSoporte}, interno, true},
 		{"Desarrollo en interno", auth.Identity{Role: auth.RoleDesarrollo}, interno, true},
 		{"Usuario", auth.Identity{Role: auth.RoleUsuario}, principal, false},

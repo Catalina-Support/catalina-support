@@ -107,6 +107,13 @@ export interface Configuracion {
   };
 }
 
+export interface TipoDeSolicitud {
+  readonly code: 'incidente' | 'desarrollo';
+  readonly prefix: string;
+  readonly active: boolean;
+  readonly isDefault: boolean;
+}
+
 export interface ConfiguracionDeIA {
   readonly mode: 'local' | 'remote' | 'provider' | '';
   readonly provider: string;
@@ -217,6 +224,20 @@ export class SettingsService {
    */
   async guardar(configuracion: Configuracion): Promise<Configuracion> {
     return firstValueFrom(this.http.put<Configuracion>('/api/settings', configuracion));
+  }
+
+  async tiposDeSolicitud(): Promise<{ types: readonly TipoDeSolicitud[] }> {
+    return firstValueFrom(
+      this.http.get<{ types: readonly TipoDeSolicitud[] }>('/api/tickets/types'),
+    );
+  }
+
+  async guardarTiposDeSolicitud(
+    types: readonly TipoDeSolicitud[],
+  ): Promise<{ types: readonly TipoDeSolicitud[] }> {
+    return firstValueFrom(
+      this.http.put<{ types: readonly TipoDeSolicitud[] }>('/api/tickets/types', { types }),
+    );
   }
 
   async borradoresDeIdioma(

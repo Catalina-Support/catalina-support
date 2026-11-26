@@ -75,6 +75,15 @@
           (cambio)="recargar()"
         />
       }
+
+      @if (esAdministrador() && detalleUnico(); as detalle) {
+        <app-boton
+          forma="secundario"
+          [texto]="t().tickets.reclasificar"
+          [deshabilitado]="reclassifying()"
+          (pulsado)="abrirReclasificacion()"
+        />
+      }
     </div>
   </div>
 
@@ -133,5 +142,63 @@
         />
       }
     </div>
+  }
+  @if (reclassifyOpen()) {
+    <app-dialogo
+      [titulo]="t().tickets.reclasificar"
+      [abierto]="reclassifyOpen()"
+      (cerrado)="reclassifyOpen.set(false)"
+    >
+      <div class="flex flex-col gap-4">
+        <p class="text-sm text-apagado">{{ t().tickets.reclasificarAyuda }}</p>
+        @if (opcionesDeReclasificacion().length) {
+          <app-selector
+            identificador="reclasificar-tipo"
+            [etiqueta]="t().tickets.tipoDestino"
+            [opciones]="opcionesDeReclasificacion()"
+            [valor]="reclassifyType()"
+            (valorChange)="cambiarTipoDeReclasificacion($event)"
+          />
+          @if (reclassifyType() === 'desarrollo') {
+            <app-selector
+              identificador="reclasificar-sistema"
+              [etiqueta]="t().tickets.sistema"
+              [opciones]="opcionesDeSistemaReclasificacion()"
+              [valor]="reclassifySystem()"
+              (valorChange)="reclassifySystem.set($event)"
+            />
+          } @else if (reclassifyType() === 'incidente') {
+            <app-selector
+              identificador="reclasificar-categoria"
+              [etiqueta]="t().tickets.categoria"
+              [opciones]="opcionesDeCategoriaReclasificacion()"
+              [valor]="reclassifyCategory()"
+              (valorChange)="reclassifyCategory.set($event)"
+            />
+          }
+          <app-area
+            identificador="reclasificar-motivo"
+            [etiqueta]="t().tickets.motivoReclasificacion"
+            [valor]="reclassifyReason()"
+            (valorChange)="reclassifyReason.set($event)"
+          />
+          <div class="flex flex-wrap gap-2">
+            <app-boton
+              [texto]="t().tickets.confirmarReclasificacion"
+              [trabajando]="reclassifying()"
+              [deshabilitado]="!reclassifyReason().trim() || (reclassifyType() === 'desarrollo' ? !reclassifySystem() : !reclassifyCategory())"
+              (pulsado)="confirmarReclasificacion()"
+            />
+            <app-boton
+              forma="secundario"
+              [texto]="t().tickets.cancelar"
+              (pulsado)="reclassifyOpen.set(false)"
+            />
+          </div>
+        } @else {
+          <p class="text-sm text-apagado">{{ t().tickets.sinTiposDestino }}</p>
+        }
+      </div>
+    </app-dialogo>
   }
 </main>

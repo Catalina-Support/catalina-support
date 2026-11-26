@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DashboardService, type DashboardSummary, type Point } from './dashboard.service';
 import { TranslationService } from '../../core/i18n/translation.service';
+import { SessionService } from '../../core/services/session.service';
 import { Icono } from '../../shared/components/icono';
 
 @Component({
@@ -17,6 +18,8 @@ export class DashboardPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(TranslationService);
+  private readonly sesion = inject(SessionService);
+  protected readonly esAdministrador = this.sesion.esAdministrador;
   protected readonly summary = signal<DashboardSummary | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
@@ -25,6 +28,8 @@ export class DashboardPage {
   protected type = '';
   protected state = '';
   protected priority = '';
+  protected requestType = '';
+  protected exportFormat = 'type';
   constructor() {
     const q = this.route.snapshot.queryParamMap;
     const now = new Date();
@@ -35,6 +40,7 @@ export class DashboardPage {
     this.type = q.get('type') ?? '';
     this.state = q.get('state') ?? '';
     this.priority = q.get('priority') ?? '';
+    this.requestType = q.get('requestType') ?? '';
     void this.refresh(false);
   }
   protected t() {
@@ -46,6 +52,7 @@ export class DashboardPage {
       type: this.type,
       state: this.state,
       priority: this.priority,
+      requestType: this.requestType,
     })) {
       if (v) p = p.set(k, v);
     }
@@ -63,6 +70,7 @@ export class DashboardPage {
           type: this.type || null,
           state: this.state || null,
           priority: this.priority || null,
+          requestType: this.requestType || null,
         },
         replaceUrl: true,
       });
@@ -76,7 +84,9 @@ export class DashboardPage {
   }
   protected async exportXlsx() {
     try {
-      const blob = await this.api.export(this.params());
+      const params = this.params();
+      if (this.exportFormat === 'general') params.set('format', 'general');
+      const blob = await this.api.export(params);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;

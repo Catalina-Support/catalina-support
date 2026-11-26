@@ -21,12 +21,16 @@ Cada documento de `docs/` empieza con una cabecera con su estado:
 | `aprobado` | Aprobado por el responsable del proyecto. Habilita implementar. |
 | `as-built` | El código ya existe y el documento describe lo que hace hoy. |
 
-Cabecera mínima (obligatoria en todos los documentos de `docs/`):
+Pie de control mínimo (obligatorio en todos los documentos de `docs/`):
 
 ```markdown
-> **Estado:** propuesta | aprobado | as-built
-> **Última actualización:** AAAA-MM-DD
+## Document control
+
+> **State:** proposal | approved | as-built
+> **Last updated:** YYYY-MM-DD
 ```
+
+El control va **al final**: lo primero que se lee es el contenido, no el historial.
 
 ### Ciclo obligatorio
 
@@ -60,7 +64,7 @@ procedimiento, y es el que ha funcionado en este proyecto:
    Cuando corrige, se aplica lo que dice y se anota **que corrigió** en el registro del documento.
 5. **Los hallazgos se reportan antes de tocar nada.** Si al escribir aparece que un documento
    aprobado no cuadra —una regla que falta, una fila que no existe, un límite que no se puede
-   cumplir—, se cuenta primero y se propone la enmienda. La enmienda se anota en la cabecera del
+   cumplir—, se cuenta primero y se propone la enmienda. La enmienda se anota en el pie de control del
    documento afectado, con la fecha.
 6. **Repaso en modo preguntas antes de cerrar.** Antes de aprobar un documento se repasa preguntando
    por lo que puede faltar, no releyéndolo en silencio. Ahí han aparecido los huecos de verdad: el
@@ -84,35 +88,34 @@ completo.
 | --- | --- |
 | `AGENTS.md`, `README.md` | Todo el repositorio |
 | `docs/README.md` | Índice y convenciones de `docs/`; no cubre código |
-| `docs/en/demo-accounts.md` | **as-built**: cuentas de demo creadas por los seeders |
-| `docs/informe_qa_20261105.md` | **as-built**: verificación integral de la versión 1.0.1 |
-| `docs/en/propósito-y-alcance.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
-| `docs/en/usuarios-y-permisos.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
-| `docs/en/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
-| `docs/en/flujos.md` | **as-built**: aviso único de primera prioridad crítica |
-| `docs/en/ambientes.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
-| `docs/en/interfaz-y-experiencia.md` | **as-built**: navegación y gráficos visibles del Dashboard sin detalle de tickets |
-| `docs/en/modules/settings.md` | **as-built**: selección y estado efectivo de aceleración local |
-| `docs/en/primer-arranque.md` | **as-built**: aceleración local en el paso 5 |
-| `docs/en/modules/ai.md` | **as-built**: aceleración Auto/CPU/NVIDIA del motor local |
-| `docs/en/modules/mail.md` | **as-built**: decimocuarta plantilla para cuentas creadas desde un ticket |
-| `docs/en/modules/auth.md` | **as-built**: identidad con papel operativo y capacidad administrativa |
-| `docs/en/modules/users.md` | **as-built**: persistencia, auditoría y avisos de administración |
-| `docs/en/arquitectura.md` | **as-built**: frontera CPU/NVIDIA y reinicio transaccional |
-| `docs/en/prueba-local.md` | **as-built**: verificación de aceleración, respaldo y rollback |
-| `docs/en/proyecto-abierto.md` | **as-built**: portada bilingüe, sitio oficial, demo y Ko-fi |
-| `docs/en/modules/dashboard.md` | **as-built**: Dashboard agregado, reportería y exportación XLSX |
-| `docs/en/entornos-compartidos.md` | **as-built**: aviso, cuotas, cuentas protegidas y antivirus configurables |
+| `docs/demo-accounts.md` | **as-built**: cuentas de demo creadas por los seeders |
+| `docs/archive/qa-2026-11-05.md` | **as-built**: verificación integral de la versión 1.0.1 |
+| `docs/propósito-y-alcance.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
+| `docs/usuarios-y-permisos.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
+| `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
+| `docs/flujo_incidente.md` | **as-built**: recorrido de Incidente y prioridad crítica |
+| `docs/flujo_desarrollo.md` | **as-built**: recorrido de Desarrollo, sin interno |
+| `docs/ambientes.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
+| `docs/interfaz-y-experiencia.md` | **as-built**: navegación y gráficos visibles del Dashboard sin detalle de tickets |
+| `docs/modules/settings.md` | **as-built**: selección y estado efectivo de aceleración local |
+| `docs/primer-arranque.md` | **as-built**: aceleración local en el paso 5 |
+| `docs/modules/ai.md` | **as-built**: aceleración Auto/CPU/NVIDIA del motor local |
+| `docs/modules/mail.md` | **as-built**: decimocuarta plantilla para cuentas creadas desde un ticket |
+| `docs/modules/auth.md` | **as-built**: identidad con papel operativo y capacidad administrativa |
+| `docs/modules/users.md` | **as-built**: persistencia, auditoría y avisos de administración |
+| `docs/arquitectura.md` | **as-built**: frontera CPU/NVIDIA y reinicio transaccional |
+| `docs/prueba-local.md` | **as-built**: verificación de aceleración, respaldo y rollback |
+| `docs/proyecto-abierto.md` | **as-built**: portada bilingüe, sitio oficial, demo y Ko-fi |
+| `docs/modules/dashboard.md` | **as-built**: Dashboard agregado, reportería y exportación XLSX |
+| `docs/entornos-compartidos.md` | **as-built**: aviso, cuotas, cuentas protegidas y antivirus configurables |
 | _(por definir)_ | _(se añade una fila por área cuando exista su documento)_ |
 
 La tabla se mantiene en `AGENTS.md`; el índice con el estado de cada documento vive en
 `docs/README.md`. Los nombres de documento se escriben en español y en minúsculas.
 
-**Idioma (decisión del responsable, 2026-11-05):** la documentación vigente se publica primero en
-**inglés** y tiene su espejo en **español**. Los documentos traducidos viven en `docs/en/` y
-`docs/es/`; mientras se completa la migración, los que aún no tienen espejo permanecen en `docs/` en
-español. Los registros históricos y el informe de QA pueden quedarse en español. La comunicación con
-el responsable sigue siendo en español.
+**Idioma (decisión del responsable, 2026-11-25):** la documentación canónica vive en `docs/` y
+`docs/modules/`, **sólo en inglés**. No hay espejos en `docs/en/` ni `docs/es/`. El informe de QA
+histórico vive en `docs/archive/`. La comunicación con el responsable sigue siendo en español.
 
 ## Proyecto
 
@@ -459,7 +462,7 @@ El detalle de lo que existe, lo que está sin verificar y lo que falta está en
 - `docs/propósito-y-alcance.md` (**as-built**, **3 enmiendas**): producto, los dos equipos y el modelo de tickets.
 - `docs/usuarios-y-permisos.md` (**as-built**): el idioma global no cambia permisos ni acceso y ya no pertenece a la cuenta.
 - `docs/modules/tickets.md` (**as-built**, **13 enmiendas**): resúmenes y avisos en el idioma global.
-- `docs/flujos.md` (**as-built**): todos los correos de sus recorridos usan el idioma global vigente.
+- `docs/flujo_incidente.md` (**as-built**): todos los correos de sus recorridos usan el idioma global vigente.
 - `docs/ambientes.md` (**as-built**): validaciones reales de los bloques 5 y 6 completadas y limpias.
 - `docs/interfaz-y-experiencia.md` (**as-built**): alinea 2/4/6 GiB, el toast de memoria y cierra la
   revisión WCAG 2.2 AA en las pantallas existentes.

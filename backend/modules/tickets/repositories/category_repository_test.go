@@ -190,7 +190,7 @@ func TestSubcategoriasDelCatalogo(t *testing.T) {
 	if _, err := tickets.CreateTicket(tx, CreateTicketInput{
 		Number: numero, NumberYear: 2999, NumberSeq: 1, Subject: "Prueba de subcategoría",
 		Description: "<p>Prueba</p>", State: StateNuevo, Priority: PriorityMedium,
-		CategoryID: otra.ID, SubcategoryID: &web.ID, RequesterID: usuario, CreatedByID: usuario,
+		CategoryID: &otra.ID, SubcategoryID: &web.ID, RequesterID: usuario, CreatedByID: usuario,
 	}); err == nil {
 		t.Fatal("la base tenía que rechazar una subcategoría de otra categoría")
 	}
@@ -203,7 +203,7 @@ func TestSubcategoriasDelCatalogo(t *testing.T) {
 	if _, err := tickets.CreateTicket(tx, CreateTicketInput{
 		Number: numero + "-ok", NumberYear: 2999, NumberSeq: 2, Subject: "Prueba de subcategoría",
 		Description: "<p>Prueba</p>", State: StateNuevo, Priority: PriorityMedium,
-		CategoryID: una.ID, SubcategoryID: &web.ID, RequesterID: usuario, CreatedByID: usuario,
+		CategoryID: &una.ID, SubcategoryID: &web.ID, RequesterID: usuario, CreatedByID: usuario,
 	}); err != nil {
 		t.Fatalf("la pareja correcta debería guardarse, y salió %v", err)
 	}

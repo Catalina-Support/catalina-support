@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -38,6 +39,8 @@ type Filtros struct {
 	Type string
 	// State vacío es «todos los estados».
 	State string
+	// RequestType filtra por tipo de solicitud; vacío no filtra.
+	RequestType string
 	// Query busca por número y por texto del asunto, la descripción o el motivo del escalado.
 	Query string
 	// SearchPrivate habilita el texto de notas privadas únicamente para el personal interno.
@@ -55,6 +58,8 @@ type Filtros struct {
 	// `watching` (los que observo) o vacío (todo lo mío). Sin `Mine` no hace nada, porque «Tickets
 	// principales» e «Tickets internos» son la lista de todo y no una vista de la bandeja.
 	View string
+	// SystemID limita a los tickets de un sistema de Desarrollo.
+	SystemID *int64
 	// CategoryID limita a una categoría del catálogo, por su identificador: es el chip de categoría
 	// (docs/modules/tickets.md, decisión 68). En un interno se filtra por la de su principal, que es
 	// la que hereda al leerse.
@@ -80,14 +85,17 @@ const (
 
 // CreateTicketInput es lo que hace falta para insertar un principal, ya numerado.
 type CreateTicketInput struct {
-	Number      string
-	NumberYear  int
-	NumberSeq   int
-	Subject     string
-	Description string
-	State       string
-	Priority    string
-	CategoryID  int64
+	Number           string
+	RequestType      string
+	PreviousTicketID *int64
+	NumberYear       int
+	NumberSeq        int
+	Subject          string
+	Description      string
+	State            string
+	Priority         string
+	CategoryID       *int64
+	SystemID         *int64
 	// SubcategoryID es opcional: nulo cuando la categoría no tiene subcategorías.
 	SubcategoryID *int64
 	RequesterID   int64
@@ -110,13 +118,13 @@ type CreateInternalInput struct {
 // Es una sola sentencia atómica a propósito: con `MAX(number) + 1` dos tickets creados a la vez
 // sacarían el mismo número (docs/modules/tickets.md, sección 2.2). Devuelve el secuencial y el
 // número ya compuesto con el prefijo.
-func (r *TicketRepository) SiguienteNumero(tx *gorm.DB, year int, prefix string) (int, string, error) {
+func (r *TicketRepository) SiguienteNumero(tx *gorm.DB, requestType string, year int, prefix string) (int, string, error) {
 	var secuencia int
 
 	err := tx.Raw(`
-		INSERT INTO ticket_number_counters (year, last_number) VALUES (?, 1)
-		ON CONFLICT (year) DO UPDATE SET last_number = ticket_number_counters.last_number + 1
-		RETURNING last_number`, year).Scan(&secuencia).Error
+		INSERT INTO ticket_number_counters (ticket_type, year, last_number) VALUES (?, ?, 1)
+		ON CONFLICT (ticket_type, year) DO UPDATE SET last_number = ticket_number_counters.last_number + 1
+		RETURNING last_number`, requestType, year).Scan(&secuencia).Error
 	if err != nil {
 		return 0, "", err
 	}
@@ -138,19 +146,25 @@ func NumeroDeInterno(numeroDelPrincipal string) string { return "INT-" + numeroD
 // CreateTicket inserta un principal y deja su primera entrada del historial. Va en la transacción
 // que abre quien numera, para que un ticket sin número no pueda existir.
 func (r *TicketRepository) CreateTicket(tx *gorm.DB, entrada CreateTicketInput) (Ticket, error) {
+	if entrada.RequestType == "" {
+		entrada.RequestType = "incidente"
+	}
 	ticket := Ticket{
-		Number:        entrada.Number,
-		NumberYear:    entrada.NumberYear,
-		NumberSeq:     entrada.NumberSeq,
-		Subject:       entrada.Subject,
-		Description:   entrada.Description,
-		State:         entrada.State,
-		Priority:      entrada.Priority,
-		CategoryID:    entrada.CategoryID,
-		SubcategoryID: entrada.SubcategoryID,
-		RequesterID:   entrada.RequesterID,
-		CreatedByID:   entrada.CreatedByID,
-		AssigneeID:    entrada.AssigneeID,
+		Number:           entrada.Number,
+		RequestType:      entrada.RequestType,
+		PreviousTicketID: entrada.PreviousTicketID,
+		NumberYear:       entrada.NumberYear,
+		NumberSeq:        entrada.NumberSeq,
+		Subject:          entrada.Subject,
+		Description:      entrada.Description,
+		State:            entrada.State,
+		Priority:         entrada.Priority,
+		CategoryID:       entrada.CategoryID,
+		SystemID:         entrada.SystemID,
+		SubcategoryID:    entrada.SubcategoryID,
+		RequesterID:      entrada.RequesterID,
+		CreatedByID:      entrada.CreatedByID,
+		AssigneeID:       entrada.AssigneeID,
 	}
 
 	if err := tx.Create(&ticket).Error; err != nil {
@@ -382,6 +396,9 @@ func conFiltrosDeTicket(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 	if filtros.State != "" {
 		consulta = consulta.Where("state = ?", filtros.State)
 	}
+	if filtros.RequestType != "" {
+		consulta = consulta.Where("request_type = ?", filtros.RequestType)
+	}
 
 	if filtros.RequesterID != nil {
 		consulta = consulta.Where("requester_id = ?", *filtros.RequesterID)
@@ -389,6 +406,9 @@ func conFiltrosDeTicket(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 
 	// **La categoría se filtra con su chip** (docs/modules/tickets.md, decisión 68), por identificador:
 	// es lo que manda la pantalla al pulsarlo.
+	if filtros.SystemID != nil {
+		consulta = consulta.Where("system_id = ?", *filtros.SystemID)
+	}
 	if filtros.CategoryID != nil {
 		consulta = consulta.Where("category_id = ?", *filtros.CategoryID)
 	}
@@ -492,6 +512,9 @@ func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 		consulta = consulta.Where("tickets.priority IN ?", filtros.Priorities)
 	}
 
+	if filtros.RequestType != "" {
+		consulta = consulta.Where("tickets.request_type = ?", filtros.RequestType)
+	}
 	if filtros.State != "" {
 		switch filtros.State {
 		case StateCerrado:
@@ -532,6 +555,9 @@ func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 	}
 
 	// La categoría y la etiqueta del interno son **las del principal** (decisión 67).
+	if filtros.SystemID != nil {
+		consulta = consulta.Where("tickets.system_id = ?", *filtros.SystemID)
+	}
 	if filtros.CategoryID != nil {
 		consulta = consulta.Where("tickets.category_id = ?", *filtros.CategoryID)
 	}
@@ -573,4 +599,14 @@ func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 	}
 
 	return consulta
+}
+
+// ByPreviousTicketID devuelve el ticket que reemplazó a otro, si existe.
+func (r *TicketRepository) ByPreviousTicketID(tx *gorm.DB, id int64) (Ticket, bool, error) {
+	var ticket Ticket
+	err := tx.Where("previous_ticket_id = ?", id).First(&ticket).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Ticket{}, false, nil
+	}
+	return ticket, err == nil, err
 }

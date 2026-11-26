@@ -7,6 +7,7 @@ import { Campo } from '../../shared/components/campo';
 import { Dialogo } from '../../shared/components/dialogo';
 import { claveDelError } from '../../shared/errores';
 import { TicketsService, type Etiqueta } from './tickets.service';
+import { SystemsService } from '../../shared/services/systems.service';
 
 /**
  * El modal que abre el botón de etiquetas de la ficha (decisión 82 de `docs/modules/tickets.md`).
@@ -32,6 +33,9 @@ import { TicketsService, type Etiqueta } from './tickets.service';
   templateUrl: './modal-etiquetas.html',
 })
 export class ModalEtiquetas {
+  /** Sistema del ticket de Desarrollo: sus etiquetas son las suyas, no las globales. */
+  readonly systemId = input<number | null>(null);
+
   /** Si se enseña. Al ponerse en verdadero, se trae el catálogo entero. */
   readonly abierto = input(false);
   /** El número del ticket, que sólo se usa para no repetir identificadores en la página. */
@@ -47,6 +51,7 @@ export class ModalEtiquetas {
   readonly guardar = output<readonly string[]>();
 
   private readonly tickets = inject(TicketsService);
+  private readonly systems = inject(SystemsService);
   private readonly textos = inject(TranslationService);
 
   /** El catálogo entero, tal como lo devuelve la API: cada etiqueta con su cuenta de tickets. */
@@ -119,8 +124,14 @@ export class ModalEtiquetas {
     this.marcadas.set(new Set(this.etiquetas()));
 
     try {
-      const respuesta = await this.tickets.etiquetas('', true);
-      this.catalogo.set(this.conLasQueLlevaElTicket(respuesta.tags));
+      const sistema = this.systemId();
+      const etiquetas: Etiqueta[] = sistema
+        ? (await this.systems.etiquetasDeSistema(sistema)).tags.map((e) => ({
+            tag: e.name,
+            tickets: e.tickets ?? 0,
+          }))
+        : (await this.tickets.etiquetas('', true)).tags.slice();
+      this.catalogo.set(this.conLasQueLlevaElTicket(etiquetas));
     } catch (error) {
       this.error.set(this.textos.error(claveDelError(error)));
     } finally {

@@ -16,7 +16,8 @@ import { Tarjeta } from '../../shared/components/tarjeta';
 import { Toast, ToastService } from '../../shared/components/toast';
 import { claveDelError } from '../../shared/errores';
 import { interpolar, opcionesDeCategoria, opcionesDeSubcategoria } from './etiquetas';
-import { TicketsService, type Categoria, type Prioridad, type Subcategoria } from './tickets.service';
+import { TicketsService, type Categoria, type Prioridad, type Subcategoria, type TicketType } from './tickets.service';
+import { SystemsService, type Sistema } from '../../shared/services/systems.service';
 
 /**
  * El alta de un ticket: **asunto, categoría y descripción, con los adjuntos dentro**.
@@ -49,10 +50,13 @@ import { TicketsService, type Categoria, type Prioridad, type Subcategoria } fro
 })
 export class NuevoTicketPage implements OnInit {
   private readonly tickets = inject(TicketsService);
+  private readonly systems = inject(SystemsService);
   private readonly textos = inject(TranslationService);
   private readonly sesion = inject(SessionService);
   private readonly router = inject(Router);
 
+  protected readonly tipos = signal<readonly TicketType[]>([]);
+  protected readonly tipoElegido = signal<'incidente' | 'desarrollo'>('incidente');
   protected readonly asunto = signal('');
   protected readonly descripcion = signal('');
   protected readonly solicitante = signal('');
@@ -65,6 +69,10 @@ export class NuevoTicketPage implements OnInit {
   protected readonly categoriaElegida = signal('');
   protected readonly subcategoriaElegida = signal('');
   protected readonly cargandoCategorias = signal(true);
+
+  protected readonly sistemas = signal<readonly Sistema[]>([]);
+  protected readonly sistemaElegido = signal('');
+  protected readonly cargandoSistemas = signal(true);
 
   /** El editor de la descripción, que es quien tiene el texto y sus archivos. */
   private readonly elDeLaDescripcion = viewChild<EditorConAdjuntos>('elDeLaDescripcion');
@@ -104,10 +112,57 @@ export class NuevoTicketPage implements OnInit {
   );
 
   /** Si se puede crear un ticket: **sin ninguna categoría activa, no** (decisión 65). */
-  protected readonly puedeCrearTicket = computed(() => this.categoriasActivas().length > 0);
+  protected readonly esDesarrollo = computed(() => this.tipoElegido() === 'desarrollo');
+
+  protected readonly sistemasActivos = computed(() =>
+    this.sistemas().filter((sistema) => sistema.active !== false),
+  );
+
+  protected readonly puedeCrearTicket = computed(() =>
+    this.esDesarrollo() ? this.sistemasActivos().length > 0 : this.categoriasActivas().length > 0,
+  );
 
   ngOnInit(): void {
     void this.cargarCategorias();
+    void this.cargarSistemas();
+    void this.cargarTipos();
+  }
+
+  /** Los tipos que este papel puede crear. Soporte sólo Incidente; Desarrollo sólo Desarrollo. */
+  protected readonly tiposDisponibles = computed(() => {
+    const rol = this.sesion.usuario()?.role;
+    return this.tipos().filter((tipo) => {
+      if (rol === 'soporte') return tipo.code === 'incidente';
+      if (rol === 'desarrollo') return tipo.code === 'desarrollo';
+      return true;
+    });
+  });
+
+  protected readonly puedeElegirTipo = computed(() => this.tiposDisponibles().length > 1);
+
+  protected opcionesDeTipo(): readonly OpcionSelector[] {
+    return this.tiposDisponibles().map((tipo) => ({
+      valor: tipo.code,
+      etiqueta: tipo.code === 'incidente' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
+      grupo: this.t().tickets.tipoSolicitud,
+    }));
+  }
+
+  protected elegirTipo(valor: string): void {
+    this.tipoElegido.set(valor === 'desarrollo' ? 'desarrollo' : 'incidente');
+    this.mensaje.set(null);
+  }
+
+  protected opcionesDeSistema(): readonly OpcionSelector[] {
+    const textos = this.t();
+    return [
+      { valor: '', etiqueta: textos.tickets.elegirSistema, grupo: textos.tickets.sistema, deshabilitado: true },
+      ...this.sistemasActivos().map((sistema) => ({
+        valor: String(sistema.id),
+        etiqueta: sistema.name,
+        grupo: textos.tickets.sistema,
+      })),
+    ];
   }
 
   protected t() {
@@ -207,19 +262,26 @@ export class NuevoTicketPage implements OnInit {
       return;
     }
 
-    // **La categoría es obligatoria** y el backend también la exige: se comprueba aquí para decirlo en
-    // castellano y no gastar una petición que va a volver con una clave.
-    if (!categoria) {
-      this.mensaje.set({
-        forma: 'error',
-        texto: this.puedeCrearTicket()
-          ? this.textos.error('tickets.category.required')
-          : this.t().tickets.sinCategoriasActivas,
-      });
-      return;
+    const sistema = Number(this.sistemaElegido());
+    if (this.esDesarrollo()) {
+      if (!sistema) {
+        this.mensaje.set({ forma: 'error', texto: this.textos.error('tickets.system.required') });
+        return;
+      }
+    } else {
+      // **La categoría es obligatoria** y el backend también la exige.
+      if (!categoria) {
+        this.mensaje.set({
+          forma: 'error',
+          texto: this.puedeCrearTicket()
+            ? this.textos.error('tickets.category.required')
+            : this.t().tickets.sinCategoriasActivas,
+        });
+        return;
+      }
     }
 
-    if (this.subcategoriaObligatoria() && !subcategoria) {
+    if (!this.esDesarrollo() && this.subcategoriaObligatoria() && !subcategoria) {
       this.mensaje.set({ forma: 'error', texto: this.textos.error('tickets.subcategory.required') });
       return;
     }
@@ -227,13 +289,15 @@ export class NuevoTicketPage implements OnInit {
     this.trabajando.set(true);
     this.mensaje.set(null);
 
+    const tipo = this.tiposDisponibles().find((t) => t.code === this.tipoElegido()) ?? this.tiposDisponibles()[0];
     try {
       const respuesta = await this.tickets.crear({
+        requestType: tipo?.code,
         subject: asunto,
         description: descripcion,
         priority: this.prioridad(),
-        categoryId: categoria,
-        ...(subcategoria ? { subcategoryId: subcategoria } : {}),
+        ...(this.esDesarrollo() ? { systemId: sistema } : { categoryId: categoria }),
+        ...(!this.esDesarrollo() && subcategoria ? { subcategoryId: subcategoria } : {}),
         requesterEmail: this.puedeElegirSolicitante() ? this.solicitante().trim() : undefined,
         requesterName: this.puedeElegirSolicitante() ? this.solicitanteNombre().trim() : undefined,
         requesterLastName: this.puedeElegirSolicitante()
@@ -278,6 +342,33 @@ export class NuevoTicketPage implements OnInit {
       this.avisos.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
     } finally {
       this.trabajando.set(false);
+    }
+  }
+
+  private async cargarTipos(): Promise<void> {
+    try {
+      const respuesta = await this.tickets.tipos();
+      this.tipos.set(respuesta.types);
+      const disponibles = this.tiposDisponibles();
+      const preferido = disponibles.find((tipo) => tipo.isDefault) ?? disponibles[0];
+      if (preferido) this.tipoElegido.set(preferido.code);
+    } catch {
+      // El backend decide el tipo por defecto si no se puede cargar la lista.
+    }
+  }
+
+  private async cargarSistemas(): Promise<void> {
+    const rol = this.sesion.usuario()?.role;
+    if (rol !== 'desarrollo' && rol !== 'administrador') {
+      this.cargandoSistemas.set(false);
+      return;
+    }
+    try {
+      this.sistemas.set((await this.systems.sistemas()).systems);
+    } catch {
+      this.sistemas.set([]);
+    } finally {
+      this.cargandoSistemas.set(false);
     }
   }
 

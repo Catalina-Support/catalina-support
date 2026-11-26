@@ -11,14 +11,16 @@ import (
 // CreateTicketRequest es lo que llega para dar de alta un ticket.
 //
 // `requesterId` sólo lo usa Soporte: es la forma de crear un ticket en nombre de quien llama por
-// teléfono (docs/flujos.md, sección 3.2).
+// teléfono (docs/flujo_incidente.md, sección 3.2).
 type CreateTicketRequest struct {
+	RequestType string `json:"requestType"`
+	SystemID    *int64 `json:"systemId"`
 	Subject     string `json:"subject"`
 	Description string `json:"description"`
 	Priority    string `json:"priority"`
 	// **Todo ticket nace con una categoría** (docs/modules/tickets.md, decisión 65): `categoryId` es
 	// obligatoria. `tags` es la lista de etiquetas tal y como se escriben: el backend las normaliza.
-	CategoryID int64 `json:"categoryId"`
+	CategoryID *int64 `json:"categoryId"`
 	// SubcategoryID es opcional: obligatoria sólo cuando la categoría tiene subcategorías activas.
 	SubcategoryID *int64   `json:"subcategoryId"`
 	Tags          []string `json:"tags"`
@@ -54,6 +56,41 @@ type AssignRequest struct {
 // nombre que fija la tabla de endpoints del documento (docs/modules/tickets.md, sección 5): así valen
 // los dos y ninguno se rompe. `comment` es el comentario del movimiento: **obligatorio al cerrar**
 // (decisión 81) y opcional en los demás estados, y queda como un comentario de la conversación.
+type ReclassifyRequest struct {
+	RequestType   string `json:"requestType"`
+	Reason        string `json:"reason"`
+	SystemID      *int64 `json:"systemId"`
+	CategoryID    *int64 `json:"categoryId"`
+	SubcategoryID *int64 `json:"subcategoryId"`
+}
+
+type TicketLinkResponse struct {
+	ID     int64  `json:"id"`
+	Number string `json:"number"`
+}
+
+type TicketTypeResponse struct {
+	Code      string `json:"code"`
+	Prefix    string `json:"prefix"`
+	Active    bool   `json:"active"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+type TicketTypeRequest struct {
+	Code      string `json:"code"`
+	Prefix    string `json:"prefix"`
+	Active    bool   `json:"active"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+type TicketTypesRequest struct {
+	Types []TicketTypeRequest `json:"types"`
+}
+
+type TicketTypesResponse struct {
+	Types []TicketTypeResponse `json:"types"`
+}
+
 type StateRequest struct {
 	State   string `json:"state"`
 	To      string `json:"to"`
@@ -129,10 +166,15 @@ type TicketResponse struct {
 	Number   string `json:"number"`
 	Internal bool   `json:"internal"`
 
-	Subject     string `json:"subject"`
-	Description string `json:"description"`
-	State       string `json:"state"`
-	Priority    string `json:"priority"`
+	RequestType string          `json:"requestType"`
+	System      *SystemResponse `json:"system,omitempty"`
+	// PreviousTicket y ReclassifiedTo enlazan una reclasificación.
+	PreviousTicket *TicketLinkResponse `json:"previousTicket,omitempty"`
+	ReclassifiedTo *TicketLinkResponse `json:"reclassifiedTo,omitempty"`
+	Subject        string              `json:"subject"`
+	Description    string              `json:"description"`
+	State          string              `json:"state"`
+	Priority       string              `json:"priority"`
 
 	// EscalationReason es el motivo del escalado, en los internos. Parent es el número del principal, y Child el
 	// del interno: es lo que permite saltar de uno a otro en la vista doble.
@@ -423,6 +465,10 @@ func NewTicketResponse(ticket services.Ticket) TicketResponse {
 	return TicketResponse{
 		Number:              ticket.Number,
 		Internal:            ticket.Internal,
+		RequestType:         ticket.RequestType,
+		System:              NewSystemResponse(ticket.System),
+		PreviousTicket:      newTicketLink(ticket.PreviousTicket),
+		ReclassifiedTo:      newTicketLink(ticket.ReclassifiedTo),
 		Subject:             ticket.Subject,
 		Description:         ticket.Description,
 		State:               ticket.State,
@@ -670,4 +716,46 @@ func etiquetas(tags []string) []string {
 	}
 
 	return tags
+}
+
+func newTicketLink(link *services.TicketLink) *TicketLinkResponse {
+	if link == nil {
+		return nil
+	}
+	return &TicketLinkResponse{ID: link.ID, Number: link.Number}
+}
+
+func NewTicketTypeResponse(t services.TicketTypeInfo) TicketTypeResponse {
+	return TicketTypeResponse{Code: t.Code, Prefix: t.Prefix, Active: t.Active, IsDefault: t.IsDefault}
+}
+
+type SystemResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func NewSystemResponse(s *services.System) *SystemResponse {
+	if s == nil {
+		return nil
+	}
+	return &SystemResponse{ID: s.ID, Name: s.Name}
+}
+
+type SystemRequest struct {
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+}
+
+type SystemTagResponse struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Tickets int64  `json:"tickets"`
+}
+
+type SystemTagsResponse struct {
+	Tags []SystemTagResponse `json:"tags"`
+}
+
+type SystemListResponse struct {
+	Systems []SystemResponse `json:"systems"`
 }

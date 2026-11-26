@@ -299,8 +299,15 @@ func (s *Service) textoParaElMotorConPrivados(numero string, incluirPrivados boo
 	}
 
 	if s.categories != nil {
-		if categoria, e := s.categories.CategoryByID(principal.CategoryID); e == nil {
-			fmt.Fprintf(&texto, "\nCategory: %s\n", categoria.Name)
+		if principal.CategoryID != nil {
+			if categoria, e := s.categories.CategoryByID(*principal.CategoryID); e == nil {
+				fmt.Fprintf(&texto, "\nCategory: %s\n", categoria.Name)
+			}
+		}
+		if principal.SystemID != nil {
+			if sistema, e := s.tickets.SystemByID(*principal.SystemID); e == nil {
+				fmt.Fprintf(&texto, "\nSystem: %s\n", sistema.Name)
+			}
 		}
 		if tags, e := s.categories.TagsByTicket(principal.ID); e == nil && len(tags) > 0 {
 			fmt.Fprintf(&texto, "Tags: %s\n", strings.Join(tags, ", "))

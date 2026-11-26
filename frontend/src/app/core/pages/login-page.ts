@@ -23,8 +23,9 @@ import { Tarjeta } from '../../shared/components/tarjeta';
   selector: 'app-login-page',
   imports: [FormsModule, RouterLink, Aviso, Boton, Campo, Tarjeta, Controles, Logo],
   template: `
-    <main class="flex min-h-dvh items-center justify-center p-4">
-      <div class="flex w-full max-w-sm flex-col items-center gap-6">
+    <main class="min-h-dvh p-4">
+      <div class="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:items-center lg:gap-16">
+        <section class="flex flex-col items-center gap-1 lg:gap-4">
         <!--
           La marca de la instalación, arriba del formulario (interfaz-y-experiencia, 6.4).
 
@@ -33,15 +34,20 @@ import { Tarjeta } from '../../shared/components/tarjeta';
           contenido —medido: el logo 136 px y el formulario 329— aunque por dentro ocupe el 100 %. El ancho
           se pide aquí, que es donde se decide, y así el logo, la tarjeta y los controles cuadran.
         -->
-        <app-logo class="w-full" tamano="entrada" />
+          <app-logo class="w-full max-w-md lg:max-w-2xl" tamano="entrada" [sinMarco]="true" />
+          <p class="text-center text-2xl font-semibold text-texto lg:text-3xl">
+            {{ nombre() }}
+          </p>
+        </section>
 
+        <section class="flex w-full max-w-md flex-col items-center justify-self-center gap-6 lg:mr-10 lg:justify-self-end xl:mr-12">
         @if (avisoCompartido(); as aviso) {
           <app-aviso class="w-full" forma="informacion" [texto]="aviso" />
         }
 
         <!-- El ancho también aquí: si no, la tarjeta encoge a lo que mida su contenido y queda más
              estrecha que el logo y los controles (medido: 329 contra 380). -->
-        <app-tarjeta class="w-full" [titulo]="t().entrada.titulo" [descripcion]="nombre()">
+        <app-tarjeta class="w-full" [titulo]="t().entrada.titulo" [descripcion]="t().entrada.acceso">
           <form class="flex flex-col gap-4" (ngSubmit)="entrar()">
             <!--
               Con el método en AD **el formulario es el mismo** —correo y contraseña— y lo que cambia
@@ -173,6 +179,7 @@ import { Tarjeta } from '../../shared/components/tarjeta';
             >
           }
         </div>
+        </section>
       </div>
     </main>
   `,

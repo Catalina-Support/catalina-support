@@ -186,7 +186,7 @@ func etiquetasDelCatalogo(t *testing.T, tx *gorm.DB, cuantas int) []string {
 	t.Helper()
 
 	var etiquetas []string
-	if err := tx.Raw(`SELECT tag FROM ticket_tag_names ORDER BY tag ASC LIMIT ?`, cuantas).
+	if err := tx.Raw(`SELECT tag FROM ticket_tag_names WHERE system_id IS NULL ORDER BY tag ASC LIMIT ?`, cuantas).
 		Scan(&etiquetas).Error; err != nil {
 		t.Fatalf("no se pudo leer el catálogo: %v", err)
 	}
@@ -203,7 +203,7 @@ func etiquetasDelCatalogoQueNoLleva(t *testing.T, tx *gorm.DB, lleva []string, c
 	t.Helper()
 
 	var todas []string
-	if err := tx.Raw(`SELECT tag FROM ticket_tag_names ORDER BY tag ASC`).Scan(&todas).Error; err != nil {
+	if err := tx.Raw(`SELECT tag FROM ticket_tag_names WHERE system_id IS NULL ORDER BY tag ASC`).Scan(&todas).Error; err != nil {
 		t.Fatalf("no se pudo leer el catálogo: %v", err)
 	}
 

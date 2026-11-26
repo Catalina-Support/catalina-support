@@ -1,46 +1,6 @@
-# Flows
+# Incident flow
 
-[Español](../es/flujos.md) · **English**
-
-> **State:** as-built
-> **Last updated:** 2026-11-25
->
-> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket ends in `resuelto`
-> and closing is shared; the main ticket is not closed while the internal ticket is pending;
-> resolving the main ticket resolves the internal one; "not a code change" is a return with result
-> `devuelto`; and a requester reply moves the main ticket from `en espera` back to `en progreso`.
->
-> **Proposal of 2026-10-30, approved, implemented and verified.** Section 3.2 allows Support to open the ticket on behalf of a
-> person without an account, creating it in the same step. The local account does not receive access; with AD the person is required to
-> be in the directory. The journey and the emails do not change.
->
-> **Amendment implemented for 1.0.0, 2026-10-14.** Section 14 adds the single notice to all active
-> Support when a ticket reaches critical priority for the first time. No code is modified
-> before implementing it. The owner explicitly approved it.
->
-> **Amended on 2026-10-07**, in accordance with the approved proposal of 2026-10-06: all emails in
-> the journeys use the global language in force when they are sent. Recipient groups are formed
-> once, without consulting or separating personal preferences. The journeys, recipients and
-> data of each notice do not change.
->
-> **Amended on 2026-09-26**, when the ticket lists were split: where these journeys said "the
-> Support queue" or "the Development queue" there are now **two places** —**My tickets** (mine) and
-> the lists of everything, **Main tickets** and **Internal tickets**—, and **assigning a ticket to yourself is done
-> inside the ticket** and not from the list (`docs/modules/tickets.md`, decisions 50 to 53). **The
-> journeys and the emails do not change**: what changes is where each thing is seen.
->
-> **It becomes as-built on 2026-09-25**: the step-by-step journeys and their emails **are implemented and
-> verified** —the entire journey of a ticket, with escalation, the return to Support and the
-> seven notices, has its interface case—. The status changes, not the content.
->
-> Approved by the owner on 2026-09-22, after reviewing it in the form of questions while it was
-> being written. The review uncovered a gap that was not in this document but in the two previous ones —the
-> **return to Support** that `propósito-y-alcance.md` promised and had no door in
-> `modules/tickets.md`— and from there came **rule 8**, the change to **rule 5** and the **seventh notice**
-> by email.
->
-> With this document, **the product chain is complete**: `auth`, `users` and `tickets` can be
-> implemented in that order. `ambientes.md` remains for deployment and testing.
+[Development flow](flujo_desarrollo.md) · [State diagram](flujo_incidente.drawio)
 
 ## 1. Scope of this document
 
@@ -346,7 +306,6 @@ existing notices.
 
 ## 16. Complete journey, permissions, and diagram
 
-[State diagram](flujos-tickets.drawio) · draw.io format, next to this document.
 
 ### 16.1 One case that visits every state
 
@@ -422,3 +381,57 @@ internal ticket or that it is `resuelto`; otherwise it responds `tickets.close.i
 Development **does not publish on the main ticket**: if it comments there, the backend forces a
 private note. The requester cannot write on the internal ticket or choose a private note. The
 Administrator reads and does not comment.
+
+## 1.1.0 Global list
+
+- Support, the Administrator and Development see all **principals** in `/tickets`; internal tickets
+  stay linked to their principal and are not separate rows in that list.
+- Support reads Development tickets but does not modify them.
+- The Administrator reads everything and does not modify.
+- Development may act on the Incident principals shown in `/tickets`; assignment and escalation
+  remain Support operations.
+- The Principal/Internal switch is not part of `/tickets`.
+
+## Document control
+
+> **Version 1.1.0.** Incident flow updated for request types and the Development flow split.
+>
+> **State:** as-built
+> **Last updated:** 2026-11-25
+>
+> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket ends in `resuelto`
+> and closing is shared; the main ticket is not closed while the internal ticket is pending;
+> resolving the main ticket resolves the internal one; "not a code change" is a return with result
+> `devuelto`; and a requester reply moves the main ticket from `en espera` back to `en progreso`.
+>
+> **Proposal of 2026-10-30, approved, implemented and verified.** Section 3.2 allows Support to open the ticket on behalf of a
+> person without an account, creating it in the same step. The local account does not receive access; with AD the person is required to
+> be in the directory. The journey and the emails do not change.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** Section 14 adds the single notice to all active
+> Support when a ticket reaches critical priority for the first time. No code is modified
+> before implementing it. The owner explicitly approved it.
+>
+> **Amended on 2026-10-07**, in accordance with the approved proposal of 2026-10-06: all emails in
+> the journeys use the global language in force when they are sent. Recipient groups are formed
+> once, without consulting or separating personal preferences. The journeys, recipients and
+> data of each notice do not change.
+>
+> **Amended on 2026-09-26**, when the ticket lists were split: where these journeys said "the
+> Support queue" or "the Development queue" there are now **two places** —**My tickets** (mine) and
+> the lists of everything, **Main tickets** and **Internal tickets**—, and **assigning a ticket to yourself is done
+> inside the ticket** and not from the list (`docs/modules/tickets.md`, decisions 50 to 53). **The
+> journeys and the emails do not change**: what changes is where each thing is seen.
+>
+> **It becomes as-built on 2026-09-25**: the step-by-step journeys and their emails **are implemented and
+> verified** —the entire journey of a ticket, with escalation, the return to Support and the
+> seven notices, has its interface case—. The status changes, not the content.
+>
+> Approved by the owner on 2026-09-22, after reviewing it in the form of questions while it was
+> being written. The review uncovered a gap that was not in this document but in the two previous ones —the
+> **return to Support** that `propósito-y-alcance.md` promised and had no door in
+> `modules/tickets.md`— and from there came **rule 8**, the change to **rule 5** and the **seventh notice**
+> by email.
+>
+> With this document, **the product chain is complete**: `auth`, `users` and `tickets` can be
+> implemented in that order. `ambientes.md` remains for deployment and testing.

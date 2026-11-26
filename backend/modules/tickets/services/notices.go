@@ -7,7 +7,7 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Los ocho avisos por correo (docs/flujos.md y docs/propósito-y-alcance.md, sección 5).
+// Los ocho avisos por correo (docs/flujo_incidente.md y docs/propósito-y-alcance.md, sección 5).
 //
 // **El correo es un aviso, no la acción**: si un aviso no sale, lo que el flujo cuenta ya ha pasado.
 // Por eso todos van en segundo plano y ninguno puede tumbar la acción que los provoca
@@ -227,4 +227,40 @@ func (s *Service) idiomaGlobal() string {
 // enlaceDelTicket arma la dirección que va en el correo: es lo que se pega para abrir el ticket.
 func (s *Service) enlaceDelTicket(numero string) string {
 	return s.mailer.Link("/tickets/" + numero)
+}
+
+// avisarCreacionDesarrollo avisa al equipo de Desarrollo de un ticket creado directamente en su flujo.
+// No avisa a Soporte: no participa en estos tickets.
+func (s *Service) avisarCreacionDesarrollo(numero, asunto string, solicitante auth.Account, responsable *auth.Account, principalID int64) {
+	datos := map[string]string{
+		"numero":      numero,
+		"asunto":      asunto,
+		"solicitante": solicitante.FullName(),
+		"enlace":      s.enlaceDelTicket(numero),
+	}
+	observadores := s.observadoresDe(repositories.DestinoDePrincipal(principalID))
+	var personas []auth.Account
+	if responsable != nil {
+		personas = append(personas, *responsable)
+	}
+	equipo, err := s.accounts.ActiveByRole(auth.RoleDesarrollo)
+	if err != nil {
+		logs.LogWarning("no se ha podido leer el equipo de Desarrollo al avisar el ticket " + numero)
+		return
+	}
+	personas = append(personas, equipo...)
+	personas = append(personas, observadores...)
+	s.avisarPersonal(CorreoTicketCreado, datos, personas)
+}
+
+func (s *Service) avisarReclasificacion(anterior, nuevo repositories.Ticket) {
+	datos := map[string]string{
+		"numero":   nuevo.Number,
+		"anterior": anterior.Number,
+		"asunto":   nuevo.Subject,
+		"enlace":   s.enlaceDelTicket(nuevo.Number),
+	}
+	if usuario, err := s.accounts.ByID(nuevo.RequesterID); err == nil {
+		s.avisarPersonal(CorreoTicketCreado, datos, []auth.Account{usuario})
+	}
 }

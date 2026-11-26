@@ -49,6 +49,22 @@
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); crear()">
       <p class="text-sm text-apagado">{{ t().tickets.nuevoAyuda }}</p>
 
+      @if (puedeElegirTipo()) {
+        <app-selector
+          identificador="ticket-tipo"
+          [etiqueta]="t().tickets.tipoSolicitud"
+          [ayuda]="t().tickets.tipoSolicitudAyuda"
+          [opciones]="opcionesDeTipo()"
+          [valor]="tipoElegido()"
+          (valorChange)="elegirTipo($event)"
+        />
+      } @else if (tiposDisponibles().length === 1) {
+        <p class="text-sm text-apagado">
+          {{ t().tickets.tipoSolicitud }}:
+          <strong>{{ tipoElegido() === 'desarrollo' ? t().tickets.tipoDesarrollo : t().tickets.tipoIncidente }}</strong>
+        </p>
+      }
+
       <app-campo
         identificador="ticket-asunto"
         [etiqueta]="t().tickets.asunto"
@@ -62,7 +78,19 @@
         y no viene una puesta que nadie ha decidido. Sólo se ofrecen las **activas**: una retirada deja
         de ofrecerse, pero los tickets que la tienen la conservan.
       -->
-      @if (puedeCrearTicket()) {
+      @if (tipoElegido() === 'desarrollo') {
+        <app-selector
+          identificador="ticket-sistema"
+          [etiqueta]="t().tickets.sistema"
+          [ayuda]="t().tickets.sistemaAyuda"
+          [opciones]="opcionesDeSistema()"
+          [valor]="sistemaElegido()"
+          (valorChange)="sistemaElegido.set($event)"
+        />
+        @if (!cargandoSistemas() && !sistemasActivos().length) {
+          <app-aviso forma="atencion" [texto]="t().tickets.sinSistemasActivos" />
+        }
+      } @else if (puedeCrearTicket()) {
         <app-selector
           identificador="ticket-categoria"
           [etiqueta]="t().tickets.categoria"
@@ -160,8 +188,8 @@
           [trabajando]="trabajando()"
           [deshabilitado]="
             !puedeCrearTicket() ||
-            cargandoCategorias() ||
-            (subcategoriaObligatoria() && !subcategoriaElegida())
+            (esDesarrollo() ? cargandoSistemas() || !sistemaElegido() : cargandoCategorias()) ||
+            (!esDesarrollo() && subcategoriaObligatoria() && !subcategoriaElegida())
           "
         />
       </div>

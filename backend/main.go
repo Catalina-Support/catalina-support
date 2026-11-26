@@ -506,6 +506,15 @@ func run() error {
 	// La lista de responsables posibles: la da `tickets` para que la pantalla no tenga que llamar a
 	// `/api/users` (docs/arquitectura.md, sección 4).
 	mux.Handle("GET /api/tickets/assignees", authenticated(http.HandlerFunc(ticketsController.Assignees)))
+	mux.Handle("GET /api/systems", authenticated(http.HandlerFunc(ticketsController.Systems)))
+	mux.Handle("POST /api/systems", authenticated(http.HandlerFunc(ticketsController.CreateSystem)))
+	mux.Handle("PATCH /api/systems/{id}", authenticated(http.HandlerFunc(ticketsController.UpdateSystem)))
+	mux.Handle("GET /api/systems/{id}/tags", authenticated(http.HandlerFunc(ticketsController.SystemTags)))
+	mux.Handle("POST /api/systems/{id}/tags", authenticated(http.HandlerFunc(ticketsController.CreateSystemTag)))
+	mux.Handle("PATCH /api/systems/tags/{id}", authenticated(http.HandlerFunc(ticketsController.RenameSystemTag)))
+	mux.Handle("DELETE /api/systems/tags/{id}", authenticated(http.HandlerFunc(ticketsController.DeleteSystemTag)))
+	mux.Handle("GET /api/tickets/types", authenticated(http.HandlerFunc(ticketsController.TicketTypes)))
+	mux.Handle("PUT /api/tickets/types", admin(http.HandlerFunc(ticketsController.UpdateTicketTypes)))
 	mux.Handle("GET /api/tickets/{number}", authenticated(http.HandlerFunc(ticketsController.Show)))
 	mux.Handle("PATCH /api/tickets/{number}", authenticated(http.HandlerFunc(ticketsController.Update)))
 	mux.Handle("PATCH /api/tickets/{number}/actions/priority", authenticated(http.HandlerFunc(ticketsController.Priority)))
@@ -513,6 +522,7 @@ func run() error {
 	mux.Handle("POST /api/tickets/{number}/state", authenticated(http.HandlerFunc(ticketsController.State)))
 	mux.Handle("POST /api/tickets/{number}/escalate", authenticated(http.HandlerFunc(ticketsController.Escalate)))
 	mux.Handle("POST /api/tickets/{number}/reopen", authenticated(http.HandlerFunc(ticketsController.Reopen)))
+	mux.Handle("POST /api/tickets/{number}/reclassify", admin(http.HandlerFunc(ticketsController.Reclassify)))
 	// La mejora de borradores pertenece a `tickets`, no a `ai`: la pantalla sólo habla con la API
 	// de su módulo y `tickets` aplica permisos y construye el contexto autorizado.
 	aiMinuteLimit := rateLimiter.Middleware("ai-minute", int64(cfg.AIPerMinute), time.Minute, middleware.AccountKey, nil)

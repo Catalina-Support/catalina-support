@@ -21,14 +21,17 @@ type Thresholds struct {
 }
 
 type Filters struct {
-	From, To              time.Time
-	Type, State, Priority string
-	Snapshot              bool
+	From, To                           time.Time
+	Type, State, Priority, RequestType string
+	Snapshot                           bool
+	General                            bool
+	DevelopmentScope                   bool
 }
 
 type Row struct {
 	Number            string     `json:"number"`
 	Type              string     `json:"type"`
+	RequestType       string     `json:"requestType"`
 	Priority          string     `json:"priority"`
 	State             string     `json:"state"`
 	Subject           string     `json:"subject"`
@@ -80,6 +83,7 @@ type Summary struct {
 	ByPriority                  []Point    `json:"byPriority"`
 	ByCategory                  []Point    `json:"byCategory"`
 	ByAssignee                  []Point    `json:"byAssignee"`
+	ByRequestType               []Point    `json:"byRequestType"`
 	Grouping                    string     `json:"grouping"`
 	Thresholds                  Thresholds `json:"thresholds"`
 }
@@ -88,8 +92,16 @@ func (s *Service) allowed(identity auth.Identity) bool {
 	return identity.IsAdministrator() || identity.Role == auth.RoleSoporte || identity.Role == auth.RoleDesarrollo
 }
 func scope(filters Filters, identity auth.Identity) Filters {
-	if identity.Role == auth.RoleDesarrollo && !identity.IsAdministrator() {
-		filters.Type = "internal"
+	if identity.IsAdministrator() {
+		return filters
+	}
+	switch identity.Role {
+	case auth.RoleDesarrollo:
+		// Desarrollo ve sus tickets de Desarrollo y los internos de Incidente.
+		filters.DevelopmentScope = true
+	case auth.RoleSoporte:
+		// Soporte no ve el flujo de Desarrollo.
+		filters.RequestType = "incidente"
 	}
 	return filters
 }
@@ -135,7 +147,7 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	} else {
 		result.Grouping = "week"
 	}
-	state, priority, category, assignee := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	state, priority, category, assignee, requestType := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	created, closed := map[string]*Point{}, map[string]*Point{}
 	var firstTotal, resolutionTotal float64
 	var firstCount, resolutionCount int
@@ -175,6 +187,7 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 		result.Reopens.Available = true
 		state[row.State]++
 		priority[row.Priority]++
+		requestType[blank(row.RequestType, "incidente")]++
 		category[blank(row.Category, "other")]++
 		if open {
 			assignee[blank(row.Assignee, "unassigned")]++
@@ -211,6 +224,7 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	result.ByPriority = points(priority, 0)
 	result.ByCategory = points(category, 10)
 	result.ByAssignee = points(assignee, 0)
+	result.ByRequestType = points(requestType, 0)
 	keys := map[string]bool{}
 	for k := range created {
 		keys[k] = true

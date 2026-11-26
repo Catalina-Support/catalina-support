@@ -35,14 +35,18 @@ export class Logo {
   /** Dónde se enseña: en la entrada, o en el menú lateral. */
   readonly tamano = input<TamanoLogo>('entrada');
 
+  /** En la entrada el logo puede ir sin el recuadro que lo enmarca. */
+  readonly sinMarco = input(false);
+
   protected readonly direccion = computed(() => this.marca.urlDelLogo(this.tema.esOscuro()));
 
   /** El texto alternativo es el nombre del producto: quien no ve la imagen tiene que saber qué es. */
   protected readonly alternativo = computed(() => this.textos.textos().entrada.descripcion);
 
   protected marco(): string {
-    const base =
-      'inline-flex items-center justify-center overflow-hidden rounded-md border border-borde bg-superficie';
+    const base = this.sinMarco()
+      ? 'inline-flex items-center justify-center overflow-hidden'
+      : 'inline-flex items-center justify-center overflow-hidden rounded-md border border-borde bg-superficie';
 
     if (this.tamano() === 'menu') {
       return `${base} h-10 w-10 p-1`;
@@ -58,13 +62,16 @@ export class Logo {
       return `${base} h-20 w-20 p-2`;
     }
 
-    // En la entrada es la primera cosa que se ve, así que va grande: 128 px de alto en móvil y 160 en
-    // pantallas de tablet para arriba (docs/interfaz-y-experiencia.md, sección 6.4).
+    // En la entrada es la primera cosa que se ve. En móvil y tableta conserva 128/160 px; en PC crece
+    // hasta 256 px para aprovechar el espacio de la columna de marca.
     //
     // **Y del ancho del formulario** (decisión del responsable, 2026-09-28): tenía tope propio —288 px y
     // 320 px—, así que el recuadro del logo quedaba **más estrecho que la tarjeta del formulario** y la
     // entrada se veía desalineada. Medido: 136 px de logo contra 329 de formulario. Es `w-full` y el
     // contenedor decide: los dos son el mismo ancho, con el logo entero dentro.
+    if (this.sinMarco()) {
+      return `${base} h-32 w-full px-4 py-3 sm:h-40 lg:h-64`;
+    }
     return `${base} h-32 w-full px-4 py-3 sm:h-40`;
   }
 

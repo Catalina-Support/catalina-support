@@ -10,7 +10,7 @@
     tarjeta, su descripción, su cuenta de tickets y sus botones. En PC van al lado, para que se vea que
     ninguna manda sobre la otra; en móvil se apilan.
   -->
-  <div class="grid gap-6 lg:grid-cols-2">
+  <div class="grid gap-6 lg:grid-cols-3">
     <!--
       El catálogo: el nombre y **cuántos tickets tiene cada categoría**, que es lo que hace falta para
       retirarla con criterio. El renombrado se hace en la fila, donde está la categoría.
@@ -311,6 +311,17 @@
           }
         </ul>
       }
+    </app-tarjeta>
+    <app-tarjeta nivel="h2" [titulo]="t().tickets.sistemas" [descripcion]="t().tickets.sistemasDescripcion">
+      <p class="text-sm text-apagado">{{ t().tickets.sistemasAyuda }}</p>
+      <div class="mt-4">
+        <a
+          href="/systems"
+          class="inline-flex min-h-11 items-center rounded-md border border-borde px-3 text-sm font-medium text-texto"
+        >
+          {{ t().tickets.sistemasLista }}
+        </a>
+      </div>
     </app-tarjeta>
   </div>
 

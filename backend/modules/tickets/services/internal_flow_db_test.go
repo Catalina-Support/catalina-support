@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"gorm.io/gorm"
@@ -220,5 +221,112 @@ func TestResueltoDelPrincipalSoloCambiaManual(t *testing.T) {
 	}
 	if estado := estadoPrincipalDePrueba(t, tx, principalID); estado != repositories.StateEnProgreso {
 		t.Fatalf("el principal quedó en %q", estado)
+	}
+}
+
+// TestReclasificarCreaTicketNuevoYConservaElViejo: cambiar de tipo no renumera la fila vieja; crea
+// otra fila con el número del tipo destino, la enlaza y deja el comentario privado.
+func TestReclasificarCreaTicketNuevoYConservaElViejo(t *testing.T) {
+	servicio, tx, _ := servicioDeCierre(t)
+	numero, principalID, solicitante := crearPrincipalDeUsuario(t, tx)
+	adminCuenta := crearCuentaParaComentario(t, tx, auth.RoleSoporte)
+	if err := tx.Exec(`UPDATE users SET is_admin = true WHERE id = ?`, adminCuenta.ID).Error; err != nil {
+		t.Fatalf("no se pudo hacer administrador: %v", err)
+	}
+	admin := auth.Identity{ID: adminCuenta.ID, Role: auth.RoleSoporte, IsAdmin: true}
+	servicio.SetAccounts(cuentasStub{solicitante.ID: solicitante, adminCuenta.ID: adminCuenta})
+	if err := tx.Exec(`UPDATE tickets SET state = ? WHERE id = ?`, repositories.StateEnProgreso, principalID).Error; err != nil {
+		t.Fatalf("no se pudo preparar el principal: %v", err)
+	}
+	interno := crearInternoDePrueba(t, tx, principalID, "INT-"+numero, repositories.StateEnEspera, adminCuenta.ID)
+
+	var sistemaID int64
+	if err := tx.Raw(`SELECT id FROM systems WHERE normalized = 'general'`).Scan(&sistemaID).Error; err != nil || sistemaID == 0 {
+		t.Fatalf("no se pudo leer el sistema General: %v", err)
+	}
+	nuevo, err := servicio.Reclassify(numero, ReclassifyInput{RequestType: "desarrollo", Reason: "Es una mejora", SystemID: &sistemaID}, admin)
+	if err != nil {
+		t.Fatalf("reclasificar falló: %v", err)
+	}
+	if nuevo.RequestType != "desarrollo" {
+		t.Fatalf("tipo nuevo = %q", nuevo.RequestType)
+	}
+	if !strings.HasPrefix(nuevo.Number, "DEV-") {
+		t.Fatalf("número nuevo = %q; se esperaba prefijo DEV", nuevo.Number)
+	}
+	if nuevo.PreviousTicket == nil || nuevo.PreviousTicket.Number != numero {
+		t.Fatalf("el nuevo no apunta al anterior: %+v", nuevo.PreviousTicket)
+	}
+	var viejo struct {
+		State          string
+		Previous       *int64
+		RequestType    string
+		ReclassifiedTo *int64
+	}
+	if err := tx.Raw(`SELECT state, previous_ticket_id previous, request_type, (SELECT id FROM tickets WHERE previous_ticket_id = ?) reclassified_to FROM tickets WHERE id = ?`, principalID, principalID).Scan(&viejo).Error; err != nil {
+		t.Fatalf("no se pudo leer el viejo: %v", err)
+	}
+	if viejo.State != repositories.StateCerrado || viejo.RequestType != "incidente" {
+		t.Fatalf("el viejo quedó %+v", viejo)
+	}
+	if viejo.ReclassifiedTo == nil {
+		t.Fatal("el viejo no apunta al nuevo")
+	}
+	internoFinal := estadoInternoDePrueba(t, tx, interno.ID)
+	if internoFinal.State != repositories.StateResuelto || internoFinal.ResolutionKind == nil || *internoFinal.ResolutionKind != "reclasificado" {
+		t.Fatalf("el interno no quedó reclasificado: %+v", internoFinal)
+	}
+	var comentario struct{ Body, Visibility string }
+	if err := tx.Raw(`SELECT body, visibility FROM ticket_comments WHERE ticket_id = ? ORDER BY id LIMIT 1`, nuevo.ID).Scan(&comentario).Error; err != nil {
+		t.Fatalf("no se pudo leer el comentario: %v", err)
+	}
+	if comentario.Visibility != "private" || !strings.Contains(comentario.Body, numero) || !strings.Contains(comentario.Body, "/tickets/"+numero) {
+		t.Fatalf("comentario automático inesperado: %+v", comentario)
+	}
+}
+
+// TestCrearDesarrolloNoCreaInternoYAsignaDesarrollo: el flujo directo no usa ticket interno.
+type configuracionDePrueba struct{}
+
+func (configuracionDePrueba) TicketSettings() (TicketSettings, error) {
+	return TicketSettings{
+		NumberPrefix: "CS", MainAssignment: AssignmentRoundRobin, MainNotification: NotifyAssigned,
+		InternalAssignment: AssignmentRoundRobin, InternalNotification: NotifyAssigned,
+	}, nil
+}
+
+func TestCrearDesarrolloNoCreaInternoYAsignaDesarrollo(t *testing.T) {
+	servicio, tx, _ := servicioDeCierre(t)
+	servicio.SetConfiguration(configuracionDePrueba{})
+	solicitante := crearCuentaParaComentario(t, tx, auth.RoleUsuario)
+	desarrollo := crearCuentaParaComentario(t, tx, auth.RoleDesarrollo)
+	servicio.SetAccounts(cuentasStub{solicitante.ID: solicitante, desarrollo.ID: desarrollo})
+	var sistemaID int64
+	if err := tx.Raw(`SELECT id FROM systems WHERE normalized = 'general'`).Scan(&sistemaID).Error; err != nil || sistemaID == 0 {
+		t.Fatalf("no se pudo leer el sistema General: %v", err)
+	}
+	resultado, err := servicio.Create(CreateInput{
+		RequestType: "desarrollo", SystemID: &sistemaID, Subject: "Nueva pantalla", Description: "<p>Detalle</p>",
+		Priority: "medium",
+	}, auth.Identity{ID: solicitante.ID, Role: auth.RoleUsuario})
+	if err != nil {
+		t.Fatalf("crear Desarrollo falló: %v", err)
+	}
+	if resultado.Ticket.RequestType != "desarrollo" {
+		t.Fatalf("tipo = %q", resultado.Ticket.RequestType)
+	}
+	if !strings.HasPrefix(resultado.Ticket.Number, "DEV-") {
+		t.Fatalf("número = %q", resultado.Ticket.Number)
+	}
+	var internos int64
+	if err := tx.Raw(`SELECT count(*) FROM internal_tickets WHERE ticket_id = (SELECT id FROM tickets WHERE number = ?)`, resultado.Ticket.Number).Scan(&internos).Error; err != nil {
+		t.Fatalf("no se pudo contar internos: %v", err)
+	}
+	if internos != 0 {
+		t.Fatalf("el ticket de Desarrollo creó %d internos", internos)
+	}
+	estado := estadoPrincipalDePrueba(t, tx, resultado.Ticket.ID)
+	if estado != repositories.StateNuevo {
+		t.Fatalf("estado inicial = %q", estado)
 	}
 }

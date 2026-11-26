@@ -1,679 +1,681 @@
-# Proyecto abierto, contribuciones y marca
+# Open project, contributions and trademarks
 
-> **Estado:** as-built
-> **Última actualización:** 2026-10-22
->
-> **Décima enmienda aprobada, implementada y verificada el 2026-10-22:** la sección 18 coordina la demo inglesa y la nueva
-> evidencia bilingüe del sitio oficial.
->
-> **Novena enmienda implementada el 2026-10-20: traslado del repositorio.** El código fuente se
-> trasladó a la organización `Catalina-Support`, bajo
-> `Catalina-Support/catalina-support`. Se actualizaron los enlaces públicos y operativos sin cambiar
-> la licencia, las reglas de contribución ni el modelo de publicación.
->
-> **Octava enmienda implementada y verificada el 2026-10-17: portada pública, sitio y
-> sostenimiento.** La sección 17 define la portada bilingüe del repositorio, el enlace al sitio
-> oficial, la demostración pública y la invitación a apoyar el proyecto en Ko-fi. Se publicaron
-> `README.md`, `README.es.md` y dos capturas reales complementarias. No se modificaron la demo, el
-> sitio externo, producción ni el script privado de restauración.
->
-> **Séptima enmienda implementada y verificada el 2026-10-13: reglas para un único mantenedor.** La sección 16 separa `main` y `dev`, conserva PR y las protecciones técnicas, y fija cero aprobaciones mientras sólo exista un mantenedor. El responsable eligió 1A, 2A y 3A, cerró el repaso con 1A–4A y aprobó explícitamente el documento. Los rulesets se leyeron de nuevo y el PR `#7` se integró normalmente, sin bypass administrativo.
->
-> **Publicación abierta cerrada el 2026-10-12.** El historial accesible de `main`, `dev` y
-> `cla-signatures` expresa AGPL-3.0-only; el PR `#2` publicó el árbol vigente en `main` mediante
-> squash; y la presentación, los canales comunitarios, los reportes privados y las reglas de ramas
-> quedaron aplicados y leídos de nuevo desde GitHub. Producción, dominio y la etiqueta `v1.0.0`
-> continúan aplazados.
->
-> **Sexta enmienda aprobada el 2026-10-11.** El repositorio se hizo público antes del cierre
-> previsto y `main`, todavía atrasada, mostró la licencia MIT anterior como licencia principal. Las
-> secciones 7, 8 y 15 registran el hallazgo y la corrección elegida en 56A–65A. La propuesta queda
-> aprobada explícitamente; producción, dominio y versión continúan fuera de alcance.
->
-> **Corrección aprobada por el responsable el 2026-10-11.** La rama principal debe seguir siendo
-> `main` y `dev` debe conservar su papel de desarrollo. La decisión 66A sustituye el cambio temporal
-> de rama de 56A y 65A. La sección 15 incorpora la secuencia corregida y aprobada explícitamente.
->
-> **Hallazgo de implementación del 2026-10-11.** El README vigente ya contenía un aviso sobre las
-> copias recibidas bajo MIT, contrario a 59C. Se retira del README antes de reescribir; la
-> trazabilidad queda únicamente en la sección 15, conforme a 64A.
->
-> **Quinta enmienda aprobada el 2026-10-11.** La sección 14 concreta la configuración comunitaria
-> y las reglas de ramas que faltan en GitHub. El responsable cerró 40A–54A. La visibilidad continúa
-> fuera de alcance. El responsable aprobó explícitamente la enmienda.
->
-> **Cuarta enmienda aprobada e implementada el 2026-10-10.** La prueba real del CLA reveló que el
-> esquema fijo de la acción conserva más identificadores públicos que la descripción aprobada. El
-> responsable eligió 38A: aceptar y documentar el formato real. La sección 13 delimita esos datos
-> y registra la evidencia. El responsable aprobó explícitamente la enmienda.
->
-> **Segunda enmienda aprobada e implementada el 2026-10-10.** La dependencia directa
-> `github.com/juanky-estevez/go-logs v1.0.0` no publicaba una licencia. El responsable eligió 27A,
-> aprobó la enmienda y autorizó la publicación concreta: `go-logs v1.0.1` contiene MIT y Catalina
-> Support ya resuelve esa versión. La sección 11 conserva la evidencia.
->
-> **Tercera enmienda aprobada e implementada el 2026-10-10.** El frontend generaba avisos de
-> terceros al compilar, pero el repositorio no conservaba un inventario equivalente y comprobable
-> para el backend. El responsable cerró 28A–37A; la sección 12 registra el archivo versionado, los
-> textos completos, su control automático y la evidencia.
->
-> **Primera enmienda aprobada e implementada el 2026-10-10.** La auditoría encontró seis avisos npm:
-> dos críticos y cuatro altos. El responsable eligió y aprobó 26A; Angular quedó actualizado de
-> forma coordinada a 22.2.2, el lockfile se regeneró y la sección 10 conserva la evidencia.
+## 1. Objective
 
-## 1. Objetivo
+Catalina Support will be published as an open source project so that anyone can
+examine it, install it, test it, modify it and contribute. The community edition will remain
+the complete product: it will have no artificial limits on users, tickets or features.
 
-Catalina Support se publicará como proyecto de código abierto para que cualquier persona pueda
-examinarlo, instalarlo, probarlo, modificarlo y contribuir. La edición comunitaria seguirá siendo
-el producto completo: no tendrá límites artificiales de usuarios, tickets ni funciones.
+Publication primarily seeks that the project can be evaluated as a product and as engineering
+work. It also keeps future sustainability paths: hosted service, managed installation and
+support, consulting and commercial licenses for organizations that cannot use
+AGPL. None of those offerings is part of this work.
 
-La publicación persigue primero que el proyecto se pueda evaluar como producto y como trabajo de
-ingeniería. También conserva caminos futuros de sostenimiento: servicio alojado, instalación y
-soporte administrados, consultoría y licencias comerciales para organizaciones que no puedan usar
-AGPL. Ninguna de esas ofertas forma parte de este trabajo.
+The repository lives in the `Catalina-Support` organization, under
+`Catalina-Support/catalina-support`. The move from the personal account does not change these rules.
 
-El repositorio vive en la organización `Catalina-Support`, bajo
-`Catalina-Support/catalina-support`. El traslado desde la cuenta personal no cambia estas reglas.
+## 2. Code license
 
-## 2. Licencia del código
+The code published from this change onward will use **GNU Affero General Public License,
+version 3 only (`AGPL-3.0-only`)**. The root `LICENSE` file, the README statement and the
+repository metadata must match. New files that need an SPDX identifier
+will use `AGPL-3.0-only`.
 
-El código que se publique a partir de este cambio usará **GNU Affero General Public License,
-versión 3 únicamente (`AGPL-3.0-only`)**. El archivo raíz `LICENSE`, la declaración del README y los
-metadatos del repositorio deben coincidir. Los archivos nuevos que necesiten un identificador SPDX
-usarán `AGPL-3.0-only`.
+The change does not revoke permissions already granted: whoever has received a copy under MIT may
+continue to use that copy under MIT. The new license applies to the version published after the
+change and to its subsequent contributions.
 
-El cambio no revoca permisos ya concedidos: quien haya recibido una copia bajo MIT podrá seguir
-usando esa copia bajo MIT. La nueva licencia se aplica a la versión publicada después del cambio y
-a sus contribuciones posteriores.
+The initial copyright holder will be **Juan C. Estevez**. The AGPL allows commercial use, modification and
+redistribution; it requires keeping its notices and offering the corresponding source code, also
+when a modified version is used to provide the program over a network. The README will explain
+this consequence in plain language and will link the full text of the license, without replacing it.
 
-El titular inicial será **Juan C. Estevez**. La AGPL permite uso comercial, modificación y
-redistribución; obliga a conservar sus avisos y a ofrecer el código fuente correspondiente, también
-cuando una versión modificada se usa para prestar el programa mediante una red. El README explicará
-esta consecuencia en lenguaje directo y enlazará el texto completo de la licencia, sin sustituirlo.
+## 3. Contributions and CLA
 
-## 3. Contribuciones y CLA
+The repository will include a complete community profile:
 
-El repositorio incorporará un perfil comunitario completo:
+- `CONTRIBUTING.md`, with the documentation-before-code cycle, environment setup, tests,
+  commit format and review process;
+- `CODE_OF_CONDUCT.md`, based on Contributor Covenant and with a private contact channel;
+- `SECURITY.md`, with supported versions and the use of GitHub Private Vulnerability Reporting;
+- `SUPPORT.md`, which separates usage help, proposals and security reports;
+- issue, feature request and pull request templates;
+- `CLA.md` and the minimal record of acceptances;
+- `TRADEMARKS.md`, with the policy described in section 4.
 
-- `CONTRIBUTING.md`, con el ciclo documentación antes que código, preparación del entorno, pruebas,
-  formato de commits y proceso de revisión;
-- `CODE_OF_CONDUCT.md`, basado en Contributor Covenant y con un canal privado de contacto;
-- `SECURITY.md`, con versiones atendidas y el uso de GitHub Private Vulnerability Reporting;
-- `SUPPORT.md`, que separa ayuda de uso, propuestas y reportes de seguridad;
-- plantillas de incidencias, solicitud de función y pull request;
-- `CLA.md` y el registro mínimo de aceptaciones;
-- `TRADEMARKS.md`, con la política descrita en la sección 4.
-
-Las discusiones generales vivirán en GitHub Discussions; los defectos y trabajos concretos, en
-Issues. Las vulnerabilidades no se publicarán como issue: se enviarán por Private Vulnerability
+General discussions will live in GitHub Discussions; specific defects and work, in
+Issues. Vulnerabilities will not be published as an issue: they will be sent through Private Vulnerability
 Reporting.
 
-El CLA seguirá el modelo de licencia de Harmony: cada contribuyente conserva sus derechos y concede
-a Juan C. Estevez permisos suficientes para distribuir la contribución bajo AGPL y también bajo
-otras licencias, incluidas licencias comerciales o propietarias. No es una cesión de titularidad.
-Se exigirá para código, recursos gráficos y documentación sustancial; no para abrir incidencias ni
-para correcciones triviales de erratas.
+The CLA will follow the Harmony license model: each contributor keeps their rights and grants
+Juan C. Estevez sufficient permissions to distribute the contribution under AGPL and also under
+other licenses, including commercial or proprietary licenses. It is not a transfer of ownership.
+It will be required for code, graphic assets and substantial documentation; not for opening
+issues or for trivial typo fixes.
 
-Cada pull request sujeto al CLA tendrá una comprobación automática. Una GitHub Action fijada a un
-hash de commit, no a una etiqueta mutable, registrará en el propio repositorio los campos públicos
-descritos en la sección 13. El registro será público. La contribución no se integrará mientras
-falte la aceptación. Antes de adoptar una licencia comercial se recomienda revisión jurídica
-independiente del texto definitivo y de la cadena de derechos.
+Each pull request subject to the CLA will have an automatic check. A GitHub Action pinned to a
+commit hash, not to a mutable tag, will record in the repository itself the public fields
+described in section 13. The record will be public. The contribution will not be merged while
+acceptance is missing. Before adopting a commercial license, independent legal review of the
+final text and of the rights chain is recommended.
 
-## 4. Marca
+## 4. Trademarks
 
-`TRADEMARKS.md` separará los permisos de la licencia del código de los permisos sobre el nombre y
-los logotipos de Catalina Support.
+`TRADEMARKS.md` will separate the permissions of the code license from the permissions on the
+Catalina Support name and logos.
 
-Una compilación oficial sin cambios puede conservar el nombre y los logotipos. También puede
-conservar la atribución a Catalina Support una instalación oficial que cambie desde Configuración
-su nombre, logotipo o color: esa personalización prevista por el producto no la convierte en un
+An official unmodified build may keep the name and logos. An official installation that changes its
+name, logo or color from Settings may also keep the attribution to Catalina Support: that
+customization, foreseen by the product, does not turn it into a
 fork.
 
-Un fork o una compilación con cambios puede explicar de forma nominativa que está «basado en
-Catalina Support», pero debe usar un nombre y una identidad visual distintos y no puede dar a
-entender que es oficial, patrocinado o aprobado. Cualquier uso adicional requiere autorización
-escrita. La política permitirá referencias veraces en artículos, comparativas y enlaces.
+A fork or a modified build may nominatively explain that it is "based on
+Catalina Support", but must use a different name and visual identity and may not
+suggest that it is official, sponsored or approved. Any additional use requires written
+authorization. The policy will allow truthful references in articles, comparisons and links.
 
-## 5. Atribución visible y fuente correspondiente
+## 5. Visible attribution and corresponding source
 
-La pantalla de entrada muestra **«Código fuente y licencia»** como enlace discreto y accesible,
-separado de las acciones principales. Lleva al repositorio y explica `AGPL-3.0-only`. Desde el
-2026-10-15 no se repite en la zona inferior del menú lateral, por corrección textual del responsable.
+The entry screen shows **"Source code and license"** as a discreet and accessible link,
+separate from the main actions. It leads to the repository and explains `AGPL-3.0-only`. Since
+2026-10-15 it is no longer repeated at the bottom of the side menu, by textual correction of the owner.
 
-La marca pública que ya entrega el backend añadirá `license` y `sourceUrl`, de modo que ambas vistas
-usen la misma fuente. Para una versión publicada, `sourceUrl` apuntará a la etiqueta que corresponda
-exactamente a `version`. Para una compilación de desarrollo apuntará al repositorio e identificará
-la compilación como desarrollo. El frontend no duplicará esos valores en constantes.
+The public brand already delivered by the backend will add `license` and `sourceUrl`, so that both views
+use the same source. For a published version, `sourceUrl` will point to the tag that corresponds
+exactly to `version`. For a development build it will point to the repository and identify
+the build as development. The frontend will not duplicate those values in constants.
 
-La URL no se podrá cambiar desde Configuración: identifica el código distribuido, no la instalación.
-Una compilación derivada debe modificar sus metadatos de construcción para enlazar su propia fuente
-correspondiente. Si los datos faltan por compatibilidad con un backend anterior, la interfaz no
-mostrará un enlace inventado.
+The URL cannot be changed from Settings: it identifies the distributed code, not the installation.
+A derived build must modify its build metadata to link its own corresponding
+source. If the data is missing for compatibility with an older backend, the interface will not
+show an invented link.
 
-## 6. Auditoría previa a publicar
+## 6. Audit before publishing
 
-El repositorio seguirá privado mientras se prepara y revisa un resultado concreto. La auditoría
-abarcará el árbol actual y todo el historial de Git, con búsqueda de secretos, credenciales, datos
-personales, archivos grandes y referencias a infraestructura real. También comprobará dependencias,
-avisos de terceros, archivos generados, permisos de contenedores y que una persona externa pueda
-seguir el README desde una instalación vacía.
+The repository will remain private while a specific result is prepared and reviewed. The audit
+will cover the current tree and the entire Git history, searching for secrets, credentials, personal
+data, large files and references to real infrastructure. It will also check dependencies,
+third-party notices, generated files, container permissions and that an external person can
+follow the README from an empty installation.
 
-Ya se conocen dos hallazgos:
+Two findings are already known:
 
-1. dieciocho commits contienen `<correo personal retirado>` como correo del autor;
-2. documentos y configuraciones versionados contienen dominios y rutas del despliegue real.
+1. eighteen commits contain `<personal email removed>` as the author email;
+2. versioned documents and configurations contain domains and paths from the real deployment.
 
-Antes de publicar se reescribirán los autores afectados con el correo `noreply` de GitHub. Esta
-operación cambiará todos los hashes descendientes; se hará una sola vez, después de terminar los
-cambios y guardar una referencia privada recuperable. Se verificará el historial resultante antes
-de retirar esa referencia.
+Before publishing, the affected authors will be rewritten with GitHub's `noreply` email. This
+operation will change all descendant hashes; it will be done once, after finishing the
+changes and saving a recoverable private reference. The resulting history will be verified before
+removing that reference.
 
-Los dominios, rutas y datos propios de la infraestructura se sustituirán por ejemplos y variables.
-Los valores reales permanecerán sólo en configuración no versionada. La documentación seguirá
-siendo reproducible y distinguirá con claridad ejemplos de valores que el operador debe elegir.
+The infrastructure's own domains, paths and data will be replaced by examples and variables.
+The real values will remain only in unversioned configuration. The documentation will continue
+to be reproducible and will clearly distinguish examples from values that the operator must choose.
 
-**Evidencia local del 2026-10-10.** Gitleaks revisó por separado el conjunto exacto de archivos que
-se publicará y los 19 commits anteriores. Los únicos cuatro avisos del árbol eran dos claves
-declaradas como desarrollo, la misma clave en el entorno aislado de pruebas y un JWT sin firma que
-prueba el rechazo de `alg=none`; quedaron permitidos por ruta y contenido exactos. Dos huellas
-históricas de esos mismos valores se registran por commit, archivo, regla y línea. Los secretos de
-producción y tokens encontrados en el directorio de trabajo viven exclusivamente en
-`config/env/prod.env` y `tmp/`, ambos ignorados y ausentes del índice. Con esas excepciones acotadas,
-el conjunto publicable y el historial terminaron sin hallazgos. El mayor blob histórico es un logo
-de 603 822 bytes; no hay archivos grandes inesperados.
+**Local evidence of 2026-10-10.** Gitleaks reviewed separately the exact set of files that
+will be published and the previous 19 commits. The only four tree warnings were two keys
+declared as development, the same key in the isolated test environment and an unsigned JWT that
+tests the rejection of `alg=none`; they were allowed by exact path and content. Two historical
+fingerprints of those same values are recorded by commit, file, rule and line. The production
+secrets and tokens found in the working directory live exclusively in
+`config/env/prod.env` and `tmp/`, both ignored and absent from the index. With those narrow exceptions,
+the publishable set and the history ended without findings. The largest historical blob is a logo
+of 603,822 bytes; there are no unexpected large files.
 
-Se creó y verificó el respaldo privado
-`/tmp/catalina-support-before-public-history.bundle`, SHA-256
-`ca61d18cac089c71faf576040df4e39ec0533fde9629b61888ef3404156a9`. Después se reescribieron una
-sola vez `main` y `dev`: todos los autores y committers personales usan ahora el correo público
-`noreply`, los dominios reales pasaron a `example.com` y las rutas reales a
-`/srv/catalina-support`. Las ramas locales resultantes son `main` en `b9df02f` y `dev` en
-`1260932` antes de incorporar la actualización de huellas de Gitleaks. La publicación remota de
-estas ramas y la retirada de las referencias locales antiguas quedan para después de la
-verificación final del historial reescrito.
+The private backup
+`/tmp/catalina-support-before-public-history.bundle` was created and verified, SHA-256
+`ca61d18cac089c71faf576040df4e39ec0533fde9629b61888ef3404156a9`. Afterwards `main` and `dev` were rewritten a
+single time: all personal authors and committers now use the public
+`noreply` email, the real domains became `example.com` and the real paths became
+`/srv/catalina-support`. The resulting local branches are `main` at `b9df02f` and `dev` at
+`1260932` before incorporating the Gitleaks fingerprint update. The remote publication of
+these branches and the removal of the old local references remain for after the
+final verification of the rewritten history.
 
-Si aparece un secreto o un dato sensible adicional, la publicación se detendrá y el hallazgo se
-presentará antes de limpiar o reescribir el historial. No se asumirá que borrar el archivo actual
-lo elimina de Git.
+If an additional secret or sensitive datum appears, publication will stop and the finding will be
+presented before cleaning or rewriting the history. It will not be assumed that deleting the current file
+removes it from Git.
 
-## 7. Preparación de GitHub y publicación
+## 7. GitHub preparation and publication
 
-Antes del cambio de visibilidad se prepararán y verificarán:
+Before the visibility change, the following will be prepared and verified:
 
-1. licencia, avisos, documentos comunitarios y plantillas;
-2. CLA automático y protección de la rama para exigir sus comprobaciones junto con las pruebas;
-3. Issues, Discussions y Private Vulnerability Reporting;
-4. descripción, temas y enlace del repositorio;
-5. auditoría limpia del árbol y del historial reescrito;
-6. instalación local desde cero siguiendo únicamente el README;
-7. enlaces de fuente y licencia en la pantalla de entrada y el menú;
-8. una comparación final entre el repositorio local y lo que quedará público.
+1. license, notices, community documents and templates;
+2. automatic CLA and branch protection to require its checks together with the tests;
+3. Issues, Discussions and Private Vulnerability Reporting;
+4. repository description, topics and link;
+5. clean audit of the tree and of the rewritten history;
+6. local installation from scratch following only the README;
+7. source and license links on the entry screen and the menu;
+8. a final comparison between the local repository and what will become public.
 
-La publicación será de una versión **en desarrollo y previa a 1.0**. No se crea ahora una etiqueta de
-candidata ni `v1.0.0`. El README lo indicará sin presentar estabilidad que aún no existe.
+Publication will be of a **development version, prior to 1.0**. No candidate tag or `v1.0.0` is created now.
+The README will state this without presenting stability that does not yet exist.
 
-El cambio de visibilidad estaba previsto como último paso y requería una aprobación explícita sobre
-el resultado preparado. El repositorio se hizo público antes de ese cierre; la sección 15 registra
-la desviación y su corrección. La publicación no autoriza desplegar producción, abrir el dominio,
-publicar una versión, aceptar donaciones ni ofrecer un plan comercial.
+The visibility change was planned as the last step and required explicit approval of the
+prepared result. The repository was made public before that closing; section 15 records
+the deviation and its correction. Publication does not authorize deploying production, opening the domain,
+publishing a version, accepting donations or offering a commercial plan.
 
-## 8. Verificación y cierre
+## 8. Verification and closing
 
-Para pasar este documento a `as-built` deben quedar registrados:
+To move this document to `as-built`, the following must be recorded:
 
-- la revisión del texto de licencia, CLA, marca y archivos comunitarios;
-- el resultado del escaneo del árbol y de todas las revisiones del historial;
-- la comprobación de que no permanece el correo personal ni infraestructura real;
-- la prueba del flujo de CLA en un pull request de ensayo;
-- las pruebas de backend y frontend afectadas por `license` y `sourceUrl`;
-- el recorrido en PC y móvil del enlace en entrada y menú;
-- la instalación limpia ejecutada desde el README;
-- `git diff --check` y el estado final de los documentos.
+- the review of the license text, CLA, trademarks and community files;
+- the result of scanning the tree and all history revisions;
+- the confirmation that the personal email and real infrastructure no longer remain;
+- the test of the CLA flow in a trial pull request;
+- the backend and frontend tests affected by `license` and `sourceUrl`;
+- the PC and mobile walkthrough of the link on the entry screen and the menu;
+- the clean installation run from the README;
+- `git diff --check` and the final state of the documents.
 
-La visibilidad debía permanecer privada durante estas verificaciones. Al haberse abierto antes, la
-prioridad pasa a corregir la rama y la licencia que GitHub presenta, verificar de nuevo las ramas
-públicas y completar la configuración comunitaria. El cierre conservará el inventario de cambios,
-hallazgos y evidencia.
+Visibility was to remain private during these verifications. As it was opened earlier, the
+priority becomes correcting the branch and the license that GitHub presents, verifying the public
+branches again and completing the community configuration. The closing will keep the inventory of changes,
+findings and evidence.
 
-## 9. Decisiones y repaso
+## 9. Decisions and review
 
-El responsable eligió 1A–5A: AGPL-3.0-only, política de marca separada, CLA ligero, auditoría antes
-de publicar y edición comunitaria completa. Eligió 6A–10A: titularidad personal inicial, CLA
-verificable por pull request, alcance de contribuciones sustanciales, reporte privado de seguridad y
-parada ante hallazgos sensibles. Eligió 11A–15A: enlace visible, uso nominativo de marca, repositorio
-personal, herramientas comunitarias completas y aprobación final antes de cambiar la visibilidad.
+The owner chose 1A–5A: AGPL-3.0-only, separate trademark policy, lightweight CLA, audit before
+publishing and complete community edition. He chose 6A–10A: initial personal ownership, CLA
+verifiable per pull request, scope of substantial contributions, private security reporting and
+stopping on sensitive findings. He chose 11A–15A: visible link, nominative trademark use, personal
+repository, complete community tools and final approval before changing visibility.
 
-En el repaso eligió 16A–20A: CLA sin cesión y con permiso de relicencia, registro local fijado por
-hash, fuente correspondiente a la versión, conjunto comunitario completo y publicación previa a
-1.0. Finalmente eligió 21A–25A: reescribir el correo personal, sustituir infraestructura real,
-registro público mínimo del CLA, metadatos servidos por el backend y atribución conservada en las
-personalizaciones oficiales. No quedan decisiones abiertas.
+In the review he chose 16A–20A: CLA without transfer and with relicensing permission, local record pinned by
+hash, source corresponding to the version, complete community set and publication prior to
+1.0. Finally he chose 21A–25A: rewriting the personal email, replacing real infrastructure,
+minimal public CLA record, metadata served by the backend and attribution kept in official
+customizations. No open decisions remain.
 
-## 10. Enmienda implementada: dependencias Angular vulnerables
+## 10. Implemented amendment: vulnerable Angular dependencies
 
-La auditoría del árbol encontró seis avisos en el lockfile vigente: dos críticos y cuatro altos. El
-aviso de `@angular/router` afecta a renderizado en servidor, que Catalina Support no usa, pero la
-versión permanece dentro del rango vulnerable. Los avisos críticos llegan por la herramienta de
-compilación y `piscina`; los demás afectan a herramientas transitivas del CLI y a mapas de fuente.
-Todos tienen corrección disponible.
+The tree audit found six warnings in the current lockfile: two critical and four high. The
+`@angular/router` warning affects server-side rendering, which Catalina Support does not use, but the
+version remains within the vulnerable range. The critical warnings come through the build
+tool and `piscina`; the others affect transitive CLI tools and source maps.
+All have a fix available.
 
-El frontend actualizará de forma coordinada los paquetes Angular a **22.2.2** y regenerará
-`package-lock.json` con el gestor declarado por el proyecto. No se aplicará una actualización mayor,
-no se desactivarán avisos y no se añadirán excepciones de auditoría. Se revisará el diff del lockfile
-para comprobar que sólo resuelve la nueva familia y sus transitivas.
+The frontend will update the Angular packages in a coordinated way to **22.2.2** and regenerate
+`package-lock.json` with the package manager declared by the project. No major update will be
+applied, no warnings will be disabled and no audit exceptions will be added. The lockfile diff
+will be reviewed to confirm that it only resolves the new family and its transitives.
 
-El criterio de cierre será:
+The closing criteria will be:
 
-1. `npm audit` sin vulnerabilidades altas o críticas;
-2. las fronteras, las pruebas unitarias y la compilación completa del frontend aprobadas;
-3. el recorrido Playwright afectado en PC y móvil aprobado;
-4. ausencia de cambios funcionales fuera de compatibilidad con Angular 22.2.2;
-5. registro del resultado real en este documento antes de volver a `as-built`.
+1. `npm audit` without high or critical vulnerabilities;
+2. the boundaries, the unit tests and the complete frontend build passing;
+3. the affected Playwright walkthrough on PC and mobile passing;
+4. no functional changes beyond compatibility with Angular 22.2.2;
+5. recording of the real result in this document before returning to `as-built`.
 
-El responsable eligió 26A. La actualización se integra en la auditoría previa a publicar; no cambia
-la licencia, la política de marca, el CLA ni la decisión separada sobre la visibilidad del
-repositorio. No quedan decisiones abiertas.
+The owner chose 26A. The update is integrated into the audit prior to publishing; it does not change
+the license, the trademark policy, the CLA or the separate decision on the visibility of the
+repository. No open decisions remain.
 
-**Evidencia del 2026-10-10.** Todos los paquetes Angular directos quedaron fijados en 22.2.2 y el
-lockfile se regeneró con el npm declarado por el proyecto. `npm audit --audit-level=high` terminó
-con cero vulnerabilidades; las 227 pruebas unitarias del frontend, la compilación completa y los 12
-casos afectados de Playwright en PC y móvil pasaron. El entorno desechable se retiró al terminar.
+**Evidence of 2026-10-10.** All direct Angular packages were pinned at 22.2.2 and the
+lockfile was regenerated with the npm declared by the project. `npm audit --audit-level=high` ended
+with zero vulnerabilities; the 227 frontend unit tests, the complete build and the 12
+affected Playwright cases on PC and mobile passed. The disposable environment was removed at the end.
 
-## 11. Enmienda implementada: licencia de `go-logs`
+## 11. Implemented amendment: `go-logs` license
 
-La auditoría de dependencias encontró que `github.com/juanky-estevez/go-logs v1.0.0`, usado por el
-backend para sus cuatro niveles de registro, no contiene archivo ni declaración de licencia. Su
-árbol publicado incluye código, pruebas y configuración genérica; no contiene credenciales. Al no
-existir permiso explícito de redistribución, Catalina Support no se publicará dependiendo de esa
-versión.
+The dependency audit found that `github.com/juanky-estevez/go-logs v1.0.0`, used by the
+backend for its four logging levels, contains no license file or statement. Its
+published tree includes code, tests and generic configuration; it contains no credentials. Since no
+explicit redistribution permission exists, Catalina Support will not be published
+depending on that version.
 
-El repositorio `go-logs`, también titularidad de Juan C. Estevez, incorporará una licencia **MIT** y
-un aviso de copyright de 2026. No cambiará su API ni su comportamiento. Después de verificar sus
-pruebas se creará y publicará la etiqueta **`v1.0.1`**, cuyo contenido incluirá la licencia. No se
-retaggea `v1.0.0` ni se reescribe su historial.
+The `go-logs` repository, also owned by Juan C. Estevez, will include an **MIT** license and
+a 2026 copyright notice. Its API and behavior will not change. After verifying its
+tests, the **`v1.0.1`** tag will be created and published, whose content will include the license. `v1.0.0` is not
+retagged and its history is not rewritten.
 
-Catalina Support actualizará `go.mod` y `go.sum` a `github.com/juanky-estevez/go-logs v1.0.1`,
-descargará el módulo desde su origen y comprobará que el artefacto resuelto contiene `LICENSE`. La
-suite completa del backend y `go vet ./...` deben pasar sin cambios de comportamiento ni de formato
-de registros.
+Catalina Support will update `go.mod` and `go.sum` to `github.com/juanky-estevez/go-logs v1.0.1`,
+download the module from its origin and verify that the resolved artifact contains `LICENSE`. The
+complete backend suite and `go vet ./...` must pass without behavior or log format
+changes.
 
-La etiqueta y el push de `go-logs` son publicaciones externas e irreversibles en la práctica. Se
-presentará primero el commit concreto del repositorio externo y se pedirá una aprobación final para
-publicarlos. Si el repositorio tiene sus propias instrucciones de contribución, se aplicarán antes
-de preparar ese commit.
+The `go-logs` tag and push are external publications and irreversible in practice. The
+specific commit of the external repository will be presented first and final approval will be requested to
+publish them. If the repository has its own contribution instructions, they will be applied before
+preparing that commit.
 
-El responsable eligió 27A. Esta enmienda corrige únicamente la cadena de licencias; no incorpora el
-código del módulo a Catalina Support ni cambia su política AGPL. No quedan decisiones abiertas.
+The owner chose 27A. This amendment only fixes the license chain; it does not incorporate the
+module's code into Catalina Support or change its AGPL policy. No open decisions remain.
 
-**Evidencia del 2026-10-10.** El commit publicado de `go-logs` es
-`6c13674c9f9c5794302fcae002409fc30e51836d`, con autor y committer en el correo público `noreply`;
-`main` y la etiqueta anotada `v1.0.1` apuntan a ese cambio. El módulo pasó `go test ./...` y
-`go vet ./...` en su contenedor. Catalina Support actualizó `go.mod` y `go.sum` a `v1.0.1`, comprobó
-el `LICENSE` MIT dentro del artefacto descargado y volvió a pasar toda la suite y `go vet ./...` del
-backend.
+**Evidence of 2026-10-10.** The published commit of `go-logs` is
+`6c13674c9f9c5794302fcae002409fc30e51836d`, with author and committer at the public `noreply` email;
+`main` and the annotated tag `v1.0.1` point to that change. The module passed `go test ./...` and
+`go vet ./...` in its container. Catalina Support updated `go.mod` and `go.sum` to `v1.0.1`, verified
+the MIT `LICENSE` inside the downloaded artifact and passed the whole backend suite and `go vet ./...`
+again.
 
-## 12. Enmienda implementada: avisos de terceros
+## 12. Implemented amendment: third-party notices
 
-La auditoría confirmó que la compilación de Angular produce `3rdpartylicenses.txt`, mientras que el
-backend no genera ni conserva un inventario equivalente. Las dependencias directas revisadas tienen
-licencias compatibles con la publicación prevista; `go-logs`, que era la excepción sin permiso
-explícito, quedó corregida en la sección 11. El hueco restante es de trazabilidad: una persona que
-examina el repositorio no dispone de una relación única y reproducible de los componentes de
-terceros que se distribuyen.
+The audit confirmed that the Angular build produces `3rdpartylicenses.txt`, while the
+backend does not generate or keep an equivalent inventory. The reviewed direct dependencies have
+licenses compatible with the planned publication; `go-logs`, which was the exception without explicit
+permission, was fixed in section 11. The remaining gap is traceability: a person who
+examines the repository does not have a single and reproducible list of the third-party components that are
+distributed.
 
-El repositorio incorporará **`THIRD_PARTY_NOTICES.md`**, generado de forma determinista y
-versionado. Incluirá las dependencias de producción y las herramientas cuyos componentes se
-distribuyan con la aplicación; excluirá las dependencias usadas únicamente para desarrollo o
-pruebas. El conjunto se calculará con las versiones bloqueadas y el grafo que alcanza la
-compilación de producción, no sólo con las dependencias declaradas directamente. Cada entrada del
-índice identificará el componente, la versión resuelta, la licencia y un enlace estable a su origen.
-Los avisos y textos completos que las licencias obliguen a conservar vivirán, también versionados,
-en **`third_party_licenses/`**; el índice compacto enlazará cada componente con su texto local.
+The repository will include **`THIRD_PARTY_NOTICES.md`**, generated deterministically and
+versioned. It will include production dependencies and the tools whose components are
+distributed with the application; it will exclude dependencies used only for development or
+tests. The set will be calculated with the locked versions and the graph reached by the
+production build, not only with the directly declared dependencies. Each entry in the
+index will identify the component, the resolved version, the license and a stable link to its origin.
+The notices and full texts that the licenses require to be kept will live, also versioned,
+in **`third_party_licenses/`**; the compact index will link each component to its local text.
 
-Un guion del repositorio regenerará el archivo desde las fuentes de dependencias bloqueadas, sin
-resolver versiones nuevas. Regenerará tanto el índice como `third_party_licenses/`. La CI ejecutará
-el mismo generador en modo de comprobación y fallará si cualquiera de los archivos versionados
-difiere, si una dependencia incluida no declara licencia o si no se puede conservar un aviso
-obligatorio. Así, un cambio en `go.mod`, `go.sum`, `package.json` o `package-lock.json` no podrá
-integrarse dejando el inventario atrás.
+A repository script will regenerate the file from the locked dependency sources, without
+resolving new versions. It will regenerate both the index and `third_party_licenses/`. CI will run
+the same generator in check mode and will fail if any of the versioned files
+differs, if an included dependency does not declare a license or if a required notice cannot be
+kept. Thus, a change in `go.mod`, `go.sum`, `package.json` or `package-lock.json` cannot be merged
+leaving the inventory behind.
 
-La compilación del frontend seguirá produciendo su archivo propio dentro del artefacto. El inventario
-raíz no lo sustituye: ofrece revisión en GitHub y cubre además el backend. Las imágenes externas y
-las imágenes base quedan fuera de este archivo: el proyecto hoy las referencia o construye
-localmente, pero no publica imágenes propias. Si más adelante distribuye imágenes, ese trabajo debe
-auditar y entregar los avisos de sus capas.
+The frontend build will continue to produce its own file inside the artifact. The root inventory
+does not replace it: it offers review on GitHub and additionally covers the backend. External
+images and base images are outside this file: the project currently references or builds them
+locally, but does not publish its own images. If it later distributes images, that work must
+audit and deliver the notices of their layers.
 
-Una licencia ausente, desconocida o incompatible detendrá tanto la generación como la CI. No habrá
-una lista de excepciones que convierta ese error en advertencia. La implementación no cambia
-licencias de terceros, no incorpora su código al repositorio y no altera el comportamiento de la
-aplicación. `scripts/prod-build.sh` copiará el índice y la carpeta de licencias junto a los
-artefactos publicados del backend y del frontend; un despliegue preparado por el guion conservará
-los avisos aunque se separe del clon de Git.
+A missing, unknown or incompatible license will stop both generation and CI. There will be no
+exception list that turns that error into a warning. The implementation does not change
+third-party licenses, does not incorporate their code into the repository and does not alter the behavior of the
+application. `scripts/prod-build.sh` will copy the index and the licenses folder next to the published
+backend and frontend artifacts; a deployment prepared by the script will keep
+the notices even if separated from the Git clone.
 
-El responsable eligió 28A–30A: archivo versionado, alcance de producción y comprobación automática
-en CI. En el primer repaso eligió 31A, 32B, 33B y 34A: grafo real sobre versiones bloqueadas,
-imágenes fuera del inventario actual, índice compacto con enlaces y bloqueo de licencias
-desconocidas. La elección 33B corrigió la presentación propuesta por el agente. En el repaso final
-eligió 35A–37A: los textos exigidos quedan en una carpeta separada y versionada, generada y
-comprobada junto al índice, y ambos se copian a los artefactos. De ese modo el índice sigue compacto
-sin depender de enlaces externos para cumplir los avisos. No quedan decisiones abiertas.
+The owner chose 28A–30A: versioned file, production scope and automatic check
+in CI. In the first review he chose 31A, 32B, 33B and 34A: real graph over locked versions,
+images outside the current inventory, compact index with links and blocking of unknown
+licenses. Choice 33B corrected the presentation proposed by the agent. In the final review
+he chose 35A–37A: the required texts remain in a separate and versioned folder, generated and
+checked together with the index, and both are copied to the artifacts. Thus the index remains compact
+without depending on external links to comply with the notices. No open decisions remain.
 
-**Evidencia del 2026-10-10.** `scripts/third-party-notices.go` recorrió el grafo normal de
-compilación del backend y las entradas no marcadas como desarrollo en `package-lock.json`: generó
-29 componentes —19 de Go y 10 de npm— con versión, licencia, fuente y texto local. Una segunda
-ejecución en modo `--check` no produjo diferencias. La prueba negativa añadió contenido a un texto
-generado y el control falló nombrando exactamente ese archivo; después el guion documentado lo
-regeneró y volvió a pasar. El generador pasó `gofmt` y `go vet`; los guiones pasaron `bash -n` o
-`sh -n`, y `git diff --check` pasó. `npm ci` resolvió 311 paquetes desde el lockfile con cero
-vulnerabilidades.
+**Evidence of 2026-10-10.** `scripts/third-party-notices.go` walked the normal
+backend build graph and the entries not marked as development in `package-lock.json`: it generated
+29 components —19 Go and 10 npm— with version, license, source and local text. A second
+run in `--check` mode produced no differences. The negative test added content to a generated
+text and the check failed naming exactly that file; afterwards the documented script
+regenerated it and it passed again. The generator passed `gofmt` and `go vet`; the scripts passed `bash -n` or
+`sh -n`, and `git diff --check` passed. `npm ci` resolved 311 packages from the lockfile with zero
+vulnerabilities.
 
-La CI ejecuta el control en un trabajo propio con Go y Node. `scripts/prod-build.sh` copia el índice
-y los textos a cada artefacto después de comprobar que existe. Esa copia no se ejecutó contra el
-despliegue real: producción continúa aparcada hasta el cierre de 1.0 y `docs/ambientes.md` conserva
-el hallazgo previo que impide presentar hoy el recorrido completo como reproducible desde cero.
+CI runs the check in its own job with Go and Node. `scripts/prod-build.sh` copies the index
+and the texts into each artifact after verifying that it exists. That copy was not run against the
+real deployment: production remains parked until the closing of 1.0 and `docs/ambientes.md` keeps
+the previous finding that prevents presenting the complete walkthrough today as reproducible from scratch.
 
-## 13. Enmienda implementada: registro y prueba del CLA
+## 13. Implemented amendment: CLA record and test
 
-La acción mantiene una entrada por aceptación con `name`, el identificador numérico público de la
-cuenta (`id`), el identificador público del comentario (`comment_id`), su fecha (`created_at`), el
-identificador público del repositorio (`repoId`) y el número del pull request (`pullRequestNo`). La
-versión aceptada se expresa mediante la ruta versionada `signatures/version1/cla.json`. No se
-guardan correo, nombre civil, dirección, empresa ni texto libre adicional.
+The action keeps one entry per acceptance with `name`, the account's public numeric
+identifier (`id`), the comment's public identifier (`comment_id`), its date (`created_at`), the
+repository's public identifier (`repoId`) and the pull request number (`pullRequestNo`). The
+accepted version is expressed through the versioned path `signatures/version1/cla.json`. No
+email, civil name, address, company or additional free text is stored.
 
-Estos identificadores permiten vincular la aceptación con la cuenta, el comentario, el repositorio
-y el cambio concretos aunque el usuario cambie su nombre visible. El formato pertenece a la acción
-adoptada; Catalina Support lo documenta en vez de mantener un procesador legal propio. El registro
-vive en la rama `cla-signatures`, que debe permanecer escribible para la automatización.
+These identifiers allow linking the acceptance to the specific account, comment, repository
+and change even if the user changes their display name. The format belongs to the adopted
+action; Catalina Support documents it instead of maintaining its own legal processor. The record
+lives in the `cla-signatures` branch, which must remain writable for the automation.
 
-El responsable eligió 38A después de conocer la diferencia frente al registro mínimo descrito
-antes de la prueba. La alternativa descartada fue sustituir o adaptar la acción para reducir el
-esquema. No quedan decisiones abiertas en esta enmienda.
+The owner chose 38A after learning of the difference from the minimal record described
+before the test. The discarded alternative was replacing or adapting the action to reduce the
+schema. No open decisions remain in this amendment.
 
-**Evidencia del 2026-10-10.** El PR temporal `#1` ejercitó la solicitud, la aceptación mediante el
-comentario exacto, el commit automático en `cla-signatures` y el check `CLA / cla`; este último y
-los tres trabajos de CI terminaron en verde. Los intentos repetidos durante el diagnóstico dejaron
-tres entradas equivalentes; se conservó la primera aceptación válida y el archivo volvió a quedar
-con una sola entrada. El PR se cerró sin integrar, y su rama y archivo temporal se eliminaron. La
-rama `dev` no recibió el contenido de prueba. El workflow debe existir en la rama predeterminada
-`main` para que GitHub procese los comentarios; el hallazgo se corrigió allí y una sincronización
-posterior del PR confirmó el cuarto check en verde.
+**Evidence of 2026-10-10.** The temporary PR `#1` exercised the request, the acceptance through the
+exact comment, the automatic commit in `cla-signatures` and the `CLA / cla` check; the latter and
+the three CI jobs ended green. The repeated attempts during diagnosis left
+three equivalent entries; the first valid acceptance was kept and the file returned to
+a single entry. The PR was closed without merging, and its branch and temporary file were deleted. The
+`dev` branch did not receive the test content. The workflow must exist in the default branch
+`main` for GitHub to process comments; the finding was fixed there and a later
+synchronization of the PR confirmed the fourth check in green.
 
-## 14. Configuración comunitaria de GitHub aprobada
+## 14. Approved GitHub community configuration
 
-### 14.1 Presentación y canales
+### 14.1 Presentation and channels
 
-El repositorio conservará `main` como rama predeterminada y mostrará esta descripción en inglés:
+The repository will keep `main` as the default branch and will show this description in English:
 
 > Self-hosted, AI-powered help desk for Support and Development teams.
 
-Usará los temas `helpdesk`, `ticketing-system`, `self-hosted`, `artificial-intelligence`, `golang`,
-`angular`, `postgresql` y `open-source`. El campo de sitio web quedará vacío mientras el dominio y
-la producción sigan aplazados.
+It will use the topics `helpdesk`, `ticketing-system`, `self-hosted`, `artificial-intelligence`, `golang`,
+`angular`, `postgresql` and `open-source`. The website field will remain empty while the domain and
+production remain deferred.
 
-Se habilitarán Issues, Discussions y Private Vulnerability Reporting. Issues recibirá defectos y
-propuestas concretas; Discussions, preguntas e ideas abiertas; los reportes de seguridad seguirán
-el canal privado enlazado desde `SECURITY.md` y la plantilla de incidencias.
+Issues, Discussions and Private Vulnerability Reporting will be enabled. Issues will receive defects and
+specific proposals; Discussions, open questions and ideas; security reports will follow
+the private channel linked from `SECURITY.md` and the issue template.
 
-### 14.2 Integración y limpieza
+### 14.2 Integration and cleanup
 
-El repositorio permitirá únicamente **squash merge**, exigirá historial lineal y eliminará
-automáticamente la rama de origen después de integrar un pull request. No exigirá commits firmados
-hasta que exista una guía y una configuración accesibles para quienes contribuyen. No añadirá
-`CODEOWNERS` mientras sólo exista un mantenedor.
+The repository will allow only **squash merge**, require linear history and automatically
+delete the source branch after merging a pull request. It will not require signed commits
+until accessible guidance and configuration exist for contributors. It will not add
+`CODEOWNERS` while only one maintainer exists.
 
-Las aprobaciones se descartarán cuando entren commits nuevos. Antes de integrar, la rama del pull
-request deberá estar actualizada respecto de su base y todas las conversaciones deberán estar
-resueltas.
+Approvals will be dismissed when new commits arrive. Before merging, the pull request
+branch must be up to date with its base and all conversations must be
+resolved.
 
-### 14.3 Protección de `dev` y `main`
+### 14.3 Protection of `dev` and `main`
 
-Las dos ramas exigirán pull request, una aprobación y estos cuatro checks:
+Both branches will require a pull request, one approval and these four checks:
 
 - `CI / backend`;
 - `CI / frontend`;
 - `CI / third-party-notices`;
 - `CLA / cla`.
 
-No admitirán borrado ni force push y bloquearán el push directo durante el trabajo normal. El
-propietario podrá usar el bypass manual de la regla, necesario mientras sea el único mantenedor y
-no pueda aprobar su propio pull request. La excepción no sustituye el flujo habitual: se reserva
-para tareas administrativas, recuperación o un bloqueo que no pueda resolverse mediante PR.
+They will not allow deletion or force push and will block direct push during normal work. The
+owner may use the rule's manual bypass, necessary while he is the only maintainer and
+cannot approve his own pull request. The exception does not replace the usual flow: it is reserved
+for administrative tasks, recovery or a blockage that cannot be resolved through a PR.
 
-La rama `cla-signatures` permanecerá fuera de estas reglas y escribible por GitHub Actions, porque
-el bot registra allí las aceptaciones. Protegerla impediría el flujo ya verificado en el PR `#1`.
+The `cla-signatures` branch will remain outside these rules and writable by GitHub Actions, because
+the bot records acceptances there. Protecting it would prevent the flow already verified in PR `#1`.
 
-### 14.4 Decisiones, comprobación y alcance
+### 14.4 Decisions, verification and scope
 
-El responsable eligió 40A–44A: descripción inglesa, temas enfocados, sitio vacío, protección de las
-dos ramas y bypass del propietario. En el segundo repaso eligió 45A–49A: `main` predeterminada, sólo
-squash, aprobación renovada tras cambios, rama actualizada y limpieza automática. En el repaso
-final eligió 50A–54A: historial lineal, sin firma obligatoria ni `CODEOWNERS`, cuatro checks en ambas
-ramas y push directo bloqueado salvo bypass manual. No quedan decisiones abiertas.
+The owner chose 40A–44A: English description, focused topics, empty website, protection of both
+branches and owner bypass. In the second review he chose 45A–49A: default `main`, squash
+only, approval renewed after changes, up-to-date branch and automatic cleanup. In the final
+review he chose 50A–54A: linear history, no mandatory signing or `CODEOWNERS`, four checks on both
+branches and direct push blocked except manual bypass. No open decisions remain.
 
-La implementación se verificó leyendo de nuevo la configuración efectiva, no sólo confiando en el
-formulario. GitHub conserva `main` como predeterminada, la descripción y los ocho temas acordados,
-el sitio vacío, Issues, Discussions y reportes privados de vulnerabilidades. Sólo permite squash,
-ofrece actualizar la rama, elimina automáticamente ramas de origen y mantiene secret scanning y su
-protección durante el push.
+The implementation was verified by reading the effective configuration again, not just trusting the
+form. GitHub keeps `main` as default, the description and the eight agreed topics,
+the empty website, Issues, Discussions and private vulnerability reports. It only allows squash,
+offers to update the branch, automatically deletes source branches and keeps secret scanning and its
+protection during push.
 
-El ruleset activo `Protect main and dev` (identificador `24942297`) alcanza exactamente
-`refs/heads/main` y `refs/heads/dev`: impide borrado y force push, exige historial lineal, PR, una
-aprobación, renovación tras nuevos commits, conversaciones resueltas, rama actualizada y los checks
-`backend`, `frontend`, `third-party-notices` y `cla`. El rol administrador sólo puede omitir la regla
-dentro de un PR. `cla-signatures` queda fuera del ruleset y conserva su única firma.
+The active ruleset `Protect main and dev` (identifier `24942297`) reaches exactly
+`refs/heads/main` and `refs/heads/dev`: it prevents deletion and force push, requires linear history, PR, one
+approval, renewal after new commits, resolved conversations, up-to-date branch and the checks
+`backend`, `frontend`, `third-party-notices` and `cla`. The administrator role can only skip the rule
+within a PR. `cla-signatures` remains outside the ruleset and keeps its single signature.
 
-Esta enmienda no cambia archivos de producto, producción, dominio, donaciones ni etiquetas de
-versión. El repositorio está público; esa publicación se verificó al cerrar la sección 15.
+This amendment does not change product files, production, domain, donations or version
+tags. The repository is public; that publication was verified when closing section 15.
 
-## 15. Corrección ejecutada de la publicación anticipada
+## 15. Executed correction of the early publication
 
-### 15.1 Hallazgo público
+### 15.1 Public finding
 
-La API pública de GitHub confirmó `visibility: public` con `main` como rama predeterminada. En el
-hallazgo inicial esa rama estaba diecisiete commits detrás de `dev`, tenía un commit propio del
-workflow del CLA y todavía mostraba la licencia MIT anterior en la raíz y en su README. GitHub
-identificaba por ello el repositorio público como MIT mientras `dev` ya contenía AGPL-3.0-only, los
-archivos comunitarios, los avisos de terceros y la aplicación vigente.
+GitHub's public API confirmed `visibility: public` with `main` as the default branch. In the
+initial finding that branch was seventeen commits behind `dev`, had a commit of its own from the
+CLA workflow and still showed the previous MIT license at the root and in its README. GitHub
+therefore identified the public repository as MIT while `dev` already contained AGPL-3.0-only, the
+community files, the third-party notices and the current application.
 
-La exposición anterior no se presenta como reversible: reescribir las referencias que GitHub sigue
-ofreciendo no retira permisos de una copia que alguien hubiera obtenido bajo MIT. El objetivo de la
-corrección fue que el repositorio actual y su historial accesible expresaran de forma coherente la
-licencia elegida para Catalina Support.
+The earlier exposure is not presented as reversible: rewriting the references that GitHub still
+offers does not withdraw permissions from a copy that someone might have obtained under MIT. The goal of the
+correction was for the current repository and its accessible history to coherently express the
+license chosen for Catalina Support.
 
-### 15.2 Rama principal y alcance de la reescritura
+### 15.2 Main branch and scope of the rewrite
 
-`main` permaneció como rama predeterminada durante toda la operación y `dev` conservó su papel de
-desarrollo. Para acortar la exposición de MIT se publicó primero el historial corregido de `main`.
-Su árbol siguió siendo la versión estable anterior hasta integrar el pull request, pero su licencia
-raíz y su historial accesible ya expresaban AGPL-3.0-only.
+`main` remained the default branch throughout the operation and `dev` kept its development
+role. To shorten the MIT exposure, the corrected history of `main` was published first.
+Its tree remained the previous stable version until the pull request was merged, but its root
+license and its accessible history already expressed AGPL-3.0-only.
 
-Se creó y verificó el segundo bundle privado
-`/tmp/catalina-support-before-license-history-rewrite.bundle`, con SHA-256
-`b787e3d6c455e1feeb9c51ff3d3a664a9d1115506bc423ff8f4c12b6c543a100`. Después se
-reescribieron `main`, `dev` y `cla-signatures` en una sola operación. En los commits anteriores al
-cambio aprobado se sustituyeron únicamente:
+The second private bundle
+`/tmp/catalina-support-before-license-history-rewrite.bundle` was created and verified, with SHA-256
+`b787e3d6c455e1feeb9c51ff3d3a664a9d1115506bc423ff8f4c12b6c543a100`. Afterwards `main`, `dev` and
+`cla-signatures` were rewritten in a single operation. In the commits prior to the
+approved change, only the following were replaced:
 
-- el `LICENSE` raíz propio de Catalina Support;
-- la declaración MIT del proyecto en el `README.md` raíz histórico.
+- Catalina Support's own root `LICENSE`;
+- the project's MIT statement in the historical root `README.md`.
 
-No se alteraron licencias MIT de dependencias, `go-logs`, avisos ni textos de terceros. La firma
-vigente de `cla-signatures` se conservó con sus datos; sólo cambiaron los identificadores de los
-commits que la contienen y de sus ancestros.
+MIT licenses of dependencies, `go-logs`, notices or third-party texts were not altered. The current
+signature of `cla-signatures` was kept with its data; only the identifiers of the
+commits that contain it and of its ancestors changed.
 
-### 15.3 Publicación y verificación
+### 15.3 Publication and verification
 
-Las tres ramas se publicaron con `--force-with-lease`, comparando antes los identificadores remotos
-esperados, en este orden: `main`, `dev` y `cla-signatures`. Sus puntas reescritas fueron
-`6d3946d`, `59dba84` y `2b248f2`; no había etiquetas de Catalina Support que reescribir. Después se
-comprobaron todas las revisiones alcanzables y se confirmó que:
+The three branches were published with `--force-with-lease`, comparing the expected remote
+identifiers beforehand, in this order: `main`, `dev` and `cla-signatures`. Their rewritten tips were
+`6d3946d`, `59dba84` and `2b248f2`; there were no Catalina Support tags to rewrite. Afterwards
+all reachable revisions were checked and it was confirmed that:
 
-1. ningún `LICENSE` raíz conserva MIT;
-2. ningún README raíz declara MIT como licencia de Catalina Support;
-3. AGPL-3.0-only permanece en las puntas de `dev` y `cla-signatures`;
-4. las licencias y avisos de terceros no cambiaron;
-5. la firma del CLA continúa presente una sola vez;
-6. el escaneo de secretos del árbol y del historial reescrito sigue limpio;
-7. autoría, dominios y rutas continúan saneados.
+1. no root `LICENSE` keeps MIT;
+2. no root README declares MIT as the Catalina Support license;
+3. AGPL-3.0-only remains at the tips of `dev` and `cla-signatures`;
+4. third-party licenses and notices did not change;
+5. the CLA signature is still present only once;
+6. the secret scan of the tree and of the rewritten history is still clean;
+7. authorship, domains and paths remain sanitized.
 
-Gitleaks examinó los 32 commits alcanzables y no encontró secretos; los dos valores fijos de
-desarrollo conservaron una excepción exacta con sus nuevas huellas. El PR `#2` pasó backend,
-frontend, avisos de terceros y CLA y se integró mediante squash como
-`afeae10190a87b0df92941f53d356bfc013453f4`. No se hizo push directo de contenido a `main`; al
-terminar, `main` y `dev` publicaban el mismo árbol `47df75a40000e9202b0dc9e20e46593c239e8279`,
-con `main` aún predeterminada. GitHub reconoce AGPL-3.0 y no se añadió un aviso específico al README
-ni a `NOTICE`.
+Gitleaks examined the 32 reachable commits and found no secrets; the two fixed
+development values kept an exact exception with their new fingerprints. PR `#2` passed backend,
+frontend, third-party notices and CLA and was merged via squash as
+`afeae10190a87b0df92941f53d356bfc013453f4`. No direct content push to `main` was made; at the
+end, `main` and `dev` published the same tree `47df75a40000e9202b0dc9e20e46593c239e8279`,
+with `main` still default. GitHub recognizes AGPL-3.0 and no specific notice was added to the README
+or to `NOTICE`.
 
-### 15.4 Decisiones y alcance
+### 15.4 Decisions and scope
 
-El responsable eligió 56A: usar temporalmente `dev` como portada y sincronizar después `main` por
-pull request. Eligió 57B, 58A, 59C y 60A: reescribir el historial público, integrar con squash, no
-añadir un aviso separado y corregir primero la licencia. En el repaso eligió 61A–65A: las tres
-ramas y sólo la licencia propia, firma conservada, segundo bundle, trazabilidad en este documento y
-cambio de rama predeterminada antes de reescribir. El responsable corrigió después esa secuencia
-con 66A: `main` permanece como principal y se publica primero su historia corregida. 66A sustituye
-56A y 65A; no quedan decisiones abiertas.
+The owner chose 56A: temporarily use `dev` as the front page and then synchronize `main` through a
+pull request. He chose 57B, 58A, 59C and 60A: rewrite the public history, merge with squash, not
+add a separate notice and fix the license first. In the review he chose 61A–65A: the three
+branches and only the project's own license, signature kept, second bundle, traceability in this document and
+default branch change before rewriting. The owner later corrected that sequence
+with 66A: `main` remains the main branch and its corrected history is published first. 66A replaces
+56A and 65A; no open decisions remain.
 
-La operación no creó una etiqueta, no declaró terminada la versión 1.0.0, no tocó producción ni el
-dominio y no cambió licencias de terceros. La configuración comunitaria de la sección 14 quedó
-aplicada después de que `main` y `dev` alcanzaran el mismo árbol.
+The operation created no tag, did not declare version 1.0.0 finished, did not touch production or the
+domain and did not change third-party licenses. The community configuration of section 14 was
+applied after `main` and `dev` reached the same tree.
 
-## 16. Implementación: reglas de ramas para un único mantenedor
+## 16. Implementation: branch rules for a single maintainer
 
-### 16.1 Hallazgo
+### 16.1 Finding
 
-El ruleset único `Protect main and dev` exige una aprobación para `main` y `dev`. El único mantenedor es también autor de sus pull requests, y GitHub impide que apruebe su propio cambio. Por ello el PR `#7`, con `backend`, `frontend`, `third-party-notices` y `cla` aprobados, quedó bloqueado. Un comentario de revisión no satisface la regla y el bypass administrativo elude precisamente la protección que se quería conservar.
+The single ruleset `Protect main and dev` requires one approval for `main` and `dev`. The only maintainer is also the author of his pull requests, and GitHub prevents him from approving his own change. Therefore PR `#7`, with `backend`, `frontend`, `third-party-notices` and `cla` passing, was blocked. A review comment does not satisfy the rule and the administrative bypass precisely evades the protection that was meant to be kept.
 
-### 16.2 Configuración aplicada
+### 16.2 Applied configuration
 
-Se sustituyó el ruleset compartido por dos rulesets activos, uno para `refs/heads/main` y otro para
-`refs/heads/dev`. Ambos exigen:
+The shared ruleset was replaced by two active rulesets, one for `refs/heads/main` and another for
+`refs/heads/dev`. Both require:
 
-- integración mediante pull request y únicamente por squash;
-- cero aprobaciones obligatorias mientras el repositorio tenga un solo mantenedor con escritura;
-- `backend`, `frontend`, `third-party-notices` y `cla` aprobados;
-- rama actualizada respecto de la base y conversaciones resueltas;
-- historial lineal;
-- prohibición de borrado y force push.
+- integration through pull request and only by squash;
+- zero mandatory approvals while the repository has a single maintainer with write access;
+- `backend`, `frontend`, `third-party-notices` and `cla` passing;
+- branch up to date with the base and conversations resolved;
+- linear history;
+- prohibition of deletion and force push.
 
-La separación no relaja hoy una rama frente a otra: permite que `main` vuelva a exigir una
-aprobación sin alterar `dev` cuando exista otra persona con acceso de escritura capaz de revisar.
-Hasta entonces, los checks y el PR constituyen la puerta objetiva y reproducible; no se fuerza una
-aprobación imposible ni se usa el bypass como recorrido normal. `dev` conservará cero aprobaciones
-también cuando haya más colaboradores, salvo que otra propuesta futura justifique cambiarlo.
+The separation does not relax one branch against the other today: it allows `main` to require an
+approval again without altering `dev` when there is another person with write access able to review.
+Until then, the checks and the PR are the objective and reproducible gate; an impossible
+approval is not forced nor is the bypass used as a normal path. `dev` will keep zero approvals
+also when there are more collaborators, unless another future proposal justifies changing it.
 
-El bypass del rol administrador permanece limitado a pull requests para recuperación o tareas administrativas. No habilita push directo y no forma parte del flujo habitual. `cla-signatures` permanece fuera de ambos rulesets para que el workflow del CLA pueda registrar firmas.
+The administrator role bypass remains limited to pull requests for recovery or administrative tasks. It does not enable direct push and is not part of the usual flow. `cla-signatures` remains outside both rulesets so that the CLA workflow can record signatures.
 
-### 16.3 Verificación
+### 16.3 Verification
 
-La configuración anterior se leyó y conservó temporalmente antes de modificar GitHub. Los rulesets activos son `Protect main` (`24942297`), que alcanza únicamente `refs/heads/main`, y `Protect dev` (`24963846`), que alcanza únicamente `refs/heads/dev`. Ambos conservan exactamente los cuatro checks, cero aprobaciones, actualización estricta, conversaciones resueltas, squash, historial lineal y protección contra borrado y force push. El bypass administrador continúa limitado a pull requests.
+The previous configuration was read and temporarily kept before modifying GitHub. The active rulesets are `Protect main` (`24942297`), which reaches only `refs/heads/main`, and `Protect dev` (`24963846`), which reaches only `refs/heads/dev`. Both keep exactly the four checks, zero approvals, strict update, resolved conversations, squash, linear history and protection against deletion and force push. The administrator bypass continues to be limited to pull requests.
 
-La configuración general se leyó de nuevo: `main` continúa como rama predeterminada, sólo squash está habilitado y GitHub elimina la rama origen después de integrar. Con esas reglas, el PR `#7` pasó a estado `CLEAN` y se integró normalmente en `dev`, sin `--admin`, mediante el commit squash `6ad3a1b1288cd743da7ecc07e1a42ce801938d44`. No se promovió a `main`: esa promoción pertenece al recorrido ya aprobado del bloque 8. Cuando se añada un segundo mantenedor con escritura, se abrirá una nueva enmienda para
-exigir al menos una aprobación en `main`; no se activa automáticamente porque GitHub no ofrece una
-condición fiable basada en el número de colaboradores. `dev` seguirá apoyándose en los checks y en
-las conversaciones resueltas, sin aprobación obligatoria.
+The general configuration was read again: `main` continues as the default branch, only squash is enabled and GitHub deletes the source branch after merging. With those rules, PR `#7` moved to `CLEAN` and was merged normally into `dev`, without `--admin`, through squash commit `6ad3a1b1288cd743da7ecc07e1a42ce801938d44`. It was not promoted to `main`: that promotion belongs to the already approved walkthrough of block 8. When a second maintainer with write access is added, a new amendment will be opened to
+require at least one approval on `main`; it is not activated automatically because GitHub does not offer a
+reliable condition based on the number of collaborators. `dev` will continue to rely on the checks and on
+resolved conversations, without mandatory approval.
 
-### 16.4 Alcance y decisiones
+### 16.4 Scope and decisions
 
-No cambian código de producto, permisos de la aplicación, licencia, CLA, visibilidad, producción,
-dominio ni versión. El responsable eligió 1A, 2A y 3A: cero aprobaciones en ambas ramas durante la
-etapa de mantenedor único, rulesets separados y conservación completa de checks y protecciones. En
-el repaso eligió 1A, 2A, 3A y 4A: aplicación inmediata, bypass administrativo sólo para emergencias,
-una nueva propuesta para exigir revisión en `main` al llegar otro mantenedor y `dev` sin aprobación
-obligatoria. No quedan decisiones abiertas.
+Product code, application permissions, license, CLA, visibility, production,
+domain or version do not change. The owner chose 1A, 2A and 3A: zero approvals on both branches during the
+single-maintainer stage, separate rulesets and full preservation of checks and protections. In
+the review he chose 1A, 2A, 3A and 4A: immediate application, administrative bypass only for emergencies,
+a new proposal to require review on `main` when another maintainer arrives and `dev` without mandatory
+approval. No open decisions remain.
 
-## 17. Portada bilingüe, demostración pública y apoyo al proyecto
+## 17. Bilingual front page, public demonstration and support for the project
 
-### 17.1 Objetivo y jerarquía de la portada
+### 17.1 Objective and hierarchy of the front page
 
-El `README.md` será la portada pública en inglés y enlazará, desde el comienzo, a una traducción
-completa en `README.es.md`. Ambos archivos tendrán el mismo alcance y se actualizarán juntos cuando
-cambien capacidades o instrucciones. La lectura empezará con una explicación breve y amable del
-producto y tres acciones visibles: **probar la demo**, **instalar Catalina Support** y **apoyar su
-desarrollo en Ko-fi**.
+`README.md` will be the public front page in English and will link, from the beginning, to a complete
+translation in `README.es.md`. Both files will have the same scope and will be updated together when
+capabilities or instructions change. Reading will start with a brief and friendly explanation of the
+product and three visible actions: **try the demo**, **install Catalina Support** and **support its
+development on Ko-fi**.
 
-La portada invitará a usar el software antes de entrar en el detalle técnico. Explicará el flujo de
-dos niveles y presentará la IA como una ayuda local o configurable que resume tickets y mejora
-borradores, sin atribuirle decisiones autónomas. Una captura real mostrará a la vez el ticket
-principal y el interno, con `Summary` y `Last action` visibles. La captura se tomará después de
-restaurar los datos locales de ejemplo, usando logo y colores de fábrica y sin datos sensibles.
+The front page will invite using the software before going into technical detail. It will explain the
+two-tier flow and present AI as a local or configurable aid that summarizes tickets and improves
+drafts, without attributing autonomous decisions to it. A real screenshot will show at the same time the main
+and the internal ticket, with `Summary` and `Last action` visible. The screenshot will be taken after
+restoring the local sample data, using factory logo and colors and without sensitive data.
 
-### 17.2 Sitio oficial, demo y credenciales compartidas
+### 17.2 Official site, demo and shared credentials
 
-La portada enlazará directamente a [catalina-support.com](https://catalina-support.com) como sitio
-oficial y a [demo.catalina-support.com](https://demo.catalina-support.com) mediante **Try the live
-demo**. El sitio se desarrolla en otro repositorio: este trabajo no crea ni publica sus fuentes y no
-lo marca como futuro o incompleto. El README sigue siendo autosuficiente para evaluar e instalar el
-proyecto aunque el sitio externo no esté disponible.
+The front page will link directly to [catalina-support.com](https://catalina-support.com) as the official
+site and to [demo.catalina-support.com](https://demo.catalina-support.com) through **Try the live
+demo**. The site is developed in another repository: this work does not create or publish its sources and does not
+mark it as future or incomplete. The README remains self-sufficient to evaluate and install the
+project even if the external site is unavailable.
 
-La demo se presenta como un entorno público compartido, sin garantía de disponibilidad ni
-permanencia. Advierte expresamente que no se introduzcan datos personales, confidenciales o de
-producción ni se suban archivos sensibles. Publica en una sección secundaria las once cuentas
-locales del seeder y su contraseña común, agrupadas por Usuario, Soporte y Desarrollo; **no publica
-ni ofrece la cuenta `admin`**. Un recorrido corto propone crear como Usuario, atender y escalar como
-Soporte y resolver como Desarrollo.
+The demo is presented as a shared public environment, without guarantee of availability or
+permanence. It expressly warns not to enter personal, confidential or
+production data and not to upload sensitive files. It publishes in a secondary section the eleven local
+seeder accounts and their common password, grouped by User, Support and Development; **it does not publish
+or offer the `admin` account**. A short walkthrough proposes creating as User, attending and escalating as
+Support and resolving as Development.
 
-Los datos de la demo se restaurarán periódicamente mediante una operación del servidor. El README
-sólo explica que los cambios pueden desaparecer: el script, su implementación, su frecuencia y la
-infraestructura que lo ejecuta quedan fuera de este repositorio y de esta propuesta.
+The demo data will be restored periodically through a server operation. The README
+only explains that changes may disappear: the script, its implementation, its frequency and the
+infrastructure that runs it are outside this repository and this proposal.
 
-### 17.3 Instalación y documentación vinculada
+### 17.3 Installation and linked documentation
 
-El camino local principal sigue siendo una instalación vacía que pasa por `/setup`; el seeder queda
-como recorrido rápido opcional. El README conservará requisitos, comandos copiables, direcciones,
-valores locales, cuentas, parada, reanudación y diagnóstico, pero ordenados como una guía progresiva.
+The main local path remains an empty installation that goes through `/setup`; the seeder remains
+as an optional quick walkthrough. The README will keep requirements, copyable commands, addresses,
+local values, accounts, stop, resume and diagnosis, but ordered as a progressive guide.
 
-La sección **Production deployment** será breve pero operativa. Exigirá HTTPS, secretos propios,
-persistencia, correo real, copias, migración manual y ausencia absoluta de seeders; remitirá al
-runbook detallado en `docs/ambientes.md`. No ocultará las limitaciones o hallazgos vigentes de ese
-runbook ni ejecutará producción como parte de esta revisión.
+The **Production deployment** section will be brief but operational. It will require HTTPS, own secrets,
+persistence, real mail, backups, manual migration and absolute absence of seeders; it will refer to the
+detailed runbook in `docs/ambientes.md`. It will not hide the current limitations or findings of that
+runbook nor run production as part of this review.
 
-Toda referencia a un archivo Markdown o legal se escribirá como enlace. Se enlazarán los archivos
-que existen: `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, `CONTRIBUTING.md`,
-`CODE_OF_CONDUCT.md` y el índice `docs/README.md`. No se inventan documentos ausentes.
+Any reference to a Markdown or legal file will be written as a link. The files
+that exist will be linked: `LICENSE`, `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, `CONTRIBUTING.md`,
+`CODE_OF_CONDUCT.md` and the `docs/README.md` index. No missing documents are invented.
 
-### 17.4 Sostenimiento, alcance y decisiones
+### 17.4 Sustainability, scope and decisions
 
-La invitación inicial será discreta y la sección final **Support the project** dirá: “If Catalina
-Support saves you time, consider supporting its development on Ko-fi”, enlazando a
-[ko-fi.com/juanky1990](https://ko-fi.com/juanky1990). No condiciona funciones, soporte ni licencia a
-una donación.
+The initial invitation will be discreet and the final section **Support the project** will say: “If Catalina
+Support saves you time, consider supporting its development on Ko-fi”, linking to
+[ko-fi.com/juanky1990](https://ko-fi.com/juanky1990). It does not condition features, support or license on
+a donation.
 
-El responsable eligió 1A–5A; 6A, 7A, 9A y 10A; corrigió 8A para publicar las once cuentas locales
-salvo `admin`; eligió 11A, 13A–15A y corrigió 12A para enlazar inmediatamente el sitio sin marcarlo
-como futuro; eligió 16A–20A; y cerró el repaso con 21A, 23A–25A y 22C. Por tanto, la portada no
-mostrará un aviso sobre el estado previo a 1.0, aunque la guía de producción conservará únicamente
-afirmaciones comprobables y las cautelas técnicas vigentes.
+The owner chose 1A–5A; 6A, 7A, 9A and 10A; corrected 8A to publish the eleven local accounts
+except `admin`; chose 11A, 13A–15A and corrected 12A to link the site immediately without marking it
+as future; chose 16A–20A; and closed the review with 21A, 23A–25A and 22C. Therefore, the front page will not
+show a notice about the pre-1.0 state, although the production guide will keep only
+verifiable statements and the current technical cautions.
 
-La implementación documental se limitó a `README.md`, el nuevo `README.es.md`, dos capturas
-versionadas y las actualizaciones de coherencia de estos documentos. La vista doble real no incluye
-el panel lateral de resultados de IA; para no falsear la interfaz se publicaron dos evidencias
-complementarias: la vista principal/interna y el detalle del mismo ticket con `Summary`, `Last
-action` e `Improve with AI`. No se modificó código de producto, permisos, seeders, despliegue, DNS,
-demo, sitio externo, script de restauración, producción ni etiqueta de versión.
+The documentation implementation was limited to `README.md`, the new `README.es.md`, two versioned
+screenshots and the coherence updates of these documents. The real split view does not include
+the AI results side panel; to avoid misrepresenting the interface, two complementary evidences
+were published: the main/internal view and the detail of the same ticket with `Summary`, `Last
+action` and `Improve with AI`. No product code, permissions, seeders, deployment, DNS,
+demo, external site, restore script, production or version tag was modified.
 
-## 18. Demo inglesa y capturas bilingües del sitio
+## 18. English demo and bilingual site screenshots
 
-La demo pública se restaura con los ejemplos ingleses y se presenta en inglés. Mantiene las cuentas,
-contraseña común, advertencias y política de borrado ya publicadas; sólo cambia el idioma del
-contenido sembrado y los nombres visibles de las cuentas. La documentación pública usa `User`, no
-`Requester`, para nombrar ese papel y sus cuentas.
+The public demo is restored with the English samples and presented in English. It keeps the accounts,
+common password, warnings and deletion policy already published; only the language of the
+seeded content and the visible names of the accounts change. The public documentation uses `User`, not
+`Requester`, to name that role and its accounts.
 
-El sitio oficial vuelve a obtener sus seis capturas desde entornos reales separados: tres con
-interfaz y ejemplos en inglés y tres con interfaz y ejemplos en español. No se traducen imágenes ni
-se fabrican datos visualmente. Las tomas conservan el mismo recorrido funcional y no muestran datos
-personales, secretos ni contenido ajeno a los seeders.
+The official site obtains its six screenshots again from separate real environments: three with
+interface and samples in English and three with interface and samples in Spanish. Images are not translated nor
+is data fabricated visually. The shots keep the same functional walkthrough and do not show personal
+data, secrets or content outside the seeders.
 
-La renovación del material del sitio no rediseña su composición ni cambia el producto. Las dos
-capturas propias de los README del repositorio quedan fuera de esta enmienda salvo que una referencia
-textual necesite corregirse para reflejar los nuevos comandos o nombres.
+The renewal of the site material does not redesign its composition or change the product. The two
+screenshots belonging to the repository READMEs remain outside this amendment unless a textual
+reference needs correcting to reflect the new commands or names.
 
-Las seis tomas conservan composición, tamaño visual y función narrativa; sólo se sustituyen el
-contenido localizado y, cuando corresponda, sus dimensiones intrínsecas. El responsable cerró el
-repaso con 1A–5A y no quedan decisiones abiertas.
+The six shots keep composition, visual size and narrative function; only the localized
+content is replaced and, where applicable, its intrinsic dimensions. The owner closed the
+review with 1A–5A and no open decisions remain.
 
-La verificación real ejecutó ambos servicios sobre bases desechables. Cada variante produjo once
-cuentas, 25 tickets, 123 filas de historial, 27 comentarios, siete internos y cinco adjuntos. Una
-base nueva adoptó `en` con `seed-en` y `es` con `seed-es`; una instalación sellada conservó sus
-ajustes al cambiar de juego. La configuración resuelta de Compose contiene sólo `seed-en` y
-`seed-es`, y las pruebas del ejecutor confirman que ignora ambos archivos de desarrollo.
+The real verification ran both services on disposable databases. Each variant produced eleven
+accounts, 25 tickets, 123 history rows, 27 comments, seven internal tickets and five attachments. A new
+database adopted `en` with `seed-en` and `es` with `seed-es`; a sealed installation kept its
+settings when changing the set. The resolved Compose configuration contains only `seed-en` and
+`seed-es`, and the runner tests confirm that it ignores both development files.
+
+## Document control
+
+> **Status:** as-built
+> **Last updated:** 2026-10-22
+>
+> **Tenth amendment approved, implemented and verified on 2026-10-22:** section 18 coordinates the English demo and the new
+> bilingual evidence of the official site.
+>
+> **Ninth amendment implemented on 2026-10-20: repository migration.** The source code was
+> moved to the `Catalina-Support` organization, under
+> `Catalina-Support/catalina-support`. Public and operational links were updated without changing
+> the license, the contribution rules or the publication model.
+>
+> **Eighth amendment implemented and verified on 2026-10-17: public front page, site and
+> sustainability.** Section 17 defines the bilingual front page of the repository, the link to the
+> official site, the public demonstration and the invitation to support the project on Ko-fi.
+> `README.md`, `README.es.md` and two complementary real screenshots were published. The demo, the
+> external site, production and the private restore script were not modified.
+>
+> **Seventh amendment implemented and verified on 2026-10-13: rules for a single maintainer.** Section 16 separates `main` and `dev`, keeps PRs and the technical protections, and sets zero approvals while only one maintainer exists. The owner chose 1A, 2A and 3A, closed the review with 1A–4A and explicitly approved the document. The rulesets were read again and PR `#7` was merged normally, without administrative bypass.
+>
+> **Open publication closed on 2026-10-12.** The accessible history of `main`, `dev` and
+> `cla-signatures` expresses AGPL-3.0-only; PR `#2` published the current tree on `main` through
+> squash; and the presentation, the community channels, the private reports and the branch rules
+> were applied and read again from GitHub. Production, the domain and the `v1.0.0` tag
+> remain deferred.
+>
+> **Sixth amendment approved on 2026-10-11.** The repository was made public before the planned
+> closing and `main`, still behind, showed the previous MIT license as the main license. Sections
+> 7, 8 and 15 record the finding and the correction chosen in 56A–65A. The proposal remains
+> explicitly approved; production, domain and version remain out of scope.
+>
+> **Correction approved by the owner on 2026-10-11.** The main branch must remain
+> `main` and `dev` must keep its development role. Decision 66A replaces the temporary branch
+> change of 56A and 65A. Section 15 incorporates the corrected and explicitly approved sequence.
+>
+> **Implementation finding of 2026-10-11.** The current README already contained a notice about the
+> copies received under MIT, contrary to 59C. It is removed from the README before rewriting; the
+> traceability remains only in section 15, in accordance with 64A.
+>
+> **Fifth amendment approved on 2026-10-11.** Section 14 specifies the community configuration
+> and the branch rules that are missing on GitHub. The owner closed 40A–54A. Visibility continues
+> out of scope. The owner explicitly approved the amendment.
+>
+> **Fourth amendment approved and implemented on 2026-10-10.** The real CLA test revealed that the
+> action's fixed schema keeps more public identifiers than the approved description. The
+> owner chose 38A: accept and document the real format. Section 13 delimits that data
+> and records the evidence. The owner explicitly approved the amendment.
+>
+> **Second amendment approved and implemented on 2026-10-10.** The direct dependency
+> `github.com/juanky-estevez/go-logs v1.0.0` did not publish a license. The owner chose 27A,
+> approved the amendment and authorized the specific publication: `go-logs v1.0.1` contains MIT and Catalina
+> Support already resolves that version. Section 11 keeps the evidence.
+>
+> **Third amendment approved and implemented on 2026-10-10.** The frontend generated third-party
+> notices when compiling, but the repository did not keep an equivalent and verifiable
+> inventory for the backend. The owner closed 28A–37A; section 12 records the versioned file, the
+> full texts, their automatic check and the evidence.
+>
+> **First amendment approved and implemented on 2026-10-10.** The audit found six npm warnings:
+> two critical and four high. The owner chose and approved 26A; Angular was updated in a
+> coordinated way to 22.2.2, the lockfile was regenerated and section 10 keeps the evidence.

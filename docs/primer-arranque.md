@@ -1,602 +1,600 @@
-# Primer arranque: la instalación desde cero
+# First start: installation from scratch
 
-> **Estado:** as-built
-> **Última actualización:** 2026-11-04
->
-> **Corrección del 2026-11-04.** El texto del asistente ya no promete recordar el paso al recargar:
-> los datos de cada paso se conservan, pero `/setup` vuelve al paso 1. Se ajustó la frase para que
-> diga lo que de verdad hace.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 19 incorpora el icono
-> opcional del sitio al paso 1. Las decisiones 1A–14A están cerradas; pasaron 253 pruebas frontend,
-> las fronteras y la compilación de producción.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20: mensaje real desde el paso 4.** La sección 18
-> incorpora un destinatario efímero y convierte la prueba SMTP en un envío opcional, limitado y con
-> texto fijo en el idioma global. El responsable cerró y aprobó 1A–14A; pasaron las pruebas
-> focalizadas, las 248 del frontend, fronteras y compilación.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19: elección segura del transporte
-> SMTP.** La sección 17 incorpora tres modos en el paso 4, con aceptación explícita y límite de red
-> privada para el modo sin cifrar. El responsable cerró y aprobó 1A–10A; la prueba real autenticó
-> contra el relay interno sin enviar correo.
->
-> **Aprobado, implementado y verificado el 2026-10-18.** La sección 16 incorpora Auto, CPU y NVIDIA
-> al paso 5 cuando el motor vive en este servidor.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 15 muestra automáticamente el catálogo del paso 5 y reserva su botón para refrescar sin ocultar
-> las fichas existentes.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 14 añade tema y color institucional al primer paso y sustituye las confirmaciones de modelos por
-> el diálogo temático.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** El paso 1 abre la carga al pulsar cada logo
-> sin mostrar el archivo elegido; el paso 5 administra la activación desde las fichas y permite
-> quedar temporalmente sin modelo, manteniendo bloqueado **Siguiente**.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** El paso 1 incorpora los dos huecos
-> opcionales del logo y el paso 5 hace visible el progreso real de la descarga, permite cancelarla y
-> reanudarla, activa y prueba automáticamente el modelo elegido y no deja avanzar hasta que esté
-> activo y saludable. El responsable decidió además probar manualmente el modelo con un saludo que
-> incluya la fecha y hora de la zona de la instalación, y administrar en `/setup` los modelos
-> inactivos descargados. La sección 12 registra el hallazgo, el alcance cerrado y la verificación.
->
-> **Implementado y verificado el 2026-10-07.** `/setup` exige los cinco pasos en el orden aprobado,
-> prueba y activa la IA antes de sellar, muestra una sola confirmación de privacidad y posible costo
-> para proveedores externos y conserva las descargas parciales de modelos locales para reanudarlas.
-> El cierre confía en la activación de IA guardada y no repite una llamada que podría tener costo.
-> Pasaron las pruebas de servicios, las 218 pruebas unitarias del frontend y el recorrido aislado
-> completo de Playwright: 180 casos ejecutados y 38 omisiones previstas, en PC y móvil.
->
-> **Corrección del responsable el 2026-10-07.** Al iniciar la implementación se encontró que la
-> sección 11 aprobada colocaba la IA antes del correo, mientras el resto del documento, `AGENTS.md`,
-> el código y las pruebas conservaban Correo en el paso 4 e IA en el paso 5. El responsable eligió
-> explícitamente ese orden. Esta propuesta corregida alinea todo el documento antes de cerrar la
-> implementación; no cambia el contenido de los pasos ni abre producción. El responsable aprobó
-> explícitamente el documento corregido el 2026-10-07.
->
-> **Enmendado el 2026-10-06**, con aprobación explícita del responsable. Los resultados de guardar y
-> probar una conexión se mostraban antes del asistente y podían quedar fuera de la ventana. Ahora usan el mismo toast de
-> `/settings` para que el resultado permanezca visible desde el paso actual, sin mover los avisos
-> informativos propios de cada paso. Se implementó y verificó en PC y móvil sin cambiar el flujo.
->
-> **Enmendado el 2026-10-05**, con aprobación explícita del responsable. En el paso 3,
-> la zona elegida sólo se distingue por el resaltado dentro de una lista larga y puede quedar fuera
-> de la parte visible. El responsable pidió un campo que indique explícitamente la región
-> seleccionada y aceptó la propuesta de mostrarlo antes del buscador, como sólo lectura, con el
-> identificador IANA exacto y la hora con su desfase debajo. Se implementó y se verificó en PC y
-> móvil dentro de la instalación desechable de Playwright.
->
-> **Enmendado el 2026-10-04**, conforme a `docs/prueba-local.md` aprobado: una instalación nueva
-> empieza en inglés aunque el navegador recuerde español; el selector traduce todo `/setup` al
-> instante y, al reanudar, manda el idioma guardado. En desarrollo, un correo todavía vacío recibe
-> los valores editables de Mailpit; lo guardado siempre tiene prioridad y producción sigue vacía.
->
-> **Enmendado el 2026-10-03**, conforme a `docs/prueba-local.md` aprobado: El paso de Keycloak
-> admite `internalIssuer` opcional. La preparación de Playwright sobre una base nueva recorre los
-> cinco pasos en PC y móvil antes de sellar, comprueba Mailpit y la IA y termina en móvil.
-> Esta verificación automatizada sustituye la limitación histórica del punto 3 de las desviaciones.
->
-> **Enmendado el 2026-09-30**: **el asistente prueba lo que pide**, como prometía la §3 y la §6. Se
-> añaden dos endpoints públicos más —`POST /api/setup/entry/test` y `POST /api/setup/mail/test`— con
-> el mismo candado del sello (**409** `setup.alreadyInstalled`), el paso 2 y el paso 4 estrenan su
-> botón de «Probar la conexión» y la prueba del correo **comprueba la conexión y la autenticación sin
-> mandar ningún correo**, porque en el asistente no hay destinatario. Los datos que llegan se validan
-> igual que al guardar, con las mismas claves. Con esto **quedan corregidas las desviaciones 1 y 1.b**
-> del bloque de abajo. Cuenta como **1 enmienda** (`docs/README.md`).
->
-> **Escrito a petición del responsable** (2026-09-30) y **aprobado e implementado el mismo día**: quería
-> poder probar **la vista de primer arranque en otra máquina**, y que esa vista **pida toda la
-> información necesaria para arrancar** —dominio, dirección, puerto, correo, método de entrada— sin
-> tener que editar archivos en el servidor.
->
-> **Lo que se desvió de esta propuesta, contado aquí** (Regla 0):
-> 1. **Ni la prueba de conexión del directorio o Keycloak (paso 2) ni la del correo (paso 4) estaban en
->    el asistente** al implementarlo. La API de `/api/setup/**` no tenía endpoints de prueba y
->    **todavía no hay sesión** con la que probar: los botones de «Probar la conexión» de Configuración
->    piden ser Administrador, y aquí no hay ninguno. Los datos se guardaban y se validaban —el método
->    tiene que estar configurado para poder terminar—, y **la prueba se hacía después**. **Corregido el
->    2026-09-30**: los dos endpoints existen y son públicos, con el sello como único candado, y el
->    paso 2 y el paso 4 traen su botón (§3.1).
->
-> 1.b. **La prueba del correo saliente desde el asistente no se hacía.** El paso 4 guardaba y validaba,
->    pero no probaba nada: para mandar un correo de prueba hay que tener ya el correo configurado y un
->    destinatario, y en el asistente no hay ninguno. **Corregido el 2026-09-30**: el paso 4 tiene su
->    botón y prueba **la conexión y la autenticación**, no el envío, que es lo que se puede comprobar
->    sin destinatario (§3.1).
-> 2. **Desviación histórica, corregida el 2026-10-07:** el asistente no tenía un paso propio para
->    probar y activar la IA. Ahora el paso 5 guarda una activación válida antes del resumen y el
->    backend rechaza terminar si falta.
-> 3. **Limitación histórica, corregida el 2026-10-03 y ampliada el 2026-10-07 en `tests.yml`:** el
->    recorrido completo se ejecuta sobre una instalación desechable en PC y móvil. Comprueba los
->    cinco pasos, las conexiones, el resumen, el sello y el candado posterior.
-> 4. **Los caminos de la API son** `POST /api/setup/installation`, `/entry`, `/entry/test`, `/location`,
->    `/mail`, `/mail/test`, `/ai` y `/finish`.
+## 1. What problem it solves
 
-## 1. Qué problema resuelve
+Today a new installation **starts already configured** with factory values, and the only door is **the
+factory account**, whose password is in `config/env/*.env`. To set it up for real you have to:
 
-Hoy una instalación nueva **arranca ya configurada** con valores de fábrica, y la única puerta es **la
-cuenta de fábrica**, cuya contraseña está en `config/env/*.env`. Para dejarla en serio hay que:
+1. edit the environment file on the server (mail, passwords, address);
+2. sign in with the factory account;
+3. go through **Settings** —which has eight cards— to set the name, the language, the sign-in
+   method, the region and the address.
 
-1. editar el archivo de entorno en el servidor (correo, contraseñas, dirección);
-2. entrar con la cuenta de fábrica;
-3. recorrer **Configuración** —que tiene ocho tarjetas— para poner el nombre, el idioma, el método de
-   entrada, la región y la dirección.
+**It works**, and it is documented in `docs/ambientes.md`. But **it cannot be tested without editing a
+file**, and someone coming from outside does not know where to start. This proposal adds **an installation view**
+that is shown **only the first time** and asks for what is needed, in order, with its tests.
 
-**Funciona**, y está documentado en `docs/ambientes.md`. Pero **no se puede probar sin editar un
-archivo**, y quien llega de fuera no sabe por dónde empezar. Esta propuesta añade **una vista de
-instalación** que se enseña **sólo la primera vez** y pide lo necesario, en orden, con sus pruebas.
+## 2. How the application knows it is not installed
 
-## 2. Cómo sabe la aplicación que no está instalada
+**A seal in the configuration row itself**: `installation_settings.installed_at`
+(`timestamptz`, **null** while nobody has finished the wizard). It goes **in `v1.0.0.sql`** —the
+version is still open— with **backfill for installations that already exist**: a database that was already
+configured **is sealed** with the date of its last update, so the wizard **does not
+appear** in production just because of upgrading.
 
-**Un sello en la propia fila de la configuración**: `installation_settings.installed_at`
-(`timestamptz`, **nulo** mientras nadie haya terminado el asistente). Va **en `v1.0.0.sql`** —la
-versión sigue abierta— con **relleno para las instalaciones que ya existen**: una base que ya estaba
-configurada **queda sellada** con la fecha de su última actualización, así que el asistente **no
-aparece** en producción por el simple hecho de actualizar.
+**An installation is "not installed" only if the seal is null.** That makes the wizard:
 
-**Una instalación está «sin instalar» sólo si el sello es nulo.** Eso hace que el asistente:
+- **show itself** on a newly created installation, and
+- **not be runnable again** on one already installed, neither through the screen nor through the API
+  (**409** `setup.alreadyInstalled`), which is what prevents someone from rewriting the configuration of
+  a running installation.
 
-- **se enseñe** en una instalación recién creada, y
-- **no se pueda volver a recorrer** en una ya instalada, ni por la pantalla ni por la API
-  (**409** `setup.alreadyInstalled`), que es lo que impide que alguien reescriba la configuración de
-  una instalación en marcha.
+## 3. What it asks, and in what order
 
-## 3. Qué pregunta, y en qué orden
+**Five steps**, with their progress line and a final summary. Each step saves as you advance, so
+closing the browser halfway does not lose what was done: on returning, the wizard continues where it was.
 
-**Cinco pasos**, con su línea de avance y un resumen final. Cada paso guarda al avanzar, así que
-cerrar el navegador a medias no pierde lo hecho: al volver, el asistente sigue donde estaba.
-
-| Paso | Qué pide | Por qué |
+| Step | What it asks for | Why |
 | --- | --- | --- |
-| **1 · La instalación** | **El idioma global**, como primer control, y **el nombre** | Es lo que se lee en la interfaz, la entrada, el menú, los correos y los nuevos resúmenes de IA |
-| **2 · Cómo se entra** | **El método** —local, Active Directory o Keycloak— y **sus datos**, **con su prueba**: el botón comprueba lo que corresponda al método elegido. **La cuenta de fábrica se explica siempre**, sea cual sea el método: cómo se llama y **de dónde sale su contraseña** (`ADMIN_PASSWORD`, del entorno) | Es la puerta: sin esto no entra nadie, y la de fábrica entra con **cualquiera** de los tres métodos. **La contraseña no se pide aquí**: sigue en el entorno, y esa regla —que la puerta de fábrica **no dependa de la base**— no se toca |
-| **3 · Dónde está** | **La región horaria** —de la lista con buscador— y **la dirección pública** —esquema, host y puerto—, con **el aviso si no es https** | Deciden cómo se leen las fechas y a dónde apuntan los enlaces de los correos |
-| **4 · El correo** | **El servidor saliente**: host, puerto, TLS, usuario, contraseña y remitente, **con su prueba** | Sin él no sale ningún correo: ni un alta, ni un restablecer, ni un aviso |
-| **5 · Inteligencia artificial** | **Motor local, servidor propio o proveedor externo**. Se elige el modelo o conexión, se aceptan licencia y privacidad cuando correspondan y se ejecuta **Probar y activar** | La IA es obligatoria y diferencial del producto; no se sella la instalación sin una generación válida en el idioma global |
+| **1 · The installation** | **The global language**, as the first control, and **the name** | It is what is read in the interface, the login, the menu, the emails and the new AI summaries |
+| **2 · How you sign in** | **The method** —local, Active Directory or Keycloak— and **its data**, **with its test**: the button checks whatever corresponds to the chosen method. **The factory account is always explained**, whichever the method: what it is called and **where its password comes from** (`ADMIN_PASSWORD`, from the environment) | It is the door: without it nobody gets in, and the factory account gets in with **any** of the three methods. **The password is not requested here**: it stays in the environment, and that rule —that the factory door **does not depend on the database**— is not touched |
+| **3 · Where it is** | **The time zone** —from the list with a search box— and **the public address** —scheme, host and port—, with **the notice if it is not https** | They decide how dates are read and where the email links point |
+| **4 · The mail** | **The outgoing server**: host, port, TLS, user, password and sender, **with its test** | Without it no email goes out: neither an account creation, nor a reset, nor a notice |
+| **5 · Artificial intelligence** | **Local engine, own server or external provider**. The model or connection is chosen, license and privacy are accepted when applicable and **Probar y activar** is run | AI is mandatory and a differentiator of the product; the installation is not sealed without a valid AI generation in the global language |
 
-Una instalación nueva abre el asistente completo en **inglés** y muestra English como idioma. El
-selector del paso 1 cambia de inmediato todos los textos y `html[lang]`, y recuerda la elección. Si
-el paso ya se guardó, al volver manda el idioma persistido en la instalación.
+A new installation opens the full wizard in **English** and shows English as the language. The
+step 1 selector immediately changes all the texts and `html[lang]`, and remembers the choice. If
+the step was already saved, on returning the language persisted in the installation prevails.
 
-**Y el resumen**, antes de terminar: muestra la modalidad, el proveedor o servidor, el modelo y si
-hay credencial, sin enseñar secretos. En proveedor externo repite el aviso de privacidad aceptado.
-El botón **Terminar la instalación** sólo se habilita con los cinco pasos completos y pone el sello.
+**And the summary**, before finishing: it shows the modality, the provider or server, the model and whether
+there is a credential, without showing secrets. For an external provider it repeats the accepted privacy notice.
+The **Terminar la instalación** button is only enabled with the five steps complete and sets the seal.
 
-**Los tres métodos se pueden elegir desde el principio**, sin esperar a que estén configurados: en
-Configuración un método sin sus datos se ofrece apagado, y aquí **no puede ser**, porque si no habría
-forma de rellenar los campos del que se quiere usar. Elegirlo abre sus campos, y al avanzar se
-comprueba que estén completos.
+**The three methods can be chosen from the start**, without waiting for them to be configured: in
+Settings a method without its data is offered disabled, and here **that is not possible**, because otherwise there would be
+no way to fill in the fields of the one to be used. Choosing it opens its fields, and on advancing
+it is checked that they are complete.
 
-### 3.1 Las pruebas de conexión del asistente
+### 3.1 The wizard's connection tests
 
-Los dos pasos que configuran algo que hay que comprobar traen su acción de prueba. En la entrada se
-llama **Probar la conexión**; en correo, **Enviar correo de prueba**. Ninguna guarda: mandan lo escrito
-y permiten corregirlo antes de avanzar.
+The two steps that configure something that has to be checked bring their test action. For entry it is
+called **Probar la conexión**; for mail, **Enviar correo de prueba**. Neither saves: they send what was written
+and allow correcting it before advancing.
 
-| Paso | Qué prueba | Qué **no** hace |
+| Step | What it tests | What it does **not** do |
 | --- | --- | --- |
-| **2 · Cómo se entra** | **El directorio (AD) o Keycloak, según el método elegido**: con AD abre la conexión y valida la cuenta de servicio; con Keycloak lee el documento del reino. Con el método **local** no hay nada que conectar y el botón no se enseña. | No guarda nada, no valida la contraseña de nadie —eso sólo se sabe cuando alguien entra— y no toca la base. |
-| **4 · El correo** | La transacción completa: conexión, autenticación, `MAIL FROM`, `RCPT TO` y `DATA`, con el remitente y el destinatario efímero escritos. | No guarda los datos ni afirma entrega final al buzón. |
+| **2 · How you sign in** | **The directory (AD) or Keycloak, depending on the chosen method**: with AD it opens the connection and validates the service account; with Keycloak it reads the realm document. With the **local** method there is nothing to connect and the button is not shown. | It saves nothing, validates nobody's password —that is only known when someone signs in— and does not touch the database. |
+| **4 · The mail** | The full transaction: connection, authentication, `MAIL FROM`, `RCPT TO` and `DATA`, with the sender and the ephemeral recipient as written. | It does not save the data nor claim final delivery to the mailbox. |
 
-**Las contesta quien ya sabía hacerlo**, sin duplicar nada: el directorio y Keycloak los prueba el
-módulo `auth` —el mismo que contesta a los botones de Configuración— y el correo lo prueba el módulo
-`mail`, con la conexión que usa para enviar. El módulo `settings` declara lo que necesita
-(`Prober`, `ProberDeCorreo`) y `main.go` se lo da, como manda la regla de modularidad
-(`docs/arquitectura.md`, sección 4).
+**They are answered by whoever already knew how to do it**, without duplicating anything: the directory and Keycloak are tested by the
+`auth` module —the same one that answers the Settings buttons— and mail is tested by the `mail`
+module, with the connection it uses to send. The `settings` module declares what it needs
+(`Prober`, `ProberDeCorreo`) and `main.go` supplies it, as the modularity rule requires
+(`docs/arquitectura.md`, section 4).
 
-**Los datos que llegan se validan igual que al guardar**, con las mismas claves: el método tiene que
-ser uno de los tres y estar configurado, el directorio y Keycloak tienen que estar completos, y el
-correo necesita servidor, puerto y remitente con arroba. La contraseña o el secreto vacíos usan **lo
-que ya esté guardado**, que es lo que permite probar sin volver a escribir un secreto que no sale
-nunca por la API. Cuando la prueba no llega, la pantalla lee `settings.directory.unreachable`,
-`settings.keycloak.unreachable` o `setup.mail.unreachable`, según el caso, y el detalle técnico queda
-en el log.
+**The data that arrives is validated the same way as when saving**, with the same keys: the method has to
+be one of the three and be configured, the directory and Keycloak have to be complete, and
+mail needs a server, port and sender containing an @. An empty password or secret uses **what
+is already saved**, which is what allows testing without retyping a secret that never leaves
+the API. When the test does not reach its target, the screen reads `settings.directory.unreachable`,
+`settings.keycloak.unreachable` or `setup.mail.unreachable`, as appropriate, and the technical detail is left
+in the log.
 
-## 4. Lo que el asistente **no** pregunta, y por qué
+## 4. What the wizard does **not** ask for, and why
 
-- **Claves comerciales, compra de créditos y GPU.** El asistente acepta una credencial que ya
-  exista y permite elegir un modelo del catálogo local, pero no contrata servicios ni configura el
-  hardware del servidor.
-- **La contraseña de la cuenta de fábrica.** Sigue siendo `ADMIN_PASSWORD` del entorno
-  (`docs/usuarios-y-permisos.md`, sección 8). El asistente **cuenta de dónde sale** en lugar de
-  pedirla, porque si la contraseña viviera en la base, la puerta de fábrica **dejaría de ser
-  independiente** del resto de la configuración.
-- **El certificado y el dominio de nginx.** Son del servidor: van en el README, no en la aplicación.
+- **Commercial keys, credit purchases and GPU.** The wizard accepts a credential that already
+  exists and lets you choose a model from the local catalog, but does not contract services or configure the
+  server hardware.
+- **The factory account password.** It is still `ADMIN_PASSWORD` from the environment
+  (`docs/usuarios-y-permisos.md`, section 8). The wizard **says where it comes from** instead of
+  asking for it, because if the password lived in the database, the factory door **would stop being
+  independent** of the rest of the configuration.
+- **The certificate and the nginx domain.** They belong to the server: they go in the README, not in the application.
 
-## 5. El correo saliente se muda de sitio
+## 5. Outgoing mail moves house
 
-Hoy el SMTP se lee del **entorno**; el paso 4 lo pide en la pantalla, así que pasa a **vivir en la
-base**, como el directorio y Keycloak (`docs/modules/settings.md`). Se hace con el patrón que ya está
-en el repositorio: **el módulo `mail` declara lo que necesita** (`Instalacion`, una interfaz con el
-SMTP resuelto) y **`main.go` se lo da** desde el módulo de configuración. **Y las variables `SMTP_*` se retiran del entorno**, por la misma razón que se retiraron las del
-directorio y Keycloak (corrección del responsable, 2026-09-30): **un dato que vive en la base no se
-configura en dos sitios**. En desarrollo, `SETUP_MAIL_*` aporta únicamente sugerencias editables de
-Mailpit (`mail:1025`, sin TLS ni credenciales y con el remitente local) mientras la instalación está
-sin sellar y no tiene correo guardado. Guardar el paso las persiste; después siempre manda la base.
-Producción no declara esas sugerencias y empieza vacía. El módulo `mail` nunca las lee para enviar.
+Today SMTP is read from the **environment**; step 4 asks for it on the screen, so it goes on to **live in the
+database**, like the directory and Keycloak (`docs/modules/settings.md`). This is done with the pattern that is already
+in the repository: **the `mail` module declares what it needs** (`Instalacion`, an interface with the resolved SMTP)
+and **`main.go` gives it to it** from the configuration module. **And the `SMTP_*` variables are removed from the environment**, for the same reason
+that the directory and Keycloak ones were removed (correction by the project owner, 2026-09-30): **a piece of data that lives in the database is not
+configured in two places**. In development, `SETUP_MAIL_*` provides only editable Mailpit suggestions
+(`mail:1025`, without TLS or credentials and with the local sender) while the installation is
+unsealed and has no saved mail. Saving the step persists them; afterwards the database always prevails.
+Production does not declare those suggestions and starts empty. The `mail` module never reads them to send.
 
-## 6. Dónde vive, y con qué se prueba
+## 6. Where it lives, and what it is tested with
 
-- **La pantalla**: una ruta propia, `/setup`, **sin el armazón del menú** —no hay nada que navegar
-  todavía— y con la marca de fábrica.
-- **La API**: `/api/setup/**`, en el módulo `settings`, **disponible sólo mientras el sello sea
-  nulo**. Guardar dos veces la misma instalación se rechaza con **409** y su clave. Además de los cinco
-  caminos que guardan y sellan, están **las dos pruebas** del paso 2 y del paso 4 —`POST
-  /api/setup/entry/test` y `POST /api/setup/mail/test`—, que reciben los datos escritos, **no tocan la
-  base**, contestan `{"status":"ok"}` —correo añade `recipient`— o la clave del fallo, y **con la instalación sellada contestan
-  también 409** `setup.alreadyInstalled` (§3.1).
-- **Las pruebas**: las unitarias de cada paso y **las dos de los endpoints de prueba** —con dobles, sin
-  salir a la red: el 409 con el sello puesto, la validación de los datos malos y que con datos buenos
-  se llama a la prueba del módulo—, la del remitente del correo —que entrega el mensaje fijo— y **la
-  que más importa en la suite de interfaz**: que **una instalación ya configurada no
-  enseña el asistente y su API lo rechaza**. El recorrido completo de los cinco pasos se ejecuta
-  automáticamente sobre una instalación desechable, en PC y móvil, antes de la suite normal.
+- **The screen**: its own route, `/setup`, **without the menu shell** —there is nothing to navigate
+  yet— and with the factory brand.
+- **The API**: `/api/setup/**`, in the `settings` module, **available only while the seal is
+  null**. Saving the same installation twice is rejected with **409** and its key. Besides the five
+  paths that save and seal, there are **the two tests** of step 2 and step 4 —`POST
+  /api/setup/entry/test` and `POST /api/setup/mail/test`—, which receive the written data, **do not touch the
+  database**, answer `{"status":"ok"}` —mail adds `recipient`— or the failure key, and **with the installation sealed they also answer
+  409** `setup.alreadyInstalled` (§3.1).
+- **The tests**: the unit tests of each step and **the two for the test endpoints** —with doubles, without
+  going out to the network: the 409 with the seal set, the validation of bad data, and that with good data
+  the module's test is called—, the one for the mail sender —which delivers the fixed message— and **the
+  one that matters most in the interface suite**: that **an already configured installation does not
+  show the wizard and its API rejects it**. The full run of the five steps executes
+  automatically on a disposable installation, on PC and mobile, before the normal suite.
 
-## 7. Lo que queda fuera, y hay que decirlo
+## 7. What is left out, and it has to be said
 
-- **Comprar o aprovisionar un proveedor de IA**: se configura una cuenta y credencial existentes.
-- **Reinstalar**: una vez sellada, la configuración se cambia en **Configuración**. Para volver a
-  empezar de cero hay que **borrar la base** y aplicar el esquema otra vez, y eso es del servidor.
-- **Mientras el asistente esté sin terminar, la instalación no se expone**: cualquiera que llegue a
-  una instalación sin sellar puede configurarla. El README lo dirá en su paso a paso: **primero se
-  configura, después se abre el dominio**.
+- **Buying or provisioning an AI provider**: an existing account and credential are configured.
+- **Reinstalling**: once sealed, the configuration is changed in **Settings**. To start again
+  from scratch you have to **delete the database** and apply the schema again, and that belongs to the server.
+- **While the wizard is unfinished, the installation is not exposed**: anyone who reaches
+  an unsealed installation can configure it. The README will say so in its step by step: **first you
+  configure, then you open the domain**.
 
-## 8. Qué habilita este documento
+## 8. What this document enables
 
-Aprobar esta propuesta habilita: la columna del sello en `v1.0.0.sql` con su relleno, la ruta
-`/setup` con sus cinco pasos y su resumen, los endpoints `/api/setup/**` con su candado, el correo
-saliente en la base —y fuera del entorno—, y las pruebas de las tres capas. **Nada de eso se
-escribe hasta que el responsable lo apruebe.**
+Approving this proposal enables: the seal column in `v1.0.0.sql` with its backfill, the route
+`/setup` with its five steps and its summary, the `/api/setup/**` endpoints with their lock, outgoing mail
+in the database —and out of the environment—, and the tests of the three layers. **None of that is
+written until the project owner approves it.**
 
-## 9. Región seleccionada visible en el paso 3
+## 9. Selected region visible in step 3
 
-### 9.1 Hallazgo
+### 9.1 Finding
 
-En **Where it is / Dónde está**, la lista marca la zona elegida con fondo y peso de texto. Esa marca
-no basta: la lista es larga, tiene desplazamiento propio y la opción seleccionada puede no estar en
-la parte visible. Después de elegir, el buscador se limpia y no queda un dato estable que diga cuál
-es la región actual. La hora y el desfase ayudan a validarla, pero no nombran la zona.
+In **Where it is / Dónde está**, the list marks the chosen zone with background and font weight. That mark
+is not enough: the list is long, has its own scroll and the selected option may not be in
+the visible part. After choosing, the search box is cleared and there is no stable piece of data saying which
+is the current region. The time and offset help validate it, but they do not name the zone.
 
-### 9.2 Comportamiento
+### 9.2 Behavior
 
-Antes del buscador aparece un campo de sólo lectura:
+Before the search box a read-only field appears:
 
-- etiqueta **Selected time zone** en inglés y **Región horaria seleccionada** en español;
-- valor IANA exacto, por ejemplo `America/Guayaquil`;
-- al abrir el paso muestra la zona que ya tiene el asistente —`UTC` en una instalación nueva o la
-  persistida si se está reanudando—;
-- al elegir una opción de la lista, el campo cambia inmediatamente;
-- su texto se puede seleccionar y copiar, pero no editar: una zona sólo entra al estado al elegirla
-  de la lista válida;
-- la hora actual y el desfase continúan debajo de la lista, como hoy.
+- label **Selected time zone** in English and **Región horaria seleccionada** in Spanish;
+- exact IANA value, for example `America/Guayaquil`;
+- on opening the step it shows the zone the wizard already has —`UTC` on a new installation or the
+  persisted one if resuming—;
+- on choosing an option from the list, the field changes immediately;
+- its text can be selected and copied, but not edited: a zone only enters the state by choosing it
+  from the valid list;
+- the current time and the offset continue below the list, as today.
 
-El buscador, la lista, el resaltado de la opción, la dirección pública y la forma de guardar el paso
-no cambian. El campo ocupa el ancho disponible tanto en PC como en móvil y conserva una etiqueta
-visible y asociada para lectores de pantalla.
+The search box, the list, the option highlight, the public address and the way of saving the step
+do not change. The field takes the available width both on PC and mobile and keeps a visible label
+associated for screen readers.
 
-### 9.3 Alcance de la implementación
+### 9.3 Implementation scope
 
-La implementación modifica `frontend/src/app/core/pages/setup-page.html`, añade los dos textos al
-diccionario estricto ES/EN y amplía la preparación Playwright de la instalación para comprobar el
-valor inicial y el cambio de zona. `docs/interfaz-y-experiencia.md` recoge también el comportamiento
-final.
+The implementation modifies `frontend/src/app/core/pages/setup-page.html`, adds the two texts to the
+strict ES/EN dictionary and extends the Playwright preparation of the installation to check the
+initial value and the zone change. `docs/interfaz-y-experiencia.md` also records the final
+behavior.
 
-Quedan fuera la API, la base de datos, la validación de zonas, la pantalla general de Configuración
-y los otros tres pasos de `/setup`.
+Out of scope are the API, the database, zone validation, the general Settings screen
+and the other three steps of `/setup`.
 
-### 9.4 Criterios de aceptación
+### 9.4 Acceptance criteria
 
-1. Al abrir el paso 3 se ve el campo con `UTC` o con la zona guardada que corresponda.
-2. Elegir `America/Guayaquil` actualiza el campo en el acto y mantiene debajo su hora y desfase.
-3. El campo no admite escritura, pero permite seleccionar y copiar su texto.
-4. La búsqueda y la lista siguen funcionando con teclado y lector de pantalla, sin identificadores
-   duplicados.
-5. El comportamiento se comprueba en PC y móvil dentro de la instalación desechable de Playwright.
+1. On opening step 3 the field is shown with `UTC` or with the corresponding saved zone.
+2. Choosing `America/Guayaquil` updates the field at once and keeps its time and offset below.
+3. The field does not accept typing, but allows selecting and copying its text.
+4. Search and the list keep working with keyboard and screen reader, without duplicate
+   identifiers.
+5. The behavior is checked on PC and mobile inside the disposable Playwright installation.
 
-### 9.5 Decisión registrada
+### 9.5 Recorded decision
 
-El responsable confirmó la recomendación el 2026-10-05: campo de sólo lectura antes del buscador,
-identificador IANA exacto y hora/desfase conservados debajo.
+The project owner confirmed the recommendation on 2026-10-05: read-only field before the search box,
+exact IANA identifier and time/offset kept below.
 
-### 9.6 Registro del repaso
+### 9.6 Review record
 
-El responsable confirmó el 2026-10-05:
+The project owner confirmed on 2026-10-05:
 
-1. El texto se selecciona y se copia con el comportamiento normal del campo; no se añade un botón
-   de copiar.
-2. Esta última observación se limita al paso 3 de `/setup`; la pantalla general de Configuración no
-   cambia.
+1. The text is selected and copied with the field's normal behavior; no copy button is added.
+2. This last observation is limited to step 3 of `/setup`; the general Settings screen does not
+   change.
 
-El repaso no deja decisiones abiertas. El responsable aprobó explícitamente esta enmienda con
-«Sí». La implementación respeta el alcance aprobado y el documento vuelve a `as-built`.
+The review leaves no open decisions. The project owner explicitly approved this amendment with
+"Yes". The implementation respects the approved scope and the document returns to `as-built`.
 
-### 9.7 Verificación
+### 9.7 Verification
 
-- Las 216 pruebas unitarias del frontend pasan.
-- La preparación Playwright de una instalación vacía pasa en PC y móvil: comprueba `UTC` en el
-  recorrido nuevo, `America/Guayaquil` al reanudar, la actualización inmediata después de elegir y
-  el atributo de sólo lectura.
-- Los cuatro casos de `arranque-instalacion.spec.ts` pasan en PC y móvil después de sellar esa
-  instalación.
+- The 216 frontend unit tests pass.
+- The Playwright preparation of an empty installation passes on PC and mobile: it checks `UTC` in the
+  new run, `America/Guayaquil` when resuming, the immediate update after choosing and
+  the read-only attribute.
+- The four cases of `arranque-instalacion.spec.ts` pass on PC and mobile after sealing that
+  installation.
 
-## 10. Resultados visibles durante el primer arranque
+## 10. Visible results during first start
 
-### 10.1 Regla
+### 10.1 Rule
 
-El mensaje general situado antes del asistente se sustituye por el toast compartido definido en
-`docs/interfaz-y-experiencia.md`, sección 15. Lo usan los resultados transitorios de:
+The general message placed before the wizard is replaced by the shared toast defined in
+`docs/interfaz-y-experiencia.md`, section 15. It is used by the transient results of:
 
-- fallar al guardar un paso o avanzar; cuando el guardado sale bien, el asistente avanza sin añadir
-  un mensaje redundante;
-- probar Active Directory o Keycloak en el paso 2;
-- probar el correo saliente en el paso 4;
-- errores generales al cargar, guardar, probar o terminar la instalación.
+- failing to save a step or advance; when the save succeeds, the wizard advances without adding
+  a redundant message;
+- testing Active Directory or Keycloak in step 2;
+- testing outgoing mail in step 4;
+- general errors when loading, saving, testing or finishing the installation.
 
-Los avisos que explican el paso actual permanecen dentro del contenido: la cuenta de fábrica, la
-dirección sin HTTPS y cualquier información que deba poder consultarse mientras se rellenan los
-campos. Los errores de un campo permanecen asociados al campo cuando exista esa presentación.
+The notices that explain the current step remain inside the content: the factory account, the
+address without HTTPS and any information that must be consultable while filling in the
+fields. A field's errors remain associated with the field when that presentation exists.
 
-### 10.2 Alcance y criterios de aceptación
+### 10.2 Scope and acceptance criteria
 
-Esta enmienda visual no cambia los pasos, sus endpoints públicos, el sello, las validaciones, el
-idioma inicial, la persistencia ni el resumen final.
+This visual amendment does not change the steps, their public endpoints, the seal, the validations, the
+initial language, the persistence or the final summary.
 
-1. El resultado de las pruebas de los pasos 2 y 4 se ve en la ventana actual en PC y móvil.
-2. Un fallo al avanzar se muestra sin llevar la ventana al principio y permanece hasta cerrarse o
-   ser sustituido.
-3. Cualquier toast desaparece a los 10 segundos como máximo y puede cerrarse antes.
-4. Los avisos de contexto siguen dentro del paso al cambiar de idioma o de ancho de pantalla.
-5. Las pruebas del asistente comprueban una conexión correcta, una fallida, el cierre manual y la
-   posición fija del toast.
+1. The result of the step 2 and step 4 tests is seen in the current window on PC and mobile.
+2. A failure when advancing is shown without taking the window to the top and remains until closed or
+   replaced.
+3. Any toast disappears after 10 seconds at most and can be closed earlier.
+4. The context notices remain inside the step when changing language or screen width.
+5. The wizard tests check a successful connection, a failed one, manual closing and the
+   fixed position of the toast.
 
-### 10.3 Decisión y repaso
+### 10.3 Decision and review
 
-El responsable confirmó el 2026-10-06 que `/setup` use el mismo componente y las mismas reglas que
-`/settings`. El repaso común quedó cerrado en `docs/interfaz-y-experiencia.md`, sección 15.7, sin
-decisiones abiertas.
+The project owner confirmed on 2026-10-06 that `/setup` uses the same component and the same rules as
+`/settings`. The common review was closed in `docs/interfaz-y-experiencia.md`, section 15.7, with no
+open decisions.
 
-### 10.4 Implementación y verificación
+### 10.4 Implementation and verification
 
-`setup-page` muestra su señal general mediante `app-toast`; sus avisos explicativos permanecen dentro
-del paso correspondiente. La preparación Playwright de la instalación vacía comprobó en PC y móvil
-que la prueba del correo muestra el toast fijo dentro de la ventana y que su botón **Cerrar** lo
-retira. El recorrido vigente conserva los cinco pasos, sella la instalación y termina en la entrada.
+`setup-page` shows its general signal through `app-toast`; its explanatory notices remain inside
+the corresponding step. The Playwright preparation of the empty installation checked on PC and mobile
+that the mail test shows the fixed toast inside the window and that its **Cerrar** button removes it. The current run keeps the five steps, seals the installation and ends at the login.
 
-## 11. Implementación: cinco pasos con idioma global e IA obligatoria
+## 11. Implementation: five steps with global language and mandatory AI
 
-El orden nuevo es:
+The new order is:
 
-1. **Idioma e instalación:** el idioma es el primer control y cambia inmediatamente todos los textos
-   del asistente; después se pide el nombre. Ese idioma será único para interfaz, fechas, correos e IA.
-2. **Cómo se entra:** conserva local, AD y Keycloak y sus pruebas actuales.
-3. **Dónde está:** conserva zona horaria y dirección pública.
-4. **Correo saliente:** prueba opcionalmente la transacción completa con un destinatario efímero.
-5. **Inteligencia artificial:** local, servidor propio o proveedor. En local se elige el catálogo,
-   se comprueban recursos, se muestra fuente, licencia, tamaño y checksum, se acepta la licencia de
-   esa versión, se descarga con progreso y se activa. En externo se escriben conexión y secreto, y
-   se confirma qué datos saldrán del servidor.
+1. **Language and installation:** the language is the first control and immediately changes all the wizard
+   texts; then the name is requested. That language will be the same for interface, dates, emails and AI.
+2. **How you sign in:** it keeps local, AD and Keycloak and their current tests.
+3. **Where it is:** it keeps time zone and public address.
+4. **Outgoing mail:** it optionally tests the full transaction with an ephemeral recipient.
+5. **Artificial intelligence:** local, own server or provider. For local, the catalog is chosen,
+   resources are checked, source, license, size and checksum are shown, the license for
+   that version is accepted, it is downloaded with progress and activated. For external, connection and secret are written, and
+   it is confirmed which data will leave the server.
 
-El paso 5 sólo queda completo después de **Probar y activar** con una generación artificial válida
-en el idioma global. Una descarga local incompleta **se reanuda desde el estado guardado** y el
-asistente permanece en el paso 5; cerrar o recargar el navegador no convierte una descarga parcial
-en modelo instalado ni obliga a repetir lo ya descargado. El botón de terminar permanece
-deshabilitado si falta IA, correo o cualquiera de los pasos anteriores.
+Step 5 is only complete after **Probar y activar** with a valid AI generation
+in the global language. An incomplete local download **resumes from the saved state** and the
+wizard remains on step 5; closing or reloading the browser does not turn a partial download
+into an installed model nor force repeating what was already downloaded. The finish button remains
+disabled if AI, mail or any of the previous steps is missing.
 
-Una activación válida ya guardada basta para terminar. **Terminar no repite la prueba de IA**: si el
-motor deja de responder entre la activación y el sello, la instalación puede completarse y la caída
-posterior se trata como cualquier indisponibilidad del motor, dejando los trabajos pendientes. Así
-una interrupción transitoria no bloquea una instalación correctamente configurada.
+A valid activation already saved is enough to finish. **Finishing does not repeat the AI test**: if the
+engine stops responding between activation and the seal, the installation can be completed and the subsequent
+outage is treated like any unavailability of the engine, leaving the jobs pending. Thus
+a transient interruption does not block a correctly configured installation.
 
-El resumen final muestra modalidad, proveedor o servidor, modelo y si la credencial está puesta,
-nunca el secreto. Para un proveedor externo, antes de probar se presenta **una sola confirmación**
-que reúne el aviso de privacidad y el posible costo; no se piden dos aceptaciones ni se repite la
-confirmación para la misma activación. El resumen recuerda que fue aceptada. Al terminar se sella en
-una sola operación como hoy; un fallo no deja un sello parcial.
+The final summary shows modality, provider or server, model and whether the credential is set,
+never the secret. For an external provider, before testing **a single confirmation** is presented
+that brings together the privacy notice and the possible cost; two acceptances are not requested nor is the
+confirmation repeated for the same activation. The summary recalls that it was accepted. On finishing, the seal is set in
+a single operation as today; a failure does not leave a partial seal.
 
-Quedan fuera pedir claves comerciales, comprar créditos y configurar GPU. La contraseña de fábrica
-continúa en `ADMIN_PASSWORD`. La propuesta sustituye la afirmación actual de que el asistente sólo
-comprueba automáticamente un motor opcional y la exclusión de elegir modelo desde la aplicación.
+Out of scope are asking for commercial keys, buying credits and configuring GPU. The factory password
+continues in `ADMIN_PASSWORD`. The proposal replaces the current statement that the wizard only
+automatically checks an optional engine and the exclusion of choosing a model from the application.
 
-El responsable confirmó el alcance el 2026-10-06. El repaso añadió la aceptación de licencia e
-integridad del catálogo y confirmó que los costos sólo afectan a recuperaciones posteriores, que en
-proveedor quedan bajo decisión del Administrador. El 2026-10-07 corrigió explícitamente el orden:
-Correo permanece en el paso 4 e IA ocupa el paso 5. En el repaso final del mismo día eligió que una
-activación guardada permita sellar aunque el motor caiga después, una sola confirmación conjunta de
-privacidad y costo para proveedores externos, y reanudar las descargas locales incompletas. No
-quedan decisiones abiertas.
+The project owner confirmed the scope on 2026-10-06. The review added the acceptance of license and
+catalog integrity and confirmed that costs only affect later recoveries, which for a
+provider remain under the Administrator's decision. On 2026-10-07 they explicitly corrected the order:
+Mail remains in step 4 and AI occupies step 5. In the final review of the same day they chose that a
+saved activation allows sealing even if the engine falls afterwards, a single joint confirmation of
+privacy and cost for external providers, and resuming incomplete local downloads. No
+open decisions remain.
 
-## 12. Marca y administración visible de modelos
+## 12. Brand and visible model administration
 
-### 12.1 Hallazgos
+### 12.1 Findings
 
-La implementación no cumple dos afirmaciones vigentes. El catálogo entrega `downloadedBytes`, pero
-`/setup` y `/settings` sólo consultan una vez y enseñan «Descargando» sin barra, cantidad ni avance.
-Tampoco existe la cancelación que promete `docs/interfaz-y-experiencia.md`. Además, el paso 5 deja
-pulsar **Siguiente** durante una descarga y entonces intenta probar un motor que todavía no está
-listo, por lo que muestra el error genérico de motor inaccesible. Se reportan antes de tocar código.
+The implementation does not fulfill two current statements. The catalog delivers `downloadedBytes`, but
+`/setup` and `/settings` only query once and show «Descargando» without a bar, amount or progress.
+Nor does the cancellation promised by `docs/interfaz-y-experiencia.md` exist. In addition, step 5 allows
+pressing **Siguiente** during a download and then tries to test an engine that is not yet
+ready, so it shows the generic inaccessible-engine error. They are reported before touching code.
 
-El paso 1 sólo pide idioma y nombre. Los logos se pueden cargar después desde Configuración, aunque
-forman parte de la misma identidad inicial. El responsable pidió llevar sus dos huecos al paso 1.
+Step 1 only asks for language and name. The logos can be uploaded later from Settings, although
+they are part of the same initial identity. The project owner asked to bring their two slots to step 1.
 
-### 12.2 Paso 1: dos logos opcionales
+### 12.2 Step 1: two optional logos
 
-Después del idioma y el nombre aparecen los huecos **Claro** y **Oscuro**, con la misma vista previa,
-validación, reemplazo, caída al otro hueco y vuelta al archivo de fábrica que Configuración. Los dos
-son opcionales y nunca bloquean **Siguiente**. Cada archivo se guarda al subirlo, el encabezado adopta
-la marca inmediatamente y recargar conserva lo guardado.
+After the language and the name the **Claro** and **Oscuro** slots appear, with the same preview,
+validation, replacement, fallback to the other slot and return to the factory file as in Settings. Both
+are optional and never block **Siguiente**. Each file is saved when uploaded, the header adopts
+the brand immediately and reloading keeps what was saved.
 
-Las rutas viven bajo `/api/setup/**`, sólo funcionan con el sello nulo y después responden `409
-setup.alreadyInstalled`. Conservan PNG, JPEG, WebP y SVG, el máximo de 1 MB y 2000 píxeles de lado.
+The routes live under `/api/setup/**`, only work with the null seal and afterwards answer `409
+setup.alreadyInstalled`. They keep PNG, JPEG, WebP and SVG, the maximum of 1 MB and 2000 pixels per side.
 
-### 12.3 Paso 5: descarga y activación
+### 12.3 Step 5: download and activation
 
-Sólo hay una descarga a la vez. La ficha muestra barra, porcentaje y bytes descargados y totales,
-actualizados automáticamente. **Cancelar** detiene la transferencia y conserva el parcial;
-**Reanudar** continúa desde él. Otra acción permite eliminar definitivamente un parcial. Cerrar o
-recargar el navegador no detiene el trabajo que ya quedó encargado al servidor.
+There is only one download at a time. The card shows a bar, percentage and downloaded and total bytes,
+updated automatically. **Cancelar** stops the transfer and keeps the partial file;
+**Reanudar** continues from it. Another action allows permanently deleting a partial file. Closing or
+reloading the browser does not stop the work already entrusted to the server.
 
-Al completar el archivo elegido, el servidor valida tamaño, cabecera y checksum, lo activa, espera
-salud y ejecuta la prueba automática vigente. La ficha distingue descarga, validación, activación,
-prueba, activo y error. Un fallo conserva el modelo instalado, explica la etapa y ofrece
-**Reintentar activación**. **Siguiente** permanece deshabilitado hasta que el elegido esté activo y
-saludable y dice qué falta, en vez de provocar una prueba prematura.
+On completing the chosen file, the server validates size, header and checksum, activates it, waits for
+health and runs the current automatic test. The card distinguishes download, validation, activation,
+test, active and error. A failure keeps the installed model, explains the stage and offers
+**Reintentar activación**. **Siguiente** remains disabled until the chosen one is active and
+healthy and says what is missing, instead of causing a premature test.
 
-Los modelos instalados inactivos se pueden eliminar con confirmación. El activo no ofrece esa
-acción: primero se activa otro. La misma regla vale en `/settings`.
+Inactive installed models can be deleted with confirmation. The active one does not offer that
+action: first another one is activated. The same rule applies in `/settings`.
 
 ### 12.4 «¡Pruébame!» / “Try me!”
 
-El modelo activo y saludable ofrece un botón **¡Pruébame!** en español y **Try me!** en inglés. El
-backend toma el instante actual, lo expresa en la zona IANA de la instalación y se lo entrega al
-modelo para que salude en el idioma global e incluya esa fecha y hora. No se confía en que el modelo
-conozca el reloj ni se envían tickets, personas o archivos.
+The active and healthy model offers a **¡Pruébame!** button in Spanish and **Try me!** in English. The
+backend takes the current instant, expresses it in the installation's IANA zone and gives it to the
+model so that it greets in the global language and includes that date and time. It does not rely on the model
+knowing the clock nor are tickets, people or files sent.
 
-La ficha conserva el saludo, el instante autoritativo y la zona hasta repetir la prueba, cambiar de
-modelo o abandonar la pantalla. Un fallo se queda dentro de la ficha, no desactiva el modelo y
-permite reintentar. Esta prueba manual no sustituye la prueba automática que habilita **Siguiente**.
+The card keeps the greeting, the authoritative instant and the zone until the test is repeated, the
+model is changed or the screen is left. A failure stays inside the card, does not deactivate the model and
+allows retrying. This manual test does not replace the automatic test that enables **Siguiente**.
 
-### 12.5 Alcance y cierre
+### 12.5 Scope and closure
 
-Se conserva el catálogo 1.5B/3B/7B, una sola descarga simultánea, un solo modelo activo y los
-permisos existentes. No entran modelos personalizados, producción, el dominio ni la etiqueta
-`v1.0.0`.
+The 1.5B/3B/7B catalog is kept, a single simultaneous download, a single active model and the existing
+permissions. Custom models, production, the domain and the tag
+`v1.0.0` are not included.
 
-Las pruebas cubren servicios, controladores y componentes, y un recorrido desechable en PC y móvil:
-progreso, cancelación, recarga, reanudación, trabajo en segundo plano, activación, fallo y reintento,
-saludo con zona e instante, borrado seguro y ambos logos. El repaso del responsable cerró todas las
-decisiones: progreso completo y cancelación; activo y saludable para avanzar; activación automática
-en segundo plano; una descarga; fallo conservado; logos inmediatos y opcionales; borrado sólo de
-inactivos; y saludo visible dentro de la ficha. No quedan decisiones abiertas.
+The tests cover services, controllers and components, and a disposable run on PC and mobile:
+progress, cancellation, reload, resumption, background work, activation, failure and retry,
+greeting with zone and instant, safe deletion and both logos. The project owner's review closed all
+decisions: full progress and cancellation; active and healthy to advance; automatic activation
+in the background; one download; failure kept; immediate and optional logos; deletion only of
+inactive ones; and greeting visible inside the card. No open decisions remain.
 
-## 13. Logos pulsables y control desde las fichas
+## 13. Clickable logos and control from the cards
 
-En el paso 1, pulsar la vista previa clara u oscura abre el selector correspondiente. El archivo se
-guarda inmediatamente y sólo se ve el logo actualizado: no se presenta su ruta ni su nombre. El
-control conserva nombre accesible, foco visible y operación con teclado; restaurar sigue siendo una
-acción separada.
+In step 1, clicking the light or dark preview opens the corresponding selector. The file is
+saved immediately and only the updated logo is seen: its path or name is not presented. The
+control keeps an accessible name, visible focus and keyboard operation; restoring remains a separate
+action.
 
-En el paso 5 desaparece el selector superior del modelo local. Cada modelo instalado muestra su
-estado y **Activar** o **Desactivar** en la propia ficha. Se permite dejar el motor sin activo, pero
-en ese estado **Siguiente** permanece bloqueado y explica que hace falta activar un modelo saludable.
-El saludo manual se presenta por toast, atribuido al nombre del modelo, durante un máximo de diez
-segundos y con cierre manual. No repite la fecha y hora que ya dice el modelo ni enseña la zona.
+In step 5 the top selector of the local model disappears. Each installed model shows its
+status and **Activar** or **Desactivar** in the card itself. It is allowed to leave the engine without an active model, but
+in that state **Siguiente** remains blocked and explains that a healthy model must be activated.
+The manual greeting is presented by toast, attributed to the model name, for a maximum of ten
+seconds and with manual closing. It does not repeat the date and time the model already says nor show the zone.
 
-Las pruebas recorren ambos logos y los estados sin activo, activo y saludable en PC y móvil. No
-cambian los cinco pasos, el sello, los límites de logo, el catálogo ni la prueba automática.
+The tests go through both logos and the states without active model, active and healthy on PC and mobile. They do not
+change the five steps, the seal, the logo limits, the catalog or the automatic test.
 
-## 14. Apariencia inicial y confirmaciones propias
+## 14. Initial appearance and own confirmations
 
-El paso 1 reúne nombre, idioma, tema, color institucional y los dos logos. Idioma y tema aparecen
-juntos; el tema ofrece las ocho opciones existentes y cambia en vivo mediante la preferencia local
-del navegador. Debajo, el color usa el control y la vista previa de Configuración. El color elegido
-se conserva al cambiar de tema y viaja junto con nombre e idioma cuando se pulsa **Siguiente**.
+Step 1 brings together name, language, theme, institutional color and the two logos. Language and theme appear
+together; the theme offers the eight existing options and changes live through the browser's local
+preference. Below, the color uses the control and preview from Settings. The chosen color
+is kept when changing theme and travels together with name and language when **Siguiente** is pressed.
 
-El contrato del paso 1 añade `primaryColor`. La vista previa usa el contrato existente de resolución
-del color sin persistir; guardar reutiliza la misma validación hexadecimal y actualiza la marca
-pública. Recargar conserva el color ya guardado, mientras el tema sigue siendo una elección de ese
-navegador y no una columna nueva.
+The step 1 contract adds `primaryColor`. The preview uses the existing color resolution contract
+without persisting; saving reuses the same hexadecimal validation and updates the public
+brand. Reloading keeps the already saved color, while the theme remains a choice of that
+browser and not a new column.
 
-Eliminar un modelo o un parcial abre `app-dialogo`, presentado con el tema visible. Cancelar, Escape
-o cerrar no ejecutan la petición; confirmar usa el botón peligroso y conserva las reglas actuales de
-borrado.
+Deleting a model or a partial file opens `app-dialogo`, presented with the visible theme. Cancel, Escape
+or closing do not execute the request; confirm uses the dangerous button and keeps the current deletion
+rules.
 
-Las pruebas verifican los ocho temas, color y vista previa, persistencia al avanzar, recarga, diálogo
-en temas claro y oscuro, teclado, PC y móvil. No cambia el orden ni el número de pasos.
+The tests verify the eight themes, color and preview, persistence when advancing, reload, dialog
+in light and dark themes, keyboard, PC and mobile. The order and number of steps do not change.
 
-El recorrido real confirmó el catálogo completo de ocho temas, la persistencia local de la elección,
-la vista previa resuelta del color y el diseño móvil a 390 px. Avanzar guardó el color junto con el
-nombre y el idioma; el diálogo de borrado se abrió y cerró con Escape sin eliminar el modelo.
+The real run confirmed the full catalog of eight themes, the local persistence of the choice,
+the resolved color preview and the mobile design at 390 px. Advancing saved the color together with the
+name and the language; the delete dialog opened and closed with Escape without deleting the model.
 
-## 15. Catálogo visible al entrar al paso 5
+## 15. Catalog visible on entering step 5
 
-Entrar al paso 5 con modalidad local solicita inmediatamente el catálogo y presenta sus tres fichas.
-Volver de otra modalidad a **En este servidor** hace lo mismo, sin exigir una pulsación adicional.
+Entering step 5 in local mode immediately requests the catalog and presents its three cards.
+Returning from another modality to **En este servidor** does the same, without requiring an extra click.
 
-El botón se llama **Refrescar catálogo** / **Refresh catalog** y sólo repite la consulta. Mientras
-trabaja conserva el catálogo anterior, muestra su estado de trabajo y evita peticiones duplicadas.
-Si falla, mantiene las fichas conocidas y muestra el error mediante el toast compartido.
+The button is called **Refrescar catálogo** / **Refresh catalog** and only repeats the query. While it
+is working it keeps the previous catalog, shows its working status and avoids duplicate requests.
+If it fails, it keeps the known cards and shows the error through the shared toast.
 
-Las pruebas verifican entrada directa, regreso a local, refresco exitoso y fallido, PC y móvil. No
-cambian el quinto paso, el sello, la API ni la administración de cada modelo.
+The tests verify direct entry, return to local, successful and failed refresh, PC and mobile. They do not
+change the fifth step, the seal, the API or the administration of each model.
 
-El recorrido real avanzó desde el paso 1 con los valores guardados y encontró las tres fichas ya
-cargadas en el paso 5. El refresco manual terminó en el sitio sin ocultarlas ni alterar modelos.
+The real run advanced from step 1 with the saved values and found the three cards already
+loaded in step 5. The manual refresh finished in place without hiding them or altering models.
 
-## 16. Aceleración en el paso de IA
+## 16. Acceleration in the AI step
 
-El paso 5 muestra Auto, CPU y NVIDIA únicamente al elegir **En este servidor**, con Auto como valor
-inicial. Activar un modelo reinicia y prueba usando el modo elegido; **Siguiente** continúa bloqueado
-hasta tener modelo saludable. La ficha y **Try me!** muestran modo efectivo y nombre comercial del
-dispositivo sin identificadores técnicos.
+Step 5 shows Auto, CPU and NVIDIA only when **En este servidor** is chosen, with Auto as the initial
+value. Activating a model restarts and tests using the chosen mode; **Siguiente** remains blocked
+until there is a healthy model. The card and **Try me!** show the effective mode and the commercial name of the
+device without technical identifiers.
 
-Auto cae una vez a CPU con aviso. NVIDIA explícito sin la variante Compose rechaza la activación y
-explica cómo levantar `ai-nvidia.yml`; no sella ni guarda una configuración inservible. Reanudar el
-asistente reconstruye modo configurado, modo efectivo y operación `restarting` si existe.
+Auto falls back once to CPU with a notice. Explicit NVIDIA without the Compose variant rejects activation and
+explains how to bring up `ai-nvidia.yml`; it does not seal or save an unusable configuration. Resuming the
+wizard rebuilds the configured mode, the effective mode and the `restarting` operation if it exists.
 
-## 17. Transporte SMTP en el paso 4
+## 17. SMTP transport in step 4
 
-El paso 4 sustituye la casilla **Conexión cifrada (TLS)** por una selección de tres modos:
-**STARTTLS**, **TLS directo** y **Sin cifrado**. STARTTLS es la opción normal del puerto 587 y exige
-la extensión antes de autenticar; TLS directo corresponde normalmente al 465. La pantalla no elige
-un modo a partir del puerto ni degrada automáticamente una conexión segura.
+Step 4 replaces the **Conexión cifrada (TLS)** checkbox with a selection of three modes:
+**STARTTLS**, **TLS directo** and **Sin cifrado**. STARTTLS is the normal option for port 587 and requires
+the extension before authenticating; direct TLS normally corresponds to 465. The screen does not choose
+a mode from the port nor automatically downgrade a secure connection.
 
-**Sin cifrado** muestra antes de probar o avanzar que usuario, contraseña y contenido viajarán en
-claro. Requiere una aceptación administrativa que se conserva sólo mientras siga seleccionado ese
-modo. Además, el backend exige que todas las direcciones resueltas sean IPv4 privadas RFC1918 o
-loopback. El toast común cuenta un rechazo por modo, aceptación o destino sin revelar credenciales.
+**Sin cifrado** shows before testing or advancing that user, password and content will travel in
+the clear. It requires an administrative acceptance that is kept only while that mode remains
+selected. In addition, the backend requires that all resolved addresses be RFC1918 private IPv4 or
+loopback. The common toast reports a rejection per mode, acceptance or destination without revealing credentials.
 
-La prueba conecta, autentica y envía el mensaje técnico. El remitente será una dirección
-institucional propia de Catalina; el asistente no propone ni copia la de SIGOC. Las sugerencias de
-desarrollo cambian Mailpit a `plain` sin credenciales y con su excepción local explícita.
+The test connects, authenticates and sends the technical message. The sender will be Catalina's own institutional address; the wizard does not propose or copy SIGOC's. Development
+suggestions change Mailpit to `plain` without credentials and with its explicit local exception.
 
-## 18. Correo real de prueba en el paso 4
+## 18. Real test email in step 4
 
-Esta enmienda reemplaza la última frase de la sección 17 y la fila del paso 4 en §3.1: el asistente
-sí pide una dirección **Enviar prueba a** y el botón único **Enviar correo de prueba** ejecuta un
-envío SMTP completo con lo que está escrito. El campo se usa sólo en esa petición; no se guarda ni
-aparece en el resumen.
+This amendment replaces the last sentence of section 17 and the step 4 row in §3.1: the wizard
+does ask for an **Enviar prueba a** address and the single **Enviar correo de prueba** button performs a
+full SMTP send with what is written. The field is used only in that request; it is not saved nor
+does it appear in the summary.
 
-El mensaje fijo usa el idioma global y explica que valida Catalina-Support, que no requiere acción
-y que no debe responderse. El resultado confirma que el servidor aceptó el mensaje para la dirección
-indicada, sin prometer que llegó a la bandeja. No probar sigue permitiendo avanzar y sellar.
+The fixed message uses the global language and explains that it validates Catalina-Support, that it requires no action
+and that it must not be replied to. The result confirms that the server accepted the message for the indicated
+address, without promising that it reached the inbox. Not testing still allows advancing and sealing.
 
-Como el endpoint existe antes de iniciar sesión, limita cada pareja IP–destinatario a cinco intentos
-en quince minutos, responde `429` al excederlos y permanece inaccesible después del sello. Los logs
-ocultan parcialmente el destinatario y excluyen secreto y contenido.
+Since the endpoint exists before signing in, it limits each IP–recipient pair to five attempts
+in fifteen minutes, answers `429` when exceeded and remains inaccessible after the seal. The logs
+partially hide the recipient and exclude secret and content.
 
-## 19. Icono opcional en el paso 1
+## 19. Optional icon in step 1
 
-Después de los dos logos, el paso 1 presenta la tarjeta **Icono del sitio** definida en
-`docs/interfaz-y-experiencia.md`, sección 50. Subirlo o restaurarlo usa las rutas públicas de
-`/api/setup/brand/site-icon`, disponibles sólo mientras la instalación no esté sellada, y actualiza
-el favicon de todas las pestañas abiertas inmediatamente.
+After the two logos, step 1 presents the **Icono del sitio** card defined in
+`docs/interfaz-y-experiencia.md`, section 50. Uploading or restoring it uses the public routes of
+`/api/setup/brand/site-icon`, available only while the installation is not sealed, and updates
+the favicon of all open tabs immediately.
 
-El icono no es obligatorio y no participa en **Siguiente**, en la validación del paso ni en el sello
-final. Si se omite, la pestaña usa el logo claro personalizado y, si éste tampoco existe, el logo
-claro de fábrica. Los errores permanecen en el paso mediante el toast común y no descartan los demás
-datos ya escritos.
+The icon is not mandatory and does not participate in **Siguiente**, in the step validation or in the final
+seal. If it is omitted, the tab uses the custom light logo and, if that does not exist either, the
+factory light logo. Errors remain in the step through the common toast and do not discard the other
+data already written.
 
-## 20. Catálogo local indisponible sin falso servidor caído
+## 20. Local catalog unavailable without a false server-down
 
-> **Propuesta del 2026-10-23.** El recorrido efímero confirmó que la ausencia del administrador de
-> modelos locales responde 503 al entrar al paso 5 y el interceptor global lo confunde con una caída
-> completa del backend. El responsable eligió 1A y cerró el repaso con 2A y 5A. No quedan
-> decisiones abiertas; falta la aprobación explícita.
+> **Proposal of 2026-10-23.** The ephemeral run confirmed that the absence of the local model
+> manager returns 503 on entering step 5 and the global interceptor confuses it with a complete
+> backend outage. The project owner chose 1A and closed the review with 2A and 5A. No open
+> decisions remain; explicit approval is pending.
 
-Entrar al paso 5 no presupone que el administrador del motor local esté disponible. Si la consulta
-del catálogo falla, el asistente conserva las tres opciones de IA y muestra el resultado dentro de
-la tarjeta local. El Administrador puede reintentar o elegir servidor propio o proveedor externo
-sin recargar ni perder lo escrito.
+Entering step 5 does not presuppose that the local engine manager is available. If the catalog
+query fails, the wizard keeps the three AI options and shows the result inside the local card. The
+Administrator can retry or choose their own server or an external provider without reloading or losing what was written.
 
-La tarjeta ofrece **Volver a intentar** sin cambiar de modo ni borrar los campos. La misma regla se
-aplica en Configuración, mediante el contrato descrito en `modules/settings.md`.
+The card offers **Volver a intentar** without changing mode or clearing the fields. The same rule
+applies in Settings, through the contract described in `modules/settings.md`.
 
-La pantalla global **No hay conexión con el servidor** queda reservada para una pérdida general del
-backend. Un 503 de `/api/setup/ai/models` no la activa por sí solo. Probar y guardar la opción
-finalmente elegida continúa siendo obligatorio.
+The global **No hay conexión con el servidor** screen is reserved for a general loss of the
+backend. A 503 from `/api/setup/ai/models` does not activate it by itself. Testing and saving the option
+finally chosen remains mandatory.
 
-La regresión abre el paso 5 con backend sano y administrador local ausente, confirma el aviso local,
-cambia a servidor propio y termina la instalación usando el endpoint real de prueba.
+The regression opens step 5 with a healthy backend and the local manager absent, confirms the local notice,
+switches to their own server and finishes the installation using the real test endpoint.
+
+## Document control
+
+> **State:** as-built
+> **Last updated:** 2026-11-04
+>
+> **Correction of 2026-11-04.** The wizard text no longer promises to remember the step on reload:
+> the data from each step is preserved, but `/setup` returns to step 1. The sentence was adjusted to
+> say what it actually does.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** Section 19 adds the optional site
+> icon to step 1. Decisions 1A–14A are closed; 253 frontend tests passed, as did the boundaries and
+> the production build.
+>
+> **Amendment approved, implemented and verified on 2026-10-20: a real message from step 4.** Section 18
+> adds an ephemeral recipient and turns the SMTP test into an optional, rate-limited send with
+> fixed text in the global language. The project owner closed and approved 1A–14A; the focused
+> tests, the 248 frontend tests, boundaries and build passed.
+>
+> **Amendment approved, implemented and verified on 2026-10-19: safe choice of the SMTP
+> transport.** Section 17 adds three modes to step 4, with explicit acceptance and a private-network
+> limit for the unencrypted mode. The project owner closed and approved 1A–10A; the real test
+> authenticated against the internal relay without sending mail.
+>
+> **Approved, implemented and verified on 2026-10-18.** Section 16 adds Auto, CPU and NVIDIA
+> to step 5 when the engine lives on this server.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the project owner.** Section
+> 15 automatically shows the step 5 catalog and reserves its button for refreshing without hiding
+> the existing cards.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the project owner.** Section
+> 14 adds theme and institutional color to the first step and replaces the model confirmations with
+> the themed dialog.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the project owner.** Step 1 opens the upload when each logo
+> is clicked without showing the chosen file; step 5 manages activation from the cards and allows
+> staying temporarily without a model, keeping **Siguiente** disabled.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the project owner.** Step 1 adds the two optional
+> logo slots and step 5 makes the real download progress visible, allows cancelling and
+> resuming it, activates and tests the chosen model automatically and does not allow advancing until it is
+> active and healthy. The project owner also decided to test the model manually with a greeting that
+> includes the date and time of the installation's zone, and to manage downloaded inactive models in
+> `/setup`. Section 12 records the finding, the closed scope and the verification.
+>
+> **Implemented and verified on 2026-10-07.** `/setup` requires the five steps in the approved order,
+> tests and activates AI before sealing, shows a single privacy and possible cost confirmation
+> for external providers and keeps partial downloads of local models so they can be resumed.
+> Completion relies on the saved AI activation and does not repeat a call that could have a cost.
+> The service tests, the 218 frontend unit tests and the full isolated Playwright run passed:
+> 180 cases executed and 38 expected skips, on PC and mobile.
+>
+> **Correction by the project owner on 2026-10-07.** When implementation started it was found that the
+> approved section 11 placed AI before mail, while the rest of the document, `AGENTS.md`,
+> the code and the tests kept Mail in step 4 and AI in step 5. The project owner explicitly
+> chose that order. This corrected proposal aligns the whole document before closing
+> implementation; it does not change the content of the steps nor open production. The project owner
+> explicitly approved the corrected document on 2026-10-07.
+>
+> **Amended on 2026-10-06**, with explicit approval from the project owner. The results of saving and
+> testing a connection were shown before the wizard and could end up outside the window. They now use the same toast as
+> `/settings` so that the result remains visible from the current step, without moving the
+> informational notices specific to each step. It was implemented and verified on PC and mobile without changing the flow.
+>
+> **Amended on 2026-10-05**, with explicit approval from the project owner. In step 3,
+> the chosen zone is only distinguished by the highlight within a long list and may fall outside
+> the visible part. The project owner asked for a field that explicitly indicates the selected
+> region and accepted the proposal to show it before the search box, as read-only, with the
+> exact IANA identifier and the time with its offset below. It was implemented and verified on PC and
+> mobile inside the disposable Playwright installation.
+>
+> **Amended on 2026-10-04**, in accordance with the approved `docs/prueba-local.md`: a new installation
+> starts in English even if the browser remembers Spanish; the selector translates all of `/setup` at
+> once and, when resuming, the saved language prevails. In development, an email that is still empty receives
+> the editable Mailpit values; what is saved always takes precedence and production remains empty.
+>
+> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: The Keycloak step
+> accepts an optional `internalIssuer`. The Playwright preparation on a new database goes through the
+> five steps on PC and mobile before sealing, checks Mailpit and the AI and ends on mobile.
+> This automated verification replaces the historical limitation of point 3 of the deviations.
+>
+> **Amended on 2026-09-30**: **the wizard tests what it asks for**, as §3 and §6 promised. Two
+> more public endpoints are added —`POST /api/setup/entry/test` and `POST /api/setup/mail/test`— with
+> the same seal lock (**409** `setup.alreadyInstalled`), step 2 and step 4 debut their
+> "Probar la conexión" button and the mail test **checks the connection and authentication without
+> sending any mail**, because there is no recipient in the wizard. The data that arrives is validated
+> the same way as when saving, with the same keys. With this, **deviations 1 and 1.b are corrected**
+> from the block below. It counts as **1 amendment** (`docs/README.md`).
+>
+> **Written at the request of the project owner** (2026-09-30) and **approved and implemented the same day**: the project owner wanted
+> to be able to test **the first-start view on another machine**, and for that view to **ask for all the
+> information needed to start** —domain, address, port, mail, sign-in method— without
+> having to edit files on the server.
+>
+> **What deviated from this proposal, told here** (Rule 0):
+> 1. **The directory or Keycloak connection test (step 2) and the mail test (step 4) were not in
+>    the wizard** when it was implemented. The `/api/setup/**` API had no test endpoints and
+>    **there is still no session** with which to test: the "Probar la conexión" buttons in Settings
+>    require being an Administrator, and here there is none. The data was saved and validated —the method
+>    has to be configured in order to finish—, and **the test was done afterwards**. **Fixed on
+>    2026-09-30**: both endpoints exist and are public, with the seal as the only lock, and
+>    step 2 and step 4 bring their button (§3.1).
+>
+> 1.b. **The outgoing mail test from the wizard was not performed.** Step 4 saved and validated,
+>    but tested nothing: to send a test email you need the mail already configured and a
+>    recipient, and in the wizard there is neither. **Fixed on 2026-09-30**: step 4 has its
+>    button and tests **the connection and authentication**, not the send, which is what can be checked
+>    without a recipient (§3.1).
+> 2. **Historical deviation, corrected on 2026-10-07:** the wizard had no step of its own to
+>    test and activate AI. Now step 5 saves a valid activation before the summary and the
+>    backend refuses to finish if it is missing.
+> 3. **Historical limitation, corrected on 2026-10-03 and extended on 2026-10-07 in `tests.yml`:** the
+>    full run executes on a disposable installation on PC and mobile. It checks the
+>    five steps, the connections, the summary, the seal and the subsequent lock.
+> 4. **The API paths are** `POST /api/setup/installation`, `/entry`, `/entry/test`, `/location`,
+>    `/mail`, `/mail/test`, `/ai` and `/finish`.

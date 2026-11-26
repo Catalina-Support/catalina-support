@@ -10,6 +10,7 @@ describe('entradasPara', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/systems',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -29,11 +30,14 @@ describe('entradasPara', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/systems',
     ]);
 
     expect(entradasPara('administrador').map((entrada) => entrada.ruta)).toEqual([
       '/dashboard',
       '/my-tickets',
+      '/tickets',
+      '/systems',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -66,11 +70,9 @@ describe('entradasPara', () => {
 
   it('la lista general unificada es de Soporte y Desarrollo', () => {
     const entrada = ENTRADAS.find((candidata) => candidata.ruta === '/tickets');
-    expect(entrada?.papeles).toEqual(['soporte', 'desarrollo']);
+    expect(entrada?.papeles).toEqual(['soporte', 'desarrollo', 'administrador']);
     expect(entradasPara('usuario').map((candidata) => candidata.ruta)).not.toContain('/tickets');
-    expect(entradasPara('administrador').map((candidata) => candidata.ruta)).not.toContain(
-      '/tickets',
-    );
+    expect(entradasPara('administrador').map((candidata) => candidata.ruta)).toContain('/tickets');
   });
 
   it('Configuración sólo la ve un administrador', () => {
@@ -86,6 +88,7 @@ describe('entradasPara', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/systems',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -95,6 +98,7 @@ describe('entradasPara', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/systems',
       '/tickets/categories',
       '/users',
       '/settings',

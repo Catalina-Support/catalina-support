@@ -13,6 +13,7 @@ import {
   type BorradorDeIdioma,
   type DirectorioEscrito,
   type KeycloakEscrito,
+  type TipoDeSolicitud,
 } from '../services/settings.service';
 import { Aviso } from '../../shared/components/aviso';
 import { Boton } from '../../shared/components/boton';
@@ -224,6 +225,10 @@ export class SettingsPage implements OnDestroy {
   /** El idioma de la instalación y la numeración */
   protected readonly idioma = signal('es');
   protected readonly prefijo = signal('');
+  protected readonly tiposSolicitud = signal<readonly TipoDeSolicitud[]>([]);
+  protected readonly guardandoTipos = signal(false);
+  protected readonly tiposOriginales = signal('');
+  private tiposCargados = false;
   protected readonly asignacionPrincipal = signal('por_turnos');
   protected readonly avisoPrincipal = signal('al_asignado');
   protected readonly asignacionInterno = signal('ninguna');
@@ -339,7 +344,6 @@ export class SettingsPage implements OnDestroy {
     }
 
     return (
-      this.prefijo().trim() !== configuracion.numberPrefix ||
       this.asignacionPrincipal() !== configuracion.mainAssignment ||
       this.avisoPrincipal() !== configuracion.mainNotification ||
       this.asignacionInterno() !== configuracion.internalAssignment ||
@@ -635,6 +639,43 @@ export class SettingsPage implements OnDestroy {
    */
   protected async guardarRegion(): Promise<void> {
     await this.guardarLaConfiguracion(this.t().configuracion.regionGuardada);
+  }
+
+  protected readonly cambioTiposPendiente = computed(
+    () => JSON.stringify(this.tiposSolicitud()) !== this.tiposOriginales(),
+  );
+
+  protected cambiarPrefijoTipo(code: string, valor: string): void {
+    this.tiposSolicitud.update((tipos) =>
+      tipos.map((t) => (t.code === code ? { ...t, prefix: valor.toUpperCase() } : t)),
+    );
+  }
+
+  protected cambiarActivoTipo(code: string, activo: boolean): void {
+    this.tiposSolicitud.update((tipos) =>
+      tipos.map((t) => (t.code === code ? { ...t, active: activo } : t)),
+    );
+  }
+
+  protected marcarPredeterminado(code: string): void {
+    this.tiposSolicitud.update((tipos) =>
+      tipos.map((t) => ({ ...t, isDefault: t.code === code })),
+    );
+  }
+
+  protected async guardarTipos(): Promise<void> {
+    this.guardandoTipos.set(true);
+    this.mensaje.set(null);
+    try {
+      const respuesta = await this.ajustes.guardarTiposDeSolicitud(this.tiposSolicitud());
+      this.tiposSolicitud.set(respuesta.types);
+      this.tiposOriginales.set(JSON.stringify(respuesta.types));
+      this.mensaje.set({ forma: 'exito', texto: this.t().configuracion.tiposGuardados });
+    } catch (error) {
+      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+    } finally {
+      this.guardandoTipos.set(false);
+    }
   }
 
   protected async guardarNumeracion(): Promise<void> {
@@ -1197,6 +1238,16 @@ export class SettingsPage implements OnDestroy {
     try {
       const configuracion = await this.ajustes.cargar();
       this.configuracion.set(configuracion);
+      if (!this.tiposCargados) {
+        try {
+          const tipos = await this.ajustes.tiposDeSolicitud();
+          this.tiposSolicitud.set(tipos.types);
+          this.tiposOriginales.set(JSON.stringify(tipos.types));
+          this.tiposCargados = true;
+        } catch {
+          // La tarjeta de tipos queda vacía; el resto de la configuración sigue disponible.
+        }
+      }
       this.ponerEntrada(configuracion);
       this.ponerCorreo(configuracion);
       this.nombreElegido.set(configuracion.name);
@@ -1229,6 +1280,16 @@ export class SettingsPage implements OnDestroy {
     try {
       const configuracion = await peticion();
       this.configuracion.set(configuracion);
+      if (!this.tiposCargados) {
+        try {
+          const tipos = await this.ajustes.tiposDeSolicitud();
+          this.tiposSolicitud.set(tipos.types);
+          this.tiposOriginales.set(JSON.stringify(tipos.types));
+          this.tiposCargados = true;
+        } catch {
+          // La tarjeta de tipos queda vacía; el resto de la configuración sigue disponible.
+        }
+      }
       this.ponerEntrada(configuracion);
       this.ponerCorreo(configuracion);
       this.nombreElegido.set(configuracion.name);

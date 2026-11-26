@@ -27,18 +27,18 @@
     class="grid gap-3 rounded-lg border border-borde bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-6"
     (submit)="$event.preventDefault(); refresh()"
   >
-    <label class="text-sm"
+    <label class="min-w-0 text-sm"
       >{{ t().from
       }}<input
-        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 max-w-full rounded-md border border-borde-fuerte bg-fondo px-3"
         type="date"
         name="from"
         [(ngModel)]="from"
     /></label>
-    <label class="text-sm"
+    <label class="min-w-0 text-sm"
       >{{ t().to
       }}<input
-        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 max-w-full rounded-md border border-borde-fuerte bg-fondo px-3"
         type="date"
         name="to"
         [(ngModel)]="to"
@@ -53,6 +53,18 @@
         <option value="">{{ t().all }}</option>
         <option value="main">{{ t().main }}</option>
         <option value="internal">{{ t().internal }}</option>
+      </select></label
+    >
+    <label class="text-sm"
+      >{{ t().requestType
+      }}<select
+        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        name="requestType"
+        [(ngModel)]="requestType"
+      >
+        <option value="">{{ t().all }}</option>
+        <option value="incidente">{{ t().incident }}</option>
+        <option value="desarrollo">{{ t().development }}</option>
       </select></label
     >
     <label class="text-sm"
@@ -124,6 +136,16 @@
         ><small class="block text-apagado">{{ compare(s.reopens) }}</small>
       </article>
     </section>
+    @if (s.byRequestType.length) {
+      <section class="rounded-lg border border-borde bg-superficie p-4">
+        <h2 class="font-semibold">{{ t().requestType }}</h2>
+        <div class="mt-2 flex flex-wrap gap-4 text-sm">
+          @for (p of s.byRequestType; track p.key) {
+            <span>{{ p.key === 'incidente' ? t().incident : p.key === 'desarrollo' ? t().development : p.key }}: <strong>{{ p.value }}</strong></span>
+          }
+        </div>
+      </section>
+    }
     <section class="grid min-w-0 gap-3 pb-4 lg:grid-cols-2">
       <article class="min-w-0 rounded-lg border border-borde bg-superficie p-4 lg:col-span-2">
         <h2 class="font-semibold">{{ t().createdClosed }}</h2>

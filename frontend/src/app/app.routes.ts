@@ -99,9 +99,15 @@ export const routes: Routes = [
             // si no, `main` se leería como el número de un ticket.
             path: 'tickets',
             data: { listado: 'general' },
-            canActivate: [conPapel('soporte', 'desarrollo')],
+            canActivate: [conPapel('soporte', 'desarrollo', 'administrador')],
             loadComponent: () =>
               import('./modules/tickets/bandeja-page').then((m) => m.BandejaPage),
+          },
+          {
+            path: 'systems',
+            canActivate: [conPapel('administrador', 'desarrollo')],
+            loadComponent: () =>
+              import('./modules/tickets/systems-page').then((m) => m.SystemsPage),
           },
           {
             // **El catálogo de categorías y etiquetas**: una pantalla del módulo `tickets` y no una sección

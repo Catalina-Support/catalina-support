@@ -1,0 +1,130 @@
+<main class="mx-auto flex max-w-5xl flex-col gap-6">
+  <div>
+    <h1 class="text-xl font-semibold text-texto">{{ t().tickets.sistemas }}</h1>
+    <p class="mt-1 text-sm text-apagado">{{ t().tickets.sistemasDescripcion }}</p>
+  </div>
+
+  @if (mensaje(); as aviso) {
+    <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
+  }
+
+  <app-tarjeta nivel="h2" [titulo]="t().tickets.sistemasLista" [descripcion]="t().tickets.sistemasAyuda">
+    <div class="mb-4 flex flex-wrap items-end gap-2">
+      <app-campo
+        identificador="nuevo-sistema"
+        [etiqueta]="t().tickets.nombreDeSistema"
+        [valor]="nuevoSistema()"
+        (valorChange)="nuevoSistema.set($event)"
+      />
+      <app-boton [texto]="t().tickets.nuevoSistema" [trabajando]="trabajando()" (pulsado)="crearSistema()" />
+    </div>
+
+    @if (cargando()) {
+      <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
+    } @else if (!sistemas().length) {
+      <p class="text-sm text-apagado">{{ t().tickets.sinSistemas }}</p>
+    } @else {
+      <ul class="flex flex-col divide-y divide-borde">
+        @for (sistema of sistemas(); track sistema.id) {
+          <li class="py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              @if (renombrando() === sistema.id) {
+                <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                  <app-campo
+                    identificador="sistema-nombre"
+                    [etiqueta]="t().tickets.nombreDeSistema"
+                    [valor]="nombreEditado()"
+                    (valorChange)="nombreEditado.set($event)"
+                  />
+                  <app-boton [texto]="t().tickets.guardar" [trabajando]="trabajando()" (pulsado)="guardarRenombrado(sistema)" />
+                  <app-boton forma="secundario" [texto]="t().tickets.cancelar" [deshabilitado]="trabajando()" (pulsado)="cancelarRenombrado()" />
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="flex min-w-56 flex-1 items-center gap-3 rounded-md px-1 py-1 text-left"
+                  [attr.aria-expanded]="seleccionado() === sistema.id"
+                  (click)="alternarSistema(sistema.id)"
+                >
+                  <span class="w-5 text-lg leading-none text-apagado" aria-hidden="true">
+                    {{ seleccionado() === sistema.id ? '−' : '+' }}
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-medium text-texto">{{ sistema.name }}</span>
+                    <span class="mt-1 block text-xs text-apagado">
+                      {{ sistema.tickets ?? 0 }} {{ t().tickets.total }} · {{ sistema.tags ?? 0 }} {{ t().tickets.etiquetas }}
+                    </span>
+                  </span>
+                </button>
+                <div class="flex flex-wrap gap-2">
+                  <span class="text-xs text-apagado">{{ sistema.active === false ? t().tickets.categoriaRetirada : t().tickets.categoriaActiva }}</span>
+                  <app-boton forma="secundario" [texto]="t().tickets.renombrarSistema" [deshabilitado]="trabajando()" (pulsado)="empezarRenombrado(sistema)" />
+                  <app-boton
+                    forma="secundario"
+                    [texto]="sistema.active === false ? t().tickets.activarSistema : t().tickets.retirarSistema"
+                    [deshabilitado]="trabajando()"
+                    (pulsado)="alternar(sistema)"
+                  />
+                </div>
+              }
+            </div>
+
+            @if (seleccionado() === sistema.id && renombrando() !== sistema.id) {
+              <div class="mt-3 rounded-md border border-borde bg-superficie p-4">
+                <div class="mb-3">
+                  <h3 class="text-sm font-semibold text-texto">{{ t().tickets.etiquetasDelSistema }}</h3>
+                  <p class="mt-1 text-xs text-apagado">{{ t().tickets.etiquetasDelSistemaAyuda }}</p>
+                </div>
+
+                <div class="mb-3 flex flex-wrap items-end gap-2">
+                  <app-campo
+                    identificador="nueva-etiqueta-sistema"
+                    [etiqueta]="t().tickets.nombreDeEtiqueta"
+                    [valor]="nuevoTag()"
+                    (valorChange)="nuevoTag.set($event)"
+                  />
+                  <app-boton [texto]="t().tickets.nuevaEtiqueta" [trabajando]="trabajando()" (pulsado)="crearTag()" />
+                </div>
+
+                @if (!etiquetas().length) {
+                  <p class="text-sm text-apagado">{{ t().tickets.sinEtiquetasSistema }}</p>
+                } @else {
+                  <ul class="flex flex-col divide-y divide-borde">
+                    @for (etiqueta of etiquetas(); track etiqueta.id) {
+                      <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+                        @if (tagRenombrando() === etiqueta.id) {
+                          <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                            <app-campo
+                              identificador="etiqueta-sistema-nombre"
+                              [etiqueta]="t().tickets.nombreDeEtiqueta"
+                              [valor]="nombreTagEditado()"
+                              (valorChange)="nombreTagEditado.set($event)"
+                            />
+                            <app-boton [texto]="t().tickets.guardar" [trabajando]="trabajando()" (pulsado)="guardarRenombradoDeTag(etiqueta)" />
+                            <app-boton forma="secundario" [texto]="t().tickets.cancelar" [deshabilitado]="trabajando()" (pulsado)="cancelarRenombradoDeTag()" />
+                          </div>
+                        } @else {
+                          <span class="font-medium text-texto">{{ etiqueta.name }}</span>
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-apagado">{{ etiqueta.tickets ?? 0 }} {{ t().tickets.total }}</span>
+                            <app-boton forma="secundario" [texto]="t().tickets.renombrarEtiqueta" [deshabilitado]="trabajando()" (pulsado)="empezarRenombradoDeTag(etiqueta)" />
+                            <app-boton
+                              forma="secundario"
+                              [texto]="t().tickets.retirarEtiqueta"
+                              [deshabilitado]="trabajando()"
+                              (pulsado)="borrarTag(etiqueta)"
+                            />
+                          </div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </app-tarjeta>
+</main>

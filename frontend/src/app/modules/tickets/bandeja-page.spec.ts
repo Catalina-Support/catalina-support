@@ -165,7 +165,7 @@ describe('BandejaPage', () => {
     return [...host.querySelectorAll('tbody tr:first-child td')] as HTMLElement[];
   }
 
-  it('trata Desarrollo con Admin como papel operativo y abre Mis tickets en Todos', async () => {
+  it('abre Mis tickets de Desarrollo en asignados y sin tipo fijo', async () => {
     usuario.set({
       id: 20,
       name: 'Desarrollador',
@@ -181,16 +181,15 @@ describe('BandejaPage', () => {
     fixture.detectChanges();
 
     const peticion = http.expectOne((solicitud) => solicitud.url === '/api/tickets');
-    expect(peticion.request.params.get('type')).toBe('interno');
+    expect(peticion.request.params.has('type')).toBe(false);
     expect(peticion.request.params.get('mine')).toBe('1');
-    expect(peticion.request.params.has('view')).toBe(false);
+    expect(peticion.request.params.get('view')).toBe('assigned');
     peticion.flush(PAGINA);
     http.expectOne('/api/tickets/categories').flush(SIN_CATEGORIAS);
     await esperar();
     fixture.detectChanges();
 
     const cabecera = (fixture.nativeElement as HTMLElement).querySelector('main > div');
-    expect(cabecera?.textContent).toContain('Todos');
     expect(cabecera?.textContent).toContain('Asignados');
     expect(cabecera?.textContent).toContain('Observo');
     expect(cabecera?.textContent).not.toContain('1 filtro');
@@ -448,25 +447,10 @@ describe('BandejaPage', () => {
     );
     http.expectOne('/api/tickets/categories').flush(SIN_CATEGORIAS);
 
-    const componente = fixture.componentInstance as unknown as {
-      aplicarTipoGeneral(tipo: string): Promise<void>;
-    };
-    const cambio = componente.aplicarTipoGeneral('interno');
-    const interna = http.expectOne(
-      (peticion) => peticion.url === '/api/tickets' && peticion.params.get('type') === 'interno',
-    );
-    interna.flush({
-      tickets: [{ ...CON_CLASIFICACION, internal: true, number: 'INT-CS-2026-0001' }],
-      total: 1,
-      page: 1,
-      perPage: 20,
-    } satisfies PaginaDeTickets);
-    await cambio;
-
+    // Es una lista de principales: no hay conmutador y no se piden internos.
     principal.flush(PAGINA);
     await esperar();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent as string).toContain('INT-CS-2026-0001');
-    expect(fixture.nativeElement.querySelector('a[href="/tickets/CS-2026-0001"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/tickets/CS-2026-0001"]')).not.toBeNull();
   });
 });

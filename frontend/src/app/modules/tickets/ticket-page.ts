@@ -3,16 +3,20 @@ import { Router } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
+import { Area } from '../../shared/components/area';
 import { Boton } from '../../shared/components/boton';
+import { Dialogo } from '../../shared/components/dialogo';
 import { Conmutador, type OpcionConmutador } from '../../shared/components/conmutador';
 import { Estado } from '../../shared/components/estado';
+import { Selector, type OpcionSelector } from '../../shared/components/selector';
 import { claveDelError } from '../../shared/errores';
 import { consultaDeAncho } from '../../shared/pantalla';
 import { ToastService } from '../../shared/components/toast';
 import { AccionesDelTicket } from './acciones-del-ticket';
 import { etiquetaDeEstado } from './etiquetas';
 import { TicketVista, type Responsables } from './ticket-vista';
-import { TicketsService, type Categoria, type DetalleDeTicket } from './tickets.service';
+import { TicketsService, type Categoria, type DetalleDeTicket, type TicketType } from './tickets.service';
+import { SystemsService, type Sistema } from '../../shared/services/systems.service';
 
 /** Las tres formas de mirar un detalle con interno. */
 type FormaDeVer = 'principal' | 'losdos' | 'interno';
@@ -31,7 +35,7 @@ type FormaDeVer = 'principal' | 'losdos' | 'interno';
  */
 @Component({
   selector: 'app-ticket-page',
-  imports: [AccionesDelTicket, Boton, Conmutador, Estado, TicketVista],
+  imports: [AccionesDelTicket, Area, Boton, Conmutador, Dialogo, Estado, Selector, TicketVista],
   templateUrl: './ticket-page.html',
 })
 export class TicketPage implements OnInit, OnDestroy {
@@ -39,6 +43,7 @@ export class TicketPage implements OnInit, OnDestroy {
   readonly numero = input.required<string>();
 
   private readonly tickets = inject(TicketsService);
+  private readonly systems = inject(SystemsService);
   private readonly textos = inject(TranslationService);
   private readonly sesion = inject(SessionService);
   private readonly router = inject(Router);
@@ -70,6 +75,17 @@ export class TicketPage implements OnInit, OnDestroy {
 
   /** Desarrollo entra por el interno: es el ticket con el que trabaja. */
   protected readonly esDesarrollo = computed(() => this.sesion.usuario()?.role === 'desarrollo');
+  protected readonly esAdministrador = this.sesion.esAdministrador;
+
+  /** La reclasificación es una acción del Administrador. */
+  protected readonly reclassifying = signal(false);
+  protected readonly reclassifyOpen = signal(false);
+  protected readonly reclassifyType = signal('');
+  protected readonly reclassifyReason = signal('');
+  protected readonly reclassifyTypes = signal<readonly TicketType[]>([]);
+  protected readonly reclassifySystem = signal('');
+  protected readonly reclassifyCategory = signal('');
+  protected readonly sistemas = signal<readonly Sistema[]>([]);
 
   /** El principal no puede cerrarse mientras su interno no esté resuelto. */
   protected readonly cierreBloqueado = computed(() => {
@@ -264,6 +280,84 @@ export class TicketPage implements OnInit, OnDestroy {
   }
 
   /** Vuelve a leer el ticket y su interno, después de cualquier cambio. */
+  protected async abrirReclasificacion(): Promise<void> {
+    try {
+      const [respuesta, categorias, sistemas] = await Promise.all([
+        this.tickets.tipos(),
+        this.tickets.categorias(),
+        this.systems.sistemas(),
+      ]);
+      const actual = this.principal()?.ticket.requestType ?? 'incidente';
+      const otros = respuesta.types.filter((t) => t.active && t.code !== actual);
+      this.reclassifyTypes.set(otros);
+      this.reclassifyType.set(otros[0]?.code ?? '');
+      this.reclassifyReason.set('');
+      this.reclassifySystem.set('');
+      this.reclassifyCategory.set('');
+      this.categorias.set(categorias.categories);
+      this.sistemas.set(sistemas.systems);
+      this.reclassifyOpen.set(true);
+    } catch (error) {
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+    }
+  }
+
+  protected opcionesDeReclasificacion(): readonly OpcionSelector[] {
+    return this.reclassifyTypes().map((t) => ({
+      valor: t.code,
+      etiqueta: t.code === 'incidente' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
+      grupo: this.t().tickets.tipoSolicitud,
+    }));
+  }
+
+  protected opcionesDeSistemaReclasificacion(): readonly OpcionSelector[] {
+    return [
+      { valor: '', etiqueta: this.t().tickets.elegirSistema, grupo: this.t().tickets.sistema, deshabilitado: true },
+      ...this.sistemas().filter((s) => s.active !== false).map((s) => ({ valor: String(s.id), etiqueta: s.name, grupo: this.t().tickets.sistema })),
+    ];
+  }
+
+  protected opcionesDeCategoriaReclasificacion(): readonly OpcionSelector[] {
+    return [
+      { valor: '', etiqueta: this.t().tickets.elegirCategoria, grupo: this.t().tickets.categoria, deshabilitado: true },
+      ...this.categorias().filter((c) => c.active).map((c) => ({ valor: String(c.id), etiqueta: c.name, grupo: this.t().tickets.categoria })),
+    ];
+  }
+
+  protected cambiarTipoDeReclasificacion(valor: string): void {
+    this.reclassifyType.set(valor);
+    this.reclassifySystem.set('');
+    this.reclassifyCategory.set('');
+  }
+
+  protected async confirmarReclasificacion(): Promise<void> {
+    const actual = this.principal();
+    const esDesarrollo = this.reclassifyType() === 'desarrollo';
+    if (!actual || !this.reclassifyType() || !this.reclassifyReason().trim()) {
+      return;
+    }
+    if (esDesarrollo && !this.reclassifySystem()) return;
+    if (!esDesarrollo && !this.reclassifyCategory()) return;
+    this.reclassifying.set(true);
+    try {
+      const respuesta = await this.tickets.reclasificar(
+        actual.ticket.number,
+        this.reclassifyType() as 'incidente' | 'desarrollo',
+        this.reclassifyReason().trim(),
+        esDesarrollo
+          ? { systemId: Number(this.reclassifySystem()) }
+          : { categoryId: Number(this.reclassifyCategory()) },
+      );
+      this.reclassifyOpen.set(false);
+      this.toast.mostrar({ forma: 'exito', texto: this.t().tickets.reclasificado });
+      await this.router.navigate(['/tickets', respuesta.ticket.number]);
+    } catch (error) {
+      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+    } finally {
+      this.reclassifying.set(false);
+    }
+  }
+
   protected async recargar(): Promise<void> {
     await this.cargar(false);
   }

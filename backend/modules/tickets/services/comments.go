@@ -30,7 +30,11 @@ const (
 )
 
 func visibilidadEfectiva(actor auth.Identity, esInterno bool, pedida string) string {
-	if !esInterno && actor.Role == auth.RoleDesarrollo {
+	return visibilidadEfectivaDe(actor, esInterno, "incidente", pedida)
+}
+
+func visibilidadEfectivaDe(actor auth.Identity, esInterno bool, ticketRequestType, pedida string) string {
+	if !esInterno && actor.Role == auth.RoleDesarrollo && ticketRequestType != "desarrollo" {
 		return VisibilityPrivate
 	}
 	return pedida
@@ -69,14 +73,14 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 	if principal.State == repositories.StateCerrado {
 		return Comment{}, ErrClosed
 	}
-	// Desarrollo colabora en el principal sólo mediante notas internas. La regla vive aquí y no en
-	// un selector del navegador: una llamada directa tampoco puede publicar en nombre del equipo.
-	visibility = visibilidadEfectiva(actor, esInterno, visibility)
+	// En Incidente, Desarrollo colabora en el principal sólo mediante notas internas. En Desarrollo
+	// puede elegir público o privado, como Soporte en un principal de Incidente.
+	visibility = visibilidadEfectivaDe(actor, esInterno, convertido.RequestType, visibility)
 	if esInterno && visibility != VisibilityPublic {
 		return Comment{}, ErrForbidden
 	}
 	if visibility == VisibilityPrivate {
-		if esInterno || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
+		if esInterno || !puedeComentar(actor, convertido) || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
 			return Comment{}, ErrForbidden
 		}
 	} else if !puedeComentar(actor, convertido) {
@@ -276,7 +280,7 @@ func (s *Service) EditCommentWithVisibility(number string, commentID int64, body
 	if visibility == "" {
 		visibility = comentario.Visibility
 	}
-	visibility = visibilidadEfectiva(actor, esInterno, visibility)
+	visibility = visibilidadEfectivaDe(actor, esInterno, convertido.RequestType, visibility)
 	if visibility != VisibilityPublic && visibility != VisibilityPrivate {
 		return Comment{}, ErrForbidden
 	}
@@ -284,7 +288,7 @@ func (s *Service) EditCommentWithVisibility(number string, commentID int64, body
 		return Comment{}, ErrForbidden
 	}
 	if visibility == VisibilityPrivate {
-		if esInterno || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
+		if esInterno || !puedeComentar(actor, convertido) || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
 			return Comment{}, ErrForbidden
 		}
 	} else if !puedeComentar(actor, convertido) {

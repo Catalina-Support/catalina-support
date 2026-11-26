@@ -108,7 +108,7 @@ services:
       timeout: 5s
       retries: 12
 
-  # Los datos de ejemplo de desarrollo: once cuentas, 25 tickets con su historia y sus adjuntos.
+  # Los datos de ejemplo de desarrollo: once cuentas, 29 tickets con su historia y sus adjuntos, incluidos Desarrollo y Sistemas.
   # **Es opcional** —quien quiera probar el proyecto vacío, sólo con el esquema, no lo ejecuta— y
   # **no se levanta con `up -d`**: tiene perfil propio y se pide a propósito:
   #

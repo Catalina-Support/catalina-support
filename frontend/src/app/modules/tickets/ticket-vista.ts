@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   DomSanitizer,
   type SafeHtml,
@@ -162,6 +163,7 @@ interface Pendiente {
     Estado,
     ModalEtiquetas,
     MejorarRedaccion,
+    RouterLink,
     Selector,
     Tarjeta,
   ],
@@ -447,7 +449,7 @@ export class TicketVista implements OnDestroy {
   protected readonly cuerpoDeLaDescripcion = computed(() => this.pintar(this.ticket().description));
 
   protected readonly listaDeResponsables = computed<readonly OpcionSelector[]>(() => {
-    const personas = this.ticket().internal
+    const personas = this.ticket().internal || this.ticket().requestType === 'desarrollo'
       ? this.responsables().internal
       : this.responsables().main;
 
@@ -669,11 +671,13 @@ export class TicketVista implements OnDestroy {
   }
 
   protected mostrarSelectorDeVisibilidad(): boolean {
-    return !this.ticket().internal && this.esSoporte();
+    const esDesarrolloDirecto = !this.ticket().internal && this.ticket().requestType === 'desarrollo';
+    return !this.ticket().internal && (this.esSoporte() || (this.esDesarrollo() && esDesarrolloDirecto));
   }
 
   protected etiquetaDelComentario(): string {
-    return this.esDesarrollo() && !this.ticket().internal
+    const esDesarrolloDirecto = !this.ticket().internal && this.ticket().requestType === 'desarrollo';
+    return this.esDesarrollo() && !this.ticket().internal && !esDesarrolloDirecto
       ? this.t().tickets.comentarioInterno
       : this.t().tickets.escribirComentario;
   }
@@ -962,8 +966,11 @@ export class TicketVista implements OnDestroy {
     }
 
     await this.actuar(async () => {
+      const esDesarrolloDirecto = !this.ticket().internal && this.ticket().requestType === 'desarrollo';
       const visibilidad =
-        this.esDesarrollo() && !this.ticket().internal ? 'private' : this.visibilidadComentario();
+        this.esDesarrollo() && !this.ticket().internal && !esDesarrolloDirecto
+          ? 'private'
+          : this.visibilidadComentario();
       const respuesta = await this.tickets.comentar(this.ticket().number, texto, visibilidad);
       const fallidos = await this.subirLosDelComentario(respuesta.comment.id, archivos);
 
@@ -1543,6 +1550,11 @@ export class TicketVista implements OnDestroy {
   private pintar(html: string): SafeHtml {
     const contenedor = document.createElement('div');
     contenedor.innerHTML = html ?? '';
+
+    for (const enlace of Array.from(contenedor.querySelectorAll<HTMLAnchorElement>('a[href^="/tickets/"]'))) {
+      enlace.setAttribute('target', '_blank');
+      enlace.setAttribute('rel', 'noopener noreferrer');
+    }
 
     for (const elemento of Array.from(contenedor.querySelectorAll<HTMLElement>('[data-adjunto]'))) {
       const nombre = elemento.getAttribute('data-adjunto') ?? '';

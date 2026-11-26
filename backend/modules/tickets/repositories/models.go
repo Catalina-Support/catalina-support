@@ -27,6 +27,8 @@ var (
 type Ticket struct {
 	ID                 int64      `gorm:"primaryKey"`
 	Number             string     `gorm:"column:number"`
+	RequestType        string     `gorm:"column:request_type"`
+	PreviousTicketID   *int64     `gorm:"column:previous_ticket_id"`
 	NumberYear         int        `gorm:"column:number_year"`
 	NumberSeq          int        `gorm:"column:number_seq"`
 	Subject            string     `gorm:"column:subject"`
@@ -34,9 +36,10 @@ type Ticket struct {
 	State              string     `gorm:"column:state"`
 	Priority           string     `gorm:"column:priority"`
 	CriticalNotifiedAt *time.Time `gorm:"column:critical_notified_at"`
-	// La categoría del ticket: obligatoria y una sola, y la garantiza la base con `NOT NULL` y clave
-	// ajena (docs/modules/tickets.md, decisión 65).
-	CategoryID int64 `gorm:"column:category_id"`
+	// La categoría es obligatoria en Incidente y nula en Desarrollo.
+	CategoryID *int64 `gorm:"column:category_id"`
+	// SystemID es obligatorio en Desarrollo y nulo en Incidente.
+	SystemID *int64 `gorm:"column:system_id"`
 	// La subcategoría es opcional: nula cuando la categoría no tiene subcategorías. La clave ajena
 	// compuesta garantiza que pertenece a `CategoryID` (docs/modules/tickets.md, sección 2.3.2).
 	SubcategoryID *int64 `gorm:"column:subcategory_id"`
@@ -197,6 +200,8 @@ type TicketTagName struct {
 	Tag string `gorm:"column:tag"`
 	// En minúsculas y sin acentos: único, y lo que impide `red-wifi` y `Red-Wifi` en el catálogo.
 	Normalized string `gorm:"column:normalized"`
+	// SystemID nulo es una etiqueta de soporte; con valor, pertenece a un sistema de Desarrollo.
+	SystemID *int64 `gorm:"column:system_id"`
 	// **Nulo puede quedar**: una etiqueta puede existir sin que nadie la creara a mano.
 	CreatedByID *int64    `gorm:"column:created_by_id"`
 	CreatedAt   time.Time `gorm:"column:created_at"`
@@ -240,3 +245,28 @@ func NewTicketRepository(db *gorm.DB) *TicketRepository {
 
 // DB deja la conexión a quien necesita una transacción que abarca más de una tabla.
 func (r *TicketRepository) DB() *gorm.DB { return r.db }
+
+// TicketType es uno de los tipos de solicitud configurables.
+type TicketType struct {
+	Code      string    `gorm:"primaryKey;column:code"`
+	Prefix    string    `gorm:"column:prefix"`
+	Active    bool      `gorm:"column:active"`
+	IsDefault bool      `gorm:"column:is_default"`
+	CreatedAt time.Time `gorm:"column:created_at"`
+	UpdatedAt time.Time `gorm:"column:updated_at"`
+}
+
+func (TicketType) TableName() string { return "ticket_types" }
+
+// System es un sistema de Desarrollo, con sus propias etiquetas.
+type System struct {
+	ID          int64     `gorm:"primaryKey"`
+	Name        string    `gorm:"column:name"`
+	Normalized  string    `gorm:"column:normalized"`
+	Active      bool      `gorm:"column:active"`
+	CreatedByID *int64    `gorm:"column:created_by_id"`
+	CreatedAt   time.Time `gorm:"column:created_at"`
+	UpdatedAt   time.Time `gorm:"column:updated_at"`
+}
+
+func (System) TableName() string { return "systems" }

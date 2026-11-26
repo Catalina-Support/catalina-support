@@ -89,7 +89,7 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 
 		categoriaElegida = &cambiada
 		categoria = aCategoria(cambiada)
-		categoriaCambia = ticket.CategoryID != cambiada.ID
+		categoriaCambia = ticket.CategoryID == nil || *ticket.CategoryID != cambiada.ID
 	}
 
 	// La subcategoría se resuelve junto a la categoría efectiva. Si el `PATCH` no la trae y la
@@ -101,7 +101,7 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 	if entrada.SubcategoryID != nil || categoriaCambia {
 		base := categoriaElegida
 		if base == nil {
-			actual, err := s.categoriaParaTicket(ticket.CategoryID)
+			actual, err := s.categoriaParaTicket(*ticket.CategoryID)
 			if err != nil {
 				return Ticket{}, err
 			}
@@ -121,7 +121,7 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 	etiquetasCambian := entrada.Tags != nil
 
 	if etiquetasCambian {
-		etiquetas, err = s.etiquetasDelCatalogo(*entrada.Tags, actor)
+		etiquetas, err = s.etiquetasDelCatalogo(*entrada.Tags, actor, ticket.SystemID)
 		if err != nil {
 			return Ticket{}, err
 		}
@@ -143,7 +143,7 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 		ticket.DescriptionEditedAt = &ahora
 	}
 	if categoriaCambia {
-		ticket.CategoryID = categoria.ID
+		ticket.CategoryID = &categoria.ID
 	}
 	if subcategoriaCambia {
 		ticket.SubcategoryID = subcategoriaID
@@ -215,7 +215,7 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 // pero el catálogo lo mantiene el Administrador. Vive aquí porque lo usan las dos puertas que cambian
 // etiquetas —la edición entera y el `PATCH` de sólo etiquetas—, y las dos tienen que aplicar la misma
 // regla.
-func (s *Service) etiquetasDelCatalogo(tags []string, actor auth.Identity) ([]string, error) {
+func (s *Service) etiquetasDelCatalogo(tags []string, actor auth.Identity, systemID *int64) ([]string, error) {
 	normalizadas, err := NormalizarEtiquetas(tags)
 	if err != nil {
 		return nil, err
@@ -226,7 +226,13 @@ func (s *Service) etiquetasDelCatalogo(tags []string, actor auth.Identity) ([]st
 	}
 
 	for _, etiqueta := range normalizadas {
-		if _, err := s.categories.TagNameByNormalized(etiqueta); err != nil {
+		var err error
+		if systemID != nil {
+			_, err = s.categories.TagNameBySystemNormalized(*systemID, etiqueta)
+		} else {
+			_, err = s.categories.TagNameByNormalized(etiqueta)
+		}
+		if err != nil {
 			if errors.Is(err, repositories.ErrTagNotFound) {
 				return nil, ErrTagDesconocida
 			}
@@ -306,7 +312,7 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 		}
 	}
 
-	etiquetas, err := s.etiquetasDelCatalogo(tags, actor)
+	etiquetas, err := s.etiquetasDelCatalogo(tags, actor, principal.SystemID)
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -356,14 +362,18 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 		return Ticket{}, err
 	}
 
-	if !s.puedeAsignar(actor, interno) {
+	if !interno && ticket.RequestType == "desarrollo" {
+		if actor.Role != auth.RoleDesarrollo {
+			return Ticket{}, ErrForbidden
+		}
+	} else if !s.puedeAsignar(actor, interno) {
 		return Ticket{}, ErrForbidden
 	}
 
 	// Quien puede ser responsable: en el principal, un técnico de Soporte; en el interno, alguien de
 	// Desarrollo (decisión 33).
 	papel := auth.RoleSoporte
-	if interno {
+	if interno || ticket.RequestType == "desarrollo" {
 		papel = auth.RoleDesarrollo
 	}
 
@@ -778,6 +788,9 @@ func (s *Service) Escalate(number, motivo string, actor auth.Identity) (Ticket, 
 	if principal.State == repositories.StateCerrado {
 		return Ticket{}, ErrClosed
 	}
+	if principal.RequestType == "desarrollo" {
+		return Ticket{}, ErrForbidden
+	}
 
 	interno, hay, err := s.tickets.InternalByTicket(principal.ID)
 	if err != nil {
@@ -905,8 +918,13 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 		return Ticket{}, err
 	}
 
-	// Reabren Soporte y el solicitante; Desarrollo no cierra ni reabre tickets (regla 7).
+	// En Incidente reabren Soporte y el solicitante. En Desarrollo, Desarrollo y el solicitante.
 	puede := actor.Role == auth.RoleSoporte || (actor.Role == auth.RoleUsuario && esSuyo(actor, detalle.Ticket))
+	if ticket.RequestType == "desarrollo" {
+		puede = actor.Role == auth.RoleDesarrollo
+	} else {
+		puede = puede || actor.Role == auth.RoleDesarrollo
+	}
 	if !puede {
 		return Ticket{}, ErrForbidden
 	}
@@ -1034,18 +1052,24 @@ func (s *Service) puedeMoverConResultado(actor auth.Identity, ticket repositorie
 
 func (s *Service) puedeMoverPrincipal(actor auth.Identity, ticket repositories.Ticket, desde, to string) bool {
 	esSoporte := actor.Role == auth.RoleSoporte
+	esDesarrollo := actor.Role == auth.RoleDesarrollo
 	esSolicitante := actor.Role == auth.RoleUsuario && ticket.RequesterID == actor.ID
+
+	if ticket.RequestType == "desarrollo" {
+		switch to {
+		case repositories.StateEnProgreso, repositories.StateEnEspera, repositories.StateResuelto:
+			return esDesarrollo
+		case repositories.StateCerrado:
+			return esDesarrollo
+		}
+		return false
+	}
 
 	switch to {
 	case repositories.StateEnProgreso, repositories.StateEnEspera, repositories.StateResuelto:
-		// Los movimientos de dentro del trabajo son de Soporte: el solicitante cierra y reabre lo suyo,
-		// pero no lo pone en progreso ni lo da por resuelto.
-		return esSoporte
-
+		return esSoporte || esDesarrollo
 	case repositories.StateCerrado:
-		// Cerrar sin resolver se puede desde cualquier estado abierto, y también desde `resuelto`:
-		// dupdos, pruebas o tickets creados por error.
-		return esSoporte || esSolicitante
+		return esSoporte || esDesarrollo || esSolicitante
 	}
 
 	return false

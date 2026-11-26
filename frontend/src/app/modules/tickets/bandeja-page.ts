@@ -217,6 +217,9 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
    * «Mis tickets» abre combinando asignados y observados; los otros listados no tienen esta vista.
    */
   private vistaInicial(): { view?: string } {
+    if (this.esDesarrollo() && this.listado() === 'mios') {
+      return { view: 'assigned' };
+    }
     return this.conChipDeVista() ? { view: '' } : {};
   }
 
@@ -276,13 +279,13 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
     const view =
       consulta.get('view') === 'all' ? '' : (consulta.get('view') ?? this.vistaInicial().view);
     const tipoPedido = consulta.get('type');
-    const tipoGeneral = tipoPedido === TIPO_INTERNO ? TIPO_INTERNO : TIPO_PRINCIPAL;
+    const tipoGeneral = TIPO_PRINCIPAL;
     this.filtros.set({
       ...FILTROS_VACIOS,
       ...this.vistaInicial(),
       view,
       type: this.esListaGeneral()
-        ? tipoGeneral
+        ? TIPO_PRINCIPAL
         : consulta.get('type') === 'all'
           ? ''
           : (consulta.get('type') ?? this.tipoInicial(view)),
@@ -330,7 +333,7 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
     this.cambiosDeConsulta = this.route.queryParamMap.subscribe((parametros) => {
       if (!this.consultaInicializada || !this.esListaGeneral()) return;
       const pedido = parametros.get('type');
-      const tipo = pedido === TIPO_INTERNO ? TIPO_INTERNO : TIPO_PRINCIPAL;
+      const tipo = TIPO_PRINCIPAL;
       if (pedido !== tipo) {
         void this.router.navigate([], {
           relativeTo: this.route,
@@ -737,7 +740,7 @@ export class BandejaPage implements OnInit, AfterViewInit, OnDestroy {
   private tipoInicial(_vista = this.filtros().view): string {
     if (this.esListaGeneral()) return TIPO_PRINCIPAL;
     if (this.esDesarrollo()) {
-      return TIPO_INTERNO;
+      return '';
     }
 
     return TIPO_PRINCIPAL;

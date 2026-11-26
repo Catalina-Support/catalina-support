@@ -450,6 +450,12 @@
               </dd>
             </div>
 
+            @if (ticket().requestType === 'desarrollo') {
+              <div class="flex flex-wrap items-center gap-x-2">
+                <dt class="font-medium text-texto">{{ t().tickets.sistema }}:</dt>
+                <dd class="text-texto">{{ ticket().system?.name ?? '—' }}</dd>
+              </div>
+            } @else {
             <!--
             **La categoría se cambia en su propia línea** (decisión 74): un desplegable con el catálogo
             que **guarda al elegir**. Quien no puede editar el ticket la sigue viendo como texto.
@@ -495,6 +501,8 @@
                   }
                 </dd>
               </div>
+            }
+
             }
 
             <div class="flex flex-wrap items-center gap-x-2">
@@ -590,6 +598,7 @@
                       [abierto]="mostrandoEtiquetas()"
                       [numero]="ticket().number"
                       [etiquetas]="etiquetas()"
+                      [systemId]="ticket().system?.id ?? null"
                       [trabajando]="trabajando()"
                       (cerrado)="mostrandoEtiquetas.set(false)"
                       (guardar)="guardarEtiquetas($event)"
@@ -744,6 +753,26 @@
         que hacer, así que la tarjeta **sólo se pinta cuando ese aviso aplica**: una tarjeta vacía
         parecería un control que no carga.
       -->
+        @if (ticket().previousTicket; as previo) {
+          <app-tarjeta nivel="h2">
+            <a
+              [routerLink]="['/tickets', previo.number]"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-primario underline"
+            >{{ t().tickets.ticketAnterior }}: {{ previo.number }}</a>
+          </app-tarjeta>
+        }
+        @if (ticket().reclassifiedTo; as nuevo) {
+          <app-tarjeta nivel="h2">
+            <a
+              [routerLink]="['/tickets', nuevo.number]"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-primario underline"
+            >{{ t().tickets.reclasificadoA }}: {{ nuevo.number }}</a>
+          </app-tarjeta>
+        }
         @if (ticket().internal && ticket().resolutionKind === 'devuelto') {
           <app-tarjeta nivel="h2">
             <p class="text-sm text-apagado">{{ t().tickets.devueltoASoporte }}</p>

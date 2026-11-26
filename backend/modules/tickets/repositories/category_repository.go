@@ -26,6 +26,7 @@ type CategoryConCuenta struct {
 // TagConCuenta es una etiqueta con **cuántos tickets la llevan**. Es lo que se sugiere mientras se
 // escribe, para que no acaben siendo cinco maneras de decir lo mismo (decisión 68).
 type TagConCuenta struct {
+	ID      int64
 	Tag     string
 	Tickets int64
 }
@@ -337,11 +338,12 @@ func (r *CategoryRepository) ListTags(prefijo string, limite int) ([]TagConCuent
 	consulta := `
 		SELECT n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
 		FROM ticket_tag_names n
-		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id`
+		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id IS NULL`
 
 	argumentos := make([]any, 0, 2)
 	if prefijo != "" {
-		consulta += ` WHERE n.normalized LIKE ?`
+		consulta += ` AND n.normalized LIKE ?`
 		argumentos = append(argumentos, prefijo+"%")
 	}
 
@@ -369,6 +371,7 @@ func (r *CategoryRepository) ListAllTags() ([]TagConCuenta, error) {
 		SELECT n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
 		FROM ticket_tag_names n
 		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id IS NULL
 		GROUP BY n.id, n.tag
 		ORDER BY n.tag ASC`).Scan(&filas).Error; err != nil {
 		return nil, err
@@ -435,6 +438,10 @@ func (r *CategoryRepository) TagsByTickets(ticketIDs []int64) (map[int64][]strin
 // que es lo que la hacía ligera. `ON CONFLICT DO NOTHING` no pisa el nombre ni el autor de la que ya
 // estaba.
 func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, createdByID int64) error {
+	var systemID *int64
+	if err := tx.Table("tickets").Select("system_id").Where("id = ?", ticketID).Scan(&systemID).Error; err != nil {
+		return err
+	}
 	if err := tx.Where("ticket_id = ?", ticketID).Delete(&TicketTag{}).Error; err != nil {
 		return err
 	}
@@ -444,7 +451,7 @@ func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []str
 	}
 
 	for _, tag := range tags {
-		nueva := TicketTagName{Tag: tag, Normalized: tag, CreatedByID: &createdByID}
+		nueva := TicketTagName{Tag: tag, Normalized: tag, SystemID: systemID, CreatedByID: &createdByID}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&nueva).Error; err != nil {
 			return err
 		}
@@ -452,7 +459,13 @@ func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []str
 
 	// Y se leen sus claves de una vez, que es como se enganchan las filas del ticket.
 	var nombres []TicketTagName
-	if err := tx.Where("normalized IN ?", tags).Find(&nombres).Error; err != nil {
+	consulta := tx.Where("normalized IN ?", tags)
+	if systemID == nil {
+		consulta = consulta.Where("system_id IS NULL")
+	} else {
+		consulta = consulta.Where("system_id = ?", *systemID)
+	}
+	if err := consulta.Find(&nombres).Error; err != nil {
 		return err
 	}
 
@@ -483,7 +496,7 @@ func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []str
 func (r *CategoryRepository) TagNameByNormalized(normalized string) (TicketTagName, error) {
 	var nombre TicketTagName
 
-	result := r.db.Where("normalized = ?", normalized).Limit(1).Find(&nombre)
+	result := r.db.Where("normalized = ? AND system_id IS NULL", normalized).Limit(1).Find(&nombre)
 	if result.Error != nil {
 		return TicketTagName{}, result.Error
 	}
@@ -534,4 +547,46 @@ func (r *CategoryRepository) CountTicketsWithTag(id int64) (int64, error) {
 	}
 
 	return total, nil
+}
+
+func (r *CategoryRepository) ListSystemTags(systemID int64) ([]TagConCuenta, error) {
+	var filas []TagConCuenta
+	err := r.db.Raw(`
+		SELECT n.id, n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
+		FROM ticket_tag_names n
+		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id = ?
+		GROUP BY n.id, n.tag
+		ORDER BY n.tag ASC`, systemID).Scan(&filas).Error
+	return filas, err
+}
+
+func (r *CategoryRepository) TagNameBySystemNormalized(systemID int64, normalized string) (TicketTagName, error) {
+	var nombre TicketTagName
+	result := r.db.Where("normalized = ? AND system_id = ?", normalized, systemID).Limit(1).Find(&nombre)
+	if result.Error != nil {
+		return TicketTagName{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketTagName{}, ErrTagNotFound
+	}
+	return nombre, nil
+}
+
+func (r *CategoryRepository) CountSystemTags(systemID int64) (int64, error) {
+	var total int64
+	err := r.db.Model(&TicketTagName{}).Where("system_id = ?", systemID).Count(&total).Error
+	return total, err
+}
+
+func (r *CategoryRepository) TagNameByID(id int64) (TicketTagName, error) {
+	var nombre TicketTagName
+	result := r.db.Where("id = ?", id).Limit(1).Find(&nombre)
+	if result.Error != nil {
+		return TicketTagName{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketTagName{}, ErrTagNotFound
+	}
+	return nombre, nil
 }
