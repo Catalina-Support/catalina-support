@@ -2,36 +2,36 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
-import { idiomaElegido, TranslationService } from './translation.service';
+import { languageChosen, TranslationService } from './translation.service';
 
-describe('idiomaElegido', () => {
-  it('manda lo que esa persona eligió antes', () => {
-    expect(idiomaElegido(['en-US'], 'es')).toBe('es');
-    expect(idiomaElegido(['es-ES'], 'en')).toBe('en');
+describe('languageChosen', () => {
+  it('sends what that person chose before', () => {
+    expect(languageChosen(['en-US'], 'es')).toBe('es');
+    expect(languageChosen(['es-ES'], 'en')).toBe('en');
   });
 
-  it('si no ha elegido nada, usa lo que pide el navegador', () => {
-    expect(idiomaElegido(['es-ES'], null)).toBe('es');
-    expect(idiomaElegido(['en-GB'], null)).toBe('en');
-    // Las variantes son el mismo idioma: es-MX no es un idioma distinto de es.
-    expect(idiomaElegido(['es-419'], null)).toBe('es');
-    expect(idiomaElegido(['EN-us'], null)).toBe('en');
+  it('if nothing was chosen, uses what the browser requests', () => {
+    expect(languageChosen(['es-ES'], null)).toBe('es');
+    expect(languageChosen(['en-GB'], null)).toBe('en');
+    // Variants are the same language: es-MX is not a different language from es.
+    expect(languageChosen(['es-419'], null)).toBe('es');
+    expect(languageChosen(['EN-us'], null)).toBe('en');
   });
 
-  it('entre varios que pide el navegador, coge el primero de los nuestros', () => {
-    expect(idiomaElegido(['fr-FR', 'es-ES'], null)).toBe('es');
-    expect(idiomaElegido(['de', 'en-US', 'es'], null)).toBe('en');
+  it('among several requested by the browser, takes the first of ours', () => {
+    expect(languageChosen(['fr-FR', 'es-ES'], null)).toBe('es');
+    expect(languageChosen(['de', 'en-US', 'es'], null)).toBe('en');
   });
 
-  it('si el navegador no pide ninguno de los dos, entra en inglés', () => {
-    // Corrección del responsable el 2026-09-23: yo había propuesto español.
-    expect(idiomaElegido(['fr-FR'], null)).toBe('en');
-    expect(idiomaElegido(['de', 'it', 'pt-BR'], null)).toBe('en');
-    expect(idiomaElegido([], null)).toBe('en');
+  it('if the browser requests neither, it falls back to English', () => {
+    // Owner correction on 2026-09-23: I had proposed Spanish.
+    expect(languageChosen(['fr-FR'], null)).toBe('en');
+    expect(languageChosen(['de', 'it', 'pt-BR'], null)).toBe('en');
+    expect(languageChosen([], null)).toBe('en');
   });
 
-  it('no se cree un idioma guardado que no existe', () => {
-    expect(idiomaElegido(['es-ES'], 'klingon')).toBe('es');
+  it('does not trust a saved language that does not exist', () => {
+    expect(languageChosen(['es-ES'], 'klingon')).toBe('es');
   });
 });
 
@@ -48,62 +48,62 @@ describe('TranslationService', () => {
     localStorage.clear();
   });
 
-  it('traduce una clave de error del backend', () => {
-    const textos = TestBed.inject(TranslationService);
-    textos.cambiar('es');
+  it('translates a backend error key', () => {
+    const texts = TestBed.inject(TranslationService);
+    texts.change('es');
 
-    expect(textos.error('auth.invalidCredentials')).toContain('correo o la contraseña');
+    expect(texts.error('auth.invalidCredentials')).toContain('correo o la contraseña');
   });
 
   /**
-   * El texto que rechaza el saneador del backend (`422 tickets.body.notAllowed`): dice **qué hacer**,
-   * no sólo que no vale. Lo que la persona tiene delante es un comentario que no se ha guardado, y lo
-   * que puede arreglar es el formato de lo que había pegado.
+   * The text the backend sanitiser rejects (`422 tickets.body.notAllowed`): it says **what to do**,
+   * not only that something is invalid. What the person has in front of them is a comment that was
+   * not saved, and what they can fix is the formatting of what they pasted.
    */
-  it('traduce el rechazo del texto, en los dos idiomas', () => {
-    const textos = TestBed.inject(TranslationService);
+  it('translates the text rejection in both languages', () => {
+    const texts = TestBed.inject(TranslationService);
 
-    textos.cambiar('es');
-    expect(textos.error('tickets.body.notAllowed')).toContain('Quita el formato');
+    texts.change('es');
+    expect(texts.error('tickets.body.notAllowed')).toContain('Quita el formato');
 
-    textos.cambiar('en');
-    expect(textos.error('tickets.body.notAllowed')).toContain('Remove the formatting');
+    texts.change('en');
+    expect(texts.error('tickets.body.notAllowed')).toContain('Remove the formatting');
   });
 
-  it('no enseña nunca una clave: si no la conoce, responde el texto genérico', () => {
-    const textos = TestBed.inject(TranslationService);
-    textos.cambiar('es');
+  it('never shows a key: if unknown, responds with the generic text', () => {
+    const texts = TestBed.inject(TranslationService);
+    texts.change('es');
 
-    // Una clave que el backend mande y este frontend no conozca todavía.
-    const respuesta = textos.error('algo.que.no.existe');
+    // A key the backend sends and this frontend does not know yet.
+    const response = texts.error('algo.que.no.existe');
 
-    expect(respuesta).not.toContain('algo.que.no.existe');
-    expect(respuesta).toBe(textos.textos().errores['error interno']);
+    expect(response).not.toContain('algo.que.no.existe');
+    expect(response).toBe(texts.texts().errores['error interno']);
   });
 
-  it('cambia de idioma sin crear una preferencia personal', () => {
-    const textos = TestBed.inject(TranslationService);
+  it('switches language without creating a personal preference', () => {
+    const texts = TestBed.inject(TranslationService);
 
-    textos.cambiar('en');
-    expect(textos.textos().entrada.entrar).toBe('Sign in');
+    texts.change('en');
+    expect(texts.texts().entrada.entrar).toBe('Sign in');
     expect(localStorage.getItem('catalina-support.idioma')).toBeNull();
 
-    textos.cambiar('es');
-    expect(textos.textos().entrada.entrar).toBe('Entrar');
+    texts.change('es');
+    expect(texts.texts().entrada.entrar).toBe('Entrar');
     expect(document.documentElement.lang).toBe('es');
   });
 
-  it('adopta sólo versiones globales válidas y nuevas', () => {
-    const textos = TestBed.inject(TranslationService);
+  it('adopts only valid and new global versions', () => {
+    const texts = TestBed.inject(TranslationService);
 
-    textos.cambiar('es');
-    textos.adoptarGlobal('en-GB', 2);
-    expect(textos.idioma()).toBe('en');
+    texts.change('es');
+    texts.adoptGlobal('en-GB', 2);
+    expect(texts.language()).toBe('en');
 
-    textos.adoptarGlobal('es', 1);
-    expect(textos.idioma()).toBe('en');
+    texts.adoptGlobal('es', 1);
+    expect(texts.language()).toBe('en');
 
-    textos.adoptarGlobal('fr', 3);
-    expect(textos.idioma()).toBe('en');
+    texts.adoptGlobal('fr', 3);
+    expect(texts.language()).toBe('en');
   });
 });

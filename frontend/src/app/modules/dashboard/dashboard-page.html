@@ -1,5 +1,5 @@
 <main
-  class="flex h-full min-h-0 flex-col gap-4 overflow-auto px-4 py-3 lg:px-6"
+  class="flex h-full min-h-0 flex-col gap-4 overflow-auto px-4 py-3 lg:px-4"
   aria-labelledby="dashboard-title"
 >
   <header class="flex flex-wrap items-center justify-between gap-3">
@@ -19,7 +19,7 @@
         type="button"
         (click)="exportXlsx()"
       >
-        <app-icono nombre="descargar" />XLSX
+        <app-icon name="descargar" />XLSX
       </button>
     </div>
   </header>
@@ -27,26 +27,26 @@
     class="grid gap-3 rounded-lg border border-borde bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-6"
     (submit)="$event.preventDefault(); refresh()"
   >
-    <label class="min-w-0 text-sm"
+    <label class="flex min-w-0 flex-col text-sm"
       >{{ t().from
       }}<input
-        class="mt-1 h-11 w-full min-w-0 max-w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 max-w-full rounded-md border border-borde-fuerte bg-fondo px-3 lg:max-w-40"
         type="date"
         name="from"
         [(ngModel)]="from"
     /></label>
-    <label class="min-w-0 text-sm"
+    <label class="flex min-w-0 flex-col text-sm"
       >{{ t().to
       }}<input
-        class="mt-1 h-11 w-full min-w-0 max-w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 max-w-full rounded-md border border-borde-fuerte bg-fondo px-3 lg:max-w-40"
         type="date"
         name="to"
         [(ngModel)]="to"
     /></label>
-    <label class="text-sm"
+    <label class="flex min-w-0 flex-col text-sm"
       >{{ t().type
       }}<select
-        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 rounded-md border border-borde-fuerte bg-fondo px-3 lg:max-w-40"
         name="type"
         [(ngModel)]="type"
       >
@@ -55,37 +55,37 @@
         <option value="internal">{{ t().internal }}</option>
       </select></label
     >
-    <label class="text-sm"
+    <label class="flex min-w-0 flex-col text-sm"
       >{{ t().requestType
       }}<select
-        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 rounded-md border border-borde-fuerte bg-fondo px-3 lg:max-w-40"
         name="requestType"
         [(ngModel)]="requestType"
       >
         <option value="">{{ t().all }}</option>
-        <option value="incidente">{{ t().incident }}</option>
-        <option value="desarrollo">{{ t().development }}</option>
+        <option value="incident">{{ t().incident }}</option>
+        <option value="development">{{ t().development }}</option>
       </select></label
     >
-    <label class="text-sm"
+    <label class="flex min-w-0 flex-col text-sm"
       >{{ t().state
       }}<select
-        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 rounded-md border border-borde-fuerte bg-fondo px-3 lg:max-w-40"
         name="state"
         [(ngModel)]="state"
       >
         <option value="">{{ t().all }}</option>
-        <option value="nuevo">{{ t().new }}</option>
-        <option value="en progreso">{{ t().inProgress }}</option>
-        <option value="en espera">{{ t().waiting }}</option>
-        <option value="resuelto">{{ t().resolved }}</option>
-        <option value="cerrado">{{ t().closed }}</option>
+        <option value="new">{{ t().new }}</option>
+        <option value="in_progress">{{ t().inProgress }}</option>
+        <option value="waiting">{{ t().waiting }}</option>
+        <option value="resolved">{{ t().resolved }}</option>
+        <option value="closed">{{ t().closed }}</option>
       </select></label
     >
-    <label class="text-sm"
+    <label class="flex min-w-0 flex-col text-sm"
       >{{ t().priority
       }}<select
-        class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+        class="mt-1 h-11 w-full min-w-0 rounded-md border border-borde-fuerte bg-fondo px-3 lg:max-w-40"
         name="priority"
         [(ngModel)]="priority"
       >
@@ -141,7 +141,7 @@
         <h2 class="font-semibold">{{ t().requestType }}</h2>
         <div class="mt-2 flex flex-wrap gap-4 text-sm">
           @for (p of s.byRequestType; track p.key) {
-            <span>{{ p.key === 'incidente' ? t().incident : p.key === 'desarrollo' ? t().development : p.key }}: <strong>{{ p.value }}</strong></span>
+            <span>{{ p.key === 'incident' ? t().incident : p.key === 'development' ? t().development : p.key }}: <strong>{{ p.value }}</strong></span>
           }
         </div>
       </section>

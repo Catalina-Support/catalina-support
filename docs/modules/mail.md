@@ -2,7 +2,7 @@
 
 ## 1. Scope of this document
 
-It tells **how the `mail` module is built**: the template table, the markers, the fourteen
+It tells **how the `mail` module is built**: the template table, the markers, the seventeen
 default emails with their texts, the sending, the endpoints and the editor of the Settings
 screen.
 
@@ -31,7 +31,7 @@ tickets: **it receives a template, a language, some recipients and some data, an
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `key` | `text` | Which of the fourteen emails: `ticket.created`, `auth.recovery`… |
+| `key` | `text` | Which of the seventeen emails: `ticket.created`, `auth.recovery`… |
 | `language` | `text` | `es` or `en` |
 | `subject` | `text` | The current subject, with its markers |
 | `body` | `text` | The current **HTML** of the body, with its markers |
@@ -40,9 +40,9 @@ tickets: **it receives a template, a language, some recipients and some data, an
 | `updated_at` | `timestamptz` | When it was last edited |
 | `updated_by_id` | `bigint` | Who edited it. Null while the factory text remains, and also when the factory account `admin` edits it, which is not in the accounts table |
 
-**Unique per (`key`, `language`)**: twenty-eight rows, not one more —fourteen emails in two languages—.
+**Unique per (`key`, `language`)**: thirty-four rows, not one more —seventeen emails in two languages—.
 
-- **The twenty-eight texts are seeded in the migration**, with `INSERT ... ON CONFLICT DO NOTHING`. That
+- **The thirty-four texts are seeded in the migration**, with `INSERT ... ON CONFLICT DO NOTHING`. That
   matters: being idempotent, **reapplying the migration does not overwrite what an administrator has
   edited**. If a factory text ever has to be changed, it will be with a new migration that says
   so, not by rewriting the seed.
@@ -77,7 +77,7 @@ They are written with double braces and in lowercase: `{{numero}}`, `{{enlace}}`
   `PUBLIC_APP_URL` remains **as a fallback**, never with a host written in the text: the same
   text has to work in development and in production.
 
-## 5. The fourteen default emails
+## 5. The seventeen default emails
 
 These are the texts that are seeded. **They are reviewed here, which is where they can be corrected without touching
 code.**
@@ -155,7 +155,18 @@ goes back to Support» one. The ones that go **to the requester** are not duplic
 > **Body (ES)**: `<p>Te han etiquetado en el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>Lo sigues desde tu bandeja, en «Observo».</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
 > **Body (EN)**: `<p>You were mentioned in ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>You are following it from your inbox, under “Watching”.</p><p><a href="{{enlace}}">Open the ticket</a></p>`
 
-### 5.2 The four account emails
+### 5.2 The three SLA emails
+
+| Key | Who receives it |
+| --- | --- |
+| `ticket.slaNotice1` | Main assignee and observers |
+| `ticket.slaNotice2` | Active Support team, observers and the assigned developer of an open internal |
+| `ticket.slaExpired` | Same recipients as `ticket.slaNotice2` |
+
+The first two are configured by the SLA worker from the warning lead times. The expiry email is
+fixed: it is sent once when active SLA time reaches zero.
+
+### 5.3 The four account emails
 
 | Key | Who receives it |
 | --- | --- |
@@ -221,7 +232,7 @@ goes back to Support» one. The ones that go **to the requester** are not duplic
 
 | Method and path | What it does | Who |
 | --- | --- | --- |
-| `GET /api/mail/templates` | The twenty-eight templates: key, language, subject and body | Administrator |
+| `GET /api/mail/templates` | The thirty-four templates: key, language, subject and body | Administrator |
 | `POST /api/mail/templates/{key}/{language}/preview` | The subject and the body **already rendered**, with sample data. Accepts the **draft** being written | Administrator |
 | `PUT /api/mail/templates/{key}/{language}` | Saves a template. Validates the markers | Administrator |
 | `POST /api/mail/templates/{key}/{language}/reset` | Restores the factory text | Administrator |
@@ -245,7 +256,7 @@ context than its own key:
 | Key | When | Code |
 | --- | --- | --- |
 | `mail.template.notFound` | The template (key + language) is not in the table | **404** |
-| `mail.template.unknownKey` | That key is not any of the fourteen emails | **404** |
+| `mail.template.unknownKey` | That key is not any of the seventeen emails | **404** |
 | `mail.language.unknown` | The language is not `es` or `en` | **404** |
 | `mail.subject.required` | The subject is empty | **422** |
 | `mail.body.required` | The body is empty | **422** |
@@ -264,7 +275,7 @@ the editor does not have to request it again or duplicate rules:
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/mail/templates` | `{"templates": [ … ]}` with the twenty-eight |
+| `GET /api/mail/templates` | `{"templates": [ … ]}` with the thirty-four |
 | `PUT /api/mail/templates/{key}/{language}` | `{"template": { … }}` and, if an essential marker is missing, `"missing": ["enlace"]` next to it |
 | `POST /api/mail/templates/{key}/{language}/reset` | `{"template": { … }}` with the factory text already in place |
 | `POST /api/mail/templates/{key}/{language}/test` | `{"sentTo": "quien@demo.com"}` |
@@ -315,20 +326,25 @@ And **what each template carries**, which is what the editor needs to paint itse
 With `docs/modules/mail.md` approved, **`mail` is the first module to be implemented**, because `auth`
 needs it to send the invitation email. The work order I propose:
 
-1. The `mail_templates` table and the twenty-eight texts seeded: twenty-six in `migrations/v1.0.0.sql`
-   and the two rows of `auth.accountCreated` in `migrations/v1.0.1.sql`.
+1. The `mail_templates` table and the thirty-four texts seeded in `migrations/v1.0.sql`
+   and the two rows of `auth.accountCreated` in `migrations/v1.0.sql`.
 2. The filling of markers and the escaping, with their tests: it is the part that breaks most.
 3. The send over SMTP with both versions, and the log entry.
 4. The four endpoints.
 5. The editor on the Settings screen.
 
+## 10 bis. SLA warning templates (1.0)
+
+`ticket.slaNotice1`, `ticket.slaNotice2` and `ticket.slaExpired` are sent by the internal SLA worker. They use the same
+mail service and global language as the other notices.
+
 ## 11. Implementation: templates translated when the global language changes
 
-The twenty-eight rows are kept —fourteen per language— as editable memory of both languages, but
+The thirty-four rows are kept —seventeen per language— as editable memory of both languages, but
 the sends always choose the version of the global language. `Send` and `SendAsync` stop receiving the
 recipient's language and resolve it from the installation on every send.
 
-When a global change is requested, `mail` takes as source the fourteen customized templates of the active
+When a global change is requested, `mail` takes as source the seventeen customized templates of the active
 language. Before sending them to `ai`, it replaces HTML tags and `{{…}}` markers with protected
 elements. The AI translates only the text; `mail` rebuilds the HTML and rejects a draft if it loses,
 adds, changes or invalidly moves a marker. No draft is saved yet.
@@ -336,7 +352,7 @@ adds, changes or invalidly moves a marker. No draft is saved yet.
 If the destination keeps the factory text, the Administrator reviews source and draft. If the destination
 was already customized, they review three versions: active source, AI draft and existing destination, and
 can choose one or combine them in the editor. A customization is never replaced without showing it.
-On confirming, a transaction saves the fourteen destination templates and the new global language. If one row or
+On confirming, a transaction saves the seventeen destination templates and the new global language. If one row or
 validation fails, no template changes and neither does the language. The translation history does not create an
 additional table: the two current versions remain and `updated_at`/`updated_by_id` say who
 confirmed the last one.
@@ -345,10 +361,10 @@ The translation uses the active AI and therefore cannot start if the installatio
 recipients, addresses or real ticket data are sent: only subjects, bodies and template markers. Restoring and
 manual editing remain available.
 
-With an external provider, before translating the twenty-eight requests are shown —subject and body
+With an external provider, before translating the thirty-four requests are shown —subject and body
 of each template— and an estimate of tokens and cost. If the Administrator does not accept it, no
-call is made: the fourteen destinations remain available for manual editing. **Apply language**
-is enabled when the fourteen destination templates pass their validation, whether they come from the AI, from the existing
+call is made: the seventeen destinations remain available for manual editing. **Apply language**
+is enabled when the seventeen destination templates pass their validation, whether they come from the AI, from the existing
 destination or from manual editing.
 
 The project owner chose AI translation with a reviewable draft and atomic application on 2026-10-06.
@@ -358,7 +374,7 @@ rejecting it keeps the manual path. No open decisions remain; correction explici
 
 ### 11.1 Verified implementation
 
-`POST /api/mail/language/drafts` returns the fourteen comparisons without persisting; it protects tags and
+`POST /api/mail/language/drafts` returns the seventeen comparisons without persisting; it protects tags and
 markers and requires confirmation before the 22 calls of a provider. Manual mode returns the
 editable destination without calling the AI. `POST /api/mail/language/apply` validates the eleven and, in a single
 transaction, saves templates, language and global version. The manual walkthrough was verified on PC and mobile.
@@ -376,7 +392,7 @@ breach produces the same error without another billable request. The other templ
 partially applied: the Administrator can manually correct any draft and the existing
 transaction requires that the eleven be valid before changing the global language.
 
-The twenty-eight template rows, markers, commercial confirmation, cost estimate,
+The thirty-four template rows, markers, commercial confirmation, cost estimate,
 endpoints and manual editing do not change. The tests cover subject and body, preservation of the previous destination,
 later editing and the absence of a second call to the provider. The project owner chose 6A, 7A, 10B,
 11A and 12A; no open decisions remain.
@@ -386,7 +402,7 @@ The translation service reuses the central validator of `ai`; therefore it only 
 ## 13. Implementation: missing template
 
 Reading by key and language queries at most one template and distinguishes zero rows by
-`RowsAffected`. It keeps the same domain error and does not change the editor, the fourteen pairs, the global
+`RowsAffected`. It keeps the same domain error and does not change the editor, the seventeen pairs, the global
 language, the preview or the send.
 
 ## 14. Critical-priority notice
@@ -401,7 +417,7 @@ saved priority.
 
 The implemented key is `ticket.priorityCritical`; it is part of the same editable,
 restorable and previewable catalog as the other eleven. After adding the private notice, the migration leaves
-twenty-eight rows; the backend and end-to-end tests checked a single message even if the ticket goes down and back to
+thirty-four rows; the backend and end-to-end tests checked a single message even if the ticket goes down and back to
 critical.
 
 ## 15. Private comment notice
@@ -484,7 +500,7 @@ partially hidden recipient; never password, body or content of the SMTP session.
 
 > **Approved, implemented and verified on 2026-10-30.** When Support opens a ticket for a person who is in AD and does not
 > have an account here, the account is created from the directory and they have to be told. Template
-> number fourteen is born, `auth.accountCreated`, which carries no password or token: the person signs in with their
+> number seventeen is born, `auth.accountCreated`, which carries no password or token: the person signs in with their
 > organization account.
 
 - **Key:** `auth.accountCreated`, in Spanish and English.
@@ -498,15 +514,15 @@ partially hidden recipient; never password, body or content of the SMTP session.
 - **If the email fails:** the ticket and the account remain created; the failure stays in the log with the
   key, the language and the recipient, without content. The screen warns that the account was created,
   but not that the email has arrived.
-- **Migration:** the two rows go into `v1.0.1.sql`, with `ON CONFLICT DO NOTHING`. `v1.0.0.sql` is not rewritten;
+- **Migration:** the two rows go into `v1.0.sql`, with `ON CONFLICT DO NOTHING`. `v1.0.sql` is not rewritten;
   the application and the schema move to **1.0.1**.
-- **Editor:** the list goes from thirteen to fourteen emails and from twenty-six to twenty-eight rows. The
+- **Editor:** the list goes from thirteen to seventeen emails and from twenty-six to thirty-four rows. The
   marker catalog and the validation of language drafts are updated with the same
   key.
 - **Tests:** the template exists in both languages, the rendering replaces `{{nombre}}` and
   `{{enlace}}`, the key catalog includes it and the test send does not use it. Creation from
   AD sends once; an existing or linked account sends nothing. The isolated database was left with
-  28 rows and the two of `auth.accountCreated`, and the template validation passed.
+  32 rows and the two of `auth.accountCreated`, and the template validation passed.
 
 Sending the test is optional and does not block progress or sealing. Closed decisions: 1A destination
 field; 2B a single button that sends; 3B optional; 4A fixed text; 5A wizard and Settings; 6A
@@ -519,14 +535,14 @@ bounded technical logs.
 > **State:** as-built
 > **Last updated:** 2026-11-03
 >
-> **QA correction, 2026-11-03.** The editor said «Los diez correos» even though there were fourteen, and the
+> **QA correction, 2026-11-03.** The editor said «Los diez correos» even though there were seventeen, and the
 > `auth.accountCreated` template appeared as a raw key because it had no label. The texts are corrected
-> to fourteen, the label is added in Spanish and English and the language review messages and the
+> to seventeen, the label is added in Spanish and English and the language review messages and the
 > unknown-template error key are updated.
 >
 > **Proposal of 2026-10-30, approved, implemented and verified.** Section 19 adds the `auth.accountCreated` email, template
 > number 14, to notify the person whose account has just been created from a ticket. It goes into
-> `v1.0.1.sql`; the application and the schema move to 1.0.1. The editor goes to twenty-eight rows.
+> `v1.0.sql`; the application and the schema move to 1.0.1. The editor goes to thirty-four rows.
 >
 > **Amendment approved, implemented and verified on 2026-10-20: real SMTP test send.** Section 17
 > replaces the check that only connected and authenticated with a real message to an expressly

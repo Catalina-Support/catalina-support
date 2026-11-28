@@ -1,50 +1,50 @@
 # =====================================================================================
-#  Keycloak — el camino de OIDC, en su propio archivo
+#  Keycloak — the OIDC path, in its own file
 #
-#  **Va aparte y es opcional** (como el directorio; el motor local de `ai.yml` también va aparte):
-#  se levanta **con su propio comando**, la mesa de ayuda funciona sin
-#  él, y sólo hace falta para probar el camino de entrada por Keycloak
-#  (`docs/modules/auth.md`, sección 11).
+#  **It is separate and optional** (like the directory; the local engine in `ai.yml` is also separate):
+#  it is started **with its own command**, the help desk works without
+#  it, and it is only needed to test the Keycloak sign-in path
+#  (`docs/modules/auth.md`, section 11).
 #
-#  La red `catalina-support-dev` **la posee `dev.yml`** (nombre fijo, sin `external`). Aquí es
-#  **externa**: Keycloak entra en ella y no la toca, para que levantarlo **después** —con el
-#  entorno en marcha— no intente recrearla, y para que el backend lo alcance por su nombre de
-#  servicio (`keycloak`). Por eso **primero se levanta el entorno**:
+#  The `catalina-support-dev` network **is owned by `dev.yml`** (fixed name, without `external`). Here it is
+#  **external**: Keycloak joins it and does not touch it, so starting it **afterwards** —with the
+#  environment running— does not try to recreate it, and so the backend reaches it by its
+#  service name (`keycloak`). That is why **the environment is started first**:
 #
 #    docker compose -f dev.yml up -d
 #    docker compose -f keycloak.yml up -d
 #    docker compose -f keycloak.yml logs -f keycloak
 #    docker compose -f keycloak.yml down
 #
-#  **El reino vive en el repositorio** (`config/keycloak/`) y se importa al arrancar, igual que las
-#  personas del directorio: no hay nada que configurar a mano ni que se pierda entre reinicios. Con
-#  `--import-realm`, si el reino ya existe no se toca.
+#  **The realm lives in the repository** (`config/keycloak/`) and is imported at startup, just like the
+#  directory people: there is nothing to configure by hand or that is lost between restarts. With
+#  `--import-realm`, if the realm already exists it is not touched.
 #
-#  El navegador llega a localhost:11006/sso. KEYCLOAK_PUBLIC_URL permite otro origen exacto.
-#  Configuración guarda el emisor público y, opcionalmente, http://keycloak:8080/sso/realms/...
-#  como dirección interna del mismo reino. No se necesita nginx para las pruebas locales.
+#  The browser reaches localhost:11006/sso. KEYCLOAK_PUBLIC_URL allows another exact origin.
+#  Settings stores the public issuer and, optionally, http://keycloak:8080/sso/realms/...
+#  as the internal address of the same realm. nginx is not needed for local tests.
 # =====================================================================================
-# Nombre de proyecto propio, para que no comparta «proyecto» con los otros archivos sueltos
-# (`ai.yml`, `active-directory.yml`) y no los tome por contenedores huérfanos.
+# Own project name, so it does not share a "project" with the other standalone files
+# (`ai.yml`, `active-directory.yml`) and does not take them for orphan containers.
 name: catalina-support-keycloak
 
 services:
   keycloak:
-    # Como el directorio, **sin `restart: always`**: son los dos servicios de pruebas y se levantan a
-    # mano (docs/modules/auth.md, sección 11).
+    # Like the directory, **no `restart: always`**: they are the two test services and are started by
+    # hand (docs/modules/auth.md, section 11).
     image: quay.io/keycloak/keycloak:26.0
     container_name: dev_catalina_keycloak
-    # `start-dev` es el modo de desarrollo: sin TLS propio y sin clúster, que es lo que tiene al lado.
+    # `start-dev` is the development mode: no TLS of its own and no cluster, which is what it has next to it.
     command: start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-keycloak}
       KC_HTTP_ENABLED: "true"
       KC_HTTP_PORT: "8080"
-      # El camino por el que nginx lo publica, y el nombre con el que firma lo que devuelve.
+      # The path through which nginx publishes it, and the name with which it signs what it returns.
       KC_HTTP_RELATIVE_PATH: /sso
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://127.0.0.1:11006/sso}
-      # Detrás de nginx: las cabeceras `X-Forwarded-*` que pone el vhost son de fiar.
+      # Behind nginx: the `X-Forwarded-*` headers set by the vhost are trusted.
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
     volumes:
@@ -55,7 +55,7 @@ services:
       - catalina-support-dev
 
 networks:
-  # La red la crea `dev.yml`; aquí es **externa**: Keycloak entra en ella y no la toca.
+  # The network is created by `dev.yml`; here it is **external**: Keycloak joins it and does not touch it.
   catalina-support-dev:
     name: catalina-support-dev
     external: true

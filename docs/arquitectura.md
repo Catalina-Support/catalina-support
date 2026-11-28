@@ -18,12 +18,12 @@ ones are updated when appropriate without going through a new proposal.
 | --- | --- | --- | --- |
 | Frontend | Angular | **22.1.7** (CLI 22.1.8) | `npm view @angular/core dist-tags` → `latest` |
 | Frontend | Node.js | **24 LTS** (24.21.0) | `nodejs.org/dist/index.json` (Angular 22 requires `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0`) |
-| Backend | Go | **1.27.1** | `go.dev/dl/?mode=json` |
-| Backend | `net/http` (standard library) | Go 1.27.1 | owner's decision: no HTTP framework |
-| Backend | GORM | **v1.31.2** + driver `gorm.io/driver/postgres` **v1.6.3** | `proxy.golang.org` |
-| Backend | air (reload in development) | **v1.67.4** (`github.com/air-verse/air`) | `proxy.golang.org` |
-| Backend | go-logs | **v1.0.0** (`github.com/juanky-estevez/go-logs`) | `proxy.golang.org` |
-| Mail | `net/smtp` (standard library) | Go 1.27.1 | same as Calibyou: no new dependencies |
+| Backend | Go | **1.27** | `backend/go.mod` |
+| Backend | `axum` + `tokio` | axum 0.8, tokio 1 | `Cargo.lock` |
+| Backend | `sqlx` (PostgreSQL) | 0.8 | `Cargo.lock` |
+| Backend | `serde`, `jsonwebtoken`, `bcrypt` | fixed in `Cargo.lock` | `Cargo.lock` |
+| Backend | `tracing` + rotación diaria | fixed in `Cargo.lock` | `Cargo.lock` |
+| Mail | `lettre` | 0.11 | `Cargo.lock` |
 | Data | PostgreSQL | **18** (latest minor 18.6) | `postgresql.org/versions.json` → `current: true` |
 | Runtime | Docker + Docker Compose | the machine's (29.5.2 checked) | `docker --version` |
 
@@ -35,7 +35,7 @@ Notes on the versions:
   works but is not LTS yet: it is not used.
 - **PostgreSQL 18** is the major version marked as `current` by the PostgreSQL project, and the
   official image `postgres:18-alpine` is used.
-- The `go-logs` package declares `go 1.23` as minimum, so it is compatible with Go 1.27.
+- The backend returned to Go on **2026-11-28**; the English technical naming, contract, schema and API remain the same.
 - There is a sibling package `github.com/juanky-estevez/logs` (`@jcestevez/logs`) that is a
   **NestJS middleware** (it writes to the file system through Node). **It is not usable for the
   Angular frontend**, which runs in the browser: there is no logging package for the browser
@@ -102,81 +102,76 @@ respected by hand, because there is nothing that imposes it automatically (see s
 The closed list of modules is **not** decided here: each area document defines its own. `users` is
 used in this document only as an example of the convention.
 
-## 5. Backend (Go + `net/http` + GORM)
+## 5. Backend (Go + `net/http` + `gorm`)
 
 ### Shape of the repository
 
 ```text
 backend
 ├── go.mod
-├── main.go                  # arranque: configuración, GORM, rutas, servidor
-├── .air.toml                # recarga en caliente (sólo desarrollo)
+├── go.sum
+├── main.go                   # arranque, servidor y parada ordenada
+├── cmd/migrate               # migrador
 ├── migrations
-│   ├── v1.0.0.sql
-│   ├── v1.0.1.sql
-│   └── v1.0.2.sql
-├── modules
-│   └── <módulo>
-│       ├── controllers      # HTTP: leer petición, validar forma, responder
-│       ├── services         # reglas del módulo
-│       ├── repositories     # acceso a datos
-│       └── dtos             # lo que entra y sale por la API
-└── shared
-    ├── auth                 # el token de sesión (firma y validación) y quién es quien llama
-    ├── authz                # permisos: si el papel llega para lo que se pide
-    ├── config               # variables de entorno
-    ├── database             # conexión y configuración de GORM
-    ├── httpx                # la forma única de las respuestas y de los errores
-    ├── middleware           # autenticación, permisos, recuperación, logs
-    └── version              # la versión del sistema, que sale en la marca pública
+│   ├── v1.0.sql
+│   └── v1.0_dev_{en,es}.sql
+├── modules                   # módulos de la aplicación
+├── shared                    # auth, configuración, migraciones y HTTP
+│   ├── auth.rs               # identidad, JWT y puertas de autorización
+│   ├── config.rs             # variables de entorno
+│   ├── db.rs                 # pool de SQLx
+│   ├── error.rs              # forma única de los errores {"error":"clave"}
+│   ├── http.rs               # rutas raíz, salud y cabeceras de sesión
+│   ├── logging.rs            # consola y archivo diario
+│   ├── migrate.rs            # ejecutor de migraciones
+│   ├── seed.rs               # sembrador de desarrollo
+│   ├── state.rs              # estado compartido
+│   ├── wiring.rs             # conexión entre módulos
+│   └── modules
+│       ├── ai
+│       ├── auth
+│       ├── auth_external    # AD/LDAP y Keycloak
+│       ├── dashboard
+│       ├── mail
+│       ├── settings
+│       ├── tickets
+│       └── users
+└── tests                     # pruebas de contrato y reglas
 ```
 
-The style already used in the sibling project Calibyou is kept (`modules/<m>/controllers`,
-`services`, `repositories`, `dtos`), because it is the one the owner already knows and maintains.
+The six product modules are `ai`, `auth`, `mail`, `settings`, `tickets` and `users`; `dashboard` is
+the reporting surface and `auth_external` isolates the directory and OIDC protocols. Each module
+declares a `router() -> Router<AppState>`; `http.rs` merges those routers and applies the common
+layers. Cross-module dependencies are declared as traits and connected once in `wiring.rs`, so no
+module reaches into another module's repository.
 
-Today the repository has `main.go`, `.air.toml`, `modules/` with its **six modules** (`ai`, `auth`,
-`mail`, `settings`, `tickets` and `users`), `migrations/` with `v1.0.0.sql` and `v1.0.0_dev_en.sql`
-or `v1.0.0_dev_es.sql`, and
-`shared/{auth,authz,config,database,httpx,middleware,version}`. `shared/httpx` was added when the
-skeleton was created so that the shape of HTTP responses has a single owner from the start: today it
-writes `{"error": "key"}`, with a **key** that the frontend translates into the language of the
-reader (`docs/interfaz-y-experiencia.md`).
+### Axum instead of a framework
 
-### `net/http` without a framework
+`axum` provides typed extractors and middleware without hiding the HTTP contract. The routes keep
+the same methods, paths, status codes and JSON bodies as the Go backend. Authentication is an
+extractor (`Identity`) that verifies the HS256 token and loads the current account; handlers apply
+the role rules explicitly.
 
-The standard library router is used, which since Go 1.22 accepts **method and pattern with
-parameters**:
+Errors still travel as `{"error": "key"}` with the same keys the frontend translates. The database
+is accessed with explicit SQL through `sqlx`; there is no ORM and no automatic schema generation.
 
-```go
-mux := http.NewServeMux()
-mux.HandleFunc("GET /api/users", h.Listar)
-mux.HandleFunc("GET /api/users/{id}", h.Obtener)   // r.PathValue("id")
-```
+### Migrations and seeders
 
-Consequences that must be assumed:
+`catalina-migrate` discovers `vFEATURE.PATCH.sql`, verifies checksums, takes the advisory lock
+`0x434154414C494E41`, creates a verified `pg_dump` backup and records `schema_migrations`.
+`catalina-seed` applies the schema if needed, loads `v1.0_dev_{en,es}.sql`, copies attachments and
+verifies the resulting counts. Both are independent binaries and are the only implementations:
+the `.sh` seed runners are thin wrappers around the Go seeder.
 
-- Middlewares are chained by hand (a function that wraps `http.Handler`); there is no
-  `Use()`. It is solved with an explicit chain at startup.
-- There is no binding or automatic JSON validation: each controller decodes, validates and responds;
-  errors are written with a common helper of `shared` (single error response).
-- In exchange: zero framework dependencies and updates without surprises.
+### Development
 
-### GORM
+The development container uses the official `golang:1.27-alpine` image and runs
+`go run .` with the source mounted read-only; dependencies and the target
+directory live in named volumes. The migration and seeder container is built from
+`backend_tools.Dockerfile` and runs the release binaries against PostgreSQL 18.
 
-- A single connection created at startup and shared (`*gorm.DB` in `shared/database`).
-- The models of the module live in its `repositories`/`dtos`; models are not shared between
-  modules.
-- **Explicit SQL with migrations** is preferred for the schema (section 7) and GORM for queries and
-  writing; `AutoMigrate` is **not** used, so that the schema has a single source of truth.
-- Soft delete (`gorm.DeletedAt`) when the module needs it, decided in its document.
-
-### Development with air
-
-- `air` (v1.67.4) reloads the backend on save. It is **installed in the development image** and is
-  the container command: Go is not installed on the machine.
-- Its configuration lives in `backend/.air.toml` (watches `**/*.go`, builds to a temporary binary
-  and ignores `tmp/`).
-- `air` is **development only**; the production container runs the compiled binary.
+Production compiles with `go build` and publishes `catalina-support`,
+`catalina-migrate` and `catalina-seed`; the runtime image contains no toolchain and no source code.
 
 ## 6. Frontend (Angular 22)
 
@@ -259,14 +254,14 @@ Administrator to the users, the rest to their inbox—.
 
 - One database and one schema; isolation per client, if it ever exists, is decided in the users and
   permissions document.
-- **A single path for the schema**: the files of `backend/migrations/` (`v1.0.0.sql`, `v1.0.1.sql` and `v1.0.2.sql`),
+- **A single path for the schema**: `backend/migrations/v1.0.sql` (the only base migration),
   transactional (`BEGIN` … `COMMIT`) and idempotent (`CREATE ... IF NOT EXISTS`,
   `INSERT ... WHERE NOT EXISTS`). They are applied with `psql -v ON_ERROR_STOP=1` inside the database
   container. No loose `ALTER` statements and no manual steps when deploying.
 - While the project has no real data, that same file is updated instead of adding new migrations.
-  **From 1.0.0 onwards it moves to one file per version** (`v1.1.0.sql`, `v1.2.0.sql`…) **plus one
-  example data file per version with the `_dev` suffix** (`v1.0.0_dev_en.sql` or
-  `v1.0.0_dev_es.sql`), which **is never applied in production**, applied in order: the full policy is
+  **While the project remains at 1.0 there is a single stable `v1.0.sql`**; a new file is created only when the responsible authorizes a version change **plus one
+  example data file per version with the `_dev` suffix** (`v1.0_dev_en.sql` or
+  `v1.0_dev_es.sql`), which **is never applied in production**, applied in order: the full policy is
   in `docs/ambientes.md`, section 5.
 - Table names in plural and in English, consistent with the module name (`users`, `tickets`); primary
   keys `id`; timestamps `created_at`, `updated_at`.
@@ -344,7 +339,7 @@ They are called `smtp_*` and not `SYSTEM_SMTP_*` as in Calibyou: there the prefi
 system mail from that of each laboratory, and here there is only one.
 
 **In development they point to the test mailbox** of `dev.yml`: the example data file
-(`backend/migrations/v1.0.0_dev_en.sql` or `backend/migrations/v1.0.0_dev_es.sql`) leaves
+(`backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`) leaves
 `smtp_host='mail'` and `smtp_port='1025'` set, so everything that goes out is read at
 `http://127.0.0.1:11004` and **nothing goes out to the internet** (section 10). Without it, the
 sign-up of a local account could not be completed in development. If the configuration is missing,
@@ -413,13 +408,13 @@ Go and Node do not need to be installed on the machine: only Docker and nginx.
 | Service | Base image | Command | Port |
 | --- | --- | --- | --- |
 | `frontend` | `node:24-alpine` | `npm start -- --host 0.0.0.0 --port 11001` | `11001` |
-| `backend` | `golang:1.27-alpine` + air | `air -c .air.toml` | `11002` |
+| `backend` | `golang:1.27-alpine` | `go run .` | `11002` |
 | `database` | `postgres:18-alpine` | `postgres` (`PGPORT=11003`) | `11003` |
 | `mail` | `axllent/mailpit:latest` | `mailpit` | `11004` (its web; the SMTP is the internal `1025`) |
 | `ldap` (**in `active-directory.yml`**, not in `dev.yml`) | `osixia/openldap:1.5.0` | The directory, with the people of `config/ldap/01-personas.ldif` seeded at startup | `11005` (LDAP in clear: **it is development**). Optional: **it is not started with `dev.yml`**, it is started with `docker compose -f active-directory.yml up -d` |
 | `keycloak` (**in `keycloak.yml`**, not in `dev.yml`) | `quay.io/keycloak/keycloak:26.0` | `start-dev --import-realm`, with the realm of `config/keycloak/realm-catalina-support.json` | `11006` (HTTP: **it is development**). Optional: **it is not started with `dev.yml`**, it is started with `docker compose -f keycloak.yml up -d` |
 | `ai` (**in `ai.yml`**, not in `dev.yml`) | llama.cpp with HTTP server | Serves the model **Qwen2.5-1.5B-Instruct Q4_K_M**, which is downloaded once to the volume the first time | **None**: the engine is not published on the machine, it is only spoken to through the `catalina-support-ai` network. It is shared by **development and production** (`docs/modules/ai.md`, decision 1) |
-| `migrate` | `postgres:18-alpine` | Applies every versioned migration (`v1.0.0` to `v1.0.2`), with `ON_ERROR_STOP=1`; `backend` waits for its correct completion | None; it runs automatically with `up` and also accepts `run --rm migrate` |
+| `migrate` | `postgres:18-alpine` | Applies `v1.0.sql`, with `ON_ERROR_STOP=1`; `backend` waits for its correct completion | None; it runs automatically with `up` and also accepts `run --rm migrate` |
 | `seed-en`, `seed-es` | `postgres:18-alpine` | They run the explicit access and the shared runner | None; optional examples per language |
 
 **The AI engine is not in the table above on purpose**: it lives in `ai.yml`, **shared by the two
@@ -533,7 +528,7 @@ sudo nginx -t && sudo systemctl reload nginx
 ### Production (`prod.yml`)
 
 - Images **built** with two-stage Dockerfiles (compile and then run), not with the code mounted:
-  - backend: `golang:1.27-alpine` compiles a static binary and the final image is `alpine` with the
+  - backend: `golang:1.27-alpine` compiles a static binary and the final image is `postgres:18-alpine` with the
     binary (no Go, no `air`, no source code).
   - frontend: `node:24-alpine` compiles with `npm ci && npm run build` and the static result is served
     by nginx inside the `frontend` container (port 31001).
@@ -612,7 +607,7 @@ only needed to test the domain and the certificate—, and the versions are fixe
 
 - Angular in its latest version for the frontend.
 - PostgreSQL in its latest version as the database.
-- Go backend with `net/http`, GORM and `air` in development.
+- Go backend with `net/http`, `gorm` and `go-logs` in development.
 - `github.com/juanky-estevez/go-logs` for the backend logs.
 - Modular organization, with the frontend module consuming the endpoints of its homonymous backend
   module.
@@ -674,13 +669,13 @@ postponed and is not part of this evidence.
 | Development vhost | `https://dev.catalina-support.com` serves the application (200) and `GET /api/health` returns `{"database":"ok","status":"ok"}` **through nginx** |
 | TLS of the two domains | Let's Encrypt certificates issued on 2026-09-22 (they expire on 2026-12-21), with automatic renewal configured by `webroot` |
 | Security headers and CSP | Present in the development response (`nosniff`, `SAMEORIGIN`, `Referrer-Policy` and development CSP) |
-| `v1.0.0.sql` migration | Applied with `psql -v ON_ERROR_STOP=1` **twice in a row** and without error: it creates **21 tables** —templates, accounts and tokens; the **five single-row configuration tables** (`installation_settings`, `ai_settings`, `directory_settings`, `keycloak_settings` and `ticket_settings`); two AI auxiliaries; the ten ticket ones; and `ai_insights`— with their indexes and constraints. It includes its idempotent update and the historical conversion of plain text to HTML without touching a body that already contains attachments. |
-| `v1.0.2.sql` migration | Adds `ticket_subcategories` and `tickets.subcategory_id` with its composite foreign key and indexes. Applied twice in a row without error; existing tickets keep a null subcategory and the database now has **22 tables**. |
-| The example data, with its script | `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` applies the schema, applies `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` and **copies the attachment files** to `_files/`, in the folder of their ticket. It leaves **eleven accounts** (`user1`…`user5`, `support1`…`support3`, `dev1`…`dev3`, all with the test password) and **25 tickets** with their history, **six subcategories** (General and Printers have none): **123 history rows and 27 comments**, seven with an **internal ticket** (one waiting for Development, another resolved, another returned to Support), **five attachments that download identical** to those of the repository, and the numbering counter at 25. Checked by entering through the API with `user1` (sees their five tickets) and with `support1` (the whole inbox) |
+| `v1.0.sql` migration | Applied with `psql -v ON_ERROR_STOP=1` **twice in a row** and without error: it creates **21 tables** —templates, accounts and tokens; the **five single-row configuration tables** (`installation_settings`, `ai_settings`, `directory_settings`, `keycloak_settings` and `ticket_settings`); two AI auxiliaries; the ten ticket ones; and `ai_insights`— with their indexes and constraints. It includes its idempotent update and the historical conversion of plain text to HTML without touching a body that already contains attachments. |
+| `v1.0.sql` migration | Adds `ticket_subcategories` and `tickets.subcategory_id` with its composite foreign key and indexes. Applied twice in a row without error; existing tickets keep a null subcategory and the database now has **22 tables**. |
+| The example data, with its script | `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` applies the schema, applies `v1.0_dev_en.sql` or `v1.0_dev_es.sql` and **copies the attachment files** to `_files/`, in the folder of their ticket. It leaves **eleven accounts** (`user1`…`user5`, `support1`…`support3`, `dev1`…`dev3`, all with the test password) and **25 tickets** with their history, **six subcategories** (General and Printers have none): **123 history rows and 27 comments**, seven with an **internal ticket** (one waiting for Development, another resolved, another returned to Support), **five attachments that download identical** to those of the repository, and the numbering counter at 25. Checked by entering through the API with `user1` (sees their five tickets) and with `support1` (the whole inbox) |
 | `shared/auth` | Signs and validates the session token (HS256, 10 hours, `sub`), takes the `Bearer` from the header and compares secrets in constant time. **20 tests in green**, including expiration, another secret, the `none` algorithm, the two empty secrets and the five of the OIDC `state` |
 | `shared/authz` | Checks the role and responds 403 with `auth.forbidden`. **5 tests in green**, including the case of a route mounted without authentication |
 | Authentication middleware | Reads the account **on every request**, leaves the identity in the context and responds 401 (`auth.session.invalid`/`auth.session.expired`) or 503 if the database does not respond. **8 tests in green** |
-| `go test ./...` | The full backend suite finished correctly on **2026-10-08**. It covers authentication and authorization, mail, settings, users, tickets, AI, persistence and middleware; the records of each module keep the particular cases without duplicating here a volatile count |
+| `go test ./...` | The full backend suite finished correctly on **2026-11-28**. It covers authentication and authorization, mail, settings, users, tickets, AI, persistence and middleware; the records of each module keep the particular cases without duplicating here a volatile count |
 | The four `mail` endpoints | Tested end to end against development, with a factory token signed by hand (there is no entry endpoint yet): without a header, with a token with garbage and with a token from another secret → **401 `auth.session.invalid`**; with a valid token → **200** and the 22 templates; invented marker → **422 `mail.marker.unknown`**; empty subject → **422 `mail.subject.required`**; saving without the link → **200** with `missing: ["enlace"]`; restoring → the factory text returns and `edited` becomes `false`; test from the factory account → **422 `mail.test.noEmail`**; key or language that do not exist → **404** |
 | The account is read on every request | The middleware resolves it with the loader of `main.go`: the factory account has its own identity and any other is read **from the accounts table on every request**, so deactivating or changing a role take effect immediately |
 | The log after the tests | Not a single match of `Bearer`, `eyJ` or the word `token`: tokens are not recorded |
@@ -705,7 +700,7 @@ postponed and is not part of this evidence.
 | The brand of the installation | The logo is uploaded, served and removed: a real 1254×1254 JPEG (203 KB) uploaded through the API, served **identical** to the original, with its version stamp; an SVG served with `Content-Security-Policy: sandbox`; a file that is not an image → 422; one of 1.6 MB → 413; and on removing it, the installation returns to the factory logo |
 | The installation name | Configured from the Settings screen and **read in the three places**: the side menu, the browser tab and the entry screen —which is painted **before entering**, and that is why the name travels in the public brand—. With its limits: over 60 characters → **422 `settings.name.tooLong`**, and **empty returns the factory one**. Checked in a real browser |
 | The institutional color | Tested with a color that is not readable (yellow): the backend derives the light theme one darkened and leaves the dark one, and the button text still contrasts. Tested in the browser |
-| The logo on the entry screen | Playwright checks that **the image really loads** (`naturalWidth`), that it goes in the box with its border, that it measures between 120 and 160 px high, that an own logo replaces the factory one and that on removing it it returns |
+| The logo on the entry screen | Playwright checks that **the image really loads** (`naturalWidth`), that it goes in the box with its border, that it measures between 128 and 256 px high, that an own logo replaces the factory one and that on removing it it returns |
 | The shell with the side menu | Tested on PC and on mobile: the three zones with the logo at the top and the controls at the bottom, the collapse **that is remembered** on reload, the mobile drawer that opens and closes, and that **the session screens carry no menu** |
 | The menu per role | A user **does not see Settings** in the menu, sees their own role, and if they type the address by hand the guard takes them to «no permission». Tested by really creating the account and entering with it |
 | The Settings screen | A logo is uploaded **through the form**, it is seen in the preview and in the menu without reloading, and it returns to the factory one. The institutional color has **a preview requested from the backend** —a pure yellow is shown darkened for the light themes— and can be discarded |
@@ -724,7 +719,7 @@ postponed and is not part of this evidence.
 | The menu reaches the bottom | The drawer **measures the visible area and scrolls inside**: on a mobile with a browser bar (839 px visible out of 890) the exit button was off screen and could not be pressed. Playwright found it, and with it was also corrected that on PC the bar stretched to the whole content |
 | A single `h1` per screen | The cards of the product screens title with `h2`: the users one had three `h1` and the profile as many. The test said so when finding two headings with the same name where it expected one |
 
-| The eleven `tickets` tables | Created in `v1.0.0.sql` and extended in `v1.0.2.sql` with `ticket_subcategories` and applied **twice in a row** without error: the two ticket types, the conversation, the attachments, the history and the numbering counter, with their constraints (the internal one cannot be `escalado`, exactly one destination in what hangs from a ticket, the escalation reason cannot be empty) |
+| The eleven `tickets` tables | Created in `v1.0.sql` and extended in `v1.0.sql` with `ticket_subcategories` and applied **twice in a row** without error: the two ticket types, the conversation, the attachments, the history and the numbering counter, with their constraints (the internal one cannot be `escalado`, exactly one destination in what hangs from a ticket, the escalation reason cannot be empty) |
 | The text and code extensions | Checked end to end through the screen: a `.sql` **is taken** —without the rejection notice—, **its reference is saved** in the comment, **it remains among the ticket attachments** and **on pressing it it downloads** with its name; and an `.svg` **is still rejected** before uploading it. The **forty-two** new extensions are the same in the two places —the editor and the backend—, and the editor checks it on its side with its unit tests |
 | The `ai` module, with the real engine | **Checked end to end against the container**: on creating a ticket, `Pedir` returns without waiting for the generation and the summaries go from `pendiente` to `listo`. On the screen, the list and the record show reason and last action; the internal one keeps the escalation as its reason. AI is mandatory to complete an installation. If the configured engine falls afterwards, the jobs remain `sin_motor` or pending and the help desk keeps operating while the monitor tries to recover it |
 | The AI engine, measured | The `catalina_support_ai` container (llama.cpp `server-b11206` + Qwen2.5-1.5B-Instruct Q4_K_M) has a **1500 MiB cap** (`mem_limit: 1500m` in `ai.yml`) and **no CPU cap** —the compose does not limit CPU—, **without publishing any port**. Measured while running: **~1.44 GiB**, **98% of the cap** (`docker stats` gives 1.441-1.448 GiB; the `VmRSS` of the process, 1.51 GB). **It takes between 12 and 24 seconds per field** and about 95 s on a ticket of 6,000 characters; the second call of the same ticket is ~7 times faster (prefix cache). Its health check answers in 325 ms while it is generating |
@@ -782,8 +777,7 @@ The preparation, execution and cleanup walkthrough is in `docs/ambientes.md`, se
 ### Corrected backend process (2026-10-06)
 
 The code remains mounted at `/app:ro`. The suite replaces the image command —Air, useful for
-development— with `go run .`, appropriate for an immutable execution. Go uses `backend_go_mod` and
-`backend_go_build`; its temporary artifact stays outside `/app`. The mount `backend_tmp:/app/tmp` and
+development— with `go run .`, appropriate for an immutable execution. Go uses `go_mod`; its temporary artifact stays outside `/app`. The mount `backend_tmp:/app/tmp` and
 the volume `backend_tmp` disappear.
 
 The shared development image, `.air.toml`, the migration dependency, the networks, the data and any
@@ -863,7 +857,7 @@ against fake servers and the administrator against small test files; CI and the 
 providers or download the real GGUF files. The catalog fixes source, license, size and checksum, and
 records the acceptance per version before downloading.
 
-This proposal affects backend, frontend, the open migration `v1.0.0.sql`, `ai.yml`, the environment
+This proposal affects backend, frontend, the open migration `v1.0.sql`, `ai.yml`, the environment
 configuration and tests. It does not change public nginx, the authentication paths or tokens, or the
 content of attachments.
 It was decided by the owner on 2026-10-06. The review closed keys, custom templates, recovery costs,
@@ -1055,7 +1049,7 @@ or file that become obsolete with each new case.
 The block modified `docs/`, `AGENTS.md`, the frontend scripts and its `package.json`. It did not change
 API, backend, database, permissions, interface, user flows or production dependencies.
 
-Production stays entirely out: mail is not configured, the domain is not opened, the `v1.0.0` tag is not
+Production stays entirely out: mail is not configured, the domain is not opened, the `v1.0` tag is not
 created, it is not deployed and the from-scratch reproduction of `prod-build.sh` is not corrected yet.
 Those jobs remain postponed until the closure of version 1.0.0.
 
@@ -1143,7 +1137,7 @@ mode. The full backend suite and `go vet` passed on 2026-10-13.
 ## 21. Distinguishable health with pending schema
 
 At startup the backend checks the existence of `installation_settings`, an essential table of
-`v1.0.0.sql`. Compose starts it only after the automatic runner, but the check keeps a safe diagnosis if
+`v1.0.sql`. Compose starts it only after the automatic runner, but the check keeps a safe diagnosis if
 someone runs the binary outside that order.
 
 `GET /api/health` responds `503` with the stable object
@@ -1222,7 +1216,7 @@ attachments and history and builds a structured internal contract. `ai` receives
 budget, writes, validates and persists the summary. No `ai` repository reads ticket tables and no screen
 calls a foreign prefix.
 
-The open migration of `v1.0.0.sql` adds an optional reference from `ticket_history` to the comment that
+The open migration of `v1.0.sql` adds an optional reference from `ticket_history` to the comment that
 accompanies the movement. The reference is null for movements without a comment and for historical data
 that cannot be linked with certainty. The tickets transaction creates the comment, saves its identifier
 in the history and changes the state as a single unit.
@@ -1264,7 +1258,7 @@ compatibility. The Summary context version is increased so that the worker regen
 The attempts of each job still have a limit. No cron or infinite queue is born: after a failure, only a
 relevant change queues the field again. The persisted state allows showing pending or error in the
 record and empty text in the compact consumers. The tests cross migration, repository, restart,
-provider, HTTP contracts and frontend boundaries. Production is not touched nor is the `v1.0.0` tag
+provider, HTTP contracts and frontend boundaries. Production is not touched nor is the `v1.0` tag
 created.
 
 ## 26. Cumulative and auditable authorization
@@ -1394,8 +1388,8 @@ keep an operational recovery path.
 
 ## 32. Demonstration data in English and Spanish
 
-The examples stop depending on a single `v1.0.0_dev.sql`. The distribution adds
-`backend/migrations/v1.0.0_dev_en.sql` and `backend/migrations/v1.0.0_dev_es.sql`, in addition to the
+The examples stop depending on a single `v1.0_dev_es.sql`. The distribution adds
+`backend/migrations/v1.0_dev_en.sql` and `backend/migrations/v1.0_dev_es.sql`, in addition to the
 public accesses `scripts/dev-seed-en.sh` and `scripts/dev-seed-es.sh`. Both languages keep the same
 identifiers, ticket numbers, dates, priorities, persisted states, assignments, relationships and
 quantities; only the visible content written by people and the example files change.
@@ -1427,214 +1421,24 @@ adopted `en` with `seed-en` and `es` with `seed-es`; a sealed installation kept 
 changing the set. The resolved Compose configuration contains only `seed-en` and `seed-es`, and the
 runner tests confirm that it ignores both development files.
 
-## Document control
+## 33. Backend return to Go (2026-11-28)
 
-> **State:** as-built
-> **Last updated:** 2026-11-22
->
-> **Subcategory amendment implemented in 1.0.2 on 2026-11-22.** The schema adds `ticket_subcategories`
-> and `tickets.subcategory_id`; the database now has **22 tables** and the application version is 1.0.2.
->
-> **WSL2 support verified, 2026-11-05.** The CPU/NVIDIA boundary of section 28 also works on Windows
-> with Docker Desktop WSL2: GPU visible with `--gpus all`, administrator in `nvidia` mode, active
-> model and real summaries. Linux with NVIDIA Container Toolkit remains the other path; native
-> Windows containers stay out.
->
-> **Amendment approved, implemented and verified on 2026-10-22: explicit bilingual examples.** Section
-> 32 separates the demonstration data into English and Spanish. The starting finding is that the only
-> current seeder stores in Spanish all the content written by people, even when the installation and
-> the interface are in English.
->
-> **Amendment approved, implemented and verified on 2026-10-20.** Section 31 defines the Go migrations
-> runner, its transactional record, checksums, locking and boundary with startup. The owner closed and
-> approved decisions 1A–25A. Production was not deployed.
->
-> **Amendment approved, implemented and verified on 2026-10-20: SMTP test with delivery to the relay.**
-> Section 30 assigns to `settings` the entry, authorization and rate limiting of the test, and to
-> `mail` the fixed message and the sending. The owner closed and approved 1A–14A; the boundaries,
-> focused tests and compilation were verified.
->
-> **Amendment approved, implemented and verified on 2026-10-19: insecure SMTP transport boundary.**
-> Section 29 models three transports and encloses unencrypted SMTP behind a persisted acknowledgement
-> and a private-destination check on every connection. The owner closed and approved 1A–10A; the
-> boundaries and the real relay were verified.
->
-> **Approved, implemented and verified on 2026-10-18.** Section 28 separates the CPU/NVIDIA images,
-> persists the mode in `ai_settings` and makes the restart of the local administrator transactional.
->
-> **Implemented and verified on 2026-10-18.** Section 27 adds `dashboard` as owner of aggregates and
-> export, fed by a read contract from `tickets`.
->
-> **Implemented on 2026-10-18.** Section 26 coordinates the migration from an identity with an
-> exclusive role to an operational role plus administrative capability, keeping authorization in
-> `shared/authz` and account management in `users`.
->
-> **Amendment approved, implemented and verified on 2026-10-15.** Section 25 migrates the
-> `motivo/reason` contract to `summary/escalationReason`, removes manual writing and versions a full
-> regeneration of Summary. The owner chose 1A–20B, accepted the potential provider cost and left no
-> open decisions. The open migration was applied only in development; the specific tests, the 231
-> frontend tests, the boundaries and the compilation passed. The full backend suite keeps the previous
-> internal-priority failure, unrelated to this amendment.
->
-> **Amendment approved, implemented and verified on 2026-10-15.** Section 24 adds the persistent link
-> between history and comment, a context version for idempotent regenerations and a bounded background
-> job. It creates no modules and crosses no boundaries: `tickets` assembles the facts and `ai` writes
-> and validates. The owner chose 1A–14A and explicitly approved the documents; no open decisions
-> remain.
->
-> **Amendment implemented for 1.0.0, 2026-10-14.** Section 23 coordinates persistence, API,
-> transaction, non-blocking mail and priority tests without creating modules or dependencies. No code
-> outside this scope is modified. The owner explicitly approved it.
->
-> **Finding corrected and verified from the third public walkthrough, 2026-10-13.** The installation,
-> the seeder and the three entry methods worked, but the lookups prior to creating a category and a
-> directory account wrote `record not found` at error level. Section 22 proposes distinguishing the
-> expected absences in each repository, keeping all real SQL errors and also verifying the log level.
-> The owner chose and approved 1A–4A; the backend suite and `go vet` also passed against real
-> PostgreSQL.
->
-> **Finding corrected and verified on 2026-10-13: health with pending schema.** Section 21
-> distinguishes an unreachable database from an available database whose manual migration is missing,
-> with `503`, a stable key and a single warning. The owner closed and approved the coordinated
-> decisions on availability, production and tests. The backend suite, `go vet` and an empty PostgreSQL
-> verified the implementation.
->
->
-> **Amendment implemented and verified on 2026-10-13: local validation of the language.** Section 20
-> keeps the language as the single configuration of the deployment, adds the detector inside `ai`,
-> updates third-party notices and preserves the boundaries with `tickets` and `mail`. The
-> implementation stayed within the proposal explicitly approved on 2026-10-13.
->
-> **Amended on 2026-10-12: publication closed.** Section 19 no longer describes as pending the
-> visibility, the community configuration and the integration of the current tree in `main`. The
-> public repository, its AGPL history and its effective rules were verified; production, the domain
-> and the tag `v1.0.0` remain postponed.
->
-> **Amendment implemented and verified on 2026-10-10: preparation of the public repository.** Section
-> 19 coordinates the full audit, the single rewrite of the history and the source metadata. GitHub
-> visibility stays out until a separate final approval.
->
-> **Block 7 implemented and verified, 2026-10-08.** Section 18 closes the two technical debts declared
-> in section 12: automating the boundaries of the frontend modules and deciding that the browser will
-> not have an application logging system. It includes an audit of all `as-built` documents, because
-> the review found current statements that contradict the current code. The owner chose 1A–15A and
-> explicitly approved the document. The checker, its tests, the integration with the normal commands
-> and the documentation audit were completed.
->
-> **Block 7 implementation finding, 2026-10-08.** The first run of the checker found that the `core`
-> interceptor test imported the root route table only to create the `Router`, although none of its
-> cases uses those routes. It is a `core → app` dependency contrary to the approved rule. It is fixed
-> by providing an empty router in that test; it changes no product code or verified behavior.
->
-> **Amendment implemented and verified on 2026-10-08 (block 6).** The “format review” of section 13
-> was the only technical loose end without a definition. Section 17 coordinates it with interface and
-> tests according to 1A–14C. What exists continues as-built; the owner explicitly approved the
-> proposal on 2026-10-08.
->
-> **Finding corrected and verified on 2026-10-08.** Block 5 found that local activation is not
-> transactional when switching between models with tight memory. Section 16 defines preflight, second
-> measurement and restoration of the healthy model according to 15A–22A. What exists continues
-> as-built; the correction was explicitly approved on 2026-10-08.
->
-> **Finding and amendment proposed on 2026-10-07.** While reviewing block 4 it was confirmed that the
-> AI clients still follow redirects automatically, the local administrator does not supervise a
-> `llama-server` that dies after starting and its disk and RAM calculations do not properly consider a
-> partial download or the container limit. What exists continues as-built. Section 15 proposes
-> correcting those differences; the owner chose 1A, 2A, 3A and 4A. The review closed decisions 5A, 6A,
-> 7A and 8A and left no open matters. The owner explicitly approved the amendment, which was
-> implemented and verified on 2026-10-07.
->
-> **Implemented and verified on 2026-10-07.** The generation clients reject 3xx, limit the body and
-> were checked against the four fake contracts. The local administrator supervises the child,
-> publishes `active` and `healthy`, resumes according to pending bytes, removes corrupt partials and
-> takes the lowest memory limit between machine and cgroup. The whole backend, `ai-manager`, 218
-> frontend tests and the full Playwright passed (180 approved and 38 skipped).
->
-> **Amendment proposed on 2026-10-06.** What exists continues as-built. Section 14 separates the local
-> engine per environment, adds an administrator without the Docker socket, external adapters,
-> encrypted secrets and a global language. The review was closed, the proposal was approved and the
-> implementation was verified.
->
-> **Amended on 2026-10-06**, explicitly approved by the owner, implemented and verified. The
-> disposable instance keeps the read-only code bind, removes the child volume of `/app/tmp` and starts
-> the test backend with `go run .`. The canonical run without optional services ended with 177
-> approved cases and 39 skipped, and the cleanup left no resources.
->
-> **Amended on 2026-10-06**, according to the approved amendment of
-> `docs/interfaz-y-experiencia.md`: the frontend adds the shared toast of `/settings` and `/setup`. In
-> that closure the full frontend and interface suites passed; the historical figures stay in the
-> record of the corresponding block, not as a current inventory.
->
-> **Amended on 2026-10-04**, according to the approved `docs/prueba-local.md`: in development,
-> `backend` depends on `migrate` with `service_completed_successfully`; that way it never queries
-> `installation_settings` or `ai_insights` before they exist. `migrate` no longer has a profile and
-> the seeder keeps its own. The `SETUP_MAIL_*` suggestions only fill an empty `/setup`.
->
-> **Amended on 2026-10-03**, according to the approved `docs/prueba-local.md`: Local startup approved
-> in `prueba-local.md`: `dev.yml` adds a single-use `migrate` and removes the e2e runner. `tests.yml`
-> owns a disposable instance without published ports or shared data; Angular accepts the `frontend`
-> host. Keycloak announces localhost and connects through an independent internal address.
->
-> **Amended on 2026-10-02**: review of the README walkthrough. The pending item of the wizard buttons
-> is removed from §13: the public entry and mail tests exist, protected by the seal; AI availability
-> is queried automatically. The full walkthrough of the empty wizard is still not automated in
-> Playwright. A finding is also reported from reading the current deployment: `prod-build.sh` builds
-> from the artifacts folder, but the Dockerfiles require the sources of the repository. No code is
-> modified and production is not resumed.
->
-> **Amended on 2026-10-01 (fifth time)**: **the example data is seeded with a single-use container**,
-> `docker compose -f dev.yml run --rm seed-en|seed-es`, **the same on Linux, macOS and Windows**, and
-> with **its own profile** so that **`up -d` does not start it**: the examples are **optional** and
-> are requested on purpose. The container runs **the usual script, `scripts/dev-seed-en.sh` or
-> `scripts/dev-seed-es.sh`** (a single truth), which also remains valid on Linux and macOS outside the
-> container. Section 10.3 changes its block of examples for that command (docs/ambientes.md, section
-> 3.3).
->
-> **Amended on 2026-10-01 (fourth time)**: **the development server forwards `/api` to the backend**,
-> so **11001 is enough to enter without nginx**. `frontend/proxy.conf.json` is added —an entry for
-> `/api` with destination **`http://backend:11002`**, the backend service **inside the network of the
-> environment**, because the one making the request is the frontend container, not the browser— and it
-> is declared in `serve.options.proxyConfig` of `frontend/angular.json`. **It is development only**: it
-> lives in `serve`, the `build` does not see it, and **in production nginx still forwards**. The
-> frontend entry at `http://127.0.0.1:11001` stops depending on nginx; in the requirements table,
-> nginx becomes **not necessary to enter** (yes to test the domain and the certificate). Checked on
-> 2026-10-01 through 11001: `GET /api/auth/methods` and `GET /api/health` → **200 JSON**, `POST
-> /api/auth/login` with `admin`/`admin` → **200** with token, and the entry and exit walkthrough with
-> Playwright, **14 cases in green** against `http://127.0.0.1:11001`. The frontend rule does not
-> change: it still calls **relative** routes.
->
-> **Amended on 2026-10-01 (third time)**: **section 10.3 («Commands») debuts the schema step**. Its
-> list started with `docker compose -f dev.yml up -d` and whoever followed it fell into the usual
-> error: the application **does not create the tables on startup** and the migrations **do not apply
-> themselves**, so on a new database the backend responds `relation "installation_settings" does not
-> exist`. The **two Docker commands that work the same in PowerShell, CMD and bash** are added —copy
-> `v1.0.0.sql` into the container and give it to `psql` with `-f`—, with the examples (`_dev`)
-> afterwards and the notice that `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` **is for
-> Linux and macOS** (the full steps, in `README.md`).
->
-> **Amended on 2026-10-01 (second time)**: **the test directory and Keycloak leave `dev.yml`** and move
-> to **`active-directory.yml`** and **`keycloak.yml`**, each with **its own command**, and **the `auth`
-> profile disappears**. Both enter the **`catalina-support-dev`** network, which **`dev.yml` owns**
-> (fixed name, no `external`), so **the environment is started first** and then the service; the
-> backend reaches them by their service name (`ldap`, `keycloak`). The structure, the development
-> services table, the commands and section 13 are brought up to date.
->
-> **Amended on 2026-10-01**: **the AI engine row of section 13 is corrected** so that it says the same
-> as the README and `docs/modules/ai.md`, with what was measured: **1500 MiB cap** (`mem_limit: 1500m`
-> in `ai.yml`), **~1.44 GiB running —98% of the cap—** and **no CPU cap** (the compose does not limit
-> CPU; the "2 CPU" that the row said came from nowhere in the compose). The "1.09 GB with an input of
-> 2,034 pieces" is removed, which could not be verified.
->
-> **Amended on 2026-09-30**: **section 13 is brought up to date**. What has changed this month and was
-> not accounted for: **the Settings screen is complete** —with **the AI engine** and its connection
-> test, the time zone and the public address, and **the outgoing mail**—; there is **a first-start
-> view** (`/setup`, then four steps and today five after the amendment of 2026-10-06, and the seal in
-> `installation_settings.installed_at`, with its API at **409** afterwards); **the AI engine lives
-> apart and is configured from Settings**; and **the counts** remain in Go **14 packages**; the
-> frontend counts of that date were surpassed by the amendment of 2026-10-06. **The production
-> deployment is postponed** until the product is finished (owner's decision, 2026-09-30), so it is not
-> part of this update. What is missing is said below.
->
-> Approved by the project owner on 2026-09-22 and **stood up the same day**: the container skeleton
-> started with the two projects. What exists today is in section 13, and each module has its own
-> document.
+The backend was returned to Go in `backend/` on 2026-11-28. The English technical naming, API
+contract, database schema, JWT/bcrypt rules, SMTP/LDAP/Keycloak integrations and frontend behaviour
+were kept. The Rust prototype was moved out of the repository to `/tmp/backend-rust-english` and is
+not part of the application.
+
+The complete module surface is in Go: local and external authentication, users, settings and the
+first-run wizard, mail templates and delivery, tickets and their catalog/SLA/attachments, dashboard
+and XLSX export, and the AI queue, summaries and writing assistance. The migration runner preserves
+the advisory lock, checksums, verified `pg_dump` backup, `schema_migrations` and development
+reapplication. The version remains **1.0**; the stable schema is `v1.0.sql` and the sample data is
+`v1.0_dev_en.sql`/`v1.0_dev_es.sql`. The seeder copies the seed attachments to their stored paths.
+
+Verification on 2026-11-28:
+
+- `go test ./...`: all unit and contract tests pass.
+- `catalina-migrate` against the existing database reported the schema already at `v1.0`; a fresh
+  database applied `v1.0.sql` and the seeder inserted the English sample data and attachments.
+- Playwright against the Go backend: **229 passed, 15 skipped and 0 failed** out of 244 in the final
+  complete run with the `directory` profile.

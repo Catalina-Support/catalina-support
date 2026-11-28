@@ -3,24 +3,24 @@ import { FABRICA, ponerElMetodo } from './ayudas';
 import { instalar } from './instalar';
 
 /**
- * Lo que se hace **una vez, antes de la primera prueba**.
+ * What is done **once, before the first test**.
  *
- * Y es una sola cosa, pero importante: **dejar la instalación entrando por cuentas de la aplicación**.
- * Casi todos los casos entran con cuentas de prueba locales, y la instalación **entra por un método a
- * la vez** (`docs/usuarios-y-permisos.md`): si una pasada anterior se cortó a medias con el método en
- * `ad` o en `keycloak`, la siguiente empieza con cincuenta casos fallando por «credenciales
- * incorrectas», que no dice nada de lo que de verdad pasó. Pasó el 2026-09-27, y costó una hora de
- * confusión.
+ * And it is a single thing, but an important one: **leave the installation entering through
+ * application accounts**. Almost all cases sign in with local test accounts, and the installation
+ * **enters through one method at a time** (`docs/usuarios-y-permisos.md`): if a previous run was cut
+ * halfway with the method set to `ad` or `keycloak`, the next one starts with fifty cases failing
+ * with «invalid credentials», which says nothing about what really happened. It happened on
+ * 2026-09-27, and it cost an hour of confusion.
  *
- * Se hace con la **cuenta de fábrica**, que entra siempre sea cual sea el método: es la puerta que
- * permite volver a cambiarlo, y por eso es la única que puede hacer esto.
+ * It is done with the **factory account**, which always gets in whatever the method: it is the door
+ * that allows changing it back, and that is why it is the only one that can do this.
  *
- * Si no hay `ADMIN_PASSWORD` no se hace nada: sin ella no se puede entrar ni cambiar nada, y los casos
- * que la necesitan se saltan por su cuenta.
+ * If there is no `ADMIN_PASSWORD`, nothing is done: without it nothing can be entered or changed, and
+ * the cases that need it skip on their own.
  */
 export default async function preparar(): Promise<void> {
-  // Permite repetir un caso contra la instancia desechable ya instalada después de una pasada
-  // completa. La ejecución normal no define esta variable y conserva la instalación desde cero.
+  // It allows repeating a case against the already installed disposable instance after a complete
+  // run. Normal execution does not define this variable and keeps the installation from scratch.
   if (process.env['ISOLATED_TESTS'] === '1' && process.env['SKIP_ISOLATED_INSTALL'] !== '1') {
     await instalar();
   }
@@ -37,8 +37,9 @@ export default async function preparar(): Promise<void> {
     console.log('preparación: la instalación entra por cuentas de la aplicación');
   } catch (error) {
     if (process.env["ISOLATED_TESTS"] === "1") throw error;
-    // **No se tumba la pasada por esto**: puede que se esté probando contra una instalación que no es
-    // la de desarrollo, y entonces lo que falla es la preparación, no el producto. Se dice y se sigue.
+    // **The run is not brought down for this**: it may be testing against an installation that is not
+    // the development one, and then what fails is the preparation, not the product. It is reported and
+    // the run continues.
     console.warn('preparación: no se ha podido dejar el método en local:', error);
   } finally {
     await peticion.dispose();

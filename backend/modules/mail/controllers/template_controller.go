@@ -1,6 +1,6 @@
-// Package controllers es la capa HTTP del módulo mail: lee la petición, llama al servicio y
-// responde. No decide reglas ni permisos: los permisos los pone el middleware sobre la ruta y las
-// reglas viven en el servicio (docs/modules/mail.md, sección 7).
+// Package controllers is the HTTP layer of the mail module: it reads the request, calls the service and
+// responds. It decides neither rules nor permissions: permissions are set by the middleware on the route and the
+// rules live in the service (docs/modules/mail.md, section 7).
 package controllers
 
 import (
@@ -18,15 +18,15 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// Las claves que este módulo puede añadir a las que ya devuelve el servicio.
+// The keys this module can add to the ones the service already returns.
 const (
 	KeyTestNoEmail = "mail.test.noEmail"
 	KeyInternal    = "error interno"
 )
 
-// TemplateController atiende los cuatro endpoints del editor de plantillas.
+// TemplateController handles the four template editor endpoints.
 type TemplateController struct {
-	service *services.Service
+	service    *services.Service
 	translator services.Translator
 }
 
@@ -34,36 +34,57 @@ func (c *TemplateController) SetTranslator(translator services.Translator) { c.t
 
 // LanguageDrafts generates the eleven reviewable translations without saving any of them.
 func (c *TemplateController) LanguageDrafts(w http.ResponseWriter, r *http.Request) {
-	var input struct { Language string `json:"language"`; ConfirmCommercialCost bool `json:"confirmCommercialCost"`; Manual bool `json:"manual"` }
-	if json.NewDecoder(r.Body).Decode(&input) != nil { httpx.WriteError(w, http.StatusBadRequest, KeyInternal); return }
+	var input struct {
+		Language              string `json:"language"`
+		ConfirmCommercialCost bool   `json:"confirmCommercialCost"`
+		Manual                bool   `json:"manual"`
+	}
+	if json.NewDecoder(r.Body).Decode(&input) != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
 	// Cost confirmation is required only for the provider mode; the settings workflow supplies that
 	// fact before exposing this action. The boolean is still explicit in the request for auditability.
 	var drafts []services.LanguageDraft
 	var err error
-	if input.Manual { drafts, err = c.service.ManualLanguageDrafts(input.Language) } else { drafts, err = c.service.LanguageDrafts(input.Language, c.translator, input.ConfirmCommercialCost) }
+	if input.Manual {
+		drafts, err = c.service.ManualLanguageDrafts(input.Language)
+	} else {
+		drafts, err = c.service.LanguageDrafts(input.Language, c.translator, input.ConfirmCommercialCost)
+	}
 	if err != nil {
 		if strings.Contains(err.Error(), "mail.translation.costConfirmationRequired") {
 			httpx.WriteJSON(w, http.StatusConflict, map[string]any{"error": "mail.translation.costConfirmationRequired", "requests": 22, "estimatedInputTokens": 12000, "estimatedOutputTokens": 8000})
 			return
 		}
-		c.fail(w, r, err); return
+		c.fail(w, r, err)
+		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"drafts": drafts})
 }
 
 func (c *TemplateController) ApplyLanguage(w http.ResponseWriter, r *http.Request) {
-	var input struct { Language string `json:"language"`; Templates []services.LanguageChoice `json:"templates"` }
-	if json.NewDecoder(r.Body).Decode(&input) != nil { httpx.WriteError(w, http.StatusBadRequest, KeyInternal); return }
-	if err := c.service.ApplyLanguage(input.Language, input.Templates, editorID(r)); err != nil { c.fail(w, r, err); return }
+	var input struct {
+		Language  string                    `json:"language"`
+		Templates []services.LanguageChoice `json:"templates"`
+	}
+	if json.NewDecoder(r.Body).Decode(&input) != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	if err := c.service.ApplyLanguage(input.Language, input.Templates, editorID(r)); err != nil {
+		c.fail(w, r, err)
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// NewTemplateController construye el controlador.
+// NewTemplateController builds the controller.
 func NewTemplateController(service *services.Service) *TemplateController {
 	return &TemplateController{service: service}
 }
 
-// List devuelve las veinte plantillas con todo lo que el editor necesita para pintarse.
+// List returns the twenty templates with everything the editor needs to render.
 func (c *TemplateController) List(w http.ResponseWriter, r *http.Request) {
 	templates, err := c.service.Templates()
 	if err != nil {
@@ -71,30 +92,30 @@ func (c *TemplateController) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// La lista se arma vacía y no nula: `{"templates":[]}` se pinta distinto de `{"templates":null}`.
-	respuesta := dtos.TemplatesResponse{Templates: make([]dtos.TemplateResponse, 0, len(templates))}
+	// The list is built empty and not null: `{"templates":[]}` renders differently from `{"templates":null}`.
+	response := dtos.TemplatesResponse{Templates: make([]dtos.TemplateResponse, 0, len(templates))}
 	for _, template := range templates {
-		respuesta.Templates = append(respuesta.Templates, c.toResponse(template))
+		response.Templates = append(response.Templates, c.toResponse(template))
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, respuesta)
+	httpx.WriteJSON(w, http.StatusOK, response)
 }
 
-// Update guarda el texto de una plantilla y devuelve el aviso de los marcadores que falten.
+// Update saves a template's text and returns the notice of missing markers.
 func (c *TemplateController) Update(w http.ResponseWriter, r *http.Request) {
 	key, language := r.PathValue("key"), r.PathValue("language")
 
-	var entrada dtos.UpdateTemplateRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.UpdateTemplateRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "error interno")
 		return
 	}
 
-	// Quién edita sale de su sesión, no del cuerpo: la cuenta de fábrica no está en la tabla de
-	// cuentas, así que su edición se guarda sin identificador (docs/modules/mail.md, sección 3).
+	// Who edits comes from their session, not from the body: the factory account is not in the accounts
+	// table, so its edit is saved without an identifier (docs/modules/mail.md, section 3).
 	updatedByID := editorID(r)
 
-	if err := c.service.Update(key, language, entrada.Subject, entrada.Body, updatedByID); err != nil {
+	if err := c.service.Update(key, language, input.Subject, input.Body, updatedByID); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -108,7 +129,7 @@ func (c *TemplateController) Update(w http.ResponseWriter, r *http.Request) {
 	c.writeTemplate(w, http.StatusOK, template)
 }
 
-// Reset devuelve una plantilla a su texto de fábrica.
+// Reset returns a template to its factory text.
 func (c *TemplateController) Reset(w http.ResponseWriter, r *http.Request) {
 	key, language := r.PathValue("key"), r.PathValue("language")
 
@@ -117,7 +138,7 @@ func (c *TemplateController) Reset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Se relee para devolver el texto de fábrica ya puesto, no lo que había antes.
+	// It is reread to return the factory text already in place, not what was there before.
 	template, err := c.service.Template(key, language)
 	if err != nil {
 		c.fail(w, r, err)
@@ -127,41 +148,41 @@ func (c *TemplateController) Reset(w http.ResponseWriter, r *http.Request) {
 	c.writeTemplate(w, http.StatusOK, template)
 }
 
-// Preview devuelve el correo ya renderizado, con datos de ejemplo.
+// Preview returns the email already rendered, with example data.
 //
-// Es lo que pinta el editor antes de guardar: **lo mismo que saldría**, porque lo renderiza el mismo
-// motor que el envío (docs/modules/mail.md, decisión 17).
+// It is what the editor paints before saving: **the same as what would go out**, because it is rendered by the same
+// engine as the send (docs/modules/mail.md, decision 17).
 func (c *TemplateController) Preview(w http.ResponseWriter, r *http.Request) {
-	// El cuerpo es opcional: sin él se previsualiza lo que hay guardado.
-	var entrada dtos.UpdateTemplateRequest
+	// The body is optional: without it, what is saved is previewed.
+	var input dtos.UpdateTemplateRequest
 	if r.Body != nil {
-		_ = json.NewDecoder(r.Body).Decode(&entrada)
+		_ = json.NewDecoder(r.Body).Decode(&input)
 	}
 
-	vista, err := c.service.Preview(r.PathValue("key"), r.PathValue("language"), entrada.Subject, entrada.Body)
+	view, err := c.service.Preview(r.PathValue("key"), r.PathValue("language"), input.Subject, input.Body)
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, dtos.PreviewResponse{
-		Subject: vista.Subject,
-		Body:    vista.Body,
-		Text:    vista.Text,
+		Subject: view.Subject,
+		Body:    view.Body,
+		Text:    view.Text,
 	})
 }
 
-// Test manda una prueba de la plantilla **al correo de quien la pide**.
+// Test sends a test of the template **to the email of whoever requests it**.
 //
-// Nunca a una dirección que venga en la petición: si se pudiera elegir el destino, el endpoint
-// serviría para mandar correos con la plantilla de la institución a quien se quisiera
-// (docs/modules/mail.md, sección 7).
+// Never to an address that comes in the request: if the destination could be chosen, the endpoint
+// would serve to send emails with the institution's template to anyone
+// (docs/modules/mail.md, section 7).
 func (c *TemplateController) Test(w http.ResponseWriter, r *http.Request) {
 	key, language := r.PathValue("key"), r.PathValue("language")
 	identity := auth.MustFromContext(r.Context())
 
 	if strings.TrimSpace(identity.Email) == "" {
-		// La cuenta de fábrica `admin` es la única sin correo: no hay dónde mandar la prueba.
+		// The factory account `admin` is the only one without email: there is nowhere to send the test.
 		httpx.WriteError(w, http.StatusUnprocessableEntity, KeyTestNoEmail)
 		return
 	}
@@ -174,14 +195,14 @@ func (c *TemplateController) Test(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.TestResponse{SentTo: identity.Email})
 }
 
-// writeTemplate responde con la plantilla y, aparte, con los marcadores imprescindibles que le
-// faltan: es el aviso del editor, que avisa sin impedir guardar (docs/modules/mail.md, sección 4).
+// writeTemplate responds with the template and, separately, with the essential markers it
+// is missing: it is the editor notice, which warns without preventing a save (docs/modules/mail.md, section 4).
 func (c *TemplateController) writeTemplate(w http.ResponseWriter, status int, template repositories.Template) {
-	respuesta := c.toResponse(template)
+	response := c.toResponse(template)
 
 	httpx.WriteJSON(w, status, dtos.TemplateEnvelope{
-		Template: respuesta,
-		Missing:  respuesta.Missing,
+		Template: response,
+		Missing:  response.Missing,
 	})
 }
 
@@ -190,7 +211,7 @@ func (c *TemplateController) toResponse(template repositories.Template) dtos.Tem
 	return dtos.NewTemplateResponse(template, missing)
 }
 
-// editorID es el identificador de quien edita, o nil si es la cuenta de fábrica.
+// editorID is the identifier of whoever edits, or nil if it is the factory account.
 func editorID(r *http.Request) *int64 {
 	identity := auth.MustFromContext(r.Context())
 	if identity.Factory || identity.ID == 0 {
@@ -199,61 +220,61 @@ func editorID(r *http.Request) *int64 {
 	return &identity.ID
 }
 
-// fail traduce el error del servicio a la clave y el código que le tocan.
+// fail translates the service error into the key and status code it belongs to.
 //
-// El contrato es que los errores del servicio lleven delante su clave: `mail.subject.required` o
-// `mail.smtp.connect: dial tcp …`. Lo que va detrás de los dos puntos es detalle para el log y no
-// sale en la respuesta (docs/modules/mail.md, sección 8).
+// The contract is that service errors carry their key in front: `mail.subject.required` or
+// `mail.smtp.connect: dial tcp …`. What comes after the colon is detail for the log and does not
+// leave in the response (docs/modules/mail.md, section 8).
 func (c *TemplateController) fail(w http.ResponseWriter, r *http.Request, err error) {
-	clave := keyOf(err)
+	key := keyOf(err)
 
-	if codigo, ok := statuses[clave]; ok {
-		httpx.WriteError(w, codigo, clave)
+	if code, ok := statuses[key]; ok {
+		httpx.WriteError(w, code, key)
 		return
 	}
 
-	// Todo lo que empieza por `mail.smtp.` es el servidor de correo, y siempre es un 503: no es algo
-	// que quien edita pueda arreglar escribiendo mejor.
-	if strings.HasPrefix(clave, "mail.smtp.") {
+	// Everything that starts with `mail.smtp.` is the mail server, and it is always a 503: it is not something
+	// whoever edits can fix by writing better.
+	if strings.HasPrefix(key, "mail.smtp.") {
 		logs.LogError("fallo al mandar correo: " + err.Error())
-		httpx.WriteError(w, http.StatusServiceUnavailable, clave)
+		httpx.WriteError(w, http.StatusServiceUnavailable, key)
 		return
 	}
 
-	// Lo que no lleva clave es un fallo nuestro —la base de datos, por ejemplo—: al log y 500.
+	// What carries no key is a failure of ours —the database, for example—: to the log and 500.
 	logs.LogError("error inesperado en mail: " + err.Error())
 	httpx.WriteError(w, http.StatusInternalServerError, KeyInternal)
 }
 
-// statuses es el código de cada clave conocida (docs/modules/mail.md, sección 8).
+// statuses is the status code of each known key (docs/modules/mail.md, section 8).
 var statuses = map[string]int{
-	// No existe: la clave del correo, el idioma o la fila.
+	// Does not exist: the email key, the language or the row.
 	"mail.template.notFound":   http.StatusNotFound,
 	"mail.template.unknownKey": http.StatusNotFound,
 	"mail.language.unknown":    http.StatusNotFound,
 
-	// Existe, pero lo que llega no vale.
-	"mail.subject.required": http.StatusUnprocessableEntity,
-	"mail.body.required":    http.StatusUnprocessableEntity,
-	"mail.marker.unknown":   http.StatusUnprocessableEntity,
-	"mail.marker.missing":   http.StatusUnprocessableEntity,
+	// Exists, but what arrives is not valid.
+	"mail.subject.required":             http.StatusUnprocessableEntity,
+	"mail.body.required":                http.StatusUnprocessableEntity,
+	"mail.marker.unknown":               http.StatusUnprocessableEntity,
+	"mail.marker.missing":               http.StatusUnprocessableEntity,
 	"mail.translation.incomplete":       http.StatusUnprocessableEntity,
 	"mail.translation.protectedChanged": http.StatusUnprocessableEntity,
-	"ai.invalid":                         http.StatusUnprocessableEntity,
-	"ai.unavailable":                     http.StatusServiceUnavailable,
-	"mail.test.noEmail":     http.StatusUnprocessableEntity,
-	"mail.to.empty":         http.StatusUnprocessableEntity,
-	"mail.to.invalid":       http.StatusUnprocessableEntity,
-	"mail.from.invalid":     http.StatusUnprocessableEntity,
+	"ai.invalid":                        http.StatusUnprocessableEntity,
+	"ai.unavailable":                    http.StatusServiceUnavailable,
+	"mail.test.noEmail":                 http.StatusUnprocessableEntity,
+	"mail.to.empty":                     http.StatusUnprocessableEntity,
+	"mail.to.invalid":                   http.StatusUnprocessableEntity,
+	"mail.from.invalid":                 http.StatusUnprocessableEntity,
 
-	// Configuración del servidor de correo.
+	// Mail server configuration.
 	"mail.smtp.notConfigured": http.StatusServiceUnavailable,
 }
 
-// keyOf saca la clave de un error del servicio: lo que va antes de los dos puntos.
+// keyOf extracts the key from a service error: what comes before the colon.
 //
-// Se apoya en los tipos de error para los dos casos que importan y, para el resto, en la forma de la
-// clave, que es la misma que ya usa el módulo en todos sus errores.
+// It relies on the error types for the two cases that matter and, for the rest, on the shape of the
+// key, which is the same one the module already uses in all its errors.
 func keyOf(err error) string {
 	var unknown services.ErrUnknownMarker
 	if errors.As(err, &unknown) {

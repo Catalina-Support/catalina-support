@@ -1,47 +1,47 @@
 import { TestBed } from '@angular/core/testing';
 
 import {
-  aplicarTemaInicial,
-  TEMAS,
-  TEMAS_DE_FABRICA,
-  TEMAS_FIJOS,
+  applyThemeInitial,
+  THEMES,
+  FACTORY_THEMES,
+  FIXED_THEMES,
   ThemeService,
 } from './theme.service';
 
-/** Un sistema que dice claro u oscuro, para poder cambiar de opinión a mitad de la prueba. */
-function sistema(empiezaOscuro: boolean): {
-  cambiarA: (oscuro: boolean) => void;
-  restaurar: () => void;
+/** A system that reports light or dark, so it can change its mind mid-test. */
+function system(empiezaOscuro: boolean): {
+  changeTO: (oscuro: boolean) => void;
+  restore: () => void;
 } {
-  const oyentes = new Set<(evento: MediaQueryListEvent) => void>();
+  const oyentes = new Set<(event: MediaQueryListEvent) => void>();
   const original = window.matchMedia;
 
   let oscuro = empiezaOscuro;
-  window.matchMedia = ((consulta: string) =>
+  window.matchMedia = ((query: string) =>
     ({
       matches: oscuro,
-      media: consulta,
-      addEventListener: (_tipo: string, oyente: (evento: MediaQueryListEvent) => void) =>
+      media: query,
+      addEventListener: (_type: string, oyente: (event: MediaQueryListEvent) => void) =>
         oyentes.add(oyente),
-      removeEventListener: (_tipo: string, oyente: (evento: MediaQueryListEvent) => void) =>
+      removeEventListener: (_type: string, oyente: (event: MediaQueryListEvent) => void) =>
         oyentes.delete(oyente),
     }) as unknown as MediaQueryList) as typeof window.matchMedia;
 
   return {
-    cambiarA: (nuevo: boolean) => {
-      oscuro = nuevo;
+    changeTO: (newValue: boolean) => {
+      oscuro = newValue;
       for (const oyente of oyentes) {
-        oyente({ matches: nuevo } as MediaQueryListEvent);
+        oyente({ matches: newValue } as MediaQueryListEvent);
       }
     },
-    restaurar: () => {
+    restore: () => {
       window.matchMedia = original;
     },
   };
 }
 
 describe('ThemeService', () => {
-  let sistemaFalso: ReturnType<typeof sistema>;
+  let systemFalso: ReturnType<typeof system>;
 
   beforeEach(() => {
     localStorage.clear();
@@ -50,129 +50,129 @@ describe('ThemeService', () => {
   });
 
   afterEach(() => {
-    sistemaFalso?.restaurar();
+    systemFalso?.restore();
     localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('de fábrica no hay nada elegido: el tema lo decide el sistema', () => {
-    sistemaFalso = sistema(false);
-    const tema = TestBed.inject(ThemeService);
+  it('by default nothing is chosen: the system decides the theme', () => {
+    systemFalso = system(false);
+    const theme = TestBed.inject(ThemeService);
 
-    expect(tema.loDecideElSistema()).toBe(true);
-    expect(tema.tema()).toBe('claro');
-    // Sin atributo no se fuerza nada: manda el sistema operativo.
+    expect(theme.itDecidesTheSystem()).toBe(true);
+    expect(theme.theme()).toBe('light');
+    // With no attribute nothing is forced: the operating system decides.
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
-  it('con el sistema en oscuro, se ve oscuro sin que nadie haya elegido', () => {
-    sistemaFalso = sistema(true);
-    const tema = TestBed.inject(ThemeService);
+  it('with the system in dark mode, it looks dark without anyone choosing', () => {
+    systemFalso = system(true);
+    const theme = TestBed.inject(ThemeService);
 
-    expect(tema.loDecideElSistema()).toBe(true);
-    // Lo que enseña el conmutador es **lo que se ve**, no una tercera opción que no existe.
-    expect(tema.tema()).toBe('oscuro');
+    expect(theme.itDecidesTheSystem()).toBe(true);
+    // What the switcher shows is **what is visible**, not a third option that does not exist.
+    expect(theme.theme()).toBe('dark');
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
-  it('si el sistema cambia y nadie ha elegido, la aplicación cambia con él', () => {
-    sistemaFalso = sistema(false);
-    const tema = TestBed.inject(ThemeService);
-    expect(tema.tema()).toBe('claro');
+  it('if the system changes and nobody has chosen, the app changes with it', () => {
+    systemFalso = system(false);
+    const theme = TestBed.inject(ThemeService);
+    expect(theme.theme()).toBe('light');
 
-    sistemaFalso.cambiarA(true);
-    expect(tema.tema()).toBe('oscuro');
+    systemFalso.changeTO(true);
+    expect(theme.theme()).toBe('dark');
 
-    sistemaFalso.cambiarA(false);
-    expect(tema.tema()).toBe('claro');
+    systemFalso.changeTO(false);
+    expect(theme.theme()).toBe('light');
   });
 
-  it('elegir un tema lo aplica en `html`, lo recuerda y deja de seguir al sistema', () => {
-    sistemaFalso = sistema(false);
-    const tema = TestBed.inject(ThemeService);
+  it('choosing a theme applies it on `html`, remembers it, and stops following the system', () => {
+    systemFalso = system(false);
+    const theme = TestBed.inject(ThemeService);
 
-    tema.cambiar('oscuro');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('oscuro');
-    expect(localStorage.getItem('catalina-support.tema')).toBe('oscuro');
-    expect(tema.loDecideElSistema()).toBe(false);
+    theme.change('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(localStorage.getItem('catalina-support.theme')).toBe('dark');
+    expect(theme.itDecidesTheSystem()).toBe(false);
 
-    tema.cambiar('claro');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('claro');
-    expect(localStorage.getItem('catalina-support.tema')).toBe('claro');
+    theme.change('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(localStorage.getItem('catalina-support.theme')).toBe('light');
   });
 
-  it('lo elegido manda sobre el sistema, y el sistema ya no cambia nada', () => {
-    sistemaFalso = sistema(true);
-    const tema = TestBed.inject(ThemeService);
+  it('the chosen theme overrides the system, and the system no longer changes anything', () => {
+    systemFalso = system(true);
+    const theme = TestBed.inject(ThemeService);
 
-    tema.cambiar('claro');
-    expect(tema.tema()).toBe('claro');
+    theme.change('light');
+    expect(theme.theme()).toBe('light');
 
-    sistemaFalso.cambiarA(false);
-    sistemaFalso.cambiarA(true);
-    expect(tema.tema()).toBe('claro');
+    systemFalso.changeTO(false);
+    systemFalso.changeTO(true);
+    expect(theme.theme()).toBe('light');
   });
 
-  it('recuerda lo elegido al volver', () => {
-    sistemaFalso = sistema(false);
-    TestBed.inject(ThemeService).cambiar('oscuro');
+  it('remembers the choice on return', () => {
+    systemFalso = system(false);
+    TestBed.inject(ThemeService).change('dark');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
 
-    expect(TestBed.inject(ThemeService).tema()).toBe('oscuro');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('oscuro');
+    expect(TestBed.inject(ThemeService).theme()).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('los ocho temas se aplican, y cada uno deja su atributo', () => {
-    sistemaFalso = sistema(false);
-    const tema = TestBed.inject(ThemeService);
+  it('all eight themes are applied, and each one sets its attribute', () => {
+    systemFalso = system(false);
+    const theme = TestBed.inject(ThemeService);
 
-    expect(TEMAS).toHaveLength(8);
-    expect(TEMAS_DE_FABRICA).toEqual(['claro', 'oscuro']);
-    expect(TEMAS_FIJOS).toHaveLength(6);
-    // Ninguno se llama «automático»: seguir al sistema es no haber elegido.
-    expect(TEMAS).not.toContain('sistema');
+    expect(THEMES).toHaveLength(8);
+    expect(FACTORY_THEMES).toEqual(['light', 'dark']);
+    expect(FIXED_THEMES).toHaveLength(6);
+    // None is called "automatic": following the system means not having chosen.
+    expect(THEMES).not.toContain('sistema');
 
-    for (const cualquiera of TEMAS) {
-      tema.cambiar(cualquiera);
+    for (const cualquiera of THEMES) {
+      theme.change(cualquiera);
       expect(document.documentElement.getAttribute('data-theme')).toBe(cualquiera);
-      expect(tema.tema()).toBe(cualquiera);
-      expect(tema.loDecideElSistema()).toBe(false);
+      expect(theme.theme()).toBe(cualquiera);
+      expect(theme.itDecidesTheSystem()).toBe(false);
     }
   });
 
-  it('no se cree un tema guardado que no existe', () => {
-    sistemaFalso = sistema(false);
-    localStorage.setItem('catalina-support.tema', 'sistema');
+  it('does not trust a saved theme that does not exist', () => {
+    systemFalso = system(false);
+    localStorage.setItem('catalina-support.theme', 'sistema');
 
-    const tema = TestBed.inject(ThemeService);
-    expect(tema.loDecideElSistema()).toBe(true);
+    const theme = TestBed.inject(ThemeService);
+    expect(theme.itDecidesTheSystem()).toBe(true);
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
-  it('el tema se aplica antes de arrancar, para no ver el parpadeo del tema equivocado', () => {
-    localStorage.setItem('catalina-support.tema', 'oscuro');
+  it('the theme is applied before startup, to avoid the flash of the wrong theme', () => {
+    localStorage.setItem('catalina-support.theme', 'dark');
     document.documentElement.removeAttribute('data-theme');
 
-    aplicarTemaInicial();
+    applyThemeInitial();
 
-    expect(document.documentElement.getAttribute('data-theme')).toBe('oscuro');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('sin nada elegido, no fuerza ningún tema antes de arrancar', () => {
-    aplicarTemaInicial();
+  it('with nothing chosen, it forces no theme before startup', () => {
+    applyThemeInitial();
 
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
   });
 
-  it('un navegador sin `matchMedia` se queda en claro en vez de no arrancar', () => {
+  it('a browser without `matchMedia` stays light instead of failing to start', () => {
     const original = window.matchMedia;
-    // @ts-expect-error: se simula un navegador que no la tiene.
+    // @ts-expect-error: a browser without it is simulated.
     delete window.matchMedia;
 
-    const tema = TestBed.inject(ThemeService);
-    expect(tema.tema()).toBe('claro');
-    expect(tema.loDecideElSistema()).toBe(true);
+    const theme = TestBed.inject(ThemeService);
+    expect(theme.theme()).toBe('light');
+    expect(theme.itDecidesTheSystem()).toBe(true);
 
     window.matchMedia = original;
   });

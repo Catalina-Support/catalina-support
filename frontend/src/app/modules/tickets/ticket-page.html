@@ -1,204 +1,204 @@
-<main [class]="clasesDePagina()">
+<main [class]="classesOfPage()">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-3">
       <!--
-        **El botón de volver va a la izquierda del número y es sólo un icono** (quinta enmienda del
-        2026-09-29, punto 3): una flecha del proyecto, cuadrada, con su nombre accesible —sigue siendo
-        `t().tickets.volver`— para quien no ve el dibujo.
+        **The back button goes to the left of the number and is only an icon** (fifth amendment of
+        2026-09-29, point 3): the project's arrow, square, with its accessible name —it is still
+        `t().tickets.volver`— for whoever cannot see the drawing.
       -->
-      <app-boton
-        forma="secundario"
-        [soloIcono]="true"
-        nombreDeIcono="volver"
-        [etiqueta]="t().tickets.volver"
-        (pulsado)="irALaBandeja()"
+      <app-button
+        variant="secundario"
+        [onlyIcon]="true"
+        iconName="volver"
+        [label]="t().tickets.volver"
+        (clicked)="goToTheInbox()"
       />
 
       <!--
-        **El número del ticket manda en la pantalla** (decisión del responsable, 2026-09-29): era del
-        mismo tamaño que todo lo demás y se perdía entre el estado, el conmutador y las acciones. Ahora es
-        el texto más grande de la fila, y crece un poco más en pantallas anchas.
+        **The ticket number rules the screen** (owner's decision, 2026-09-29): it was the
+        same size as everything else and got lost among the status, the switch and the actions. Now it is
+        the largest text in the row, and it grows a little more on wide screens.
       -->
-      <h1 class="text-2xl font-bold text-texto sm:text-3xl">{{ numeroDeArriba() }}</h1>
+      <h1 class="text-2xl font-bold text-texto sm:text-3xl">{{ numberOfTop() }}</h1>
 
       <!--
-        **Y el número del otro lado, como referencia** (decisiones del 2026-09-28 y del 2026-09-29): el
-        título es **el ticket del equipo de quien mira** —el interno para Desarrollo, el principal para
-        Soporte y el Administrador— y el otro va al lado, en apagado, para saber a cuál pertenece.
+        **And the other side's number, as a reference** (decisions of 2026-09-28 and 2026-09-29): the
+        title is **the viewer's team ticket** —the internal one for Development, the main one for
+        Support and the Administrator— and the other goes next to it, muted, to know which one it belongs to.
       -->
-      @if (numeroDeReferencia(); as referencia) {
+      @if (numberOfReference(); as reference) {
         <span class="rounded border border-borde px-1.5 py-0.5 text-xs text-apagado">{{
-          referencia
+          reference
         }}</span>
       }
 
-      @if (estadoDeArriba(); as estado) {
-        <app-estado [estado]="estado.estado" [texto]="estado.texto" />
+      @if (stateOfTop(); as state) {
+        <app-status [state]="state.state" [text]="state.text" />
       }
 
       <!--
-        **Copiar el número es un botón de sólo icono** (decisión del responsable, 2026-09-27): el
-        portapapeles, y al copiar **un visto verde durante dos segundos**, que es la confirmación sin
-        sacar un aviso aparte. El nombre accesible va en `etiqueta`, y **cambia con el estado**: quien
-        no ve el color oye «Copiado».
+        **Copying the number is an icon-only button** (owner's decision, 2026-09-27): the
+        clipboard, and on copying **a green check for two seconds**, which is the confirmation without
+        raising a separate notice. The accessible name goes in `etiqueta`, and **changes with the status**: whoever
+        cannot see the color hears "Copied".
       -->
-      <app-boton
-        [forma]="copiado() ? 'exito' : 'secundario'"
-        [nombreDeIcono]="copiado() ? 'visto' : 'copiar'"
-        [soloIcono]="true"
-        [etiqueta]="copiado() ? t().tickets.copiado : t().tickets.copiarNumero"
-        (pulsado)="copiar()"
+      <app-button
+        [variant]="copied() ? 'exito' : 'secundario'"
+        [iconName]="copied() ? 'visto' : 'copiar'"
+        [onlyIcon]="true"
+        [label]="copied() ? t().tickets.copiado : t().tickets.copiarNumero"
+        (clicked)="copy()"
       />
     </div>
 
     <!--
-      **El conmutador y el desplegable de estados, en la fila de arriba** (decisiones 78 y 80): con un
-      solo ticket a la vista, el control de estados va aquí, junto a «Principal · Los dos · Interno».
-      Con los dos a la vista no hay desplegable aquí —`detalleUnico()` es nulo—: cada columna
-      lleva el suyo en su cabecera, porque cada ticket tiene su estado. **El volver ya no está aquí**:
-      pasó al principio de la fila, a la izquierda del número, y es sólo un icono.
+      **The switch and the status dropdown, in the top row** (decisions 78 and 80): with a
+      single ticket in sight, the status control goes here, next to "Main · Both · Internal".
+      With both in sight there is no dropdown here —`detalleUnico()` is null—: each column
+      carries its own in its header, because each ticket has its status. **Back is no longer here**:
+      it moved to the beginning of the row, to the left of the number, and it is only an icon.
     -->
     <div class="flex flex-wrap items-center gap-3">
-      @if (hayInterno()) {
-        <app-conmutador
-          [etiqueta]="t().tickets.vistaEtiqueta"
-          [opciones]="opcionesDeVista()"
-          [valor]="forma()"
-          (valorChange)="cambiarForma($event)"
+      @if (thereAreInternal()) {
+        <app-switch
+          [label]="t().tickets.vistaEtiqueta"
+          [options]="optionsOfView()"
+          [value]="variant()"
+          (valueChange)="changeVariant($event)"
         />
       }
 
-      @if (detalleUnico(); as detalle) {
-        <app-acciones-del-ticket
-          [ticket]="detalle.ticket"
-          [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
-          (cambio)="recargar()"
+      @if (detailUnique(); as detail) {
+        <app-ticket-actions
+          [ticket]="detail.ticket"
+          [closureBlocked]="!detail.ticket.internal && closureBlocked()"
+          (change)="reload()"
         />
       }
 
-      @if (esAdministrador() && detalleUnico(); as detalle) {
-        <app-boton
-          forma="secundario"
-          [texto]="t().tickets.reclasificar"
-          [deshabilitado]="reclassifying()"
-          (pulsado)="abrirReclasificacion()"
+      @if (isAdministrator() && detailUnique(); as detail) {
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.reclasificar"
+          [disabled]="reclassifying()"
+          (clicked)="openReclassification()"
         />
       }
     </div>
   </div>
 
-  @if (cargando()) {
+  @if (loading()) {
     <p class="text-sm text-apagado">{{ t().tickets.cargandoTicket }}</p>
-  } @else if (forma() === 'principal' && principal(); as detalle) {
-    <app-ticket-vista
-      [detalle]="detalle"
-      [responsables]="responsables()"
-      [categorias]="categorias()"
-      [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
-      (cambio)="recargar()"
+  } @else if (variant() === 'principal' && main(); as detail) {
+    <app-ticket-view
+      [detail]="detail"
+      [owners]="owners()"
+      [categories]="categories()"
+      [closureBlocked]="!detail.ticket.internal && closureBlocked()"
+      (change)="reload()"
     />
-  } @else if (forma() === 'interno' && interno(); as detalle) {
-    <app-ticket-vista
-      [detalle]="detalle"
-      [responsables]="responsables()"
-      [categorias]="categorias()"
-      [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
-      (cambio)="recargar()"
+  } @else if (variant() === 'interno' && internal(); as detail) {
+    <app-ticket-view
+      [detail]="detail"
+      [owners]="owners()"
+      [categories]="categories()"
+      [closureBlocked]="!detail.ticket.internal && closureBlocked()"
+      (change)="reload()"
     />
-  } @else if (forma() === 'losdos') {
+  } @else if (variant() === 'losdos') {
     <div class="grid min-h-0 flex-1 grid-cols-2 gap-6">
-      @if (principal(); as detalle) {
-        <!-- **Sólo la conversación**: en «Los dos» las fichas no se enseñan (decisión del responsable,
-             2026-09-27); con las cuatro columnas la pantalla se ve saturada. Para actuar sobre uno de
-             los dos, se elige con el conmutador. -->
-        <app-ticket-vista
+      @if (main(); as detail) {
+        <!-- **Only the conversation**: in "Both" the records are not shown (owner's decision,
+             2026-09-27); with four columns the screen looks saturated. To act on one of
+             the two, it is chosen with the switch. -->
+        <app-ticket-view
           class="min-h-0 overflow-y-auto overscroll-contain pr-2"
           role="region"
           tabindex="0"
-          [attr.aria-label]="detalle.ticket.number"
-          [detalle]="detalle"
-          [responsables]="responsables()"
-          [categorias]="categorias()"
-          [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
-          [soloLaConversacion]="true"
-          [conCabecera]="true"
-          (cambio)="recargar()"
+          [attr.aria-label]="detail.ticket.number"
+          [detail]="detail"
+          [owners]="owners()"
+          [categories]="categories()"
+          [closureBlocked]="!detail.ticket.internal && closureBlocked()"
+          [onlyTheConversation]="true"
+          [withHeader]="true"
+          (change)="reload()"
         />
       }
 
-      @if (interno(); as detalle) {
-        <app-ticket-vista
+      @if (internal(); as detail) {
+        <app-ticket-view
           class="min-h-0 overflow-y-auto overscroll-contain pr-2"
           role="region"
           tabindex="0"
-          [attr.aria-label]="detalle.ticket.number"
-          [detalle]="detalle"
-          [responsables]="responsables()"
-          [categorias]="categorias()"
-          [cierreBloqueado]="!detalle.ticket.internal && cierreBloqueado()"
-          [soloLaConversacion]="true"
-          [conCabecera]="true"
-          (cambio)="recargar()"
+          [attr.aria-label]="detail.ticket.number"
+          [detail]="detail"
+          [owners]="owners()"
+          [categories]="categories()"
+          [closureBlocked]="!detail.ticket.internal && closureBlocked()"
+          [onlyTheConversation]="true"
+          [withHeader]="true"
+          (change)="reload()"
         />
       }
     </div>
   }
   @if (reclassifyOpen()) {
-    <app-dialogo
-      [titulo]="t().tickets.reclasificar"
-      [abierto]="reclassifyOpen()"
-      (cerrado)="reclassifyOpen.set(false)"
+    <app-dialog
+      [title]="t().tickets.reclasificar"
+      [open]="reclassifyOpen()"
+      (closed)="reclassifyOpen.set(false)"
     >
       <div class="flex flex-col gap-4">
         <p class="text-sm text-apagado">{{ t().tickets.reclasificarAyuda }}</p>
-        @if (opcionesDeReclasificacion().length) {
-          <app-selector
+        @if (optionsOfReclassification().length) {
+          <app-select
             identificador="reclasificar-tipo"
-            [etiqueta]="t().tickets.tipoDestino"
-            [opciones]="opcionesDeReclasificacion()"
-            [valor]="reclassifyType()"
-            (valorChange)="cambiarTipoDeReclasificacion($event)"
+            [label]="t().tickets.tipoDestino"
+            [options]="optionsOfReclassification()"
+            [value]="reclassifyType()"
+            (valueChange)="changeTypeOfReclassification($event)"
           />
-          @if (reclassifyType() === 'desarrollo') {
-            <app-selector
+          @if (reclassifyType() === 'development') {
+            <app-select
               identificador="reclasificar-sistema"
-              [etiqueta]="t().tickets.sistema"
-              [opciones]="opcionesDeSistemaReclasificacion()"
-              [valor]="reclassifySystem()"
-              (valorChange)="reclassifySystem.set($event)"
+              [label]="t().tickets.sistema"
+              [options]="optionsOfSystemReclassification()"
+              [value]="reclassifySystem()"
+              (valueChange)="reclassifySystem.set($event)"
             />
-          } @else if (reclassifyType() === 'incidente') {
-            <app-selector
+          } @else if (reclassifyType() === 'incident') {
+            <app-select
               identificador="reclasificar-categoria"
-              [etiqueta]="t().tickets.categoria"
-              [opciones]="opcionesDeCategoriaReclasificacion()"
-              [valor]="reclassifyCategory()"
-              (valorChange)="reclassifyCategory.set($event)"
+              [label]="t().tickets.categoria"
+              [options]="optionsOfCategoryReclassification()"
+              [value]="reclassifyCategory()"
+              (valueChange)="reclassifyCategory.set($event)"
             />
           }
-          <app-area
+          <app-text-area
             identificador="reclasificar-motivo"
-            [etiqueta]="t().tickets.motivoReclasificacion"
-            [valor]="reclassifyReason()"
-            (valorChange)="reclassifyReason.set($event)"
+            [label]="t().tickets.motivoReclasificacion"
+            [value]="reclassifyReason()"
+            (valueChange)="reclassifyReason.set($event)"
           />
-          <div class="flex flex-wrap gap-2">
-            <app-boton
-              [texto]="t().tickets.confirmarReclasificacion"
-              [trabajando]="reclassifying()"
-              [deshabilitado]="!reclassifyReason().trim() || (reclassifyType() === 'desarrollo' ? !reclassifySystem() : !reclassifyCategory())"
-              (pulsado)="confirmarReclasificacion()"
+          <div class="flex flex-wrap justify-end gap-2">
+            <app-button
+              variant="secundario"
+              [text]="t().tickets.cancelar"
+              (clicked)="reclassifyOpen.set(false)"
             />
-            <app-boton
-              forma="secundario"
-              [texto]="t().tickets.cancelar"
-              (pulsado)="reclassifyOpen.set(false)"
+            <app-button
+              [text]="t().tickets.confirmarReclasificacion"
+              [working]="reclassifying()"
+              [disabled]="!reclassifyReason().trim() || (reclassifyType() === 'development' ? !reclassifySystem() : !reclassifyCategory())"
+              (clicked)="confirmReclassification()"
             />
           </div>
         } @else {
           <p class="text-sm text-apagado">{{ t().tickets.sinTiposDestino }}</p>
         }
       </div>
-    </app-dialogo>
+    </app-dialog>
   }
 </main>

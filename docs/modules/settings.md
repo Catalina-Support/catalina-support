@@ -2,7 +2,7 @@
 
 ### Request types
 
-The ticket settings card configures `incidente` and `desarrollo`: active flag, unique prefix and the
+The SLA card configures the four priority totals and their two advance notices; the expiry email is fixed and uses the notice 2 recipients. The ticket settings card configures `incidente` and `desarrollo`: active flag, unique prefix and the
 default type. At least one type must remain active and the default must be active. Disabling a type
 does not hide or renumber existing tickets.
 
@@ -191,10 +191,10 @@ encrypted credential, privacy confirmation and last test. Its details and API ar
 `ai_model_acceptances` and `ai_recovery_batches` are auxiliary tables with several rows: they record licenses and
 recovery batches, so they are not part of the single-row pattern.
 
-**The migration** (`backend/migrations/v1.0.0.sql`) creates the five tables and **seeds their single row**
+**The migration** (`backend/migrations/v1.0.sql`) creates the five tables and **seeds their single row**
 with the factory values of section 2, so that the application starts without going through the configuration
 screen. **The installation name is one more column of that same table**, and the
-accounts and tickets used in development go in `backend/migrations/v1.0.0_dev_en.sql` or `backend/migrations/v1.0.0_dev_es.sql`,
+accounts and tickets used in development go in `backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`,
 the sample data file applied only in development with `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`
 (`docs/ambientes.md`, sections 3.3 and 5).
 
@@ -412,13 +412,13 @@ sidebar, aligned to the right**, and **in the footer of the entry screen**
   startup: thus the menu and the entry screen have it **without a second call** and without a session,
   because the entry is painted before anyone signs in. **A product version is not a secret**,
   and it says nothing about anyone.
-- **It is shown as `v1.0.0`**: the `v` is added by the interface, and the value the backend stores and publishes
+- **It is shown as `v1.0`**: the `v` is added by the interface, and the value the backend stores and publishes
   is `1.0.0`.
 - **No build date**: it would change on every build, and two installations with the same code
   would say different things. What needs to be known —which version is installed— is said by the number.
 - **The application version and the database schema version are the same thing**: `1.0.0` is the version
-  of this repository, which is the one named by the migration `v1.0.0.sql`. When there is a `v1.1.0.sql`,
-  there will be a `1.1.0` version to state.
+  of this repository, which is the one named by the migration `v1.0.sql`. When there is a `v1.0.sql`,
+  there will be a `1.0` version to state.
 
 ### 5.10 The time zone and the public address
 
@@ -502,7 +502,7 @@ prevents it from being misplaced again when a field is added.
 - **The seal is set on completion** and saved with `installed_at = now()`.
 - **And it does not appear in production because of an upgrade**: the migration backfill seals the rows that already
   existed, and it only does so the first time the column is born (see the backfill block in
-  `v1.0.0.sql`).
+  `v1.0.sql`).
 
 **The five steps** save one at a time —the installation, how entry works, where it is, email and AI—, and
 each one validates **only its own**, because the rest is not set yet. The state they return
@@ -760,20 +760,20 @@ the unreadable value.
 
 ### 12.4 Atomic language change
 
-`settings` coordinates, but does not translate templates. It asks `mail` for drafts of the fourteen templates
+`settings` coordinates, but does not translate templates. It asks `mail` for drafts of the seventeen templates
 starting from the currently active version. `mail` protects HTML and placeholders, `ai` translates only the text
 and `mail` validates that no new placeholders appear and existing ones are not altered. If the destination was not
 customized, the screen compares source and draft. If it already had changes, it shows three
 versions: active source, AI draft and existing customized destination. The Administrator chooses
 one, or combines and corrects the text; it is never silently overwritten.
 
-On confirmation, a transaction saves the fourteen destinations and the global language. If a translation is missing,
+On confirmation, a transaction saves the seventeen destinations and the global language. If a translation is missing,
 a placeholder changed or any write fails, nothing changes. Existing summaries are not part of
 this operation: they are preserved and remain visible with their source language; only new ones or
 those requested again use the new global language.
 
 With an external provider, the screen asks for financial confirmation exclusively to translate the
-templates. If it is rejected, it does not call the provider and allows manually editing the fourteen destinations; manual
+templates. If it is rejected, it does not call the provider and allows manually editing the seventeen destinations; manual
 editing is always available. With a local engine or own server it generates drafts without that
 financial confirmation.
 
@@ -834,7 +834,7 @@ publication are defined in `docs/proyecto-abierto.md`; the presentation is defin
 `docs/interfaz-y-experiencia.md`, section 21. Persistence, permissions and the other brand settings
 do not change.
 
-The implementation also delivers `development`, which allows presenting `v1.0.0 · dev` without inferring it
+The implementation also delivers `development`, which allows presenting `v1.0 · dev` without inferring it
 from the URL. The 2026-10-10 verification passed all controller, DTO and settings service tests. The isolated
 brand walkthrough checked the public contract and its consumption on PC and mobile.
 ## 15. Implementation: missing settings row
@@ -935,13 +935,13 @@ and the frontend compiles for production.
 
 ## 20. Reporting thresholds
 
-The Reporting card stores elapsed hours by priority: critical 4, high 24, medium 72 and low 120
+The SLA card stores total hours by priority: critical 4, high 24, medium 72 and low 168, plus the two advance notices per priority and the fixed expiry email
 as initial values. Only an Administrator can change them. They must be positive integers and
 saving uses the common toast. The Dashboard reads the current values on each query; changing them does not
-rewrite tickets or history and does not create an SLA, notice or email.
+rewrite tickets or history; the SLA worker uses the values for the countdown, the two advance notices and the fixed expiry email.
 
 The API and the screen share the validation. The real test temporarily modified the critical value,
-confirmed the toast and restored it; PostgreSQL ended at 4/24/72/120.
+confirmed the toast and restored it; PostgreSQL ended at 4/24/72/168.
 
 ## 21. Local engine acceleration
 
@@ -1008,7 +1008,7 @@ scope and exclusion of disabled accounts. It does not receive text written by a
 person. For exact entry and administrative search, `auth` combines that condition with another one
 generated and escaped over `attr_username` and `attr_email`.
 
-The open migration of `v1.0.0.sql` updates the known development values and the current installation
+The open migration of `v1.0.sql` updates the known development values and the current installation
 without preserving an ambiguous template. A legacy configuration that still contains `%s` is
 rejected with a specific key and must be saved again as a baseline condition; it is never executed by silently
 reinterpreting it. The card explains the new meaning and tests connection,
@@ -1072,7 +1072,7 @@ administrator absent. Endpoints, secrets, permissions, AI mandatory status and e
 
 ## Document control
 
-> **Version 1.1.0.** Request types are configured with active flag, prefix and default; at least one must remain active.
+> **Version 1.0.** Request types are configured with active flag, prefix and default; at least one must remain active.
 >
 > **State:** as-built
 > **Last updated:** 2026-11-05
@@ -1182,7 +1182,7 @@ administrator absent. Endpoints, secrets, permissions, AI mandatory status and e
 > `smtp_user`, `smtp_password`, `smtp_from_name` and `smtp_from_email`); `ai_url` and `ai_model` were
 > there, in a joint line. The
 > four tables now have **each column, its type, whether it allows null and its default value**,
-> checked against `\d` of the database and against `backend/migrations/v1.0.0.sql`, which **match**. The
+> checked against `\d` of the database and against `backend/migrations/v1.0.sql`, which **match**. The
 > review also uncovered two sentences that contradicted the schema —outgoing email was still counted as
 > an environment variable (section 2 and section 5.7)—, a wrong section reference (section 5.11)
 > and a couple of old notes that took the sender as an environment variable (decision 9 and the
@@ -1233,7 +1233,7 @@ administrator absent. Endpoints, secrets, permissions, AI mandatory status and e
 >
 > **Amended on 2026-09-25**, when the project owner asked that **the name of the institution, company or team be configurable**
 > instead of the text «Catalina Support»: it enters the closed list of what is configurable (section 2),
-> it debuts its own column —in `v1.0.0.sql`, along with the rest of the
+> it debuts its own column —in `v1.0.sql`, along with the rest of the
 > schema— and its section (5.7), which says where it is read and what **does not** change. **The
 > project owner corrected two things in my proposal**: emails remain as they are and the sender
 > is still the one from the environment variable (decision 9; **superseded on 2026-09-30**: the sender moved

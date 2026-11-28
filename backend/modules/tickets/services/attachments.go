@@ -18,76 +18,76 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// AttachmentFile es un adjunto listo para descargar: sus datos y cómo leerlo.
+// AttachmentFile is an attachment ready to download: its data and how to read it.
 //
-// El archivo **no se carga en memoria**: se devuelve abierto y quien responde lo copia a la respuesta,
-// así un archivo de 25 MB no ocupa 25 MB de memoria por descarga.
+// The file **is not loaded into memory**: it is returned open and whoever responds copies it to the response,
+// so a 25 MB file does not take 25 MB of memory per download.
 type AttachmentFile struct {
 	Attachment
-	// Inline dice si se puede previsualizar dentro del ticket. Lo que no, se descarga siempre.
+	// Inline says whether it can be previewed inside the ticket. What cannot, is always downloaded.
 	Inline bool
-	// Reader es el archivo abierto. Quien lo pide **tiene que cerrarlo**.
+	// Reader is the open file. Whoever requests it **must close it**.
 	Reader io.ReadCloser
 }
 
-// Attach guarda un adjunto en un ticket.
+// Attach stores an attachment on a ticket.
 //
-// Los adjuntos siguen la misma regla que los comentarios: **si puedes comentar en un ticket, puedes
-// adjuntar en él** (docs/modules/tickets.md, sección 4). No es un permiso nuevo.
+// Attachments follow the same rule as comments: **if you can comment on a ticket, you can
+// attach to it** (docs/modules/tickets.md, section 4). It is not a new permission.
 func (s *Service) Attach(number string, file multipart.File, cabecera *multipart.FileHeader, commentID *int64, actor auth.Identity) (Attachment, error) {
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return Attachment{}, err
 	}
 
-	destino, convertido, err := s.destinoDe(principal, esInterno, actor)
+	destination, convertido, err := s.destinationOf(main, isInternal, actor)
 	if err != nil {
 		return Attachment{}, err
 	}
 
-	var comentarioDestino *repositories.Comment
+	var commentDestination *repositories.Comment
 	if commentID != nil {
-		comentario, err := s.comentarioDelTicket(*commentID, destino)
+		comment, err := s.commentOfTicket(*commentID, destination)
 		if err != nil {
 			return Attachment{}, err
 		}
-		comentarioDestino = &comentario
+		commentDestination = &comment
 	}
-	puedeAdjuntar := puedeComentar(actor, convertido)
-	if !esInterno && comentarioDestino != nil && comentarioDestino.Visibility == VisibilityPrivate && actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
-		puedeAdjuntar = true
+	canAdjuntar := canComment(actor, convertido)
+	if !isInternal && commentDestination != nil && commentDestination.Visibility == VisibilityPrivate && actor.Can(auth.RoleSupport, auth.RoleDevelopment) {
+		canAdjuntar = true
 	}
-	if !puedeAdjuntar {
+	if !canAdjuntar {
 		return Attachment{}, ErrForbidden
 	}
 
-	cerrado := principal.State == repositories.StateCerrado
-	// El número con el que se nombra la carpeta es **el del ticket de verdad**, no lo que haya escrito
-	// quien sube el archivo: el interno tiene el suyo (`INT-…`) y el principal el suyo.
-	numero := principal.Number
-	if esInterno {
-		interno, _, err := s.tickets.InternalByTicket(principal.ID)
+	closed := main.State == repositories.StateClosed
+	// The number used to name the folder is **the real ticket's**, not what the
+	// uploader wrote: the internal ticket has its own (`INT-…`) and the main ticket has its own.
+	number = main.Number
+	if isInternal {
+		internal, _, err := s.tickets.InternalByTicket(main.ID)
 		if err != nil {
 			return Attachment{}, err
 		}
-		cerrado = interno.ClosedAt != nil || principal.State == repositories.StateCerrado
-		numero = interno.Number
+		closed = internal.ClosedAt != nil || main.State == repositories.StateClosed
+		number = internal.Number
 	}
-	if cerrado {
+	if closed {
 		return Attachment{}, ErrClosed
 	}
 
-	// **Cada ticket tiene su carpeta**, y el interno la suya con su propio número: así, mirando el
-	// disco, se sabe de qué ticket es cada archivo y qué se subió en la conversación interna
-	// (docs/modules/tickets.md, sección 2.3).
-	carpeta := carpetasDelTicket(principal.NumberYear, numero)
+	// **Each ticket has its folder**, and the internal ticket has its own with its own number: thus, looking at
+	// the disk, one knows which ticket each file belongs to and what was uploaded in the internal conversation
+	// (docs/modules/tickets.md, section 2.3).
+	folder := foldersOfTicket(main.NumberYear, number)
 
-	nombre := filepath.Base(cabecera.Filename)
-	if !extensionAdmitida(nombre) {
+	name := filepath.Base(cabecera.Filename)
+	if !extensionAdmitida(name) {
 		return Attachment{}, ErrAttachmentFormat
 	}
 
-	// El tamaño se comprueba antes de escribir nada: nginx corta en 30 MB, y aquí el tope son 25.
+	// The size is checked before writing anything: nginx cuts at 30 MB, and here the limit is 25.
 	if cabecera.Size > MaxAttachmentBytes {
 		return Attachment{}, ErrAttachmentTooBig
 	}
@@ -100,66 +100,66 @@ func (s *Service) Attach(number string, file multipart.File, cabecera *multipart
 		}
 	}
 
-	guardado, tamano, err := s.guardarArchivo(file, nombre, carpeta)
+	guardado, size, err := s.saveFile(file, name, folder)
 	if err != nil {
 		return Attachment{}, err
 	}
 
-	adjunto := repositories.Attachment{
-		TicketID:         destino.TicketID,
-		InternalTicketID: destino.InternalTicketID,
+	attachment := repositories.Attachment{
+		TicketID:         destination.TicketID,
+		InternalTicketID: destination.InternalTicketID,
 		CommentID:        commentID,
 		UploadedByID:     actor.ID,
-		Filename:         nombre,
+		Filename:         name,
 		StoredName:       guardado,
-		ContentType:      tipoDeArchivo(nombre),
-		SizeBytes:        tamano,
+		ContentType:      kindOfFile(name),
+		SizeBytes:        size,
 	}
 
-	var creado repositories.Attachment
+	var created repositories.Attachment
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		var err error
-		creado, err = s.conversation.CreateAttachment(tx, adjunto)
+		created, err = s.conversation.CreateAttachment(tx, attachment)
 		return err
 	})
 	if err != nil {
-		// Si la fila no se ha podido guardar, el archivo tampoco se queda: un archivo sin dueño es
-		// basura que nadie va a limpiar.
-		s.borrarArchivo(guardado)
+		// If the row could not be saved, the file does not stay either: a file without an owner is
+		// garbage nobody is going to clean up.
+		s.deleteFile(guardado)
 		return Attachment{}, err
 	}
 
 	return Attachment{
-		ID:          creado.ID,
-		Filename:    creado.Filename,
-		ContentType: creado.ContentType,
-		Size:        creado.SizeBytes,
-		CommentID:   creado.CommentID,
-		UploadedBy:  cuentaDe(actor),
-		CreatedAt:   creado.CreatedAt,
+		ID:          created.ID,
+		Filename:    created.Filename,
+		ContentType: created.ContentType,
+		Size:        created.SizeBytes,
+		CommentID:   created.CommentID,
+		UploadedBy:  accountOf(actor),
+		CreatedAt:   created.CreatedAt,
 	}, nil
 }
 
-// Attachment abre un adjunto para descargarlo, **comprobando que esa persona puede ver el ticket**.
+// Attachment opens an attachment to download it, **checking that that person can see the ticket**.
 //
-// Se descargan por la API y nunca por una ruta estática: el adjunto de un ticket interno no puede ser
-// alcanzable por el solicitante, y eso sólo se garantiza si cada descarga pasa por aquí.
+// They are downloaded through the API and never through a static path: an internal ticket's attachment cannot be
+// reachable by the requester, and that is only guaranteed if every download goes through here.
 func (s *Service) Attachment(number string, attachmentID int64, actor auth.Identity) (AttachmentFile, error) {
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return AttachmentFile{}, err
 	}
 
-	destino, convertido, err := s.destinoDe(principal, esInterno, actor)
+	destination, convertido, err := s.destinationOf(main, isInternal, actor)
 	if err != nil {
 		return AttachmentFile{}, err
 	}
 
-	if !puedeVer(actor, convertido) {
+	if !canView(actor, convertido) {
 		return AttachmentFile{}, ErrTicketNotFound
 	}
 
-	adjunto, err := s.conversation.AttachmentByID(attachmentID)
+	attachment, err := s.conversation.AttachmentByID(attachmentID)
 	if err != nil {
 		if err == repositories.ErrAttachmentNotFound {
 			return AttachmentFile{}, ErrAttachmentMissing
@@ -168,95 +168,95 @@ func (s *Service) Attachment(number string, attachmentID int64, actor auth.Ident
 		return AttachmentFile{}, err
 	}
 
-	esDeEseTicket := (destino.TicketID != nil && adjunto.TicketID != nil && *adjunto.TicketID == *destino.TicketID) ||
-		(destino.InternalTicketID != nil && adjunto.InternalTicketID != nil && *adjunto.InternalTicketID == *destino.InternalTicketID)
-	if !esDeEseTicket {
+	isOfEseTicket := (destination.TicketID != nil && attachment.TicketID != nil && *attachment.TicketID == *destination.TicketID) ||
+		(destination.InternalTicketID != nil && attachment.InternalTicketID != nil && *attachment.InternalTicketID == *destination.InternalTicketID)
+	if !isOfEseTicket {
 		return AttachmentFile{}, ErrAttachmentMissing
 	}
-	if actor.Role == auth.RoleUsuario && adjunto.CommentID != nil {
-		comentario, err := s.conversation.CommentByID(*adjunto.CommentID)
-		if err != nil || comentario.Visibility == VisibilityPrivate {
+	if actor.Role == auth.RoleUser && attachment.CommentID != nil {
+		comment, err := s.conversation.CommentByID(*attachment.CommentID)
+		if err != nil || comment.Visibility == VisibilityPrivate {
 			return AttachmentFile{}, ErrAttachmentMissing
 		}
 	}
 
-	archivo, err := os.Open(s.rutaDe(adjunto.StoredName))
+	file, err := os.Open(s.pathOf(attachment.StoredName))
 	if err != nil {
 		return AttachmentFile{}, ErrAttachmentMissing
 	}
 
 	return AttachmentFile{
 		Attachment: Attachment{
-			ID:          adjunto.ID,
-			Filename:    adjunto.Filename,
-			ContentType: adjunto.ContentType,
-			Size:        adjunto.SizeBytes,
-			CommentID:   adjunto.CommentID,
-			CreatedAt:   adjunto.CreatedAt,
+			ID:          attachment.ID,
+			Filename:    attachment.Filename,
+			ContentType: attachment.ContentType,
+			Size:        attachment.SizeBytes,
+			CommentID:   attachment.CommentID,
+			CreatedAt:   attachment.CreatedAt,
 		},
-		Inline: sePuedePrevisualizar(adjunto.Filename),
-		Reader: archivo,
+		Inline: itselfCanPrevisualizar(attachment.Filename),
+		Reader: file,
 	}, nil
 }
 
-// guardarArchivo escribe el archivo en disco, dentro de la carpeta de su ticket y con un nombre
-// generado.
+// saveFile writes the file to disk, inside its ticket's folder and with a generated
+// name.
 //
-// El nombre original **no se usa en el disco**: puede repetirse, traer acentos o intentar salirse de
-// la carpeta. Se guarda un nombre generado, y el original se queda en la base para enseñarlo.
+// The original name **is not used on disk**: it can repeat, contain accents, or try to escape
+// the folder. A generated name is stored, and the original stays in the database to show it.
 //
-// Lo que devuelve es la **ruta relativa** de la carpeta de archivos (`2026/CS-2026-0042/ab12….png`),
-// que es lo que se guarda en `stored_name`.
-func (s *Service) guardarArchivo(file multipart.File, nombre, carpeta string) (string, int64, error) {
-	carpetaCompleta := filepath.Join(s.filesPath, filepath.FromSlash(carpeta))
-	if err := os.MkdirAll(carpetaCompleta, 0o755); err != nil {
+// What it returns is the **relative path** of the files folder (`2026/CS-2026-0042/ab12….png`),
+// which is what is stored in `stored_name`.
+func (s *Service) saveFile(file multipart.File, name, folder string) (string, int64, error) {
+	folderCompleta := filepath.Join(s.filesPath, filepath.FromSlash(folder))
+	if err := os.MkdirAll(folderCompleta, 0o755); err != nil {
 		return "", 0, err
 	}
 
-	generado, err := nombreGenerado(nombre)
+	generado, err := nameGenerado(name)
 	if err != nil {
 		return "", 0, err
 	}
 
-	guardado := path.Join(carpeta, generado)
+	guardado := path.Join(folder, generado)
 
-	destino, err := os.Create(s.rutaDe(guardado))
+	destination, err := os.Create(s.pathOf(guardado))
 	if err != nil {
 		return "", 0, err
 	}
-	defer destino.Close()
+	defer destination.Close()
 
-	tamano, err := io.Copy(destino, io.LimitReader(file, MaxAttachmentBytes+1))
+	size, err := io.Copy(destination, io.LimitReader(file, MaxAttachmentBytes+1))
 	if err != nil {
-		s.borrarArchivo(generado)
+		s.deleteFile(generado)
 		return "", 0, err
 	}
 
-	// El tope también se comprueba mientras se copia: el `Size` de la cabecera lo dice el cliente, y de
-	// un cliente no se fía uno.
-	if tamano > MaxAttachmentBytes {
-		s.borrarArchivo(guardado)
+	// The limit is also checked while copying: the header's `Size` is stated by the client, and
+	// one does not trust a client.
+	if size > MaxAttachmentBytes {
+		s.deleteFile(guardado)
 		return "", 0, ErrAttachmentTooBig
 	}
-	if tamano == 0 {
-		s.borrarArchivo(guardado)
+	if size == 0 {
+		s.deleteFile(guardado)
 		return "", 0, ErrAttachmentInvalid
 	}
 
-	return guardado, tamano, nil
+	return guardado, size, nil
 }
 
-// carpetasDelTicket arma la ruta relativa donde viven los adjuntos de un ticket: **el año y su
-// número**, que es lo que hace que el disco se pueda mirar y entender (docs/modules/tickets.md,
-// sección 2.3).
+// foldersOfTicket builds the relative path where a ticket's attachments live: **the year and its
+// number**, which is what makes the disk readable and understandable (docs/modules/tickets.md,
+// section 2.3).
 //
-// Va con barras, y no con el separador del sistema, porque es lo que se guarda en la base y lo que
-// tiene que valer igual en cualquier sitio; al tocar el disco se traduce.
+// It uses slashes, not the system separator, because that is what is stored in the database and what
+// must work the same anywhere; when touching the disk it is translated.
 //
-// Y se limpia: el número lo compone el sistema —prefijo, año y secuencia—, pero **nada que venga de
-// fuera entra en una ruta sin pasar por aquí**, que es la misma razón por la que el nombre del
-// archivo se genera en vez de usarse el original.
-func carpetasDelTicket(year int, numero string) string {
+// And it is cleaned: the number is composed by the system —prefix, year, and sequence—, but **nothing that comes from
+// outside enters a path without passing through here**, which is the same reason why the file
+// name is generated instead of using the original.
+func foldersOfTicket(year int, number string) string {
 	limpio := strings.Map(func(letra rune) rune {
 		switch {
 		case letra >= 'a' && letra <= 'z', letra >= 'A' && letra <= 'Z', letra >= '0' && letra <= '9':
@@ -266,41 +266,41 @@ func carpetasDelTicket(year int, numero string) string {
 		default:
 			return -1
 		}
-	}, numero)
+	}, number)
 
 	return path.Join(strconv.Itoa(year), limpio)
 }
 
-// rutaDe arma la ruta completa de un archivo guardado.
+// pathOf builds the full path of a stored file.
 //
-// `stored_name` es una **ruta relativa** desde la carpeta de archivos: `2026/CS-2026-0042/ab12….png`.
-// Los adjuntos que se subieron antes de que existieran las carpetas guardan sólo su nombre, y siguen
-// resolviendo igual: se quedan donde están y se ven igual (docs/modules/tickets.md, sección 2.3).
-func (s *Service) rutaDe(nombre string) string {
-	return filepath.Join(s.filesPath, filepath.FromSlash(nombre))
+// `stored_name` is a **relative path** from the files folder: `2026/CS-2026-0042/ab12….png`.
+// Attachments uploaded before folders existed store only their name, and still
+// resolve the same: they stay where they are and are seen the same (docs/modules/tickets.md, section 2.3).
+func (s *Service) pathOf(name string) string {
+	return filepath.Join(s.filesPath, filepath.FromSlash(name))
 }
 
-// borrarArchivo quita un archivo que se quedó sin fila.
+// deleteFile removes a file that was left without a row.
 //
-// Si con él se queda vacía la carpeta de su ticket, se quita también: una carpeta sin nada dentro no
-// dice nada a quien mira el disco.
-func (s *Service) borrarArchivo(nombre string) {
-	ruta := s.rutaDe(nombre)
+// If its ticket's folder is left empty with it, it is removed too: a folder with nothing inside says
+// nothing to whoever looks at the disk.
+func (s *Service) deleteFile(name string) {
+	path := s.pathOf(name)
 
-	if err := os.Remove(ruta); err != nil && !errors.Is(err, os.ErrNotExist) {
-		// No se puede hacer nada más: el archivo se queda huérfano y la copia de seguridad lo incluirá.
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// Nothing more can be done: the file is left orphaned and the backup will include it.
 		return
 	}
 
-	if carpeta := filepath.Dir(ruta); carpeta != s.filesPath {
-		// `os.Remove` no borra una carpeta con algo dentro, así que esto no se lleva nada por delante.
-		_ = os.Remove(carpeta)
+	if folder := filepath.Dir(path); folder != s.filesPath {
+		// `os.Remove` does not delete a folder with something inside, so this does not take anything down with it.
+		_ = os.Remove(folder)
 	}
 }
 
-// nombreGenerado inventa el nombre del archivo en disco: el original con un prefijo aleatorio, y sin
-// nada que se pueda salir de la carpeta.
-func nombreGenerado(original string) (string, error) {
+// nameGenerado invents the file's name on disk: the original with a random prefix, and without
+// anything that can escape the folder.
+func nameGenerado(original string) (string, error) {
 	azar := make([]byte, 16)
 	if _, err := rand.Read(azar); err != nil {
 		return "", err
@@ -311,11 +311,11 @@ func nombreGenerado(original string) (string, error) {
 	return hex.EncodeToString(azar) + extension, nil
 }
 
-// extensionAdmitida dice si el archivo está en la lista cerrada de extensiones.
+// extensionAdmitida says whether the file is in the closed list of extensions.
 //
-// Lo que no esté en la lista **se rechaza**: no se acepta «cualquier cosa» y luego se mira.
-func extensionAdmitida(nombre string) bool {
-	extension := strings.ToLower(strings.TrimPrefix(filepath.Ext(nombre), "."))
+// What is not in the list **is rejected**: “anything” is not accepted and then checked.
+func extensionAdmitida(name string) bool {
+	extension := strings.ToLower(strings.TrimPrefix(filepath.Ext(name), "."))
 	if extension == "" {
 		return false
 	}
@@ -323,15 +323,15 @@ func extensionAdmitida(nombre string) bool {
 	return extensionesAdmitidas[extension]
 }
 
-// sePuedePrevisualizar dice si ese archivo se puede servir en línea dentro del ticket: las imágenes,
-// los vídeos y el PDF, que es lo que se ve dentro del texto y lo que enseña el visor.
+// itselfCanPrevisualizar says whether that file can be served inline inside the ticket: images,
+// videos, and PDF, which is what is seen inside the text and what the viewer shows.
 //
-// **El `svg` nunca**: aunque sea una imagen, puede llevar código dentro y el navegador lo ejecuta al
-// abrirlo en línea (docs/modules/tickets.md, sección 4).
-func sePuedePrevisualizar(nombre string) bool {
-	// Las imágenes y los vídeos se ven dentro del texto, y el PDF lo enseña el visor: los tres van en
-	// línea. Todo lo demás se descarga siempre.
-	switch strings.ToLower(strings.TrimPrefix(filepath.Ext(nombre), ".")) {
+// **`svg` never**: even if it is an image, it can carry code inside and the browser executes it when
+// opening it inline (docs/modules/tickets.md, section 4).
+func itselfCanPrevisualizar(name string) bool {
+	// Images and videos are seen inside the text, and PDF is shown by the viewer: all three go
+	// inline. Everything else is always downloaded.
+	switch strings.ToLower(strings.TrimPrefix(filepath.Ext(name), ".")) {
 	case "png", "jpg", "jpeg", "gif", "webp",
 		"mp4", "webm", "mov", "avi",
 		"pdf":
@@ -341,9 +341,9 @@ func sePuedePrevisualizar(nombre string) bool {
 	}
 }
 
-// tipoDeArchivo adivina el tipo por la extensión, con un valor por defecto que obliga a descargar.
-func tipoDeArchivo(nombre string) string {
-	switch strings.ToLower(strings.TrimPrefix(filepath.Ext(nombre), ".")) {
+// kindOfFile guesses the type by extension, with a default that forces a download.
+func kindOfFile(name string) string {
+	switch strings.ToLower(strings.TrimPrefix(filepath.Ext(name), ".")) {
 	case "png":
 		return "image/png"
 	case "jpg", "jpeg":
@@ -354,7 +354,7 @@ func tipoDeArchivo(nombre string) string {
 		return "image/webp"
 	case "pdf":
 		return "application/pdf"
-	// Los cuatro de vídeo, con su tipo para que el reproductor del navegador sepa qué le está llegando.
+	// The four video ones, with their type so the browser player knows what is arriving.
 	case "mp4":
 		return "video/mp4"
 	case "webm":
@@ -363,10 +363,10 @@ func tipoDeArchivo(nombre string) string {
 		return "video/quicktime"
 	case "avi":
 		return "video/x-msvideo"
-	// **El texto y el código se guardan con su tipo de texto**, que es lo que la API dice que son y lo
-	// que enseña la ficha del adjunto. **La descarga va igual para todos los que no se previsualizan**
-	// —`application/octet-stream` y `attachment`, en `ServirCon`—: aquí no se decide cómo se sirve un
-	// archivo, sino qué es.
+	// **Text and code are stored with their text type**, which is what the API says they are and what
+	// the attachment view shows. **The download is the same for all those not previewed**
+	// —`application/octet-stream` and `attachment`, in `ServirWith`—: here it is not decided how a
+	// file is served, but what it is.
 	case "txt", "log", "md", "css", "csv",
 		"sql", "json", "xml", "yml", "yaml", "ini", "conf", "cnf",
 		"sh", "bash", "bat", "ps1", "py", "js", "ts", "java", "php", "go", "cs", "rb", "pl",
@@ -404,16 +404,16 @@ func tipoDeArchivo(nombre string) string {
 	case "odp":
 		return "application/vnd.oasis.opendocument.presentation"
 	default:
-		// Todo lo demás se sirve como descarga, que es lo que impide que un archivo se abra solo.
+		// Everything else is served as a download, which is what prevents a file from opening by itself.
 		return "application/octet-stream"
 	}
 }
 
-// ServirCon define cómo se sirve un adjunto: en línea lo que se puede ver, y descarga lo demás.
-func ServirCon(nombre string, inline bool) (contentType, disposicion string) {
-	tipo := tipoDeArchivo(nombre)
-	if inline && sePuedePrevisualizar(nombre) {
-		return tipo, "inline"
+// ServirWith defines how an attachment is served: inline what can be viewed, and download everything else.
+func ServirWith(name string, inline bool) (contentType, disposicion string) {
+	kind := kindOfFile(name)
+	if inline && itselfCanPrevisualizar(name) {
+		return kind, "inline"
 	}
 
 	return "application/octet-stream", "attachment"

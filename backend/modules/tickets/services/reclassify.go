@@ -27,177 +27,177 @@ type ReclassifyInput struct {
 	SubcategoryID *int64
 }
 
-func (s *Service) Reclassify(number string, entrada ReclassifyInput, actor auth.Identity) (Ticket, error) {
+func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Identity) (Ticket, error) {
 	if !actor.IsAdministrator() {
 		return Ticket{}, ErrReclassifyForbidden
 	}
-	razon := strings.TrimSpace(entrada.Reason)
+	razon := strings.TrimSpace(input.Reason)
 	if razon == "" {
 		return Ticket{}, ErrReclassifyReason
 	}
-	tipo, err := s.TicketTypeByCode(strings.TrimSpace(entrada.RequestType))
+	kind, err := s.TicketTypeByCode(strings.TrimSpace(input.RequestType))
 	if err != nil {
 		return Ticket{}, err
 	}
-	if !tipo.Active {
+	if !kind.Active {
 		return Ticket{}, ErrTicketTypeInactive
 	}
-	var sistema *repositories.System
-	var categoria repositories.TicketCategory
-	if tipo.Code == "desarrollo" {
-		if entrada.SystemID == nil {
+	var system *repositories.System
+	var category repositories.TicketCategory
+	if kind.Code == "development" {
+		if input.SystemID == nil {
 			return Ticket{}, ErrSystemRequired
 		}
-		elegido, err := s.sistemaActivo(*entrada.SystemID)
+		elegido, err := s.systemActive(*input.SystemID)
 		if err != nil {
 			return Ticket{}, err
 		}
-		sistema = &elegido
+		system = &elegido
 	} else {
-		if entrada.CategoryID == nil {
+		if input.CategoryID == nil {
 			return Ticket{}, ErrCategoryRequired
 		}
-		categoria, err = s.categoriaParaTicket(*entrada.CategoryID)
+		category, err = s.categoryToTicket(*input.CategoryID)
 		if err != nil {
 			return Ticket{}, err
 		}
 	}
 
 	var nuevo repositories.Ticket
-	var anterior repositories.Ticket
-	var archivosCopiados []string
+	var previous repositories.Ticket
+	var filesCopiados []string
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("number = ?", strings.TrimSpace(number)).First(&anterior).Error; err != nil {
+			Where("number = ?", strings.TrimSpace(number)).First(&previous).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return ErrTicketNotFound
 			}
 			return err
 		}
-		if anterior.State == repositories.StateCerrado {
+		if previous.State == repositories.StateClosed {
 			return ErrReclassifyClosed
 		}
-		if anterior.RequestType == tipo.Code {
+		if previous.RequestType == kind.Code {
 			return ErrReclassifySameType
 		}
 
-		ahora := s.now()
-		// El interno de un Incidente no puede quedar vivo bajo un principal cerrado.
-		interno, hayInterno, err := s.tickets.InternalByTicket(anterior.ID)
+		now := s.now()
+		// The internal ticket of an Incident cannot remain alive under a closed main ticket.
+		internal, there_isInternal, err := s.tickets.InternalByTicket(previous.ID)
 		if err != nil {
 			return err
 		}
-		if hayInterno {
-			anteriorInterno := interno.State
-			if interno.State != repositories.StateResuelto {
-				interno.State = repositories.StateResuelto
-				interno.ResolvedAt = &ahora
-				kind := "reclasificado"
-				interno.ResolutionKind = &kind
+		if there_isInternal {
+			previousInternal := internal.State
+			if internal.State != repositories.StateResolved {
+				internal.State = repositories.StateResolved
+				internal.ResolvedAt = &now
+				kind := "reclassified"
+				internal.ResolutionKind = &kind
 			}
-			interno.ClosedAt = &ahora
-			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
+			internal.ClosedAt = &now
+			if err := s.tickets.UpdateInternal(tx, internal); err != nil {
 				return err
 			}
-			if anteriorInterno != repositories.StateResuelto {
+			if previousInternal != repositories.StateResolved {
 				if err := s.conversation.AddHistory(tx, repositories.Anotar(
-					repositories.DestinoDeInterno(interno.ID), &actor.ID, "reclasificado",
-					anteriorInterno, repositories.StateResuelto, "el principal se reclasificó a "+tipo.Code,
+					repositories.DestinationOfInternal(internal.ID), &actor.ID, "reclassified",
+					previousInternal, repositories.StateResolved, "el principal se reclasificó a "+kind.Code,
 				)); err != nil {
 					return err
 				}
 			}
 		}
 
-		// Cerrar el viejo: no es una resolución, es una reclasificación.
-		anterior.State = repositories.StateCerrado
-		anterior.ClosedAt = &ahora
-		if err := s.tickets.UpdateTicket(tx, anterior); err != nil {
+		// Close the old one: it is not a resolution, it is a reclassification.
+		previous.State = repositories.StateClosed
+		previous.ClosedAt = &now
+		if err := s.tickets.UpdateTicket(tx, previous); err != nil {
 			return err
 		}
 
 		year := s.now().Year()
-		secuencia, compuesto, err := s.tickets.SiguienteNumero(tx, tipo.Code, year, tipo.Prefix)
+		secuencia, compuesto, err := s.tickets.NextNumber(tx, kind.Code, year, kind.Prefix)
 		if err != nil {
 			return err
 		}
 
 		asignacion := AssignmentRoundRobin
-		papel := auth.RoleSoporte
-		internos := false
-		if tipo.Code == "desarrollo" {
-			papel = auth.RoleDesarrollo
-			internos = true
+		role := auth.RoleSupport
+		internals := false
+		if kind.Code == "development" {
+			role = auth.RoleDevelopment
+			internals = true
 		}
-		responsable, err := s.repartir(asignacion, papel, internos)
+		responsable, err := s.repartir(asignacion, role, internals)
 		if err != nil {
 			return err
 		}
 
-		etiquetas, err := s.categories.TagsByTicket(anterior.ID)
+		tags, err := s.categories.TagsByTicket(previous.ID)
 		if err != nil {
 			return err
 		}
 		nuevo, err = s.tickets.CreateTicket(tx, repositories.CreateTicketInput{
 			Number:           compuesto,
-			RequestType:      tipo.Code,
-			PreviousTicketID: &anterior.ID,
+			RequestType:      kind.Code,
+			PreviousTicketID: &previous.ID,
 			NumberYear:       year,
 			NumberSeq:        secuencia,
-			Subject:          anterior.Subject,
-			Description:      anterior.Description,
-			State:            repositories.StateNuevo,
-			Priority:         anterior.Priority,
-			CategoryID:       idDeCategoriaPtr(categoria, tipo.Code == "incidente"),
-			SystemID:         idDeSistema(sistema),
-			SubcategoryID:    entrada.SubcategoryID,
-			RequesterID:      anterior.RequesterID,
+			Subject:          previous.Subject,
+			Description:      previous.Description,
+			State:            repositories.StateNew,
+			Priority:         previous.Priority,
+			CategoryID:       idOfCategoryPtr(category, kind.Code == "incident"),
+			SystemID:         idOfSystem(system),
+			SubcategoryID:    input.SubcategoryID,
+			RequesterID:      previous.RequesterID,
 			CreatedByID:      actor.ID,
-			AssigneeID:       idDe(responsable),
+			AssigneeID:       idOf(responsable),
 		})
 		if err != nil {
 			return err
 		}
 
-		if len(etiquetas) > 0 {
-			if err := s.categories.ReplaceTags(tx, nuevo.ID, etiquetas, actor.ID); err != nil {
+		if len(tags) > 0 {
+			if err := s.categories.ReplaceTags(tx, nuevo.ID, tags, actor.ID); err != nil {
 				return err
 			}
 		}
 
-		// Copiar los adjuntos de la descripción, no los de comentarios.
-		adjuntos, err := s.conversation.Attachments(repositories.DestinoDePrincipal(anterior.ID))
+		// Copy the description attachments, not the comment ones.
+		attachments, err := s.conversation.Attachments(repositories.DestinationOfMain(previous.ID))
 		if err != nil {
 			return err
 		}
-		for _, adjunto := range adjuntos {
-			if adjunto.CommentID != nil {
+		for _, attachment := range attachments {
+			if attachment.CommentID != nil {
 				continue
 			}
-			copiado, err := s.copiarAdjunto(adjunto, nuevo.Number, nuevo.NumberYear)
+			copiado, err := s.copiarAttachment(attachment, nuevo.Number, nuevo.NumberYear)
 			if err != nil {
 				return err
 			}
-			archivosCopiados = append(archivosCopiados, copiado.StoredName)
-			nuevoID := nuevo.ID
+			filesCopiados = append(filesCopiados, copiado.StoredName)
+			newID := nuevo.ID
 			if _, err := s.conversation.CreateAttachment(tx, repositories.Attachment{
-				TicketID:     &nuevoID,
+				TicketID:     &newID,
 				UploadedByID: actor.ID,
-				Filename:     adjunto.Filename,
+				Filename:     attachment.Filename,
 				StoredName:   copiado.StoredName,
-				ContentType:  adjunto.ContentType,
-				SizeBytes:    adjunto.SizeBytes,
+				ContentType:  attachment.ContentType,
+				SizeBytes:    attachment.SizeBytes,
 			}); err != nil {
 				return err
 			}
 		}
 
-		// El primer comentario privado del ticket nuevo enlaza al anterior. Es del Administrador que
-		// reclasifica, porque ticket_comments.author_id es obligatorio.
-		comentario, err := s.conversation.CreateComment(tx, repositories.Comment{
+		// The first private comment of the new ticket links to the previous one. It belongs to the Administrator who
+		// reclassifies, because ticket_comments.author_id is mandatory.
+		comment, err := s.conversation.CreateComment(tx, repositories.Comment{
 			TicketID:   &nuevo.ID,
 			AuthorID:   actor.ID,
-			Body:       fmt.Sprintf(`Ticket anterior: <a href="/tickets/%s">%s</a>`, anterior.Number, anterior.Number),
+			Body:       fmt.Sprintf(`Ticket anterior: <a href="/tickets/%s">%s</a>`, previous.Number, previous.Number),
 			Visibility: VisibilityPrivate,
 		})
 		if err != nil {
@@ -205,21 +205,21 @@ func (s *Service) Reclassify(number string, entrada ReclassifyInput, actor auth.
 		}
 
 		if err := s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDePrincipal(nuevo.ID), &actor.ID, "creado", "", repositories.StateNuevo, "",
+			repositories.DestinationOfMain(nuevo.ID), &actor.ID, "created", "", repositories.StateNew, "",
 		)); err != nil {
 			return err
 		}
-		entradaHistorial := repositories.Anotar(
-			repositories.DestinoDePrincipal(nuevo.ID), &actor.ID, "reclasificado_desde",
-			"", repositories.StateNuevo, "viene del ticket "+anterior.Number,
+		inputHistory := repositories.Anotar(
+			repositories.DestinationOfMain(nuevo.ID), &actor.ID, "reclasificado_desde",
+			"", repositories.StateNew, "viene del ticket "+previous.Number,
 		)
-		entradaHistorial.CommentID = &comentario.ID
-		if err := s.conversation.AddHistory(tx, entradaHistorial); err != nil {
+		inputHistory.CommentID = &comment.ID
+		if err := s.conversation.AddHistory(tx, inputHistory); err != nil {
 			return err
 		}
 		if err := s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDePrincipal(anterior.ID), &actor.ID, "reclasificado",
-			repositories.StateCerrado, repositories.StateCerrado,
+			repositories.DestinationOfMain(previous.ID), &actor.ID, "reclassified",
+			repositories.StateClosed, repositories.StateClosed,
 			"reclasificado a "+nuevo.Number+": "+razon,
 		)); err != nil {
 			return err
@@ -227,48 +227,48 @@ func (s *Service) Reclassify(number string, entrada ReclassifyInput, actor auth.
 		return nil
 	})
 	if err != nil {
-		for _, nombre := range archivosCopiados {
-			_ = os.Remove(s.rutaDe(nombre))
+		for _, name := range filesCopiados {
+			_ = os.Remove(s.pathOf(name))
 		}
 		return Ticket{}, err
 	}
 
-	// Aviso al solicitante: ya existe el ticket nuevo.
-	s.avisarReclasificacion(anterior, nuevo)
-	s.pedirAlMotor(nuevo.Number, TipoSummary, TipoUltimaAccion)
-	detalle, err := s.ByNumber(nuevo.Number, actor)
+	// Notice to the requester: the new ticket already exists.
+	s.avisarReclasificacion(previous, nuevo)
+	s.requestToEngine(nuevo.Number, KindSummary, KindLastAction)
+	detail, err := s.ByNumber(nuevo.Number, actor)
 	if err != nil {
 		return Ticket{}, err
 	}
-	return detalle.Ticket, nil
+	return detail.Ticket, nil
 }
 
-// copiarAdjunto duplica el archivo en la carpeta del ticket nuevo con un stored_name nuevo.
-func (s *Service) copiarAdjunto(adjunto repositories.Attachment, numero string, year int) (repositories.Attachment, error) {
-	origen, err := os.Open(s.rutaDe(adjunto.StoredName))
+// copiarAttachment duplicates the file in the new ticket's folder with a new stored_name.
+func (s *Service) copiarAttachment(attachment repositories.Attachment, number string, year int) (repositories.Attachment, error) {
+	origin, err := os.Open(s.pathOf(attachment.StoredName))
 	if err != nil {
 		return repositories.Attachment{}, ErrAttachmentMissing
 	}
-	defer origen.Close()
+	defer origin.Close()
 
-	carpeta := carpetasDelTicket(year, numero)
-	carpetaCompleta := filepath.Join(s.filesPath, filepath.FromSlash(carpeta))
-	if err := os.MkdirAll(carpetaCompleta, 0o755); err != nil {
+	folder := foldersOfTicket(year, number)
+	folderCompleta := filepath.Join(s.filesPath, filepath.FromSlash(folder))
+	if err := os.MkdirAll(folderCompleta, 0o755); err != nil {
 		return repositories.Attachment{}, err
 	}
-	generado, err := nombreGenerado(adjunto.Filename)
+	generado, err := nameGenerado(attachment.Filename)
 	if err != nil {
 		return repositories.Attachment{}, err
 	}
-	guardado := path.Join(carpeta, generado)
-	destino, err := os.Create(s.rutaDe(guardado))
+	guardado := path.Join(folder, generado)
+	destination, err := os.Create(s.pathOf(guardado))
 	if err != nil {
 		return repositories.Attachment{}, err
 	}
-	defer destino.Close()
-	if _, err := io.Copy(destino, origen); err != nil {
-		_ = os.Remove(s.rutaDe(guardado))
+	defer destination.Close()
+	if _, err := io.Copy(destination, origin); err != nil {
+		_ = os.Remove(s.pathOf(guardado))
 		return repositories.Attachment{}, err
 	}
-	return repositories.Attachment{Filename: adjunto.Filename, StoredName: guardado, ContentType: adjunto.ContentType, SizeBytes: adjunto.SizeBytes}, nil
+	return repositories.Attachment{Filename: attachment.Filename, StoredName: guardado, ContentType: attachment.ContentType, SizeBytes: attachment.SizeBytes}, nil
 }

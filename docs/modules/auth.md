@@ -716,7 +716,7 @@ propose is the one that makes each step testable on its own:
 0. **`mail`**, which is what `auth` depends on to send the creation email: without it, creation cannot
    be completed. It goes first.
 1. `shared/auth` (signing and validation) and the middleware, with their tests. **Done.**
-2. The `password_tokens` table and the accounts, in `v1.0.0.sql`. **Done.**
+2. The `password_tokens` table and the accounts, in `v1.0.sql`. **Done.**
 3. The complete local path: creation, link, sign-in, change and reset. **Done and verified.**
 4. The frontend shell: service, interceptor, guard and the six screens. **Done.**
 5. The test containers and the AD path. **Done and verified** (2026-09-25).

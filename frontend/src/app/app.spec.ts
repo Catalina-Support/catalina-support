@@ -21,26 +21,26 @@ describe('App', () => {
     localStorage.clear();
   });
 
-  it('se crea', () => {
+  it('is created', () => {
     const fixture = TestBed.createComponent(App);
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('no enseña el aviso de servidor caído cuando el servidor responde', () => {
+  it('does not show the server-down notice when the server responds', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('app-sin-servidor')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-server-down')).toBeNull();
   });
 
-  it('enseña el aviso de servidor caído en cuanto se sabe que no hay servidor', () => {
+  it('shows the server-down notice as soon as the server is known to be down', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    TestBed.inject(AvailabilityService).noDisponible();
+    TestBed.inject(AvailabilityService).noAvailable();
     fixture.detectChanges();
 
-    // El aviso se pone encima de lo que hubiera: puede pasar en cualquier pantalla.
-    expect((fixture.nativeElement as HTMLElement).querySelector('app-sin-servidor')).not.toBeNull();
+    // The banner is placed above whatever was there: it can happen on any screen.
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-server-down')).not.toBeNull();
   });
 });

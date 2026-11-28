@@ -7,12 +7,12 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-func TestSistemasSoloAdministradorYDesarrollo(t *testing.T) {
+func TestSystemsOnlyAdministratorAndDevelopment(t *testing.T) {
 	servicio := &Service{}
 
 	for _, actor := range []auth.Identity{
-		{Role: auth.RoleUsuario},
-		{Role: auth.RoleSoporte},
+		{Role: auth.RoleUser},
+		{Role: auth.RoleSupport},
 	} {
 		if _, err := servicio.Systems(actor); !errors.Is(err, ErrSystemForbidden) {
 			t.Fatalf("%s no debería poder mantener sistemas: %v", actor.Role, err)

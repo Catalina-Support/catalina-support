@@ -13,23 +13,23 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// MencionesDelCuerpo devuelve los identificadores de las personas etiquetadas en un cuerpo HTML, **sin
-// repetir y en el orden en que aparecen**.
+// MencionesOfBody returns the identifiers of the people tagged in an HTML body, **without
+// repeating and in the order in which they appear**.
 //
-// La mención es un `span` con su `data-mencion` (docs/modules/tickets.md, decisión 58), y se extrae con
-// el mismo analizador que el saneador y no con una expresión regular: aquí el texto ya pasó la lista
-// blanca, pero el HTML tiene sus reglas y adivinar dónde acaba cada atributo con patrones es
-// exactamente lo que deja pasar lo que no debe.
+// The mention is a `span` with its `data-mencion` (docs/modules/tickets.md, decision 58), and it is extracted with
+// the same parser as the sanitizer and not with a regular expression: here the text has already passed the allowlist,
+// but HTML has its rules and guessing where each attribute ends with patterns is
+// exactly what lets through what it should not.
 //
-// Va aparte del saneado a propósito: el saneador dice **si el texto se puede guardar**, y esto dice **a
-// quién nombra**, que es lo que decide quién pasa a observar el ticket.
-func MencionesDelCuerpo(cuerpo string) []int64 {
+// It is kept separate from sanitization on purpose: the sanitizer says **whether the text can be stored**, and this says **to
+// whom it refers**, which is what decides who becomes an observer of the ticket.
+func MencionesOfBody(body string) []int64 {
 	var (
 		ids   []int64
 		visto = map[int64]bool{}
 	)
 
-	analizador := html.NewTokenizer(strings.NewReader(cuerpo))
+	analizador := html.NewTokenizer(strings.NewReader(body))
 
 	for {
 		switch analizador.Next() {
@@ -37,22 +37,22 @@ func MencionesDelCuerpo(cuerpo string) []int64 {
 			return ids
 
 		case html.StartTagToken, html.SelfClosingTagToken:
-			nombre, hayAtributos := analizador.TagName()
-			esMencion := string(nombre) == "span"
+			name, there_isAtributos := analizador.TagName()
+			isMencion := string(name) == "span"
 
-			// Los atributos se recorren **siempre**, aunque la etiqueta no sea un `span`: dejar el
-			// analizador a mitad de una etiqueta es lo que haría que la siguiente lectura empezara donde
-			// no toca.
-			for hayAtributos {
-				var clave, valor []byte
-				clave, valor, hayAtributos = analizador.TagAttr()
+			// Attributes are walked **always**, even if the tag is not a `span`: leaving the
+			// parser halfway through a tag is what would make the next read start where
+			// it should not.
+			for there_isAtributos {
+				var key, value []byte
+				key, value, there_isAtributos = analizador.TagAttr()
 
-				if !esMencion || string(clave) != atributoDeLaMencion {
+				if !isMencion || string(key) != atributoOfTheMencion {
 					continue
 				}
 
-				identificador := string(valor)
-				if !mencionValida.MatchString(identificador) {
+				identificador := string(value)
+				if !mencionValid.MatchString(identificador) {
 					continue
 				}
 
@@ -68,57 +68,57 @@ func MencionesDelCuerpo(cuerpo string) []int64 {
 	}
 }
 
-// diferencia devuelve los identificadores de `nuevos` que **no estaban** en `anteriores`: son las
-// menciones nuevas de un cuerpo, y sólo esas hacen que alguien vuelva a observar
-// (docs/modules/tickets.md, decisión 63). Los dos vienen sin repetir.
-func diferencia(nuevos, anteriores []int64) []int64 {
-	antes := make(map[int64]bool, len(anteriores))
-	for _, id := range anteriores {
-		antes[id] = true
+// diferencia returns the identifiers in `nuevos` that **were not** in `previouss`: they are the new
+// mentions of a body, and only those make someone observe again
+// (docs/modules/tickets.md, decision 63). Both come without repetition.
+func diferencia(nuevos, previouss []int64) []int64 {
+	before := make(map[int64]bool, len(previouss))
+	for _, id := range previouss {
+		before[id] = true
 	}
 
-	var nuevosIds []int64
+	var newIds []int64
 	for _, id := range nuevos {
-		if !antes[id] {
-			nuevosIds = append(nuevosIds, id)
+		if !before[id] {
+			newIds = append(newIds, id)
 		}
 	}
 
-	return nuevosIds
+	return newIds
 }
 
-// validarMenciones aplica la decisión 59: **Soporte y Desarrollo etiquetan, y sólo a técnicos y
-// desarrolladores activos**, y una que no valga rechaza el cuerpo entero con `tickets.mention.notAllowed`
-// —igual que el saneador rechaza el HTML que no admite—.
+// validateMenciones applies decision 59: **Support and Development tag, and only active technicians and
+// developers**, and an invalid one rejects the entire body with `tickets.mention.notAllowed`
+// —just as the sanitizer rejects HTML it does not accept—.
 //
-// El usuario no etiqueta: no ve la lista de técnicos ni tiene por qué. **Pero no se le rechaza un texto
-// que no ha escrito él**: si edita la descripción de un ticket que abrió Soporte en su nombre, y esa
-// descripción **ya llevaba una mención**, el cuerpo se guarda —no ha etiquetado a nadie, ha conservado
-// lo que había—. Lo que se rechaza es que **aparezca una mención nueva** en un cuerpo suyo.
-func (s *Service) validarMenciones(menciones, anteriores []int64, actor auth.Identity) error {
+// The user does not tag: they do not see the technician list and have no reason to. **But a text they did not
+// write is not rejected**: if they edit the description of a ticket that Support opened on their behalf, and that
+// description **already carried a mention**, the body is stored —they have not tagged anyone, they have kept
+// what was there—. What is rejected is that **a new mention appears** in a body of theirs.
+func (s *Service) validateMenciones(menciones, previouss []int64, actor auth.Identity) error {
 	if len(menciones) == 0 {
 		return nil
 	}
 
-	if actor.Role != auth.RoleSoporte && actor.Role != auth.RoleDesarrollo {
-		if len(diferencia(menciones, anteriores)) > 0 {
+	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
+		if len(diferencia(menciones, previouss)) > 0 {
 			return ErrMentionNotAllowed
 		}
 
 		return nil
 	}
 
-	cuentas, err := s.accounts.ByIDs(menciones)
+	accounts, err := s.accounts.ByIDs(menciones)
 	if err != nil {
 		return err
 	}
 
 	for _, id := range menciones {
-		cuenta, hay := cuentas[id]
-		if !hay || !cuenta.IsActive {
+		account, there_is := accounts[id]
+		if !there_is || !account.IsActive {
 			return ErrMentionNotAllowed
 		}
-		if cuenta.Role != auth.RoleSoporte && cuenta.Role != auth.RoleDesarrollo {
+		if account.Role != auth.RoleSupport && account.Role != auth.RoleDevelopment {
 			return ErrMentionNotAllowed
 		}
 	}
@@ -126,25 +126,25 @@ func (s *Service) validarMenciones(menciones, anteriores []int64, actor auth.Ide
 	return nil
 }
 
-// sincronizarObservadores aplica el reparto de la decisión 63, **dentro de la transacción que guarda
-// el cuerpo**:
+// synchronizeObservers applies the distribution of decision 63, **inside the transaction that stores
+// the body**:
 //
-//  1. se añaden las menciones nuevas —las que no estaban en el cuerpo anterior—;
-//  2. se quitan los observadores que **ya no menciona ningún cuerpo del hilo**, leyendo la
-//     descripción del principal y todos sus comentarios con el cuerpo nuevo ya escrito.
+//  1. the new mentions are added —the ones that were not in the previous body—;
+//  2. the observers that **no body of the thread mentions anymore** are removed, reading the
+//     main ticket's description and all its comments with the new body already written.
 //
-// Lo segundo es lo que hace que valgan las dos reglas a la vez: **borrar la mención editando el
-// comentario quita al observador**, y **quitar a mano manda** —a quien se quitó no lo devuelve un
-// guardado posterior, porque su mención vieja no es nueva; sólo vuelve con una mención nueva, que es
-// una llamada deliberada—.
+// The second is what makes both rules valid at the same time: **deleting the mention by editing the
+// comment removes the observer**, and **removing by hand wins** —whoever was removed is not brought back by a
+// later save, because their old mention is not new; they only return with a new mention, which is
+// a deliberate call—.
 //
-// `anteriores` se ignora para el reajuste: lo que decide quién sobra es el texto que hay **ahora** en
-// el hilo, no lo que había antes en ese cuerpo.
-func (s *Service) sincronizarObservadores(tx *gorm.DB, destino repositories.Destino, descripcion string, anteriores, nuevos []int64, actorID int64) error {
-	for _, id := range diferencia(nuevos, anteriores) {
+// `previouss` is ignored for the readjustment: what decides who is left over is the text **now** in
+// the thread, not what was before in that body.
+func (s *Service) synchronizeObservers(tx *gorm.DB, destination repositories.Destination, description string, previouss, nuevos []int64, actorID int64) error {
+	for _, id := range diferencia(nuevos, previouss) {
 		if _, err := s.conversation.AddObserver(tx, repositories.TicketObserver{
-			TicketID:         destino.TicketID,
-			InternalTicketID: destino.InternalTicketID,
+			TicketID:         destination.TicketID,
+			InternalTicketID: destination.InternalTicketID,
 			AccountID:        id,
 			AddedByID:        actorID,
 		}); err != nil {
@@ -152,36 +152,36 @@ func (s *Service) sincronizarObservadores(tx *gorm.DB, destino repositories.Dest
 		}
 	}
 
-	vigentes := map[int64]bool{}
-	if destino.TicketID != nil {
-		// La descripción es un cuerpo del hilo del principal: una mención en ella mantiene al
-		// observador aunque **ningún comentario** la vuelva a nombrar.
-		for _, id := range MencionesDelCuerpo(descripcion) {
-			vigentes[id] = true
+	currentItems := map[int64]bool{}
+	if destination.TicketID != nil {
+		// The description is a body of the main ticket's thread: a mention in it keeps the
+		// observer even if **no comment** names them again.
+		for _, id := range MencionesOfBody(description) {
+			currentItems[id] = true
 		}
 	}
 
-	comentarios, err := s.conversation.CommentsIn(tx, destino)
+	comments, err := s.conversation.CommentsIn(tx, destination)
 	if err != nil {
 		return err
 	}
-	for _, comentario := range comentarios {
-		for _, id := range MencionesDelCuerpo(comentario.Body) {
-			vigentes[id] = true
+	for _, comment := range comments {
+		for _, id := range MencionesOfBody(comment.Body) {
+			currentItems[id] = true
 		}
 	}
 
-	observadores, err := s.conversation.Observers(tx, destino)
+	observers, err := s.conversation.Observers(tx, destination)
 	if err != nil {
 		return err
 	}
 
-	for _, observador := range observadores {
-		if vigentes[observador.AccountID] {
+	for _, observer := range observers {
+		if currentItems[observer.AccountID] {
 			continue
 		}
 
-		if _, err := s.conversation.RemoveObserver(tx, observador.AccountID, destino); err != nil {
+		if _, err := s.conversation.RemoveObserver(tx, observer.AccountID, destination); err != nil {
 			return err
 		}
 	}
@@ -189,51 +189,51 @@ func (s *Service) sincronizarObservadores(tx *gorm.DB, destino repositories.Dest
 	return nil
 }
 
-// AddObserver añade **a mano** a una persona como observadora de un ticket.
+// AddObserver adds **by hand** a person as an observer of a ticket.
 //
-// Hasta el 2026-09-28 sólo se llegaba por una mención en un comentario; con esto, la ficha tiene su
-// botón de añadir, y **quien llega así queda igual que quien llegó por una mención**: todos son
-// observadores y la lista no distingue de dónde vino cada uno (docs/modules/tickets.md, sección 2.3.1
-// y decisión 74). Lo puede hacer **cualquier técnico o desarrollador**, la misma regla que quitarlos
-// (decisión 63), y **la cuenta que se añade tiene que ser un técnico o un desarrollador activo**,
-// como para etiquetar: es la misma regla y por eso se rechaza con la misma clave
-// (`tickets.mention.notAllowed`, decisión 59).
+// Until 2026-09-28 it was only reached through a mention in a comment; with this, the ticket view has its
+// add button, and **whoever arrives this way is the same as whoever arrived through a mention**: they are all
+// observers and the list does not distinguish where each one came from (docs/modules/tickets.md, section 2.3.1
+// and decision 74). **Any technician or developer** can do it, the same rule as removing them
+// (decision 63), and **the account added must be an active technician or developer**,
+// as for tagging: it is the same rule and that is why it is rejected with the same key
+// (`tickets.mention.notAllowed`, decision 59).
 //
-// **Es idempotente**: añadir a quien ya observa no es un error, la lista queda igual y **no deja una
-// segunda entrada en el historial**. Sólo se anota cuando de verdad se añade, con el evento
-// `observador_anadido` y el nombre de quien entra en el `detail` —el mismo estilo que quitar, que usa
-// «quién quitó a quién»—.
+// **It is idempotent**: adding someone who already observes is not an error, the list stays the same, and **it does not leave a
+// second history entry**. It is only recorded when the person is really added, with the event
+// `observador_anadido` and the name of whoever enters in `detail` —the same style as removing, which uses
+// “who removed whom”—.
 //
-// El ticket puede ser un principal o un interno, y los observadores son de ese hilo: los del interno
-// son del interno y los del principal, del principal (sección 2.3.1).
+// The ticket can be a main or an internal one, and the observers belong to that thread: the internal ticket's
+// are the internal ticket's and the main ticket's are the main ticket's (section 2.3.1).
 func (s *Service) AddObserver(number string, accountID int64, actor auth.Identity) (Detail, error) {
-	if actor.Role != auth.RoleSoporte && actor.Role != auth.RoleDesarrollo {
+	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
 		return Detail{}, ErrForbidden
 	}
 
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	destino, err := s.destinoPorTicket(principal.ID, esInterno)
+	destination, err := s.destinationByTicket(main.ID, isInternal)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	// La misma comprobación que el etiquetado (decisión 59): cuenta que existe, activa y de uno de
-	// los dos papeles que observan. Todo lo que no valga devuelve la misma clave, porque es la misma
-	// regla —no se distinguen «no existe» de «no vale» para quien lo pide—.
-	cuenta, err := s.accounts.ByID(accountID)
-	if err != nil || !cuenta.IsActive ||
-		(cuenta.Role != auth.RoleSoporte && cuenta.Role != auth.RoleDesarrollo) {
+	// The same check as tagging (decision 59): the account exists, is active, and has one of
+	// the two roles that observe. Everything invalid returns the same key, because it is the same
+	// rule —“does not exist” is not distinguished from “is not valid” for whoever requests it—.
+	account, err := s.accounts.ByID(accountID)
+	if err != nil || !account.IsActive ||
+		(account.Role != auth.RoleSupport && account.Role != auth.RoleDevelopment) {
 		return Detail{}, ErrMentionNotAllowed
 	}
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		nuevo, err := s.conversation.AddObserver(tx, repositories.TicketObserver{
-			TicketID:         destino.TicketID,
-			InternalTicketID: destino.InternalTicketID,
+			TicketID:         destination.TicketID,
+			InternalTicketID: destination.InternalTicketID,
 			AccountID:        accountID,
 			AddedByID:        actor.ID,
 		})
@@ -241,62 +241,62 @@ func (s *Service) AddObserver(number string, accountID int64, actor auth.Identit
 			return err
 		}
 
-		// Ya observaba: no pasó nada, así que no se anota nada.
+		// They already observed: nothing happened, so nothing is recorded.
 		if !nuevo {
 			return nil
 		}
 
 		return s.conversation.AddHistory(tx, repositories.Anotar(
-			destino,
+			destination,
 			&actor.ID,
-			"observador_anadido",
+			"observer_added",
 			"",
 			"",
-			cuenta.FullName(),
+			account.FullName(),
 		))
 	})
 	if err != nil {
 		return Detail{}, err
 	}
 
-	// Se devuelve la ficha leída —con la lista de observadores ya puesta— para que el controlador
-	// arme la respuesta sin volver a leer nada.
+	// The read ticket view is returned —with the observer list already in place— so that the controller
+	// builds the response without reading anything again.
 	return s.ByNumber(number, actor)
 }
 
-// RemoveObserver quita a una persona de los observadores de un ticket.
+// RemoveObserver removes a person from a ticket's observers.
 //
-// Lo puede hacer **cualquier técnico o desarrollador**, no sólo quien la etiquetó, y deja su entrada
-// en el historial («quién quitó a quién», con el nombre del quitado en el `detail`), como `Assign` con
-// «asignado» (docs/modules/tickets.md, decisión 63). El `{id}` es el de la **cuenta**, no el de la
-// fila: quien se quita del ticket es una persona.
+// **Any technician or developer** can do it, not only whoever tagged them, and it leaves its entry
+// in the history (“who removed whom”, with the removed person's name in `detail`), like `Assign` with
+// “assigned” (docs/modules/tickets.md, decision 63). The `{id}` is the **account's**, not the
+// row's: whoever is removed from the ticket is a person.
 //
-// A quien se quita **sigue nombrado en el comentario**: no se reescribe el texto de nadie. La mención
-// se lee como lo que es —una llamada que se hizo— y la lista de observadores dice quién lo sigue ahora.
+// Whoever is removed **remains named in the comment**: no one's text is rewritten. The mention
+// is read as what it is —a call that was made— and the observer list says who follows it now.
 func (s *Service) RemoveObserver(number string, accountID int64, actor auth.Identity) error {
-	if actor.Role != auth.RoleSoporte && actor.Role != auth.RoleDesarrollo {
+	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
 		return ErrForbidden
 	}
 
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return err
 	}
 
-	destino, err := s.destinoPorTicket(principal.ID, esInterno)
+	destination, err := s.destinationByTicket(main.ID, isInternal)
 	if err != nil {
 		return err
 	}
 
-	// El nombre se lee antes de la transacción: es lo que va en el historial, y una cuenta que no
-	// existe no observa nada, así que el identificador no vale.
-	cuenta, err := s.accounts.ByID(accountID)
+	// The name is read before the transaction: it is what goes in the history, and an account that does not
+	// exist observes nothing, so the identifier is not valid.
+	account, err := s.accounts.ByID(accountID)
 	if err != nil {
 		return ErrObserverNotFound
 	}
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		filas, err := s.conversation.RemoveObserver(tx, accountID, destino)
+		filas, err := s.conversation.RemoveObserver(tx, accountID, destination)
 		if err != nil {
 			return err
 		}
@@ -305,12 +305,12 @@ func (s *Service) RemoveObserver(number string, accountID int64, actor auth.Iden
 		}
 
 		return s.conversation.AddHistory(tx, repositories.Anotar(
-			destino,
+			destination,
 			&actor.ID,
-			"observador",
+			"observer",
 			"",
 			"",
-			cuenta.FullName(),
+			account.FullName(),
 		))
 	})
 	if errors.Is(err, repositories.ErrObserverNotFound) {
@@ -320,10 +320,10 @@ func (s *Service) RemoveObserver(number string, accountID int64, actor auth.Iden
 	return err
 }
 
-// observadoresDe lee los observadores de un hilo para los avisos: es la lista de personas que reciben
-// los mismos correos de personal que el asignado (docs/modules/tickets.md, decisión 61).
-func (s *Service) observadoresDe(destino repositories.Destino) []auth.Account {
-	filas, err := s.conversation.Observers(s.tickets.DB(), destino)
+// observersOf reads a thread's observers for the notices: it is the list of people who receive
+// the same staff emails as the assignee (docs/modules/tickets.md, decision 61).
+func (s *Service) observersOf(destination repositories.Destination) []auth.Account {
+	filas, err := s.conversation.Observers(s.tickets.DB(), destination)
 	if err != nil {
 		logs.LogWarning("no se han podido leer los observadores del ticket: " + err.Error())
 		return nil
@@ -337,51 +337,51 @@ func (s *Service) observadoresDe(destino repositories.Destino) []auth.Account {
 		ids = append(ids, fila.AccountID)
 	}
 
-	porID, err := s.accounts.ByIDs(ids)
+	byID, err := s.accounts.ByIDs(ids)
 	if err != nil {
 		logs.LogWarning("no se han podido leer las cuentas de los observadores: " + err.Error())
 		return nil
 	}
 
-	cuentas := make([]auth.Account, 0, len(filas))
+	accounts := make([]auth.Account, 0, len(filas))
 	for _, fila := range filas {
-		if cuenta, hay := porID[fila.AccountID]; hay {
-			cuentas = append(cuentas, cuenta)
+		if account, there_is := byID[fila.AccountID]; there_is {
+			accounts = append(accounts, account)
 		}
 	}
 
-	return cuentas
+	return accounts
 }
 
-// avisarEtiquetado manda el correo `ticket.mentioned` **una vez por persona** a quien se acaba de
-// etiquetar.
+// notifyTagged sends the `ticket.mentioned` email **once per person** to whoever was just
+// tagged.
 //
-// Lleva el número, el asunto y el enlace —como los demás avisos— y **nunca el texto del ticket ni el
-// del comentario** (docs/modules/tickets.md, sección 5). El asunto sí va: la plantilla lo lleva en su
-// asunto y en su cuerpo, y no es el texto de nadie.
-func (s *Service) avisarEtiquetado(numero, asunto string, ids []int64) {
+// It carries the number, the subject, and the link —like the other notices— and **never the ticket's text nor the
+// comment's** (docs/modules/tickets.md, section 5). The subject does go: the template carries it in its
+// subject and its body, and it is not anyone's text.
+func (s *Service) notifyTagged(number, subject string, ids []int64) {
 	if len(ids) == 0 || s.mailer == nil {
 		return
 	}
 
-	cuentas, err := s.accounts.ByIDs(ids)
+	accounts, err := s.accounts.ByIDs(ids)
 	if err != nil {
-		logs.LogWarning("no se ha podido avisar del etiquetado del ticket " + numero + ": " + err.Error())
+		logs.LogWarning("no se ha podido avisar del etiquetado del ticket " + number + ": " + err.Error())
 		return
 	}
 
-	datos := map[string]string{
-		"numero": numero,
-		"asunto": asunto,
-		"enlace": s.enlaceDelTicket(numero),
+	data := map[string]string{
+		"number":  number,
+		"subject": subject,
+		"link":    s.enlaceOfTicket(number),
 	}
 
 	for _, id := range ids {
-		cuenta, hay := cuentas[id]
-		if !hay || !cuenta.IsActive {
+		account, there_is := accounts[id]
+		if !there_is || !account.IsActive {
 			continue
 		}
 
-		s.mailer.SendAsync(CorreoTicketEtiquetado, s.idiomaGlobal(), []string{cuenta.Email}, datos)
+		s.mailer.SendAsync(EmailTicketEtiquetado, s.languageGlobal(), []string{account.Email}, data)
 	}
 }

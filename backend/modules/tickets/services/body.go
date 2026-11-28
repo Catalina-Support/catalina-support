@@ -8,122 +8,122 @@ import (
 	"golang.org/x/net/html"
 )
 
-// El texto de un ticket y el de un comentario es HTML con formato, y **la lista blanca es la única
-// puerta**: lo que no esté aquí no se guarda (docs/modules/tickets.md, sección 2.3).
+// A ticket's text and a comment's text are formatted HTML, and **the allowlist is the only
+// door**: what is not here is not stored (docs/modules/tickets.md, section 2.3).
 //
-// No hay lista negra de etiquetas a propósito. Nombrando las que entran, `script`, `style`, `iframe`,
-// `object`, `embed` y `form` quedan fuera por no estar —y se rechazan, que es distinto de limpiarlos en
-// silencio: un texto que se guarda a medias es peor que uno que se rechaza—, y una etiqueta que
-// invente mañana un navegador tampoco entra sin que alguien la añada aquí, que es la revisión que se
-// quiere.
-var etiquetasAdmitidas = map[string]bool{
+// There is deliberately no tag blacklist. By naming the ones that enter, `script`, `style`, `iframe`,
+// `object`, `embed`, and `form` are left out by not being present —and they are rejected, which is different from cleaning them
+// silently: a text stored halfway is worse than one rejected—, and a tag that a browser
+// invents tomorrow does not enter either unless someone adds it here, which is the review that is
+// wanted.
+var tagsAdmitidas = map[string]bool{
 	"p":  true,
 	"br": true,
-	// La negrita, la cursiva, el subrayado y el tachado, cada uno con sus dos nombres: el editor escribe
-	// `strong` y `em`, y el mismo formato copiado de otro sitio llega como `b` e `i`.
+	// Bold, italic, underline, and strikethrough, each with its two names: the editor writes
+	// `strong` and `em`, and the same formatting copied from another site arrives as `b` and `i`.
 	"strong": true, "b": true,
 	"em": true, "i": true,
 	"u": true,
 	"s": true, "strike": true,
 	"ul": true, "ol": true, "li": true,
 	"a": true, "img": true, "video": true,
-	// El `span` sólo existe para **etiquetar a una persona**: nombra por su identificador, no por el
-	// nombre escrito a mano (docs/modules/tickets.md, decisión 58).
+	// `span` exists only to **tag a person**: it names by identifier, not by the
+	// hand-written name (docs/modules/tickets.md, decision 58).
 	"span": true,
 }
 
-// atributoDelAdjunto es la referencia a un adjunto **por su nombre**, y la única forma que tiene el
-// texto de nombrar un archivo: la dirección se resuelve al pintar, con la lista de adjuntos del ticket
-// que ya se ha leído.
+// atributoOfAttachment is the reference to an attachment **by its name**, and the only way the
+// text has to name a file: the address is resolved when rendering, with the ticket's attachment list
+// that has already been read.
 //
-// Es lo que hace que no haya ninguna dirección guardada dentro del texto, y con ella desaparecen tres
-// problemas de golpe: una imagen de fuera —un contador que avisa a un tercero de que alguien abrió el
-// ticket—, un `data:` que crece sin fin dentro de una fila, y una dirección firmada que caduca.
-const atributoDelAdjunto = "data-adjunto"
+// It is what makes there be no stored address inside the text, and with it three
+// problems disappear at once: an external image —a counter that tells a third party that someone opened the
+// ticket—, a `data:` that grows endlessly inside a row, and a signed address that expires.
+const atributoOfAttachment = "data-adjunto"
 
-// atributoDeLaMencion es la forma que tiene el texto de **etiquetar a una persona**: el
-// identificador de su cuenta, nunca su nombre escrito a mano (docs/modules/tickets.md, decisión 58).
+// atributoOfTheMencion is the way the text has to **tag a person**: the
+// identifier of their account, never their hand-written name (docs/modules/tickets.md, decision 58).
 //
-// Es la misma idea que `data-adjunto`: lo que se enseña —el nombre— es un adorno y el dato es el
-// identificador, así que si alguien se cambia los apellidos, o hay dos personas que se llaman igual,
-// la mención sigue apuntando a quien apuntaba.
-const atributoDeLaMencion = "data-mencion"
+// It is the same idea as `data-adjunto`: what is shown —the name— is decoration and the datum is the
+// identifier, so if someone changes their surname, or there are two people with the same name,
+// the mention still points to whom it pointed.
+const atributoOfTheMencion = "data-mencion"
 
-// mencionValida es el formato del identificador de una mención: **sólo dígitos, sin ceros a la
-// izquierda y de 1 a 18 cifras** (docs/modules/tickets.md, decisión 58). Un `0`, un `007`, un `abc`
-// o un `12a` no son un identificador de cuenta y se rechazan como todo lo demás: aquí no se limpia
-// en silencio.
+// mencionValid is the format of a mention's identifier: **only digits, no leading
+// zeros, and 1 to 18 digits** (docs/modules/tickets.md, decision 58). A `0`, a `007`, an `abc`,
+// or a `12a` are not account identifiers and are rejected like everything else: here nothing is cleaned
+// silently.
 //
-// El tope de 18 cifras es el de un `bigint` con signo: cabe cualquier identificador real y no deja
-// entrar un número que no cabría en la columna.
-var mencionValida = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
+// The 18-digit limit is that of a signed `bigint`: any real identifier fits and it does not let
+// in a number that would not fit in the column.
+var mencionValid = regexp.MustCompile(`^[1-9][0-9]{0,17}$`)
 
-// Sólo se admite un enlace relativo a la ficha de un ticket. Es lo que usa el comentario automático
-// de reclasificación y no abre la puerta a rutas arbitrarias.
-var enlaceDeTicket = regexp.MustCompile(`^/tickets/(INT-)?[A-Za-z0-9]+-[0-9]{4}-[0-9]+$`)
+// Only a relative link to a ticket's page is accepted. It is what the automatic reclassification
+// comment uses and it does not open the door to arbitrary paths.
+var enlaceOfTicket = regexp.MustCompile(`^/tickets/(INT-)?[A-Za-z0-9]+-[0-9]{4}-[0-9]+$`)
 
-// Los esquemas que sí puede llevar un enlace.
-var esquemasDeEnlace = []string{"http://", "https://", "mailto:"}
+// The schemes a link may carry.
+var esquemasOfEnlace = []string{"http://", "https://", "mailto:"}
 
-// Y los que no entran nunca. La lista de arriba ya los deja fuera —una dirección que empieza por
-// `http://` no puede empezar por `javascript:`—, pero se nombran porque son justo lo que un lector
-// busca cuando quiere saber qué se rechaza: `javascript:` ejecuta código, `data:` mete el archivo
-// dentro del texto, y `blob:` es una dirección provisional del navegador que guardada no significa
-// nada.
-var esquemasProhibidos = []string{"javascript:", "data:", "blob:"}
+// And the ones that never enter. The list above already leaves them out —an address beginning with
+// `http://` cannot begin with `javascript:`—, but they are named because they are exactly what a reader
+// looks for when they want to know what is rejected: `javascript:` executes code, `data:` puts the file
+// inside the text, and `blob:` is a provisional browser address that, once stored, means
+// nothing.
+var esquemasForbiddens = []string{"javascript:", "data:", "blob:"}
 
-// SanearCuerpo comprueba que el texto de un ticket o de un comentario es HTML de la lista blanca, y lo
-// devuelve **tal cual**: lo que pasa la puerta se guarda como llegó.
+// SanitizeBody checks that a ticket's or comment's text is HTML from the allowlist, and
+// returns it **as is**: what passes the door is stored as it arrived.
 //
-// Cuando no pasa se dice, con `ErrBodyNotAllowed`, y **no se guarda nada**: ni el texto a medias ni el
-// ticket sin su descripción.
+// When it does not pass, it is reported, with `ErrBodyNotAllowed`, and **nothing is stored**: neither the half-done text nor the
+// ticket without its description.
 //
-// **Los comentarios de HTML y el `<!DOCTYPE …>` se dejan pasar**: no son etiquetas y no se pueden
-// ejecutar, y el navegador mete un `<!--StartFragment-->` cuando alguien pega texto con formato, así que
-// rechazarlos rompería pegar. Lo que sí se mira, una a una, es cada etiqueta y cada atributo.
+// **HTML comments and `<!DOCTYPE …>` are let through**: they are not tags and cannot be
+// executed, and the browser inserts an `<!--StartFragment-->` when someone pastes formatted text, so
+// rejecting them would break pasting. What is checked, one by one, is each tag and each attribute.
 //
-// Va con el analizador de HTML del propio Go y no con una expresión regular. El HTML tiene sus reglas
-// —una etiqueta se cierra, un atributo puede venir sin comillas, `&` puede ser una entidad que esconde
-// una letra— y adivinar dónde acaba cada cosa con patrones es exactamente lo que deja pasar lo que no
-// debe.
-func SanearCuerpo(cuerpo string) (string, error) {
-	analizador := html.NewTokenizer(strings.NewReader(cuerpo))
+// It uses Go's own HTML parser and not a regular expression. HTML has its rules
+// —a tag closes, an attribute can come without quotes, `&` can be an entity that hides
+// a letter— and guessing where each thing ends with patterns is exactly what lets through what it
+// should not.
+func SanitizeBody(body string) (string, error) {
+	analizador := html.NewTokenizer(strings.NewReader(body))
 
 	for {
 		switch analizador.Next() {
 		case html.ErrorToken:
-			// Llegar al final no es un fallo: es que se ha acabado el texto, y todo lo que había pasó.
+			// Reaching the end is not a failure: it means the text is over, and everything that was there passed.
 			if analizador.Err() == io.EOF {
-				return cuerpo, nil
+				return body, nil
 			}
 
 			return "", ErrBodyNotAllowed
 
 		case html.StartTagToken, html.SelfClosingTagToken:
-			if err := revisarEtiqueta(analizador); err != nil {
+			if err := revisarTag(analizador); err != nil {
 				return "", err
 			}
 
 		case html.EndTagToken:
-			nombre, _ := analizador.TagName()
-			if !etiquetaAdmitida(string(nombre)) {
+			name, _ := analizador.TagName()
+			if !tagAdmitida(string(name)) {
 				return "", ErrBodyNotAllowed
 			}
 		}
 	}
 }
 
-// revisarEtiqueta mira una etiqueta abierta y sus atributos: la etiqueta tiene que estar en la lista, y
-// cada atributo tiene que ser de los que esa etiqueta admite.
+// revisarTag checks an open tag and its attributes: the tag must be in the list, and
+// each attribute must be one that the tag accepts.
 //
-// Además, `img`, `video` y `a` **exigen el suyo**: una imagen o un vídeo existen para enseñar su
-// adjunto y un enlace para llevar a algún sitio, así que sin su referencia no son nada, y guardarlos
-// así sería guardar un hueco.
-func revisarEtiqueta(analizador *html.Tokenizer) error {
-	nombre, hayAtributos := analizador.TagName()
+// Also, `img`, `video`, and `a` **require their own**: an image or a video exists to show its
+// attachment and a link to take somewhere, so without their reference they are nothing, and storing them
+// like that would be storing a hole.
+func revisarTag(analizador *html.Tokenizer) error {
+	name, there_isAtributos := analizador.TagName()
 
-	etiqueta := string(nombre)
-	if !etiquetaAdmitida(etiqueta) {
+	tag := string(name)
+	if !tagAdmitida(tag) {
 		return ErrBodyNotAllowed
 	}
 
@@ -131,26 +131,26 @@ func revisarEtiqueta(analizador *html.Tokenizer) error {
 	enlace := false
 	mencion := false
 
-	for hayAtributos {
-		var clave, valor []byte
-		clave, valor, hayAtributos = analizador.TagAttr()
+	for there_isAtributos {
+		var key, value []byte
+		key, value, there_isAtributos = analizador.TagAttr()
 
-		atributo, contenido := string(clave), string(valor)
-		if !atributoAdmitido(etiqueta, atributo, contenido) {
+		atributo, content := string(key), string(value)
+		if !atributoAdmitido(tag, atributo, content) {
 			return ErrBodyNotAllowed
 		}
 
 		switch atributo {
-		case atributoDelAdjunto:
+		case atributoOfAttachment:
 			referencia = true
-		case atributoDeLaMencion:
+		case atributoOfTheMencion:
 			mencion = true
 		case "href":
 			enlace = true
 		}
 	}
 
-	switch etiqueta {
+	switch tag {
 	case "img", "video":
 		if !referencia {
 			return ErrBodyNotAllowed
@@ -162,8 +162,8 @@ func revisarEtiqueta(analizador *html.Tokenizer) error {
 		}
 
 	case "span":
-		// El `span` **sólo** vale con su mención, y sin ningún otro atributo: uno suelto no dice a
-		// quién se etiqueta, y no es una etiqueta que se guarde por su cara bonita.
+		// `span` is **only** valid with its mention, and without any other attribute: a loose one does not say
+		// who is tagged, and it is not a tag stored for its pretty face.
 		if !mencion {
 			return ErrBodyNotAllowed
 		}
@@ -172,50 +172,50 @@ func revisarEtiqueta(analizador *html.Tokenizer) error {
 	return nil
 }
 
-// etiquetaAdmitida dice si la etiqueta está en la lista blanca. El analizador ya la devuelve en
-// minúsculas, así que `<SCRIPT>` y `<script>` son la misma cosa y no hay forma de colarla por la caja.
-func etiquetaAdmitida(etiqueta string) bool { return etiquetasAdmitidas[etiqueta] }
+// tagAdmitida says whether the tag is in the allowlist. The parser already returns it in
+// lowercase, so `<SCRIPT>` and `<script>` are the same thing and there is no way to sneak it in through case.
+func tagAdmitida(tag string) bool { return tagsAdmitidas[tag] }
 
-// atributoAdmitido es la lista blanca de atributos, que va **por etiqueta**: `img` y `video` llevan
-// sólo la referencia a su adjunto y `a` lleva la referencia o su dirección, y ninguna otra etiqueta
-// lleva ninguno.
+// atributoAdmitido is the attribute allowlist, which goes **by tag**: `img` and `video` carry
+// only the reference to their attachment and `a` carries the reference or its address, and no other tag
+// carries any.
 //
-// Los nombres prohibidos se comprueban aparte, aunque no estar en la lista ya los rechace, para que se
-// lea qué se está dejando fuera: una `src` metería una imagen o un vídeo de fuera, un `style` es una
-// dirección dentro del texto —y además pisa el ancho de la conversación—, y un `on…` es código que se
-// ejecuta solo, con el `onerror` de una imagen que no carga como el caso de siempre.
-func atributoAdmitido(etiqueta, clave, valor string) bool {
-	if atributoProhibido(clave) {
+// Forbidden names are checked separately, even though not being in the list already rejects them, so that
+// what is being left out can be read: a `src` would bring in an image or video from outside, a `style` is an
+// address inside the text —and it also overrides the conversation width—, and an `on…` is code that
+// executes by itself, with an image's `onerror` as the usual case.
+func atributoAdmitido(tag, key, value string) bool {
+	if atributoForbidden(key) {
 		return false
 	}
 
-	switch etiqueta {
+	switch tag {
 	case "img", "video":
-		return clave == atributoDelAdjunto && hayReferenciaDeAdjunto(valor)
+		return key == atributoOfAttachment && there_isReferenciaOfAttachment(value)
 
 	case "a":
-		if clave == atributoDelAdjunto {
-			return hayReferenciaDeAdjunto(valor)
+		if key == atributoOfAttachment {
+			return there_isReferenciaOfAttachment(value)
 		}
 
-		return clave == "href" && enlaceAdmitido(valor)
+		return key == "href" && enlaceAdmitido(value)
 
 	case "span":
-		// Un `span` **sólo** lleva su mención: cualquier otro atributo —un `class`, un `style` que ya
-		// está prohibido, un `data-` inventado— se rechaza, y con él el cuerpo entero.
-		return clave == atributoDeLaMencion && mencionValida.MatchString(valor)
+		// A `span` **only** carries its mention: any other attribute —a `class`, a `style` that is already
+		// forbidden, an invented `data-`— is rejected, and the whole body with it.
+		return key == atributoOfTheMencion && mencionValid.MatchString(value)
 	}
 
 	return false
 }
 
-// atributoProhibido son los atributos que no entran ni en una etiqueta permitida.
-func atributoProhibido(clave string) bool {
-	if strings.HasPrefix(clave, "on") {
+// atributoForbidden lists the attributes that do not enter even on an allowed tag.
+func atributoForbidden(key string) bool {
+	if strings.HasPrefix(key, "on") {
 		return true
 	}
 
-	switch clave {
+	switch key {
 	case "src", "style":
 		return true
 	}
@@ -223,34 +223,34 @@ func atributoProhibido(clave string) bool {
 	return false
 }
 
-// hayReferenciaDeAdjunto dice si el nombre del archivo viene relleno. El nombre se compara al pintar
-// con los adjuntos del ticket, así que lo que no exista se queda sin dirección y no se ve: aquí sólo se
-// comprueba que la referencia diga algo.
-func hayReferenciaDeAdjunto(nombre string) bool { return strings.TrimSpace(nombre) != "" }
+// there_isReferenciaOfAttachment says whether the file name comes filled in. The name is compared when rendering
+// with the ticket's attachments, so what does not exist is left without an address and is not shown: here it only
+// checks that the reference says something.
+func there_isReferenciaOfAttachment(name string) bool { return strings.TrimSpace(name) != "" }
 
-// enlaceAdmitido dice si la dirección de un enlace se puede guardar.
+// enlaceAdmitido says whether a link's address can be stored.
 //
-// Se exige que empiece por uno de los esquemas permitidos, y sobre el valor **ya desescapado** —el
-// analizador convierte `&#115;` en `s` antes de que lo veamos—: así `java&#115;cript:` se mira como lo
-// que de verdad es. Los espacios de delante se quitan porque el navegador también los ignora, y una
-// dirección con un salto de línea dentro no empieza por ninguno de los tres y se queda fuera.
-func enlaceAdmitido(destino string) bool {
-	valor := strings.ToLower(strings.TrimSpace(destino))
-	if valor == "" {
+// It must start with one of the allowed schemes, and on the **already unescaped** value —the
+// parser turns `&#115;` into `s` before we see it—: thus `java&#115;cript:` is looked at as what
+// it really is. Leading spaces are removed because the browser ignores them too, and an
+// address with a line break inside does not start with any of the three and is left out.
+func enlaceAdmitido(destination string) bool {
+	value := strings.ToLower(strings.TrimSpace(destination))
+	if value == "" {
 		return false
 	}
 
-	for _, prohibido := range esquemasProhibidos {
-		if strings.HasPrefix(valor, prohibido) {
+	for _, forbidden := range esquemasForbiddens {
+		if strings.HasPrefix(value, forbidden) {
 			return false
 		}
 	}
 
-	if enlaceDeTicket.MatchString(strings.TrimSpace(destino)) {
+	if enlaceOfTicket.MatchString(strings.TrimSpace(destination)) {
 		return true
 	}
-	for _, admitido := range esquemasDeEnlace {
-		if strings.HasPrefix(valor, admitido) {
+	for _, admitido := range esquemasOfEnlace {
+		if strings.HasPrefix(value, admitido) {
 			return true
 		}
 	}
@@ -258,40 +258,40 @@ func enlaceAdmitido(destino string) bool {
 	return false
 }
 
-// TextoPlano devuelve lo que dice un texto con formato, sin sus etiquetas: los trozos de texto, uno
-// detrás de otro, sin inventar separaciones.
+// TextPlano returns what a formatted text says, without its tags: the text pieces, one
+// after another, without inventing separations.
 //
-// **La búsqueda de la bandeja no usa esto**: quita las etiquetas en SQL, que es donde tiene que
-// hacerlo para mirar todas las filas de una vez (docs/modules/tickets.md, sección 2.3). Está para quien
-// necesite el texto desde Go, que hoy son las pruebas: así una prueba puede decir que lo guardado se
-// lee igual sin volver a escribir aquí un `strings.ReplaceAll` que no sería el mismo que el del
+// **The inbox search does not use this**: it strips tags in SQL, which is where it has to
+// do it to look at all rows at once (docs/modules/tickets.md, section 2.3). It is for whoever
+// needs the text from Go, which today is the tests: thus a test can say that what was stored is
+// read the same without writing here again a `strings.ReplaceAll` that would not be the same as the browser's.
 // navegador.
-func TextoPlano(cuerpo string) string {
-	var texto strings.Builder
+func TextPlano(body string) string {
+	var text strings.Builder
 
-	analizador := html.NewTokenizer(strings.NewReader(cuerpo))
+	analizador := html.NewTokenizer(strings.NewReader(body))
 
 	for {
 		switch analizador.Next() {
 		case html.ErrorToken:
-			return texto.String()
+			return text.String()
 
 		case html.TextToken:
-			texto.Write(analizador.Text())
+			text.Write(analizador.Text())
 		}
 	}
 }
 
-// TextoComoHtml convierte texto plano en HTML escapando lo que el HTML se come —`&`, `<` y `>`—, y
-// dejando los saltos de línea como están.
+// TextLikeHtml converts plain text to HTML by escaping what HTML eats —`&`, `<`, and `>`—, and
+// leaving line breaks as they are.
 //
-// Es lo que necesita el **motivo de un re-escalado**, que se guarda como comentario del interno
-// (docs/modules/tickets.md, decisión 30) siendo texto plano y sin formato: el motivo no se sanea —no se
-// le puede decir a Soporte que su explicación lleva un `<` de más— pero el comentario donde cae sí es
-// HTML, y sin escapar, un motivo con un `<` se leería como una etiqueta. El `&` va primero: si no, se
-// escaparían los `&` de los `&lt;` que se acaban de escribir.
-func TextoComoHtml(textoPlano string) string {
-	escapado := strings.ReplaceAll(textoPlano, "&", "&amp;")
+// It is what the **reason for a re-escalation** needs, which is stored as an internal comment
+// (docs/modules/tickets.md, decision 30) while being plain, unformatted text: the reason is not sanitized —Support cannot
+// be told that their explanation has one `<` too many— but the comment it lands in is HTML,
+// and without escaping, a reason with a `<` would be read as a tag. The `&` goes first: otherwise, the
+// `&` of the `&lt;` that were just written would be escaped.
+func TextLikeHtml(textPlano string) string {
+	escapado := strings.ReplaceAll(textPlano, "&", "&amp;")
 	escapado = strings.ReplaceAll(escapado, "<", "&lt;")
 
 	return strings.ReplaceAll(escapado, ">", "&gt;")

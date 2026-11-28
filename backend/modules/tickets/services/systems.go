@@ -29,8 +29,8 @@ var (
 	ErrSystemHasTickets   = errors.New("systems.hasTickets")
 )
 
-func puedeMantenerSistemas(actor auth.Identity) bool {
-	return actor.IsAdministrator() || actor.Role == auth.RoleDesarrollo
+func canMantenerSystems(actor auth.Identity) bool {
+	return actor.IsAdministrator() || actor.Role == auth.RoleDevelopment
 }
 
 func systemInfo(s repositories.SystemWithCount) SystemInfo {
@@ -38,72 +38,72 @@ func systemInfo(s repositories.SystemWithCount) SystemInfo {
 }
 
 func (s *Service) Systems(actor auth.Identity) ([]SystemInfo, error) {
-	if !puedeMantenerSistemas(actor) {
+	if !canMantenerSystems(actor) {
 		return nil, ErrSystemForbidden
 	}
 	filas, err := s.tickets.Systems()
 	if err != nil {
 		return nil, err
 	}
-	salida := make([]SystemInfo, 0, len(filas))
+	output := make([]SystemInfo, 0, len(filas))
 	for _, fila := range filas {
-		salida = append(salida, systemInfo(fila))
+		output = append(output, systemInfo(fila))
 	}
-	return salida, nil
+	return output, nil
 }
 
-func (s *Service) CreateSystem(nombre string, actor auth.Identity) (SystemInfo, error) {
-	if !puedeMantenerSistemas(actor) {
+func (s *Service) CreateSystem(name string, actor auth.Identity) (SystemInfo, error) {
+	if !canMantenerSystems(actor) {
 		return SystemInfo{}, ErrSystemForbidden
 	}
-	limpio := strings.TrimSpace(nombre)
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
 		return SystemInfo{}, ErrSystemNameRequired
 	}
-	normalizado := NormalizarCategoria(limpio)
+	normalizado := NormalizeCategory(limpio)
 	if _, err := s.tickets.SystemByNormalized(normalizado); err == nil {
 		return SystemInfo{}, ErrSystemDuplicate
 	} else if !errors.Is(err, repositories.ErrSystemNotFound) {
 		return SystemInfo{}, err
 	}
-	creado, err := s.tickets.CreateSystem(s.tickets.DB(), repositories.System{
+	created, err := s.tickets.CreateSystem(s.tickets.DB(), repositories.System{
 		Name: limpio, Normalized: normalizado, Active: true, CreatedByID: &actor.ID,
 	})
 	if err != nil {
 		return SystemInfo{}, err
 	}
-	return SystemInfo{ID: creado.ID, Name: creado.Name, Active: creado.Active}, nil
+	return SystemInfo{ID: created.ID, Name: created.Name, Active: created.Active}, nil
 }
 
-func (s *Service) UpdateSystem(id int64, nombre string, activo bool, actor auth.Identity) (SystemInfo, error) {
-	if !puedeMantenerSistemas(actor) {
+func (s *Service) UpdateSystem(id int64, name string, active bool, actor auth.Identity) (SystemInfo, error) {
+	if !canMantenerSystems(actor) {
 		return SystemInfo{}, ErrSystemForbidden
 	}
-	sistema, err := s.tickets.SystemByID(id)
+	system, err := s.tickets.SystemByID(id)
 	if err != nil {
 		return SystemInfo{}, err
 	}
-	limpio := strings.TrimSpace(nombre)
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
 		return SystemInfo{}, ErrSystemNameRequired
 	}
-	normalizado := NormalizarCategoria(limpio)
-	if otro, err := s.tickets.SystemByNormalized(normalizado); err == nil && otro.ID != id {
+	normalizado := NormalizeCategory(limpio)
+	if other, err := s.tickets.SystemByNormalized(normalizado); err == nil && other.ID != id {
 		return SystemInfo{}, ErrSystemDuplicate
 	} else if err != nil && !errors.Is(err, repositories.ErrSystemNotFound) {
 		return SystemInfo{}, err
 	}
-	sistema.Name = limpio
-	sistema.Normalized = normalizado
-	sistema.Active = activo
-	if err := s.tickets.UpdateSystem(s.tickets.DB(), sistema); err != nil {
+	system.Name = limpio
+	system.Normalized = normalizado
+	system.Active = active
+	if err := s.tickets.UpdateSystem(s.tickets.DB(), system); err != nil {
 		return SystemInfo{}, err
 	}
-	return SystemInfo{ID: sistema.ID, Name: sistema.Name, Active: sistema.Active}, nil
+	return SystemInfo{ID: system.ID, Name: system.Name, Active: system.Active}, nil
 }
 
 func (s *Service) SystemTags(systemID int64, actor auth.Identity) ([]SystemTag, error) {
-	if !puedeMantenerSistemas(actor) {
+	if !canMantenerSystems(actor) {
 		return nil, ErrSystemForbidden
 	}
 	if _, err := s.tickets.SystemByID(systemID); err != nil {
@@ -113,21 +113,21 @@ func (s *Service) SystemTags(systemID int64, actor auth.Identity) ([]SystemTag, 
 	if err != nil {
 		return nil, err
 	}
-	salida := make([]SystemTag, 0, len(filas))
+	output := make([]SystemTag, 0, len(filas))
 	for _, fila := range filas {
-		salida = append(salida, SystemTag{ID: fila.ID, Name: fila.Tag, Tickets: fila.Tickets})
+		output = append(output, SystemTag{ID: fila.ID, Name: fila.Tag, Tickets: fila.Tickets})
 	}
-	return salida, nil
+	return output, nil
 }
 
-func (s *Service) CreateSystemTag(systemID int64, nombre string, actor auth.Identity) (SystemTag, error) {
-	if !puedeMantenerSistemas(actor) {
+func (s *Service) CreateSystemTag(systemID int64, name string, actor auth.Identity) (SystemTag, error) {
+	if !canMantenerSystems(actor) {
 		return SystemTag{}, ErrSystemForbidden
 	}
 	if _, err := s.tickets.SystemByID(systemID); err != nil {
 		return SystemTag{}, err
 	}
-	normalizada, err := NormalizarEtiqueta(nombre)
+	normalizada, err := NormalizeTag(name)
 	if err != nil || normalizada == "" {
 		return SystemTag{}, ErrBodyRequired
 	}
@@ -136,76 +136,154 @@ func (s *Service) CreateSystemTag(systemID int64, nombre string, actor auth.Iden
 	} else if !errors.Is(err, repositories.ErrTagNotFound) {
 		return SystemTag{}, err
 	}
-	nombreTag := repositories.TicketTagName{Tag: normalizada, Normalized: normalizada, SystemID: &systemID, CreatedByID: &actor.ID}
-	creada, err := s.categories.CreateTagName(nombreTag)
+	nameTag := repositories.TicketTagName{Tag: normalizada, Normalized: normalizada, SystemID: &systemID, Scope: repositories.TagScopeDevelopment, CreatedByID: &actor.ID}
+	created, err := s.categories.CreateTagName(nameTag)
 	if err != nil {
 		if errors.Is(err, repositories.ErrTagDuplicate) {
 			return SystemTag{}, ErrTagDuplicate
 		}
 		return SystemTag{}, err
 	}
-	return SystemTag{ID: creada.ID, Name: creada.Tag}, nil
+	return SystemTag{ID: created.ID, Name: created.Tag}, nil
 }
 
-func (s *Service) RenameSystemTag(tagID int64, nombre string, actor auth.Identity) error {
-	if !puedeMantenerSistemas(actor) {
+func (s *Service) RenameSystemTag(tagID int64, name string, actor auth.Identity) error {
+	if !canMantenerSystems(actor) {
 		return ErrSystemForbidden
 	}
-	actual, err := s.categories.TagNameByID(tagID)
+	current, err := s.categories.TagNameByID(tagID)
 	if err != nil {
 		return err
 	}
-	if actual.SystemID == nil {
+	if current.SystemID == nil {
 		return ErrSystemForbidden
 	}
-	normalizada, err := NormalizarEtiqueta(nombre)
+	normalizada, err := NormalizeTag(name)
 	if err != nil || normalizada == "" {
 		return ErrBodyRequired
 	}
-	if otro, err := s.categories.TagNameBySystemNormalized(*actual.SystemID, normalizada); err == nil && otro.ID != tagID {
+	if other, err := s.categories.TagNameBySystemNormalized(*current.SystemID, normalizada); err == nil && other.ID != tagID {
 		return ErrTagDuplicate
 	} else if err != nil && !errors.Is(err, repositories.ErrTagNotFound) {
 		return err
 	}
-	actual.Tag = normalizada
-	actual.Normalized = normalizada
-	return s.categories.UpdateTagName(actual)
+	current.Tag = normalizada
+	current.Normalized = normalizada
+	return s.categories.UpdateTagName(current)
 }
 
 func (s *Service) DeleteSystemTag(tagID int64, actor auth.Identity) error {
-	if !puedeMantenerSistemas(actor) {
+	if !canMantenerSystems(actor) {
 		return ErrSystemForbidden
 	}
-	actual, err := s.categories.TagNameByID(tagID)
+	current, err := s.categories.TagNameByID(tagID)
 	if err != nil {
 		return err
 	}
-	if actual.SystemID == nil {
+	if current.SystemID == nil {
 		return ErrSystemForbidden
 	}
 	return s.categories.DeleteTagName(tagID)
 }
 
-// SystemForTicket devuelve el sistema de un ticket de Desarrollo.
+// SystemForTicket returns the system of a Development ticket.
 func (s *Service) SystemForTicket(ticket repositories.Ticket) *repositories.System {
 	if ticket.SystemID == nil {
 		return nil
 	}
-	sistema, err := s.tickets.SystemByID(*ticket.SystemID)
+	system, err := s.tickets.SystemByID(*ticket.SystemID)
 	if err != nil {
 		return nil
 	}
-	return &sistema
+	return &system
 }
 
-
-func (s *Service) sistemaActivo(id int64) (repositories.System, error) {
-	sistema, err := s.tickets.SystemByID(id)
+func (s *Service) systemActive(id int64) (repositories.System, error) {
+	system, err := s.tickets.SystemByID(id)
 	if err != nil {
 		return repositories.System{}, ErrSystemRequired
 	}
-	if !sistema.Active {
+	if !system.Active {
 		return repositories.System{}, ErrSystemInactive
 	}
-	return sistema, nil
+	return system, nil
+}
+
+func (s *Service) GlobalDevelopmentTags(actor auth.Identity) ([]SystemTag, error) {
+	if !canMantenerSystems(actor) {
+		return nil, ErrSystemForbidden
+	}
+	filas, err := s.categories.ListGlobalDevelopmentTags()
+	if err != nil {
+		return nil, err
+	}
+	output := make([]SystemTag, 0, len(filas))
+	for _, fila := range filas {
+		output = append(output, SystemTag{ID: fila.ID, Name: fila.Tag, Tickets: fila.Tickets})
+	}
+	return output, nil
+}
+
+func (s *Service) CreateGlobalDevelopmentTag(name string, actor auth.Identity) (SystemTag, error) {
+	if !canMantenerSystems(actor) {
+		return SystemTag{}, ErrSystemForbidden
+	}
+	normalizada, err := NormalizeTag(name)
+	if err != nil || normalizada == "" {
+		return SystemTag{}, ErrBodyRequired
+	}
+	if _, err := s.categories.TagNameByGlobalDevelopmentNormalized(normalizada); err == nil {
+		return SystemTag{}, ErrTagDuplicate
+	} else if !errors.Is(err, repositories.ErrTagNotFound) {
+		return SystemTag{}, err
+	}
+	created, err := s.categories.CreateTagName(repositories.TicketTagName{
+		Tag: normalizada, Normalized: normalizada, Scope: repositories.TagScopeDevelopment, CreatedByID: &actor.ID,
+	})
+	if err != nil {
+		if errors.Is(err, repositories.ErrTagDuplicate) {
+			return SystemTag{}, ErrTagDuplicate
+		}
+		return SystemTag{}, err
+	}
+	return SystemTag{ID: created.ID, Name: created.Tag}, nil
+}
+
+func (s *Service) RenameGlobalDevelopmentTag(tagID int64, name string, actor auth.Identity) error {
+	if !canMantenerSystems(actor) {
+		return ErrSystemForbidden
+	}
+	current, err := s.categories.TagNameByID(tagID)
+	if err != nil {
+		return err
+	}
+	if current.SystemID != nil || current.Scope != repositories.TagScopeDevelopment {
+		return ErrSystemForbidden
+	}
+	normalizada, err := NormalizeTag(name)
+	if err != nil || normalizada == "" {
+		return ErrBodyRequired
+	}
+	if other, err := s.categories.TagNameByGlobalDevelopmentNormalized(normalizada); err == nil && other.ID != tagID {
+		return ErrTagDuplicate
+	} else if err != nil && !errors.Is(err, repositories.ErrTagNotFound) {
+		return err
+	}
+	current.Tag = normalizada
+	current.Normalized = normalizada
+	return s.categories.UpdateTagName(current)
+}
+
+func (s *Service) DeleteGlobalDevelopmentTag(tagID int64, actor auth.Identity) error {
+	if !canMantenerSystems(actor) {
+		return ErrSystemForbidden
+	}
+	current, err := s.categories.TagNameByID(tagID)
+	if err != nil {
+		return err
+	}
+	if current.SystemID != nil || current.Scope != repositories.TagScopeDevelopment {
+		return ErrSystemForbidden
+	}
+	return s.categories.DeleteTagName(tagID)
 }

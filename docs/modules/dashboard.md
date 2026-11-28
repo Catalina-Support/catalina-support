@@ -26,7 +26,8 @@ Administrator. User continues in My tickets.
 ## 3. Period, filters and refresh
 
 It opens with the last thirty days in the installation's global time zone. It accepts only a date
-range, type, status and priority. The filters live in the URL and govern indicators, charts and
+range, type, status and priority. The date inputs and the selects share the same width, capped at
+160 px on desktop. The filters live in the URL and govern indicators, charts and
 XLSX. Data is queried on opening, when filters change and when Refresh is pressed; there is no polling or
 real time. Category and assignee remain as breakdowns, not as filters.
 
@@ -36,7 +37,7 @@ The header shows open, open critical, overdue, average first response time,
 average resolution time and reopenings. Each one compares with the immediately preceding period
 of equal length.
 
-Open means any status other than closed. A missing value is presented with a dash;
+Open means any status other than closed. A missing value is presented with a dash; empty series travel as empty lists, never as `null`;
 a ticket awaiting a response says No response. Averages never turn absences into zero.
 
 ## 5. Time definitions
@@ -56,9 +57,9 @@ a ticket awaiting a response says No response. Averages never turn absences into
 ## 6. Configurable overdue
 
 An open ticket is overdue when it exceeds, in running hours, the threshold of its priority. The initial
-values are critical 4 h, high 24 h, medium 72 h and low 120 h. Only the Administrator modifies them in the
+values are critical 4 h, high 24 h, medium 72 h and low 168 h. Only the Administrator modifies them in the
 Reporting card in Settings; the teams only consult them. They are operational criteria, not a
-formal SLA commitment or a compliance percentage.
+formal contractual SLA or a compliance percentage. It is also the base of the SLA warning worker.
 
 ## 7. Charts
 
@@ -137,12 +138,12 @@ in the eight themes; the downloaded XLSX contains six sheets and valid XML.
 
 ## Document control
 
-> **Version 1.1.0.** Dashboard and XLSX distinguish Incident and Development; the general export has two sheets.
+> **Version 1.0.** Dashboard and XLSX distinguish Incident and Development; the general export has two sheets.
 >
 > **State:** as-built
 > **Last updated:** 2026-11-24
 >
-> **Version 1.0.4, implemented and verified on 2026-11-24.** Average resolution time excludes
+> **Version 1.0, implemented and verified on 2026-11-24.** Average resolution time excludes
 > internal tickets returned to Support (`devuelto`) and those resolved only because the main ticket
 > was resolved (`cierre_principal`). The Dashboard shows how many internal tickets were returned and
 > the XLSX exports the count.

@@ -1,11 +1,11 @@
-// Catalina-Support: backend de una mesa de ayuda de dos niveles.
+// Catalina-Support: backend for a two-tier help desk.
 //
-// El arranque hace, en este orden: leer configuración, comprobar que se puede escribir
-// el log, conectar con la base de datos, comprobar el esquema, montar las rutas y escuchar.
-// Sin esquema sólo queda disponible la salud operativa hasta que se migre y reinicie.
+// Startup does, in this order: load configuration, check that the log can be written,
+// connect to the database, verify the schema, mount the routes and listen.
+// Without a schema only operational health remains available until it is migrated and restarted.
 //
-// Las rutas de los módulos se registran con el prefijo /api/<módulo>/... y nginx las
-// pasa tal cual (no las reescribe), así que el backend es el dueño de ese prefijo.
+// Module routes are registered under the /api/<module>/... prefix and nginx passes them
+// through unchanged (it does not rewrite them), so the backend owns that prefix.
 package main
 
 import (
@@ -47,24 +47,24 @@ import (
 	"catalina-support/backend/shared/database"
 	"catalina-support/backend/shared/httpx"
 	"catalina-support/backend/shared/middleware"
-	// **La base de zonas horarias va incrustada en el binario**: así `America/Guayaquil` se puede
-	// cargar en cualquier contenedor, aunque no traiga `/usr/share/zoneinfo` (decisión 15).
+	// **The time zone database is embedded in the binary**: so `America/Guayaquil` can be
+	// loaded in any container, even one without `/usr/share/zoneinfo` (decision 15).
 	_ "time/tzdata"
 )
 
 const shutdownTimeout = 15 * time.Second
 
-// ajustesDeTickets traduce la configuración de la instalación a lo que `tickets` necesita.
+// ticketSettings translates the installation settings into what `tickets` needs.
 //
-// El prefijo y el reparto viven en `settings` —son de la instalación, no de los tickets— y `tickets`
-// los lee en cada ticket nuevo. El adaptador vive aquí, en el único sitio donde los dos módulos se
-// conocen, y así ninguno de los dos importa al otro (docs/arquitectura.md, sección 4).
-type ajustesDeTickets struct {
+// The prefix and assignment live in `settings` —they belong to the installation, not to tickets— and
+// `tickets` reads them for every new ticket. The adapter lives here, in the only place where the two
+// modules know each other, so neither imports the other (docs/arquitectura.md, section 4).
+type ticketSettings struct {
 	settings *settingsservices.Service
 }
 
-// TicketSettings devuelve el prefijo y el reparto, tal y como los ve el módulo de tickets.
-func (a ajustesDeTickets) TicketSettings() (ticketservices.TicketSettings, error) {
+// TicketSettings returns the prefix and the assignment as the tickets module sees them.
+func (a ticketSettings) TicketSettings() (ticketservices.TicketSettings, error) {
 	config, err := a.settings.Config()
 	if err != nil {
 		return ticketservices.TicketSettings{}, err
@@ -76,104 +76,110 @@ func (a ajustesDeTickets) TicketSettings() (ticketservices.TicketSettings, error
 		MainNotification:     config.MainNotification,
 		InternalAssignment:   config.InternalAssignment,
 		InternalNotification: config.InternalNotification,
+		SLA: map[string]ticketservices.SLAConfig{
+			"critical": {Hours: config.ReportOverdueCriticalHours, Notice1: config.SLANotice1CriticalHours, Notice2: config.SLANotice2CriticalHours},
+			"high":     {Hours: config.ReportOverdueHighHours, Notice1: config.SLANotice1HighHours, Notice2: config.SLANotice2HighHours},
+			"medium":   {Hours: config.ReportOverdueMediumHours, Notice1: config.SLANotice1MediumHours, Notice2: config.SLANotice2MediumHours},
+			"low":      {Hours: config.ReportOverdueLowHours, Notice1: config.SLANotice1LowHours, Notice2: config.SLANotice2LowHours},
+		},
 	}, nil
 }
 
-// proberDeCorreo traduce la prueba del correo saliente que pide el módulo de configuración a lo que
-// ofrece el módulo de correo. Vive aquí, en el único sitio donde los dos módulos se conocen, y así
-// **ninguno de los dos importa al otro** (docs/arquitectura.md, sección 4).
-type proberDeCorreo struct {
+// proberOfEmail translates the outgoing-mail test requested by the settings module into what
+// the mail module offers. It lives here, in the only place where the two modules know each other,
+// so **neither imports the other** (docs/arquitectura.md, section 4).
+type proberOfEmail struct {
 	mail *services.Service
 }
 
-// ProbarCorreo entrega el mensaje técnico con los datos todavía no guardados.
-func (p proberDeCorreo) ProbarCorreo(correo settingsservices.CorreoSaliente, destinatario, idioma, instalacion string) error {
-	return p.mail.ProbarEnvio(services.CorreoSaliente{
-		Host:             correo.Host,
-		Port:             correo.Port,
-		SecurityMode:     correo.SecurityMode,
-		InsecureAccepted: correo.InsecureAccepted,
-		User:             correo.User,
-		Password:         correo.Password,
-		FromName:         correo.FromName,
-		FromEmail:        correo.FromEmail,
-	}, destinatario, idioma, instalacion)
+// ProbarEmail delivers the technical message with the data that has not been saved yet.
+func (p proberOfEmail) ProbarEmail(email settingsservices.EmailSaliente, recipient, language, installation string) error {
+	return p.mail.ProbarEnvio(services.EmailSaliente{
+		Host:             email.Host,
+		Port:             email.Port,
+		SecurityMode:     email.SecurityMode,
+		InsecureAccepted: email.InsecureAccepted,
+		User:             email.User,
+		Password:         email.Password,
+		FromName:         email.FromName,
+		FromEmail:        email.FromEmail,
+	}, recipient, language, installation)
 }
 
-// resumidorDeIA traduce lo que `tickets` pide a lo que el módulo `ai` ofrece.
+// aiSummarizer translates what `tickets` requests into what the `ai` module offers.
 //
-// Vive aquí, en el único sitio donde los dos módulos se conocen, y así **ninguno de los dos importa al
-// otro** —la misma forma que `ajustesDeTickets`— (docs/arquitectura.md, sección 4 y
-// docs/modules/ai.md, sección 5).
-type resumidorDeIA struct {
+// It lives here, in the only place where the two modules know each other, so **neither imports
+// the other** —the same shape as `ticketSettings`— (docs/arquitectura.md, section 4 and
+// docs/modules/ai.md, section 5).
+type aiSummarizer struct {
 	ai *aiservices.Service
 }
 
-func (r resumidorDeIA) Configured() bool { return r.ai.Configurado() }
+func (r aiSummarizer) Configured() bool { return r.ai.Configurado() }
 
-func (r resumidorDeIA) ImproveDraft(draft, previousSuggestion, recipient, ticketType, language string) (ticketservices.WritingSuggestion, error) {
-	result, err := r.ai.MejorarRedaccion(draft, previousSuggestion, recipient, ticketType, language)
-	if errors.Is(err, aiservices.ErrSinMotor) {
+func (r aiSummarizer) ImproveDraft(draft, previousSuggestion, recipient, ticketType, language string) (ticketservices.WritingSuggestion, error) {
+	result, err := r.ai.ImproveWriting(draft, previousSuggestion, recipient, ticketType, language)
+	if errors.Is(err, aiservices.ErrWithoutEngine) {
 		return ticketservices.WritingSuggestion{}, ticketservices.ErrWritingUnavailable
 	}
-	if errors.Is(err, aiservices.ErrRespuestaInvalida) {
+	if errors.Is(err, aiservices.ErrResponseInvalid) {
 		return ticketservices.WritingSuggestion{}, ticketservices.ErrWritingInvalid
 	}
-	return ticketservices.WritingSuggestion{Text: result.Texto}, err
+	return ticketservices.WritingSuggestion{Text: result.Text}, err
 }
 
-// Pedir encola un resumen. **No espera al motor**: quien crea un ticket no puede quedarse mirando un
-// contenedor (docs/modules/ai.md, decisión 2).
-func (r resumidorDeIA) Pedir(entrada ticketservices.EntradaDeResumen) {
-	r.ai.Pedir(aiservices.Entrada{
-		Numero: entrada.Numero,
-		Tipo:   aiservices.Tipo(entrada.Tipo),
-		Texto:  entrada.Texto,
+// Request enqueues a summary. **It does not wait for the engine**: whoever creates a ticket cannot be
+// left waiting for a container (docs/modules/ai.md, decision 2).
+func (r aiSummarizer) Request(input ticketservices.SummaryInput) {
+	r.ai.Request(aiservices.Input{
+		Number: input.Number,
+		Kind:   aiservices.Kind(input.Kind),
+		Text:   input.Text,
 	})
 }
 
-// De devuelve los dos campos de esos tickets, en bloque.
-func (r resumidorDeIA) De(numeros []string) (map[string]ticketservices.Resumenes, error) {
-	resumenes, err := r.ai.De(numeros)
+// Of returns both fields for those tickets, in bulk.
+func (r aiSummarizer) Of(numbers []string) (map[string]ticketservices.Summaries, error) {
+	summaries, err := r.ai.Of(numbers)
 	if err != nil {
 		return nil, err
 	}
 
-	convertidos := make(map[string]ticketservices.Resumenes, len(resumenes))
-	for numero, dos := range resumenes {
-		convertidos[numero] = ticketservices.Resumenes{
-			Summary:      resumenDelMotor(dos.Summary),
-			UltimaAccion: resumenDelMotor(dos.UltimaAccion),
+	convertidos := make(map[string]ticketservices.Summaries, len(summaries))
+	for number, two := range summaries {
+		convertidos[number] = ticketservices.Summaries{
+			Summary:    summaryOfEngine(two.Summary),
+			LastAction: summaryOfEngine(two.LastAction),
 		}
 	}
 
 	return convertidos, nil
 }
 
-// textosDeTickets le da al módulo `ai` el texto de un ticket, que lo arma `tickets`.
+// ticketTexts gives the `ai` module the text of a ticket, which `tickets` builds.
 //
-// Es el camino de vuelta del adaptador: `ai` declara que necesita un texto y aquí se le da, sin que
-// los dos módulos se conozcan (docs/arquitectura.md, sección 4).
-type textosDeTickets struct {
+// It is the return path of the adapter: `ai` declares that it needs a text and here it is provided,
+// without the two modules knowing each other (docs/arquitectura.md, section 4).
+type ticketTexts struct {
 	tickets *ticketservices.Service
 }
 
-// TextoParaElMotor arma otra vez el texto de ese ticket.
-func (t textosDeTickets) TextoParaElMotor(numero string) (string, error) {
-	return t.tickets.TextoParaElMotor(numero)
+// TextToEngine builds the text of that ticket again.
+func (t ticketTexts) TextToEngine(number string) (string, error) {
+	return t.tickets.TextToEngine(number)
 }
 
-func (t textosDeTickets) NumerosParaRegenerarInsights() ([]string, error) {
-	return t.tickets.NumerosParaRegenerarInsights()
+func (t ticketTexts) NumbersToRegenerateInsights() ([]string, error) {
+	return t.tickets.NumbersToRegenerateInsights()
 }
 
-// resumenDelMotor traduce un resumen del módulo `ai` al que espera `tickets`.
-func resumenDelMotor(resumen aiservices.Resumen) ticketservices.Resumen {
-	return ticketservices.Resumen{
-		Estado:   string(resumen.Estado),
-		Text:     resumen.Text,
-		Language: resumen.Language,
-		ErrorKey: resumen.ErrorKey,
+// summaryOfEngine translates a summary from the `ai` module into the one `tickets` expects.
+func summaryOfEngine(summary aiservices.Summary) ticketservices.Summary {
+	return ticketservices.Summary{
+		State:    string(summary.State),
+		Text:     summary.Text,
+		Language: summary.Language,
+		ErrorKey: summary.ErrorKey,
 	}
 }
 
@@ -190,9 +196,9 @@ func run() error {
 		return err
 	}
 
-	// go-logs crea la carpeta por su cuenta y, si no puede escribir, NO falla: avisa en
-	// rojo y sigue escribiendo sólo en terminal. Un LOGS_FOLDER mal puesto perdería el
-	// log sin detener nada, así que aquí se comprueba de verdad.
+	// go-logs creates the folder on its own and, if it cannot write, does NOT fail: it warns in
+	// red and keeps writing only to the terminal. A wrong LOGS_FOLDER would lose the
+	// log without stopping anything, so it is checked for real here.
 	if err := os.MkdirAll(cfg.LogsFolder, 0o755); err != nil {
 		return fmt.Errorf("no se puede escribir en LOGS_FOLDER (%s): %w", cfg.LogsFolder, err)
 	}
@@ -229,20 +235,20 @@ func run() error {
 		})
 	}
 
-	// El token de sesión: sin secreto no se firma nada, y en producción el arranque no sigue.
+	// The session token: without a secret nothing is signed, and in production startup does not continue.
 	tokens, err := auth.NewTokenManager(cfg.TokenSecret)
 	if err != nil {
 		return fmt.Errorf("no se puede firmar la sesión: %w", err)
 	}
 
-	// Los servicios, antes que las rutas: los middlewares que protegen cada ruta necesitan saber leer
-	// quién llama, y eso vive en el módulo de cuentas.
+	// The services, before the routes: the middlewares that protect each route need to know how to read
+	// who is calling, and that lives in the accounts module.
 	//
-	// Los módulos `users` y `auth` se necesitan el uno al otro —`users` pide a `auth` el enlace del
-	// alta, y `auth` pide a `users` la cuenta—, así que el círculo se rompe **aquí**, en un solo
-	// sitio y a la vista: se construye el de cuentas y se le conecta después el de contraseñas. Se
-	// rompe con una interfaz declarada por quien la usa, de modo que ninguno de los dos módulos
-	// importa al otro (docs/arquitectura.md, sección 4).
+	// The `users` and `auth` modules need each other —`users` asks `auth` for the sign-up
+	// link, and `auth` asks `users` for the account—, so the cycle is broken **here**, in a single
+	// place and in plain sight: the accounts one is built and the passwords one is wired to it afterwards. It
+	// is broken with an interface declared by the consumer, so neither module
+	// imports the other (docs/arquitectura.md, section 4).
 	mailService := services.NewService(repositories.NewTemplateRepository(db), services.NewSender(), cfg.PublicAppURL)
 
 	settingsService := settingsservices.NewService(settingsrepositories.NewSettingsRepository(db), cfg.FilesPath)
@@ -251,7 +257,7 @@ func run() error {
 	})
 	settingsService.SetAICredentialKey(cfg.AICredentialKey)
 	settingsService.SetAIManager("http://ai:8081", cfg.AIManagerToken)
-	settingsService.SetCorreoInicial(settingsservices.MailInput{
+	settingsService.SetEmailInicial(settingsservices.MailInput{
 		Host:             cfg.SetupMailHost,
 		Port:             cfg.SetupMailPort,
 		SecurityMode:     cfg.SetupMailSecurityMode,
@@ -275,40 +281,40 @@ func run() error {
 		},
 	)
 	usersService.SetPasswordLinks(authService)
-	// **Los enlaces, la vuelta de Keycloak y la zona horaria salen de la configuración** (decisiones 14
-	// y 15), con la variable de entorno como respaldo: cambiarlos en Configuración vale sin reiniciar nada.
-	mailService.SetInstalacion(instalacionesDeLaConfiguracion{settings: settingsService})
-	authService.SetEnlaces(instalacionesDeLaConfiguracion{settings: settingsService})
-	authService.SetIdiomaGlobal(instalacionesDeLaConfiguracion{settings: settingsService})
+	// **The links, the Keycloak callback and the time zone come from the settings** (decisions 14
+	// and 15), with the environment variable as fallback: changing them in Settings takes effect without restarting anything.
+	mailService.SetInstallation(installationsOfTheSettings{settings: settingsService})
+	authService.SetEnlaces(installationsOfTheSettings{settings: settingsService})
+	authService.SetLanguageGlobal(installationsOfTheSettings{settings: settingsService})
 
-	// **Cómo se entra en esta instalación sale de la base, no del entorno**: el método, el directorio y
-	// el reino se guardan desde Configuración y se leen en cada intento, así que cambiarlos vale sin
-	// reiniciar nada (docs/modules/settings.md, sección 5.8). Las dos interfaces se declaran en quien las
-	// usa y se conectan aquí, que es el único sitio donde los módulos se conocen.
+	// **How this installation is entered comes from the database, not the environment**: the method, the directory and
+	// the realm are saved from Settings and read on every attempt, so changing them takes effect without
+	// restarting anything (docs/modules/settings.md, section 5.8). Both interfaces are declared by their
+	// consumers and wired here, which is the only place where the modules know each other.
 	authService.SetAccess(settingsService)
 
-	// Las dos pruebas de conexión de Configuración las contesta `auth`, que es quien sabe hablar con un
-	// directorio y con un reino: probar una conexión es hablar el protocolo, y eso no se duplica.
+	// The two connection tests in Settings are answered by `auth`, which is the one that knows how to talk to a
+	// directory and a realm: testing a connection means speaking the protocol, and that is not duplicated.
 	settingsService.SetProber(authService)
 
-	// Y la prueba del correo saliente la contesta `mail`, con la misma transacción que usa para enviar
-	// el mensaje técnico al destinatario efímero escrito en la pantalla.
-	// (docs/primer-arranque.md, sección 3).
-	settingsService.SetProberDeCorreo(proberDeCorreo{mail: mailService})
+	// And the outgoing-mail test is answered by `mail`, with the same transaction it uses to send
+	// the technical message to the ephemeral recipient written on the screen.
+	// (docs/primer-arranque.md, section 3).
+	settingsService.SetProberOfEmail(proberOfEmail{mail: mailService})
 
-	// Reactivar una cuenta de AD pregunta al directorio si esa persona sigue allí, y la pregunta la
-	// contesta `auth` **con la configuración guardada**: la misma búsqueda y la misma cuenta de servicio
-	// con las que se entra (docs/modules/users.md, sección 5, punto 4).
+	// Reactivating an AD account asks the directory whether that person is still there, and the question is
+	// answered by `auth` **with the saved settings**: the same search and the same service
+	// account used to sign in (docs/modules/users.md, section 5, point 4).
 	usersService.SetDirectory(authService)
-	// El alta de un solicitante desde un ticket necesita saber por dónde entra la instalación:
-	// cuentas locales, AD o Keycloak (docs/modules/users.md, sección 18).
+	// Creating a requester from a ticket needs to know how the installation is entered:
+	// local accounts, AD or Keycloak (docs/modules/users.md, section 18).
 	usersService.SetAccess(settingsService)
 
-	// El idioma de la instalación es el que se le pone a una cuenta cuando nadie le elige uno.
+	// The installation language is the one given to an account when nobody chooses one for it.
 
-	// Los tickets: el turno y los nombres salen de `users`, la configuración de `settings` y los avisos
-	// de `mail`. Los tres se conectan aquí, que es el único sitio donde los módulos se conocen
-	// (docs/arquitectura.md, sección 4).
+	// Tickets: the shift and the names come from `users`, the settings from `settings` and the notices
+	// from `mail`. All three are wired here, which is the only place where the modules know each other
+	// (docs/arquitectura.md, section 4).
 	ticketsService := ticketservices.NewService(
 		ticketrepositories.NewTicketRepository(db),
 		ticketrepositories.NewConversationRepository(db),
@@ -317,45 +323,45 @@ func run() error {
 	)
 	ticketsService.SetAccounts(usersService)
 	ticketsService.SetMailer(mailService)
-	ticketsService.SetConfiguration(ajustesDeTickets{settings: settingsService})
-	ticketsService.SetGlobalLanguage(instalacionesDeLaConfiguracion{settings: settingsService})
+	ticketsService.SetConfiguration(ticketSettings{settings: settingsService})
+	ticketsService.SetGlobalLanguage(installationsOfTheSettings{settings: settingsService})
 	if cfg.AntivirusAddress != "" {
 		ticketsService.SetAttachmentScanner(ticketservices.ClamAVScanner{Address: cfg.AntivirusAddress})
 	}
 	dashboardService := dashboardservices.NewService(ticketrepositories.NewReportRepository(db))
-	dashboardController := dashboardcontrollers.NewDashboardController(dashboardService, settingsService.ZonaHoraria, settingsService.Language)
+	dashboardController := dashboardcontrollers.NewDashboardController(dashboardService, settingsService.TimeZone, settingsService.Language)
 
-	// El motor de IA redacta el motivo y la última acción de cada ticket. La instalación exige una
-	// configuración probada; una caída posterior no impide consultar ni trabajar con los tickets.
+	// The AI engine writes the reason and the last action of each ticket. The installation requires a
+	// tested configuration; a later outage does not prevent viewing or working with tickets.
 	aiService := aiservices.NewService(
 		airepositories.NewAIRepository(db),
-		aiservices.Ajustes{
+		aiservices.Settings{
 			URL:      cfg.AIURL,
 			Modelo:   cfg.AIModel,
-			Contexto: 4096,
+			Context:  4096,
 			Palabras: cfg.AIPalabras,
-			Espera:   cfg.AIEspera,
+			Timeout:  cfg.AITimeout,
 		},
 	)
-	ticketsService.SetInsights(resumidorDeIA{ai: aiService})
-	ticketsService.SetWritingAssistant(resumidorDeIA{ai: aiService})
+	ticketsService.SetInsights(aiSummarizer{ai: aiService})
+	ticketsService.SetWritingAssistant(aiSummarizer{ai: aiService})
 
-	// **El motor sale de la configuración, no del entorno**: su dirección y su modelo se guardan
-	// desde Configuración y se leen en cada petición, así que cambiarlos vale sin reiniciar nada. Lo
-	// del entorno queda como respaldo para una instalación que ya lo tuviera puesto así
+	// **The engine comes from the settings, not the environment**: its address and model are saved
+	// from Settings and read on every request, so changing them takes effect without restarting anything. The
+	// environment value remains as a fallback for an installation that already had it that way
 	// (docs/modules/ai.md).
-	aiService.SetConfiguracion(instalacionesDeLaConfiguracion{settings: settingsService})
+	aiService.SetSettings(installationsOfTheSettings{settings: settingsService})
 
-	// El motor también necesita poder **volver a armar el texto** de un ticket: es lo que hace la
-	// puesta al día del arranque, cuando la cola se ha perdido y hay resúmenes a medias
-	// (docs/modules/ai.md, decisión 10).
-	aiService.SetFuente(textosDeTickets{tickets: ticketsService})
+	// The engine also needs to be able to **rebuild the text** of a ticket: that is what the
+	// startup catch-up does, when the queue has been lost and there are half-written summaries
+	// (docs/modules/ai.md, decision 10).
+	aiService.SetFuente(ticketTexts{tickets: ticketsService})
 
-	// Al arrancar se vuelve a pedir lo que quedó a medias: la cola vive en memoria y se perdió al
-	// parar (docs/modules/ai.md, decisión 10).
+	// On startup, whatever was left half done is requested again: the queue lives in memory and was lost when
+	// stopping (docs/modules/ai.md, decision 10).
 	aiService.Retomar()
 
-	// Quién llama, en cada petición: el cargador lee la cuenta de la base.
+	// Who is calling, on every request: the loader reads the account from the database.
 	whoIsCalling := loadIdentity(usersService)
 	globalSettingsHeaders := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -367,8 +373,8 @@ func run() error {
 		})
 	}
 
-	// Los cuatro permisos que existen hoy: administrador, personal (Soporte o Administrador), y
-	// cualquiera que haya entrado.
+	// The permission wrappers used today: `admin` for administrator capability, `authenticated` for
+	// anyone who has signed in, and `authenticatedLimited` for the same plus a rate limit.
 	admin := func(handler http.Handler) http.Handler {
 		return middleware.Chain(handler,
 			middleware.Auth(tokens, whoIsCalling),
@@ -403,8 +409,8 @@ func run() error {
 		return database.SchemaReady(ctx, db)
 	}))
 
-	// El editor de plantillas de correo: los cuatro endpoints son de administrador
-	// (docs/modules/mail.md, sección 7).
+	// The mail template editor: the endpoints are administrator-only
+	// (docs/modules/mail.md, section 7).
 	mailController := controllers.NewTemplateController(mailService)
 	mailController.SetTranslator(aiService)
 
@@ -412,39 +418,39 @@ func run() error {
 	mux.Handle("PUT /api/mail/templates/{key}/{language}", admin(http.HandlerFunc(mailController.Update)))
 	mux.Handle("POST /api/mail/templates/{key}/{language}/reset", admin(http.HandlerFunc(mailController.Reset)))
 	mux.Handle("POST /api/mail/templates/{key}/{language}/test", admin(http.HandlerFunc(mailController.Test)))
-	// La vista previa la renderiza el backend, con los mismos datos de ejemplo que la prueba
-	// (docs/modules/mail.md, decisión 17).
+	// The preview is rendered by the backend, with the same sample data as the test
+	// (docs/modules/mail.md, decision 17).
 	mux.Handle("POST /api/mail/templates/{key}/{language}/preview", admin(http.HandlerFunc(mailController.Preview)))
 	mux.Handle("POST /api/mail/language/drafts", admin(http.HandlerFunc(mailController.LanguageDrafts)))
 	mux.Handle("POST /api/mail/language/apply", admin(http.HandlerFunc(mailController.ApplyLanguage)))
 
 	usersController := usercontrollers.NewUserController(usersService)
 	authController := authcontrollers.NewAuthController(authService)
-	// El asistente exige probar y activar el motor; este cableado le da al módulo de configuración
-	// la generación artificial con la que valida la opción elegida.
-	settingsService.SetProberDeIA(aiService)
+	// The wizard requires testing and activating the engine; this wiring gives the settings module
+	// the artificial generation with which it validates the chosen option.
+	settingsService.SetProberOfIA(aiService)
 	setupController := settingscontrollers.NewSetupController(settingsService)
 	settingsController := settingscontrollers.NewSettingsController(settingsService)
 
-	// Entrar y pedir el enlace son públicos: son justo los sitios por los que se pasa cuando todavía
-	// no se ha entrado (docs/modules/auth.md, sección 8).
-	// Los caminos de entrada, que la pantalla lee antes de que nadie haya entrado: es público y no
-	// lleva ningún dato de nadie.
+	// Signing in and requesting the link are public: they are exactly the places used before
+	// signing in (docs/modules/auth.md, section 8).
+	// The entry methods, which the screen reads before anyone has signed in: this is public and
+	// carries no data about anyone.
 	mux.HandleFunc("GET /api/auth/methods", authController.Methods)
 	mux.Handle("POST /api/auth/login", rateLimiter.Middleware("login", int64(cfg.LoginPerMinute), time.Minute, middleware.IPKey, nil)(http.HandlerFunc(authController.Login)))
 	mux.HandleFunc("POST /api/auth/password/forgot", authController.Forgot)
 	mux.HandleFunc("POST /api/auth/password/reset", authController.Reset)
 
-	// El camino de Keycloak: los dos son públicos a propósito. El primero porque lo pide el navegador
-	// antes de entrar, y el segundo porque lo llama **Keycloak**, que no lleva nuestra cabecera de
-	// sesión: lo que protege la vuelta es el `state` firmado, no un token
-	// (docs/modules/auth.md, secciones 5.3 y 8).
+	// The Keycloak path: both are deliberately public. The first because the browser requests it
+	// before signing in, and the second because it is called by **Keycloak**, which does not carry our session
+	// header: what protects the callback is the signed `state`, not a token
+	// (docs/modules/auth.md, sections 5.3 and 8).
 	mux.HandleFunc("GET /api/auth/keycloak/start", authController.KeycloakStart)
 	mux.HandleFunc("GET /api/auth/keycloak/callback", authController.KeycloakCallback)
 
-	// **La vista de primer arranque**: no lleva sesión —todavía no hay puerta por la que entrar— y lo
-	// que la protege es el sello: en cuanto la instalación está sellada, todas contestan 409
-	// (docs/primer-arranque.md, sección 6).
+	// **The first-run view**: it carries no session —there is no door to enter through yet— and what
+	// protects it is the seal: once the installation is sealed, they all answer 409
+	// (docs/primer-arranque.md, section 6).
 	mux.HandleFunc("GET /api/setup", setupController.Show)
 	mux.HandleFunc("POST /api/setup/installation", setupController.SaveInstallation)
 	mux.HandleFunc("POST /api/setup/entry", setupController.SaveEntry)
@@ -463,21 +469,21 @@ func run() error {
 	mux.HandleFunc("DELETE /api/setup/brand/logo", setupController.DeleteLogo)
 	mux.HandleFunc("POST /api/setup/brand/site-icon", setupController.UploadSiteIcon)
 	mux.HandleFunc("DELETE /api/setup/brand/site-icon", setupController.DeleteSiteIcon)
-	// Las dos pruebas de conexión del asistente: se prueba **lo que hay en pantalla**, antes de
-	// guardarlo, y por eso van por `POST` con los datos en el cuerpo y no tocan la base. El candado es
-	// el mismo que el del resto del asistente: sellada la instalación, contestan **409**
-	// (docs/primer-arranque.md, sección 6).
+	// The wizard's two connection tests: **what is on screen** is tested, before
+	// saving it, which is why they use `POST` with the data in the body and do not touch the database. The lock is
+	// the same as the rest of the wizard: once the installation is sealed, they answer **409**
+	// (docs/primer-arranque.md, section 6).
 	mux.HandleFunc("POST /api/setup/entry/test", setupController.TestEntry)
 	mux.HandleFunc("POST /api/setup/mail/test", setupController.TestMail)
 	mux.HandleFunc("POST /api/setup/finish", setupController.Finish)
 
-	// El resto de la sesión exige haber entrado, sin mirar el papel.
+	// The rest of the session requires having signed in, regardless of role.
 	mux.Handle("GET /api/auth/me", authenticated(http.HandlerFunc(authController.Me)))
 	mux.Handle("POST /api/auth/logout", authenticated(http.HandlerFunc(authController.Logout)))
 	mux.Handle("POST /api/auth/password/change", authenticated(http.HandlerFunc(authController.Change)))
 
-	// La administración de cuentas, incluida la consulta de AD, exige capacidad Admin. Los
-	// buscadores operativos de personas pertenecen a tickets y no pasan por estas rutas.
+	// Account administration, including the AD lookup, requires Admin capability. The
+	// operational people searches belong to tickets and do not go through these routes.
 	mux.Handle("POST /api/users", admin(http.HandlerFunc(usersController.Create)))
 	mux.Handle("GET /api/users/directory", admin(http.HandlerFunc(usersController.SearchDirectory)))
 	mux.Handle("POST /api/users/directory", admin(http.HandlerFunc(usersController.CreateDirectory)))
@@ -489,23 +495,27 @@ func run() error {
 	mux.Handle("POST /api/users/{id}/activate", admin(http.HandlerFunc(usersController.Activate)))
 	mux.Handle("POST /api/users/{id}/origin", admin(http.HandlerFunc(usersController.ChangeOrigin)))
 
-	// El perfil propio lo cambia cualquiera que haya entrado, y sólo lo suyo.
+	// The user's own profile can be changed by anyone who has signed in, and only their own.
 	mux.Handle("PATCH /api/users/me", authenticated(http.HandlerFunc(usersController.UpdateProfile)))
 	mux.Handle("GET /api/users/me/admin-events", authenticated(http.HandlerFunc(usersController.PendingAdminEvents)))
 	mux.Handle("POST /api/users/me/admin-events/{id}/acknowledge", authenticated(http.HandlerFunc(usersController.AcknowledgeAdminEvent)))
 
-	// Los tickets. Aquí la ruta sólo exige haber entrado: **quién puede qué depende del ticket** —un
-	// usuario ve el suyo y no el de otro, y no ve ningún interno—, y eso lo decide el servicio, que es
-	// quien ve el ticket y a quien lo pide (docs/usuarios-y-permisos.md, sección 3).
+	// Tickets. Here the route only requires having signed in: **who can do what depends on the ticket** —a
+	// user sees their own and not someone else's, and sees no internal ticket—, and that is decided by the service,
+	// which sees the ticket and who is asking for it (docs/usuarios-y-permisos.md, section 3).
 	ticketsController := ticketcontrollers.NewTicketController(ticketsService)
 
 	mux.Handle("GET /api/tickets", authenticated(http.HandlerFunc(ticketsController.List)))
 	mux.Handle("GET /api/dashboard/summary", authenticated(http.HandlerFunc(dashboardController.Summary)))
 	mux.Handle("GET /api/dashboard/export", rateLimiter.Middleware("export", int64(cfg.ExportsPerHour), time.Hour, middleware.IPKey, nil)(authenticated(http.HandlerFunc(dashboardController.Export))))
 	mux.Handle("POST /api/tickets", authenticated(http.HandlerFunc(ticketsController.Create)))
-	// La lista de responsables posibles: la da `tickets` para que la pantalla no tenga que llamar a
-	// `/api/users` (docs/arquitectura.md, sección 4).
+	// The list of possible assignees: provided by `tickets` so the screen does not have to call
+	// `/api/users` (docs/arquitectura.md, section 4).
 	mux.Handle("GET /api/tickets/assignees", authenticated(http.HandlerFunc(ticketsController.Assignees)))
+	mux.Handle("GET /api/systems/global-tags", authenticated(http.HandlerFunc(ticketsController.GlobalDevelopmentTags)))
+	mux.Handle("POST /api/systems/global-tags", authenticated(http.HandlerFunc(ticketsController.CreateGlobalDevelopmentTag)))
+	mux.Handle("PATCH /api/systems/global-tags/{id}", authenticated(http.HandlerFunc(ticketsController.RenameGlobalDevelopmentTag)))
+	mux.Handle("DELETE /api/systems/global-tags/{id}", authenticated(http.HandlerFunc(ticketsController.DeleteGlobalDevelopmentTag)))
 	mux.Handle("GET /api/systems", authenticated(http.HandlerFunc(ticketsController.Systems)))
 	mux.Handle("POST /api/systems", authenticated(http.HandlerFunc(ticketsController.CreateSystem)))
 	mux.Handle("PATCH /api/systems/{id}", authenticated(http.HandlerFunc(ticketsController.UpdateSystem)))
@@ -523,37 +533,37 @@ func run() error {
 	mux.Handle("POST /api/tickets/{number}/escalate", authenticated(http.HandlerFunc(ticketsController.Escalate)))
 	mux.Handle("POST /api/tickets/{number}/reopen", authenticated(http.HandlerFunc(ticketsController.Reopen)))
 	mux.Handle("POST /api/tickets/{number}/reclassify", admin(http.HandlerFunc(ticketsController.Reclassify)))
-	// La mejora de borradores pertenece a `tickets`, no a `ai`: la pantalla sólo habla con la API
-	// de su módulo y `tickets` aplica permisos y construye el contexto autorizado.
+	// The improvement of drafts belongs to `tickets`, not `ai`: the screen only talks to its
+	// module's API, and `tickets` enforces permissions and builds the authorized context.
 	aiMinuteLimit := rateLimiter.Middleware("ai-minute", int64(cfg.AIPerMinute), time.Minute, middleware.AccountKey, nil)
 	aiDayLimit := rateLimiter.Middleware("ai-day", int64(cfg.AIPerDay), 24*time.Hour, middleware.AccountKey, nil)
 	mux.Handle("POST /api/tickets/{number}/writing/improve", authenticatedLimited(aiDayLimit(http.HandlerFunc(ticketsController.ImproveWriting)), aiMinuteLimit))
-	// El catálogo de categorías y las etiquetas (docs/modules/tickets.md, decisiones 64 a 68). Los
-	// caminos literales `categories` y `tags` **no chocan con `{number}`**: el enrutador de Go 1.22
-	// elige el patrón más específico, y un segmento literal gana a un comodín.
+	// The category and tag catalog (docs/modules/tickets.md, decisions 64 to 68). The
+	// literal paths `categories` and `tags` **do not clash with `{number}`**: the Go 1.22 router
+	// picks the most specific pattern, and a literal segment beats a wildcard.
 	mux.Handle("GET /api/tickets/categories", authenticated(http.HandlerFunc(ticketsController.ListCategories)))
 	mux.Handle("POST /api/tickets/categories", admin(http.HandlerFunc(ticketsController.CreateCategory)))
 	mux.Handle("PATCH /api/tickets/categories/{id}", admin(http.HandlerFunc(ticketsController.RenameCategory)))
 	mux.Handle("POST /api/tickets/categories/{id}/state", admin(http.HandlerFunc(ticketsController.CategoryState)))
-	// Las subcategorías: el segundo nivel del catálogo. Se crean dentro de su categoría y se
-	// renombran/retiran por su propio identificador. Todo el mantenimiento es del Administrador.
+	// Subcategories: the second level of the catalog. They are created inside their category and
+	// renamed/retired by their own identifier. All maintenance is Administrator-only.
 	mux.Handle("POST /api/tickets/categories/{id}/subcategories", admin(http.HandlerFunc(ticketsController.CreateSubcategory)))
 	mux.Handle("PATCH /api/tickets/subcategories/{id}", admin(http.HandlerFunc(ticketsController.RenameSubcategory)))
 	mux.Handle("POST /api/tickets/subcategories/{id}/state", admin(http.HandlerFunc(ticketsController.SubcategoryState)))
 	mux.Handle("GET /api/tickets/tags", authenticated(http.HandlerFunc(ticketsController.Tags)))
-	// El mantenimiento de las etiquetas: el catálogo se crea, se renombra —y el cambio vale para todos
-	// los tickets que la llevan— y se retira —y se quita de ellos— (docs/modules/tickets.md, decisión
-	// 72). El `{tag}` de la ruta es el nombre normalizado, que es único en el catálogo, y va en un
-	// segmento: una etiqueta nunca lleva barra, así que no se come nada de la ruta.
+	// Tag maintenance: the catalog is created, renamed —and the change applies to all
+	// tickets that carry it— and retired —and removed from them— (docs/modules/tickets.md, decision
+	// 72). The route's `{tag}` is the normalized name, which is unique in the catalog, and it goes in a
+	// segment: a tag never contains a slash, so it does not swallow any part of the route.
 	mux.Handle("POST /api/tickets/tags", admin(http.HandlerFunc(ticketsController.CreateTag)))
 	mux.Handle("PATCH /api/tickets/tags/{tag}", admin(http.HandlerFunc(ticketsController.RenameTag)))
 	mux.Handle("DELETE /api/tickets/tags/{tag}", admin(http.HandlerFunc(ticketsController.DeleteTag)))
-	// Los observadores se añaden de dos maneras —una mención en un comentario o el botón de la ficha
-	// desde el 2026-09-28— y las dos dejan lo mismo. Añadir y quitar son de Soporte y Desarrollo
-	// (decisión 63), y el servicio comprueba las dos cosas: quién lo pide y que la cuenta valga.
-	// **El `{id}` de la ruta de quitar es el identificador de la cuenta**, no el de la fila de la
-	// tabla: quien se quita del ticket es una persona, y la fila es cosa de dentro
-	// (`docs/modules/tickets.md`, decisiones 63 y 74).
+	// Observers are added in two ways —a mention in a comment or the button on the ticket
+	// panel since 2026-09-28— and both leave the same result. Adding and removing are for Support and Development
+	// (decision 63), and the service checks both: who is asking and whether the account is valid.
+	// **The `{id}` in the remove route is the account identifier**, not the row identifier in the
+	// table: the person removed from the ticket is a person, and the row is an internal detail
+	// (`docs/modules/tickets.md`, decisions 63 and 74).
 	mux.Handle("POST /api/tickets/{number}/observers", authenticated(http.HandlerFunc(ticketsController.AddObserver)))
 	mux.Handle("DELETE /api/tickets/{number}/observers/{id}", authenticated(http.HandlerFunc(ticketsController.RemoveObserver)))
 	commentLimit := rateLimiter.Middleware("comment", int64(cfg.CommentsPerMinute), time.Minute, middleware.AccountKey, nil)
@@ -564,19 +574,19 @@ func run() error {
 	mux.Handle("POST /api/tickets/{number}/attachments", attachmentLimit(authenticated(http.HandlerFunc(ticketsController.Upload))))
 	mux.Handle("GET /api/tickets/{number}/attachments/{id}", authenticated(http.HandlerFunc(ticketsController.Download)))
 
-	// La configuración de la instalación y su marca. Lo que ve un administrador va detrás de `admin`.
+	// The installation settings and its brand. What an administrator sees goes behind `admin`.
 	mux.Handle("GET /api/settings", admin(http.HandlerFunc(settingsController.Show)))
 	mux.Handle("PUT /api/settings", admin(http.HandlerFunc(settingsController.Update)))
 	mux.Handle("POST /api/settings/brand/logo", admin(http.HandlerFunc(settingsController.UploadLogo)))
 	mux.Handle("POST /api/settings/brand/site-icon", admin(http.HandlerFunc(settingsController.UploadSiteIcon)))
-	// Las dos pruebas de conexión: se prueba **lo que hay en pantalla**, antes de guardarlo, y por eso
-	// van por `POST` con la configuración en el cuerpo y no leen nada de la base
-	// (docs/modules/settings.md, sección 5.8).
+	// The two connection tests: **what is on screen** is tested, before saving it, which is why
+	// they use `POST` with the settings in the body and read nothing from the database
+	// (docs/modules/settings.md, section 5.8).
 	mux.Handle("POST /api/settings/directory/test", admin(http.HandlerFunc(settingsController.TestDirectory)))
 	mux.Handle("POST /api/settings/keycloak/test", admin(http.HandlerFunc(settingsController.TestKeycloak)))
 	mux.Handle("POST /api/settings/mail/test", admin(http.HandlerFunc(settingsController.TestMail)))
-	// La prueba del motor de IA: pregunta a su comprobación de salud la dirección que se le manda, o
-	// la que hay guardada si no llega ninguna (docs/modules/ai.md).
+	// The AI engine test: it asks the health check at the address it is given, or
+	// the saved one if none is provided (docs/modules/ai.md).
 	mux.Handle("POST /api/settings/ai/test", admin(http.HandlerFunc(settingsController.TestAI)))
 	mux.Handle("GET /api/settings/ai", admin(http.HandlerFunc(settingsController.AIConfiguration)))
 	mux.Handle("POST /api/settings/ai/activate", admin(http.HandlerFunc(settingsController.ActivateAI)))
@@ -591,17 +601,23 @@ func run() error {
 	mux.Handle("DELETE /api/settings/brand/logo", admin(http.HandlerFunc(settingsController.DeleteLogo)))
 	mux.Handle("DELETE /api/settings/brand/site-icon", admin(http.HandlerFunc(settingsController.DeleteSiteIcon)))
 
-	// Y la marca que necesita la aplicación **antes de que nadie entre**: el color institucional y el
-	// logo. Son públicos a propósito, y sólo devuelven la marca de la institución
-	// (docs/modules/settings.md, sección 5.4).
+	// And the brand the application needs **before anyone signs in**: the institutional color and the
+	// logo. They are deliberately public, and only return the institution's brand
+	// (docs/modules/settings.md, section 5.4).
 	mux.HandleFunc("GET /api/settings/brand", settingsController.Brand)
 	mux.HandleFunc("GET /api/settings/brand/logo", settingsController.LogoFile)
 	mux.HandleFunc("GET /api/settings/brand/site-icon", settingsController.SiteIconFile)
 
+	// **The SLA worker runs inside the backend**: it does not need a separate container while there is
+	// a single instance. The notice table and its unique key prevent repeating a notice on restart.
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	go ticketsService.StartSLAWorker(workerCtx, time.Minute)
+
 	return serve(cfg, middleware.Chain(mux, aiConfigured, middleware.Recover), func() error {
-		// Se para la cola del motor antes de cerrar la base: un trabajo a medias escribiría en una conexión
-		// cerrada.
-		aiService.Parar()
+		stopWorker()
+		// The engine queue is stopped before closing the database: a half-done job would write to a closed
+		// connection.
+		aiService.Stop()
 		return sqlDB.Close()
 	})
 }
@@ -616,7 +632,7 @@ func serve(cfg config.Config, handler http.Handler, cleanup func() error) error 
 		IdleTimeout:       120 * time.Second,
 	}
 
-	// El servidor escucha en una goroutine para que main pueda esperar la señal de parada.
+	// The server listens in a goroutine so main can wait for the stop signal.
 	serverErrors := make(chan error, 1)
 	go func() {
 		logs.LogSuccess("escuchando en el puerto " + cfg.AppPort)
@@ -635,7 +651,7 @@ func serve(cfg config.Config, handler http.Handler, cleanup func() error) error 
 		logs.LogWarning("señal recibida (" + signalReceived.String() + "): cerrando")
 	}
 
-	// Se deja terminar las peticiones en curso antes de salir.
+	// In-flight requests are allowed to finish before exiting.
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 
@@ -658,14 +674,14 @@ func aiConfigurationRoute(path string) bool {
 		strings.HasPrefix(path, "/api/auth/") || strings.HasPrefix(path, "/api/settings")
 }
 
-// loadIdentity resuelve el `sub` de un token en la cuenta que hay detrás.
+// loadIdentity resolves the `sub` of a token into the account behind it.
 //
-// Se lee la cuenta **en cada petición**, que es lo que hace que desactivar a alguien o cambiarle el
-// papel surta efecto al instante, sin esperar a que caduque su token
-// (docs/usuarios-y-permisos.md, sección 6).
+// The account is read **on every request**, which is what makes deactivating someone or changing their
+// role take effect immediately, without waiting for their token to expire
+// (docs/usuarios-y-permisos.md, section 6).
 //
-// La cuenta de fábrica no se busca en la base: no está allí. Su token lleva el sujeto `admin` y su
-// identidad sale de la configuración (docs/usuarios-y-permisos.md, sección 8).
+// The factory account is not looked up in the database: it is not there. Its token carries the subject `admin` and its
+// identity comes from the settings (docs/usuarios-y-permisos.md, section 8).
 func loadIdentity(users *userservices.Service) auth.IdentityLoader {
 	return func(_ context.Context, subject string) (auth.Identity, error) {
 		if subject == auth.FactorySubject {
@@ -674,7 +690,7 @@ func loadIdentity(users *userservices.Service) auth.IdentityLoader {
 
 		id, err := strconv.ParseInt(subject, 10, 64)
 		if err != nil {
-			// Un sujeto que no es un identificador ni la cuenta de fábrica: el token no vale.
+			// A subject that is neither an identifier nor the factory account: the token is not valid.
 			return auth.Identity{}, auth.ErrIdentityNotFound
 		}
 
@@ -686,7 +702,7 @@ func loadIdentity(users *userservices.Service) auth.IdentityLoader {
 			return auth.Identity{}, err
 		}
 
-		// Desactivada es lo mismo que no existir: para quien la usa, su sesión ya no vale.
+		// Deactivated is the same as not existing: for the person using it, their session is no longer valid.
 		if !account.IsActive {
 			return auth.Identity{}, auth.ErrIdentityNotFound
 		}
@@ -722,13 +738,13 @@ func pendingSchemaHandler(db databasePinger, schema schemaProbe) http.Handler {
 	return mux
 }
 
-// health comprueba que el proceso responde, que PostgreSQL acepta conexiones y que
-// ya tiene el esquema mínimo. La ausencia del esquema tiene una respuesta propia para
-// distinguir una migración pendiente de una caída de la base.
+// health checks that the process responds, that PostgreSQL accepts connections and that
+// it already has the minimum schema. The absence of the schema has its own response to
+// distinguish a pending migration from a database outage.
 func health(db databasePinger, schema schemaProbe) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
-		// La comprobación termina por su propio plazo. Un cliente de monitoreo puede cerrar
-		// la conexión al enviar la petición; eso no debe cancelar ni dañar la conexión SQL.
+		// The check ends on its own deadline. A monitoring client may close
+		// the connection when sending the request; that must not cancel or damage the SQL connection.
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 
@@ -752,54 +768,54 @@ func health(db databasePinger, schema schemaProbe) http.HandlerFunc {
 	}
 }
 
-// instalacionesDeLaConfiguracion es el cableado entre el módulo de configuración y los módulos que
-// necesitan saber **cómo es esta instalación**: su dirección pública y su zona horaria. Cada módulo
-// declara lo que necesita (`Instalacion`, `Enlaces`) y aquí se le da, sin que ninguno importe al otro
-// (docs/arquitectura.md, sección 4).
-type instalacionesDeLaConfiguracion struct {
+// installationsOfTheSettings is the wiring between the settings module and the modules that
+// need to know **what this installation is like**: its public address and its time zone. Each module
+// declares what it needs (`Installation`, `Enlaces`) and here it is provided, without any of them importing the
+// other (docs/arquitectura.md, section 4).
+type installationsOfTheSettings struct {
 	settings *settingsservices.Service
 }
 
-func (i instalacionesDeLaConfiguracion) DireccionPublica() string {
-	return i.settings.DireccionPublica()
+func (i installationsOfTheSettings) AddressPublic() string {
+	return i.settings.AddressPublic()
 }
 
-func (i instalacionesDeLaConfiguracion) ZonaHoraria() string { return i.settings.ZonaHoraria() }
+func (i installationsOfTheSettings) TimeZone() string { return i.settings.TimeZone() }
 
-func (i instalacionesDeLaConfiguracion) Language() (string, error) { return i.settings.Language() }
+func (i installationsOfTheSettings) Language() (string, error) { return i.settings.Language() }
 
-// AI traduce el motor de la configuración al tipo que declara el módulo de IA, y **dice si hay uno
-// puesto**: en falso, el módulo de IA usa el respaldo del entorno, que es como funcionaba antes
-// (docs/modules/ai.md).
-func (i instalacionesDeLaConfiguracion) AI() (aiservices.AIDatos, error) {
-	motor, err := i.settings.AI()
+// AI translates the engine from the settings into the type declared by the AI module, and **says
+// whether one is configured**: if false, the AI module uses the environment fallback, which is how it
+// worked before (docs/modules/ai.md).
+func (i installationsOfTheSettings) AI() (aiservices.AIData, error) {
+	engine, err := i.settings.AI()
 	if err != nil {
-		return aiservices.AIDatos{}, err
+		return aiservices.AIData{}, err
 	}
 
-	return aiservices.AIDatos{
-		URL: motor.URL, Modelo: motor.Modelo, Hay: motor.Hay, Mode: motor.Mode, Provider: motor.Provider,
-		AuthType: motor.AuthType, AuthHeader: motor.AuthHeader, Credential: motor.Credential,
-		Language: motor.Language,
+	return aiservices.AIData{
+		URL: engine.URL, Modelo: engine.Modelo, There_is: engine.There_is, Mode: engine.Mode, Provider: engine.Provider,
+		AuthType: engine.AuthType, AuthHeader: engine.AuthHeader, Credential: engine.Credential,
+		Language: engine.Language,
 	}, nil
 }
 
-// SMTP traduce el correo saliente de la configuración al tipo que declara el módulo de correo, y
-// **dice si hay alguno puesto**: en falso, el remitente usa el del entorno.
-func (i instalacionesDeLaConfiguracion) SMTP() (services.CorreoSaliente, bool) {
-	correo, err := i.settings.SMTP()
-	if err != nil || !correo.Set {
-		return services.CorreoSaliente{}, false
+// SMTP translates the outgoing mail from the settings into the type declared by the mail module, and
+// **says whether any is configured**: if false, the sender uses the environment one.
+func (i installationsOfTheSettings) SMTP() (services.EmailSaliente, bool) {
+	email, err := i.settings.SMTP()
+	if err != nil || !email.Set {
+		return services.EmailSaliente{}, false
 	}
 
-	return services.CorreoSaliente{
-		Host:             correo.Host,
-		Port:             correo.Port,
-		SecurityMode:     correo.SecurityMode,
-		InsecureAccepted: correo.InsecureAccepted,
-		User:             correo.User,
-		Password:         correo.Password,
-		FromName:         correo.FromName,
-		FromEmail:        correo.FromEmail,
+	return services.EmailSaliente{
+		Host:             email.Host,
+		Port:             email.Port,
+		SecurityMode:     email.SecurityMode,
+		InsecureAccepted: email.InsecureAccepted,
+		User:             email.User,
+		Password:         email.Password,
+		FromName:         email.FromName,
+		FromEmail:        email.FromEmail,
 	}, true
 }

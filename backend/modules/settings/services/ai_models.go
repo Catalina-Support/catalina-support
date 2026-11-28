@@ -102,7 +102,7 @@ func (s *Service) DownloadAIModel(id string, accepted bool, actor *auth.Identity
 	}
 	if repo, ok := s.repo.(aiModelAcceptanceRepository); ok {
 		if err := repo.AcceptAIModel(chosen.ID, chosen.Version, chosen.Checksum, actorIDValue, setup); err != nil {
-			return traducir(err)
+			return translate(err)
 		}
 	}
 	return s.aiManager(http.MethodPost, "/models/"+url.PathEscape(id)+"/download?acceptLicense=true", bytes.NewReader(nil), nil)
@@ -127,7 +127,7 @@ func (s *Service) ActivateAIModel(id string) error {
 	if repo, ok := s.repo.(aiRepository); ok {
 		now := s.now()
 		if err := repo.UpdateAI(map[string]any{"mode": "local", "provider": "local", "base_url": "http://ai:8080", "model": id, "auth_type": "none", "auth_header": "", "tested_at": now, "acceleration_mode": acceleration}, nil); err != nil {
-			return traducir(err)
+			return translate(err)
 		}
 	}
 	return nil
@@ -138,7 +138,7 @@ func (s *Service) DeactivateAIModel(id string) error {
 	}
 	if repo, ok := s.repo.(aiRepository); ok {
 		if err := repo.UpdateAI(map[string]any{"model": "", "tested_at": nil}, nil); err != nil {
-			return traducir(err)
+			return translate(err)
 		}
 	}
 	return nil
@@ -174,16 +174,16 @@ func (s *Service) TestActiveAIModel() (AIGreeting, error) {
 	}
 	installation, err := s.repo.Installation()
 	if err != nil {
-		return AIGreeting{}, traducir(err)
+		return AIGreeting{}, translate(err)
 	}
-	zone := zonaHorariaDe(installation.TimeZone)
+	zone := timeZoneOf(installation.TimeZone)
 	location, err := time.LoadLocation(zone)
 	if err != nil {
 		location = time.UTC
 		zone = "UTC"
 	}
 	current := s.now().In(location).Format("2006-01-02 15:04:05")
-	greeting, err := s.ia.ProbarSaludo("http://ai:8080", model, installation.Language, current)
+	greeting, err := s.ia.ProbarGreeting("http://ai:8080", model, installation.Language, current)
 	if err != nil {
 		return AIGreeting{}, ErrAIManagerUnavailable
 	}

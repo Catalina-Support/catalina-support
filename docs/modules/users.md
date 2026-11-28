@@ -404,8 +404,8 @@ and mobile.
   ticket are recorded in the log. Names, email and the ticket content are not recorded.
 - **Permissions**: it does not change who administers Users. The created account appears in the list and from
   there the link can be resent, it can be deactivated or its role changed according to the current rules.
-- **Version and migration**: the new email requires template 14, which enters in `v1.0.1.sql`; the
-  application and schema version becomes **1.0.1**. `v1.0.0.sql` is not rewritten, since it is already
+- **Version and migration**: the new email requires template 14, which enters in `v1.0.sql`; the
+  application and schema version becomes **1.0.1**. `v1.0.sql` is not rewritten, since it is already
   applied.
 
 ### 18.2 Why a ticket without an account is not created

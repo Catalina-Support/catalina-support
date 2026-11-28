@@ -1,6 +1,6 @@
 # Tickets: data model, transitions, and modules
 
-## 0. Request types and reclassification (1.1.0)
+## 0. Request types and reclassification (1.0)
 
 Tickets have a `request_type`: `incidente` or `desarrollo`.
 
@@ -40,14 +40,40 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
 - `ticket_number_counters` is keyed by `(ticket_type, year)`.
 - `UNIQUE (request_type, number_year, number_seq)` allows `IN-2026-0001` and `DEV-2026-0001`.
 
-### 0.1 Systems and global visibility (1.1.0)
+### 0.2 SLA and warnings (1.0)
+
+- SLA applies only to **Incident principal tickets**. Development tickets and internal tickets have no
+  SLA of their own.
+- The clock counts active time: it pauses in `resuelto` and `cerrado` and resumes without resetting
+  when the ticket is reopened.
+- The four priority SLAs and two warning lead times per priority are configured by the Administrator. A third, fixed email is sent when the active clock reaches zero.
+  Defaults: Critical 4 h / 2 h / 1 h; High 24 h / 8 h / 2 h; Medium 72 h / 36 h / 18 h; Low
+  168 h / 72 h / 24 h.
+- A notice is sent once per ticket and notice number. If both warning windows are already past when the
+  worker starts, only notice 2 is sent and notice 1 is recorded as skipped. If the SLA is already
+  expired, only the expiry email is sent and notices 1 and 2 are recorded as skipped.
+- Notice 1 goes to the main assignee and observers. Notice 2 and the expiry email go to the whole
+  Support team, observers and the assigned developer of an open internal ticket. Recipients are deduplicated.
+- The internal worker runs inside the backend every minute; it reads the current settings on each
+  cycle, so changing thresholds does not require a restart.
+- The ticket detail exposes a countdown: green before notice 1, yellow after notice 1, orange after
+  notice 2, and red and counting upward when expired. It shows `SLA paused` while resolved or closed. A third email, `ticket.slaExpired`, goes to the same recipients as notice 2 when the clock reaches zero; it is sent once and is not repeated after reopen or threshold changes.
+
+### 0.1 Systems and global visibility (1.0)
+
+- The create form explains the selected request type: Incident is for reporting a failure or asking
+  for support; Development is for requesting a feature or a new system. The explanation changes with
+  the selector, and Development labels the text field **Description/Justification**.
+
 
 - A Development ticket carries a **System** and has no Category or Subcategory. An Incident carries
   a Category/Subcategory and has no System.
-- Systems are a catalogue with their own tags. The Administrator and Development maintain systems and
-  their tags; only the Administrator maintains global Support tags.
-- `ticket_tag_names.system_id` is null for Support tags and set for system tags. A Development ticket
-  only accepts tags from its system; an Incident only accepts global tags.
+- Systems are a catalogue with their own tags, maintained in their own `/systems` screen. The
+  Classification screen does not duplicate a Systems card or link. The Administrator and Development
+  maintain systems and their tags; only the Administrator maintains global Support tags.
+- `ticket_tag_names.scope` separates Support tags from Development tags. Development tickets
+  accept both the **global Development tags** (`system_id` null) and the tags of their own system;
+  Incident tickets only accept global Support tags.
 - `/my-tickets` for Development defaults to **Assigned** and shows Development tickets plus assigned
   internal Incident tickets.
 - `/tickets` is a global list of **principals only** (Incident and Development), for Support,
@@ -900,7 +926,7 @@ dispatch one, the escalation one, the "Development needs something" one, and the
 
 ## 6. The migration
 
-The whole schema enters **`backend/migrations/v1.0.0.sql`**, the single, transactional, and
+The whole schema enters **`backend/migrations/v1.0.sql`**, the single, transactional, and
 idempotent file commanded by `docs/arquitectura.md`. New tables:
 
 | Table | What it stores |
@@ -947,7 +973,7 @@ created by people.
 - **Predefined responses** and templates.
 - **Custom fields** other than category and priority.
 - **Real time** (websockets) and live counters.
-- **SLA, metrics, and reports.**
+- **External/contractual SLA management, advanced metrics and report scheduling.** The internal SLA worker is documented in section 0.2.
 - **Ticket merging and duplication.**
 
 ## 8. Frontend modules
@@ -1220,7 +1246,7 @@ results. The full backend suite and `go vet` passed on 2026-10-13.
 ## 16. Ticket priority
 
 `tickets.priority` is mandatory and admits only `low`, `medium`, `high`, and `critical`, with
-`medium` as the default value. The open migration `v1.0.0.sql` adds the column idempotently,
+`medium` as the default value. The open migration `v1.0.sql` adds the column idempotently,
 will fill any previous row with `medium`, and will apply the constraint. Although there are no
 production tickets to convert, this sequence keeps the migration repeatable.
 
@@ -1241,7 +1267,7 @@ The first historical arrival at `critical`, including creation, requests the not
 raised again. Sending occurs after saving: an SMTP failure is communicated to the actor without reverting
 priority or history.
 
-`v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` distributes the 25 tickets realistically: mostly medium, some low and high, and
+`v1.0_dev_en.sql` or `v1.0_dev_es.sql` distributes the 25 tickets realistically: mostly medium, some low and high, and
 few critical. The tests cover invalid values, default value, permissions, closed ticket,
 history, shared value, combined filters, stable order, and a single non-blocking notice.
 
@@ -1504,7 +1530,7 @@ On 2026-11-23 the owner chose **1A** (four columns), **2C** (quick view with the
 The full backend suite and `go vet` pass; the 275 Angular tests and the production build do too. The
 six browser tests for the quick view and summaries pass on PC and mobile. In Chromium, with twenty
 rows, `documentElement.scrollHeight` was 821 px, equal to the visible height, and the header stayed at
-`y: 71` after scrolling the list 1,200 px. Migration `v1.0.3.sql` was applied in development with a
+`y: 71` after scrolling the list 1,200 px. Migration `v1.0.sql` was applied in development with a
 prior backup, and the public→private change is covered against PostgreSQL.
 
 ## 24. Row identity without fixed columns
@@ -1682,7 +1708,7 @@ Only the author, while retaining permission to comment, can edit the body or tog
 visibility. The change applies immediately in both directions. The history adds an entry with
 actor, previous visibility, new visibility, and instant, without copying the content. **1.0.3 correction, implemented:** the `comment_visibility_changed` event was not admitted by
 `ticket_history_event_check`, so PostgreSQL aborted the transaction and the screen showed the
-generic error. Migration `v1.0.3.sql` adds the event to the constraint without changing the data or
+generic error. Migration `v1.0.sql` adds the event to the constraint without changing the data or
 the history filtering; the change in both directions is covered by a test against PostgreSQL.
 Changing from public to private
 cannot withdraw an email already delivered or erase the audited fact, but it presents no additional confirmation
@@ -1718,24 +1744,20 @@ administrative reading without editing (26A). No open decisions remain.
 
 ## 31. Unified general ticket list
 
-Support, Development, and combined accounts that have one of those roles have a single
-**Tickets** module. Inside it, **Main** or **Internal** is chosen; Main is always the initial view
-when entering from the menu. **My tickets** remains separate and preserves its personal scope.
+Support, Development, and combined accounts with one of those roles have a single **Tickets**
+module. It lists the **principals** of Incident and Development; internal tickets are reached from
+their principal. **My tickets** remains separate and preserves its personal scope.
 
-The canonical address is `/tickets?type=main|internal`. `/tickets` and any unknown `type`
-are normalized to `?type=main`. Changing the option updates the URL and Back/Forward restores the view.
-The old routes of the two lists are removed without redirects: no compatibility code is kept
-and they respond 404.
+The address is `/tickets`, without a `type` parameter. Legacy links with `type` are accepted but the
+parameter is removed from the URL with `replaceUrl`. Back/Forward restores filters and state; no
+Principal/Internal selector is shown.
 
-Each view separately maintains search, filters, order, and loaded data while remaining on
-the screen. The selector does not show quantities. Development can consult main tickets and comment
-on them, but every comment of theirs is mandatorily born `private`; they receive no visibility selector
-nor can they publish. Support and Development can read those private notes, in addition to the
-combined accounts with those roles; the User never receives them.
+Development can write **public comments or private notes** in Development tickets. In Incident
+principals its comments remain private. The User only sees public comments and never private notes.
+Support and Development can read private notes; the User cannot infer them.
 
-The list contracts share screen and state, but the permissions and queries of
-main and internal tickets remain explicit in the backend. The tests verify navigation,
-combined permissions, and forced private visibility for Development.
+The list contracts share screen and state, but the permissions and queries of each ticket type remain
+explicit in the backend. The tests verify navigation, permissions and visibility.
 
 ## 32. Queues with useful width and legible ends
 
@@ -1966,12 +1988,12 @@ and is consumed only once; it is not passed through the URL.
 - Interface: after creating a local or AD account, creation navigates to the ticket and the notice appears there,
   once.
 - The 260 frontend tests, the boundaries, the build, the ticket, user, and mail service tests,
-  and the interface journey on PC and mobile passed. The `v1.0.1` migration
+  and the interface journey on PC and mobile passed. The `v1.0` migration
   left the 28 template rows in the isolated database.
 
 ### 35.5 Subcategory verification (1.0.2)
 
-- The migration `v1.0.2.sql` was applied twice in a row without error; existing tickets kept a null
+- The migration `v1.0.sql` was applied twice in a row without error; existing tickets kept a null
   subcategory, the composite foreign key rejected a subcategory from another category, and the
   database reached 22 tables.
 - Service: a category without active subcategories accepts a ticket without one and rejects one
@@ -1989,7 +2011,7 @@ and is consumed only once; it is not passed through the URL.
 
 ## 36. Flow 1.0.4: shared close and auditable returns
 
-**Implemented and verified on 2026-11-24, with migration `v1.0.4`.**
+**Implemented and verified on 2026-11-24, with migration `v1.0`.**
 
 - **The internal ticket is neither closed by itself nor by hand**: its states end in `resuelto`.
   Closing the main ticket sets `internal_tickets.closed_at`; the API and UI show `cerrado`, but the
@@ -2007,22 +2029,22 @@ and is consumed only once; it is not passed through the URL.
 - **Reporting**: average resolution time excludes internal `devuelto` and `cierre_principal`
   tickets. The Dashboard shows the returned count and the XLSX exports it.
 - **Existing data**: internal tickets in `cerrado` become `resuelto`; they keep or receive
-  `closed_at` if their main ticket was already closed. The migration is `v1.0.4.sql`.
+  `closed_at` if their main ticket was already closed. The migration is `v1.0.sql`.
 
 ## Document control
 
-> **Version 1.1.0.** Adds request types, the Development main-only flow, independent numbering and Administrator reclassification.
+> **Version 1.0.** Adds request types, the Development main-only flow, independent numbering and Administrator reclassification.
 >
 > **Status:** as-built
 > **Last updated:** 2026-11-24
 >
-> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket no longer has its
+> **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket no longer has its
 > own close: it ends in `resuelto`, and closing the main ticket sets `closed_at` on the internal one.
 > The main ticket cannot be closed while the internal ticket is unresolved; resolving the main
 > ticket resolves the open internal ticket with result `cierre_principal`. "Not a code change"
 > resolves the internal ticket with result `devuelto` and does not count as Development resolution.
 > The manual `resuelto` back to `en progreso` move belongs to Support and leaves the first
-> `resuelto` in history. The backend suite, frontend tests, build, and `v1.0.4` migration passed.
+> `resuelto` in history. The backend suite, frontend tests, build, and `v1.0` migration passed.
 >
 > **Version 1.0.3, implemented and verified on 2026-11-23.** Queues have four card columns and the
 > row opens the quick view with the last visible comment; changing a comment's visibility leaves
@@ -2329,7 +2351,7 @@ and is consumed only once; it is not passed through the URL.
 > —the eight tables, numbering, dispatch, endpoints, and the eight emails— is tested
 > end to end; the screens —the queue, the create form, and the detail with the double view— are done and
 > tested in a browser, on PC and mobile. The seven tables in
-> `v1.0.0.sql`, race-free numbering, shift dispatch, the thirteen endpoints, the seven email
+> `v1.0.sql`, race-free numbering, shift dispatch, the thirteen endpoints, the seven email
 > notices, and **78 end-to-end checks** against the development environment,
 > reading emails from the test mailbox: creation with its dispatch, triage, escalation, the two
 > synchronization rules, the return, re-escalation, closing, reopening, comments

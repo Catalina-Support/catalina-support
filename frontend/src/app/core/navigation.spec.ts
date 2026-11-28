@@ -1,12 +1,12 @@
-import { ENTRADAS, claveDeEntrada, entradasPara, rutaDeMenuActiva } from './navigation';
+import { ENTRIES, keyOfEntry, entriesFor, routeOfMenuActive } from './navigation';
 
-describe('entradasPara', () => {
-  it('el menú enseña lo que existe, y sólo lo que existe', () => {
-    // La lista ya es la del documento de interfaz (sección 3.2). **«Nuevo ticket» salió el
-    // 2026-09-26** —se confundía con un módulo— y en su lugar están las dos listas del «todo».
-    const rutas = ENTRADAS.map((entrada) => entrada.ruta);
+describe('entriesFor', () => {
+  it('the menu shows what exists, and only what exists', () => {
+    // The list is already the one in the interface document (section 3.2). **"New ticket" left on
+    // 2026-09-26** —it was confused with a module— and the two "todo" lists are there instead.
+    const routes = ENTRIES.map((entry) => entry.route);
 
-    expect(rutas).toEqual([
+    expect(routes).toEqual([
       '/dashboard',
       '/my-tickets',
       '/tickets',
@@ -17,25 +17,24 @@ describe('entradasPara', () => {
     ]);
   });
 
-  it('cada papel tiene sus entradas, y ninguna de más', () => {
-    expect(entradasPara('usuario').map((entrada) => entrada.ruta)).toEqual(['/my-tickets']);
+  it('each role has its entries, and no extra ones', () => {
+    expect(entriesFor('user').map((entry) => entry.route)).toEqual(['/my-tickets']);
 
-    expect(entradasPara('soporte').map((entrada) => entrada.ruta)).toEqual([
+    expect(entriesFor('support').map((entry) => entry.route)).toEqual([
       '/dashboard',
       '/my-tickets',
       '/tickets',
     ]);
 
-    expect(entradasPara('desarrollo').map((entrada) => entrada.ruta)).toEqual([
+    expect(entriesFor('development').map((entry) => entry.route)).toEqual([
       '/dashboard',
       '/my-tickets',
       '/tickets',
       '/systems',
     ]);
 
-    expect(entradasPara('administrador').map((entrada) => entrada.ruta)).toEqual([
+    expect(entriesFor('administrator').map((entry) => entry.route)).toEqual([
       '/dashboard',
-      '/my-tickets',
       '/tickets',
       '/systems',
       '/tickets/categories',
@@ -44,47 +43,46 @@ describe('entradasPara', () => {
     ]);
   });
 
-  it('Clasificación la ve sólo quien tiene capacidad Administrador', () => {
-    const entrada = ENTRADAS.find((candidata) => candidata.ruta === '/tickets/categories');
+  it('only those with the Administrator capability see Classification', () => {
+    const entry = ENTRIES.find((candidate) => candidate.route === '/tickets/categories');
 
-    expect(entrada?.clave).toBe('categorias');
-    expect(entrada?.papeles).toEqual(['administrador']);
-    for (const papel of ['usuario', 'soporte', 'desarrollo']) {
-      expect(entradasPara(papel).map((candidata) => candidata.ruta)).not.toContain(
+    expect(entry?.key).toBe('categorias');
+    expect(entry?.roles).toEqual(['administrator']);
+    for (const role of ['user', 'support', 'development']) {
+      expect(entriesFor(role).map((candidate) => candidate.route)).not.toContain(
         '/tickets/categories',
       );
     }
   });
 
-  it('la bandeja se llama distinto según quien mire', () => {
-    // Una sola pantalla con dos nombres —«Mis tickets» para los tres que tienen tickets propios, y
-    // «Bandeja» para el Administrador, que no tiene—, y el menú no se inventa dos entradas que llevan
-    // al mismo sitio.
-    const bandeja = ENTRADAS.find((entrada) => entrada.ruta === '/my-tickets')!;
+  it('the inbox belongs to those with their own tickets', () => {
+    // The pure Administrator has no inbox: their list is Tickets. The menu does not invent two
+    // entries that would lead to the same place.
+    const inbox = ENTRIES.find((entry) => entry.route === '/my-tickets')!;
 
-    expect(claveDeEntrada(bandeja, 'usuario')).toBe('misTickets');
-    expect(claveDeEntrada(bandeja, 'desarrollo')).toBe('misTickets');
-    expect(claveDeEntrada(bandeja, 'soporte')).toBe('misTickets');
-    expect(claveDeEntrada(bandeja, 'administrador')).toBe('bandeja');
+    expect(keyOfEntry(inbox, 'user')).toBe('misTickets');
+    expect(keyOfEntry(inbox, 'development')).toBe('misTickets');
+    expect(keyOfEntry(inbox, 'support')).toBe('misTickets');
+    expect(entriesFor('administrator').map((entry) => entry.route)).not.toContain('/my-tickets');
   });
 
-  it('la lista general unificada es de Soporte y Desarrollo', () => {
-    const entrada = ENTRADAS.find((candidata) => candidata.ruta === '/tickets');
-    expect(entrada?.papeles).toEqual(['soporte', 'desarrollo', 'administrador']);
-    expect(entradasPara('usuario').map((candidata) => candidata.ruta)).not.toContain('/tickets');
-    expect(entradasPara('administrador').map((candidata) => candidata.ruta)).toContain('/tickets');
+  it('the unified general list belongs to Support and Development', () => {
+    const entry = ENTRIES.find((candidate) => candidate.route === '/tickets');
+    expect(entry?.roles).toEqual(['support', 'development', 'administrator']);
+    expect(entriesFor('user').map((candidate) => candidate.route)).not.toContain('/tickets');
+    expect(entriesFor('administrator').map((candidate) => candidate.route)).toContain('/tickets');
   });
 
-  it('Configuración sólo la ve un administrador', () => {
-    expect(entradasPara('administrador').map((entrada) => entrada.ruta)).toContain('/settings');
+  it('only an administrator sees Settings', () => {
+    expect(entriesFor('administrator').map((entry) => entry.route)).toContain('/settings');
 
-    for (const papel of ['usuario', 'soporte', 'desarrollo']) {
-      expect(entradasPara(papel).map((entrada) => entrada.ruta)).not.toContain('/settings');
+    for (const role of ['user', 'support', 'development']) {
+      expect(entriesFor(role).map((entry) => entry.route)).not.toContain('/settings');
     }
   });
 
-  it('acumula las entradas administrativas sin perder las del papel operativo', () => {
-    expect(entradasPara('soporte', true).map((entrada) => entrada.ruta)).toEqual([
+  it('accumulates administrative entries without losing those of the operational role', () => {
+    expect(entriesFor('support', true).map((entry) => entry.route)).toEqual([
       '/dashboard',
       '/my-tickets',
       '/tickets',
@@ -94,7 +92,7 @@ describe('entradasPara', () => {
       '/settings',
     ]);
 
-    expect(entradasPara('desarrollo', true).map((entrada) => entrada.ruta)).toEqual([
+    expect(entriesFor('development', true).map((entry) => entry.route)).toEqual([
       '/dashboard',
       '/my-tickets',
       '/tickets',
@@ -105,50 +103,50 @@ describe('entradasPara', () => {
     ]);
   });
 
-  it('no convierte a un usuario en administrador desde la navegación', () => {
-    expect(entradasPara('usuario', true).map((entrada) => entrada.ruta)).toEqual(['/my-tickets']);
+  it('does not turn a user into an administrator through navigation', () => {
+    expect(entriesFor('user', true).map((entry) => entry.route)).toEqual(['/my-tickets']);
   });
 
-  it('crear un ticket no está en el menú, para nadie', () => {
-    // Es una acción de la bandeja, no un módulo (decisión 53): la ruta sigue existiendo y se entra
-    // por el botón que hay dentro.
-    expect(ENTRADAS.map((entrada) => entrada.ruta)).not.toContain('/tickets/new');
+  it('creating a ticket is not in the menu, for anyone', () => {
+    // It is an inbox action, not a module (decision 53): the route still exists and is reached
+    // from the button inside it.
+    expect(ENTRIES.map((entry) => entry.route)).not.toContain('/tickets/new');
   });
 
-  it('un papel que no conocemos no ve nada de nadie', () => {
-    // Si el backend mandara un papel nuevo, el menú no se le adelanta enseñando entradas de más: el
-    // backend lo rechazaría igual, pero el menú no promete lo que no hay.
-    expect(entradasPara('superusuario')).toEqual([]);
-    expect(entradasPara('')).toEqual([]);
+  it('an unknown role sees nothing from anyone', () => {
+    // If the backend sent a new role, the menu does not get ahead by showing extra entries: the
+    // backend would reject it anyway, but the menu does not promise what does not exist.
+    expect(entriesFor('superusuario')).toEqual([]);
+    expect(entriesFor('')).toEqual([]);
   });
 
-  it('cada entrada tiene su ruta y su clave de texto', () => {
-    for (const entrada of ENTRADAS) {
-      expect(entrada.ruta.startsWith('/')).toBe(true);
-      expect(entrada.clave.length).toBeGreaterThan(0);
+  it('each entry has its route and its text key', () => {
+    for (const entry of ENTRIES) {
+      expect(entry.route.startsWith('/')).toBe(true);
+      expect(entry.key.length).toBeGreaterThan(0);
     }
   });
 });
 
-describe('rutaDeMenuActiva', () => {
-  it('activa exactamente la bandeja personal o la lista general', () => {
-    expect(rutaDeMenuActiva('/my-tickets')).toBe('/my-tickets');
-    expect(rutaDeMenuActiva('/tickets')).toBe('/tickets');
-    expect(rutaDeMenuActiva('/tickets/categories')).toBe('/tickets/categories');
+describe('routeOfMenuActive', () => {
+  it('activates exactly the personal inbox or the general list', () => {
+    expect(routeOfMenuActive('/my-tickets')).toBe('/my-tickets');
+    expect(routeOfMenuActive('/tickets')).toBe('/tickets');
+    expect(routeOfMenuActive('/tickets/categories')).toBe('/tickets/categories');
   });
 
-  it('mantiene las pantallas auxiliares dentro de su módulo acordado', () => {
-    expect(rutaDeMenuActiva('/tickets/new')).toBe('/my-tickets');
-    expect(rutaDeMenuActiva('/tickets/CS-2026-0001')).toBe('/my-tickets');
-    expect(rutaDeMenuActiva('/tickets/INT-CS-2026-0001?view=both')).toBe('/my-tickets');
-    expect(rutaDeMenuActiva('/users/42')).toBe('/users');
-    expect(rutaDeMenuActiva('/mail')).toBe('/settings');
+  it('keeps auxiliary screens within their agreed module', () => {
+    expect(routeOfMenuActive('/tickets/new')).toBe('/my-tickets');
+    expect(routeOfMenuActive('/tickets/CS-2026-0001')).toBe('/my-tickets');
+    expect(routeOfMenuActive('/tickets/INT-CS-2026-0001?view=both')).toBe('/my-tickets');
+    expect(routeOfMenuActive('/users/42')).toBe('/users');
+    expect(routeOfMenuActive('/mail')).toBe('/settings');
   });
 
-  it('tolera query, fragmento y barra final, y no inventa selección para otras pantallas', () => {
-    expect(rutaDeMenuActiva('/dashboard?from=2026-09-19#charts')).toBe('/dashboard');
-    expect(rutaDeMenuActiva('/users/')).toBe('/users');
-    expect(rutaDeMenuActiva('/profile')).toBeNull();
-    expect(rutaDeMenuActiva('/change-password')).toBeNull();
+  it('tolerates query, fragment, and trailing slash, and invents no selection for other screens', () => {
+    expect(routeOfMenuActive('/dashboard?from=2026-09-19#charts')).toBe('/dashboard');
+    expect(routeOfMenuActive('/users/')).toBe('/users');
+    expect(routeOfMenuActive('/profile')).toBeNull();
+    expect(routeOfMenuActive('/change-password')).toBeNull();
   });
 });

@@ -10,8 +10,8 @@ case "$MODE" in
   *) echo "Uso: $0 [write|check]" >&2; exit 2 ;;
 esac
 
-# Instala exactamente el lockfile en el volumen aislado de desarrollo. La máquina no necesita
-# Node ni Go: el generador usa los mismos entornos en contenedor que el resto del proyecto.
+# Installs exactly the lockfile in the isolated development volume. The machine does not need
+# Node or Go: the generator uses the same container environments as the rest of the project.
 docker compose -f "$REPO_DIR/dev.yml" run --rm --no-deps frontend npm ci
 
 docker run --rm \

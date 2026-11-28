@@ -32,4 +32,4 @@ English seeder; their Spanish equivalents in the Spanish one), their tags and fo
 > **State:** as-built
 > **Last updated:** 2026-11-25
 >
-> **Version 1.1.0.** Account list used by the development seeders.
+> **Version 1.0.** Account list used by the development seeders.

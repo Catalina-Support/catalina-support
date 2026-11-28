@@ -1,39 +1,39 @@
 import { Component, ElementRef, input, model, viewChild } from '@angular/core';
 
-/** Algo que se inserta en el texto: un marcador, por ejemplo. */
-export interface Insercion {
-  readonly etiqueta: string;
-  readonly valor: string;
-  /** Lo que dice al pasar por encima: para qué sirve ese marcador. */
-  readonly ayuda?: string;
+/** Something inserted into the text: a placeholder, for example. */
+export interface Insertion {
+  readonly label: string;
+  readonly value: string;
+  /** What it says on hover: what that placeholder is for. */
+  readonly help?: string;
 }
 
-/** Los rótulos del editor. Llegan de fuera: un componente de `shared` no sabe en qué idioma se lee. */
-export interface TextosDelEditor {
-  /** El nombre accesible del grupo de botones: «Formato del texto». */
-  readonly barra: string;
-  readonly negrita: string;
-  readonly cursiva: string;
-  readonly lista: string;
-  readonly enlace: string;
-  readonly vistaPrevia: string;
+/** The editor labels. They come from outside: a `shared` component does not know which language is read. */
+export interface EditorTexts {
+  /** The accessible name of the button group: "Text formatting". */
+  readonly toolbar: string;
+  readonly bold: string;
+  readonly italic: string;
+  readonly list: string;
+  readonly link: string;
+  readonly viewPreview: string;
 }
 
 /**
- * Editor de texto con formato: el del inventario de componentes propios
- * (`docs/interfaz-y-experiencia.md`, sección 6.3).
+ * Rich text editor: one from the inventory of custom components
+ * (`docs/interfaz-y-experiencia.md`, section 6.3).
  *
- * **Es un campo de texto con botones que envuelven lo seleccionado**, y no un editor de los que
- * pintan el resultado mientras se escribe (decisión 1 de `docs/modules/mail.md`). Hay tres razones, y
- * las tres son del producto: lo que se guarda es **HTML** y conviene poder mirarlo; un contenido
- * editable trae consigo un mundo de etiquetas pegadas de cualquier sitio; y **acepta HTML escrito a
- * mano**, porque quien administra la instalación sabe lo que hace.
+ * **It is a text field with buttons that wrap the selection**, not an editor that paints the result as
+ * you type (decision 1 of `docs/modules/mail.md`). There are three reasons, all product-related: what
+ * is saved is **HTML** and should be inspectable; editable content brings a world of tags pasted from
+ * anywhere; and **it accepts hand-written HTML**, because whoever administers the installation knows
+ * what they are doing.
  *
- * **La vista previa no la pinta este componente con reglas propias**: el HTML llega ya renderizado
- * desde el backend, con los mismos datos de ejemplo que el correo de prueba. Es lo que hace que lo
- * que se ve aquí sea lo que va a salir.
+ * **The preview is not painted by this component with its own rules**: the HTML arrives already
+ * rendered from the backend, with the same sample data as the test email. This is what makes what you
+ * see here what will be sent.
  *
- * Los colores salen del tema, como en todo.
+ * Colors come from the theme, as everywhere.
  */
 @Component({
   selector: 'app-editor',
@@ -41,23 +41,23 @@ export interface TextosDelEditor {
     <div class="flex flex-col gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <label [for]="identificador()" class="text-sm font-medium text-texto">{{
-          etiqueta()
+          label()
         }}</label>
 
         <!--
           Los botones van en grupo y con su nombre: un lector de pantalla tiene que poder decir que
           son el formato del texto, y qué hace cada uno.
         -->
-        <div class="ml-auto flex flex-wrap gap-1" role="group" [attr.aria-label]="textos().barra">
-          @for (boton of botones(); track boton.texto) {
+        <div class="ml-auto flex flex-wrap gap-1" role="group" [attr.aria-label]="texts().toolbar">
+          @for (button of buttons(); track button.text) {
             <button
               type="button"
               class="inline-flex min-h-9 items-center rounded-md border border-borde-fuerte px-2 text-sm text-texto hover:bg-superficie-suave"
-              [attr.aria-label]="boton.texto"
-              [attr.title]="boton.texto"
-              (click)="boton.aplicar()"
+              [attr.aria-label]="button.text"
+              [attr.title]="button.text"
+              (click)="button.apply()"
             >
-              <span aria-hidden="true" [class]="boton.clase">{{ boton.muestra }}</span>
+              <span aria-hidden="true" [class]="button.classValue">{{ button.sample }}</span>
             </button>
           }
         </div>
@@ -66,48 +66,48 @@ export interface TextosDelEditor {
       <textarea
         #area
         [id]="identificador()"
-        [rows]="filas()"
-        [value]="valor()"
-        (input)="alEscribir($event)"
+        [rows]="rows()"
+        [value]="value()"
+        (input)="toWrite($event)"
         class="rounded-md border border-borde-fuerte bg-superficie px-3 py-2 font-mono text-sm text-texto"
       ></textarea>
 
-      @if (ayuda()) {
-        <p class="text-sm text-apagado">{{ ayuda() }}</p>
+      @if (help()) {
+        <p class="text-sm text-apagado">{{ help() }}</p>
       }
 
       <!--
-        Lo que se inserta en el punto del cursor: los marcadores del correo, que es lo que hace que
-        nadie tenga que memorizar cómo se escriben. Se insertan desde aquí, y no desde fuera, porque
-        **quien tiene el campo es quien sabe dónde está el cursor**.
+        What can be inserted at the cursor: the email markers, so nobody has to memorize how
+        they are written. They are inserted from here, not from outside, because **whoever owns
+        the field knows where the cursor is**.
       -->
-      @if (inserciones().length) {
+      @if (insertions().length) {
         <div class="flex flex-col gap-1">
-          <span class="text-xs font-medium text-apagado">{{ etiquetaInserciones() }}</span>
+          <span class="text-xs font-medium text-apagado">{{ labelInsertions() }}</span>
 
           <div class="flex flex-wrap gap-1">
-            @for (insercion of inserciones(); track insercion.valor) {
+            @for (insertion of insertions(); track insertion.value) {
               <button
                 type="button"
                 class="inline-flex min-h-8 items-center rounded-md border border-borde-fuerte px-2 font-mono text-xs text-texto hover:bg-superficie-suave"
-                [attr.title]="insercion.ayuda || insercion.etiqueta"
-                (click)="insertar(insercion.valor)"
+                [attr.title]="insertion.help || insertion.label"
+                (click)="insert(insertion.value)"
               >
-                {{ insercion.etiqueta }}
+                {{ insertion.label }}
               </button>
             }
           </div>
         </div>
       }
 
-      <!-- La vista previa: el HTML que ha renderizado el backend, con sus datos de ejemplo. -->
+      <!-- The preview: the HTML rendered by the backend, with its sample data. -->
       <div class="rounded-md border border-borde bg-superficie p-3">
-        <p class="mb-2 text-xs font-medium uppercase text-apagado">{{ textos().vistaPrevia }}</p>
+        <p class="mb-2 text-xs font-medium uppercase text-apagado">{{ texts().viewPreview }}</p>
 
-        @if (vistaPrevia()) {
-          <div class="text-sm text-texto" [innerHTML]="vistaPrevia()"></div>
+        @if (viewPreview()) {
+          <div class="text-sm text-texto" [innerHTML]="viewPreview()"></div>
         } @else {
-          <p class="text-sm text-apagado">{{ sinVistaPrevia() }}</p>
+          <p class="text-sm text-apagado">{{ withoutViewPreview() }}</p>
         }
       </div>
     </div>
@@ -115,148 +115,148 @@ export interface TextosDelEditor {
 })
 export class Editor {
   readonly identificador = input.required<string>();
-  readonly etiqueta = input.required<string>();
-  readonly ayuda = input('');
-  readonly filas = input(10);
-  readonly textos = input.required<TextosDelEditor>();
-  /** Lo que dice cuando todavía no hay vista previa que enseñar. */
-  readonly sinVistaPrevia = input('');
-  /** El HTML ya renderizado. Si viene vacío, se enseña el aviso de arriba. */
-  readonly vistaPrevia = input('');
-  /** Lo que se puede insertar en el punto del cursor. */
-  readonly inserciones = input<readonly Insercion[]>([]);
-  readonly etiquetaInserciones = input('');
+  readonly label = input.required<string>();
+  readonly help = input('');
+  readonly rows = input(10);
+  readonly texts = input.required<EditorTexts>();
+  /** What it says when there is no preview to show yet. */
+  readonly withoutViewPreview = input('');
+  /** The already rendered HTML. If it is empty, the notice above is shown. */
+  readonly viewPreview = input('');
+  /** What can be inserted at the cursor position. */
+  readonly insertions = input<readonly Insertion[]>([]);
+  readonly labelInsertions = input('');
 
-  /** El HTML que se está editando, en dos direcciones. */
-  readonly valor = model<string>('');
+  /** The HTML being edited, two-way. */
+  readonly value = model<string>('');
 
   private readonly area = viewChild<ElementRef<HTMLTextAreaElement>>('area');
 
-  /** Los cuatro botones, con lo que hacen. Se arma en el componente para no repetir la plantilla. */
-  protected botones(): readonly {
-    texto: string;
-    muestra: string;
-    clase: string;
-    aplicar: () => void;
+  /** The four buttons, with what they do. Assembled in the component to avoid repeating the template. */
+  protected buttons(): readonly {
+    text: string;
+    sample: string;
+    classValue: string;
+    apply: () => void;
   }[] {
     return [
       {
-        texto: this.textos().negrita,
-        muestra: 'N',
-        clase: 'font-bold',
-        aplicar: () => this.envolver('<strong>', '</strong>'),
+        text: this.texts().bold,
+        sample: 'N',
+        classValue: 'font-bold',
+        apply: () => this.wrap('<strong>', '</strong>'),
       },
       {
-        texto: this.textos().cursiva,
-        muestra: 'C',
-        clase: 'italic',
-        aplicar: () => this.envolver('<em>', '</em>'),
+        text: this.texts().italic,
+        sample: 'C',
+        classValue: 'italic',
+        apply: () => this.wrap('<em>', '</em>'),
       },
-      { texto: this.textos().lista, muestra: '≡', clase: '', aplicar: () => this.lista() },
-      { texto: this.textos().enlace, muestra: '↗', clase: '', aplicar: () => this.enlace() },
+      { text: this.texts().list, sample: '≡', classValue: '', apply: () => this.list() },
+      { text: this.texts().link, sample: '↗', classValue: '', apply: () => this.link() },
     ];
   }
 
-  protected alEscribir(evento: Event): void {
-    this.valor.set((evento.target as HTMLTextAreaElement).value);
+  protected toWrite(event: Event): void {
+    this.value.set((event.target as HTMLTextAreaElement).value);
   }
 
   /**
-   * Escribe algo donde está el cursor, o al final si el campo no tiene el foco.
+   * Writes something at the cursor, or at the end if the field does not have focus.
    *
-   * Es lo que usan los marcadores: pulsar `{{numero}}` y que aparezca donde se está escribiendo, en
-   * vez de copiarlo y pegarlo.
+   * This is what placeholders use: click `{{numero}}` and have it appear where you are writing, instead
+   * of copying and pasting it.
    */
-  insertar(texto: string): void {
+  insert(text: string): void {
     const area = this.area()?.nativeElement;
     if (!area) {
       return;
     }
 
-    const inicio = area.selectionStart ?? area.value.length;
-    const fin = area.selectionEnd ?? area.value.length;
+    const start = area.selectionStart ?? area.value.length;
+    const end = area.selectionEnd ?? area.value.length;
 
-    area.value = area.value.slice(0, inicio) + texto + area.value.slice(fin);
+    area.value = area.value.slice(0, start) + text + area.value.slice(end);
     area.focus();
-    area.setSelectionRange(inicio + texto.length, inicio + texto.length);
+    area.setSelectionRange(start + text.length, start + text.length);
 
-    this.valor.set(area.value);
+    this.value.set(area.value);
   }
 
-  /** Envuelve lo seleccionado entre dos etiquetas, y deja seleccionado el texto de dentro. */
-  private envolver(antes: string, despues: string): void {
+  /** Wraps the selection between two tags, and keeps the inner text selected. */
+  private wrap(before: string, after: string): void {
     const area = this.area()?.nativeElement;
     if (!area) {
       return;
     }
 
-    const inicio = area.selectionStart;
-    const fin = area.selectionEnd;
-    const texto = area.value;
-    const seleccionado = texto.slice(inicio, fin);
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const text = area.value;
+    const selected = text.slice(start, end);
 
-    area.value = texto.slice(0, inicio) + antes + seleccionado + despues + texto.slice(fin);
+    area.value = text.slice(0, start) + before + selected + after + text.slice(end);
     area.focus();
-    area.setSelectionRange(inicio + antes.length, inicio + antes.length + seleccionado.length);
+    area.setSelectionRange(start + before.length, start + before.length + selected.length);
 
-    this.valor.set(area.value);
+    this.value.set(area.value);
   }
 
   /**
-   * Convierte lo seleccionado en una lista: **una línea, un elemento**.
+   * Turns the selection into a list: **one line, one item**.
    *
-   * Es lo que espera quien selecciona tres líneas y pulsa el botón de la lista; si no hay nada
-   * seleccionado, deja un elemento vacío para escribir dentro.
+   * This is what someone expects when selecting three lines and pressing the list button; if nothing is
+   * selected, it leaves an empty item to write in.
    */
-  private lista(): void {
+  private list(): void {
     const area = this.area()?.nativeElement;
     if (!area) {
       return;
     }
 
-    const inicio = area.selectionStart;
-    const fin = area.selectionEnd;
-    const texto = area.value;
-    const seleccionado = texto.slice(inicio, fin);
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const text = area.value;
+    const selected = text.slice(start, end);
 
-    const lineas = seleccionado
+    const lines = selected
       .split('\n')
-      .map((linea) => linea.trim())
-      .filter((linea) => linea !== '');
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
 
-    const elementos = (lineas.length ? lineas : ['']).map((linea) => `<li>${linea}</li>`).join('');
-    const nuevo = `<ul>${elementos}</ul>`;
+    const elementos = (lines.length ? lines : ['']).map((line) => `<li>${line}</li>`).join('');
+    const newValue = `<ul>${elementos}</ul>`;
 
-    area.value = texto.slice(0, inicio) + nuevo + texto.slice(fin);
+    area.value = text.slice(0, start) + newValue + text.slice(end);
     area.focus();
-    area.setSelectionRange(inicio + nuevo.length, inicio + nuevo.length);
+    area.setSelectionRange(start + newValue.length, start + newValue.length);
 
-    this.valor.set(area.value);
+    this.value.set(area.value);
   }
 
   /**
-   * Pone un enlace sobre lo seleccionado y deja el cursor **dentro de las comillas de la dirección**:
-   * es lo siguiente que hay que escribir, y así no hay que buscarlo.
+   * Puts a link over the selection and leaves the cursor **inside the address quotes**: that is what
+   * has to be written next, so there is no need to look for it.
    */
-  private enlace(): void {
+  private link(): void {
     const area = this.area()?.nativeElement;
     if (!area) {
       return;
     }
 
-    const inicio = area.selectionStart;
-    const fin = area.selectionEnd;
-    const texto = area.value;
-    const seleccionado = texto.slice(inicio, fin);
+    const start = area.selectionStart;
+    const end = area.selectionEnd;
+    const text = area.value;
+    const selected = text.slice(start, end);
 
-    const antes = '<a href="';
-    const nuevo = `${antes}">${seleccionado}</a>`;
+    const before = '<a href="';
+    const newValue = `${before}">${selected}</a>`;
 
-    area.value = texto.slice(0, inicio) + nuevo + texto.slice(fin);
+    area.value = text.slice(0, start) + newValue + text.slice(end);
     area.focus();
-    // El cursor va entre las comillas, que es donde falta la dirección.
-    area.setSelectionRange(inicio + antes.length, inicio + antes.length);
+    // The cursor goes between the quotes, where the address is missing.
+    area.setSelectionRange(start + before.length, start + before.length);
 
-    this.valor.set(area.value);
+    this.value.set(area.value);
   }
 }

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-export interface Sistema {
+export interface System {
   readonly id: number;
   readonly name: string;
   readonly active?: boolean;
@@ -10,7 +10,7 @@ export interface Sistema {
   readonly tags?: number;
 }
 
-export interface EtiquetaDeSistema {
+export interface SystemTag {
   readonly id: number;
   readonly name: string;
   readonly tickets?: number;
@@ -20,35 +20,55 @@ export interface EtiquetaDeSistema {
 export class SystemsService {
   private readonly http = inject(HttpClient);
 
-  sistemas(): Promise<{ systems: readonly Sistema[] }> {
-    return firstValueFrom(this.http.get<{ systems: readonly Sistema[] }>('/api/systems'));
+  systemList(): Promise<{ systems: readonly System[] }> {
+    return firstValueFrom(this.http.get<{ systems: readonly System[] }>('/api/systems'));
   }
 
-  crearSistema(name: string): Promise<Sistema> {
-    return firstValueFrom(this.http.post<Sistema>('/api/systems', { name }));
+  createSystem(name: string): Promise<System> {
+    return firstValueFrom(this.http.post<System>('/api/systems', { name }));
   }
 
-  actualizarSistema(id: number, name: string, active: boolean): Promise<Sistema> {
-    return firstValueFrom(this.http.patch<Sistema>(`/api/systems/${id}`, { name, active }));
+  updateSystem(id: number, name: string, active: boolean): Promise<System> {
+    return firstValueFrom(this.http.patch<System>(`/api/systems/${id}`, { name, active }));
   }
 
-  etiquetasDeSistema(id: number): Promise<{ tags: readonly EtiquetaDeSistema[] }> {
+  labelsGlobalDevelopment(): Promise<{ tags: readonly SystemTag[] }> {
     return firstValueFrom(
-      this.http.get<{ tags: readonly EtiquetaDeSistema[] }>(`/api/systems/${id}/tags`),
+      this.http.get<{ tags: readonly SystemTag[] }>('/api/systems/global-tags'),
     );
   }
 
-  crearEtiquetaDeSistema(id: number, name: string): Promise<EtiquetaDeSistema> {
+  createLabelGlobalDevelopment(name: string): Promise<SystemTag> {
     return firstValueFrom(
-      this.http.post<EtiquetaDeSistema>(`/api/systems/${id}/tags`, { name }),
+      this.http.post<SystemTag>('/api/systems/global-tags', { name }),
     );
   }
 
-  renombrarEtiquetaDeSistema(tagId: number, name: string): Promise<void> {
+  renameLabelGlobalDevelopment(tagId: number, name: string): Promise<void> {
+    return firstValueFrom(this.http.patch<void>(`/api/systems/global-tags/${tagId}`, { name }));
+  }
+
+  removeLabelGlobalDevelopment(tagId: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`/api/systems/global-tags/${tagId}`));
+  }
+
+  labelsOfSystem(id: number): Promise<{ tags: readonly SystemTag[] }> {
+    return firstValueFrom(
+      this.http.get<{ tags: readonly SystemTag[] }>(`/api/systems/${id}/tags`),
+    );
+  }
+
+  createLabelOfSystem(id: number, name: string): Promise<SystemTag> {
+    return firstValueFrom(
+      this.http.post<SystemTag>(`/api/systems/${id}/tags`, { name }),
+    );
+  }
+
+  renameLabelOfSystem(tagId: number, name: string): Promise<void> {
     return firstValueFrom(this.http.patch<void>(`/api/systems/tags/${tagId}`, { name }));
   }
 
-  borrarEtiquetaDeSistema(tagId: number): Promise<void> {
+  removeLabelOfSystem(tagId: number): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`/api/systems/tags/${tagId}`));
   }
 }

@@ -1,16 +1,16 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
- * Lo que comparten las pruebas que necesitan un correo o una cuenta.
+ * What the tests that need an email or an account share.
  *
- * Es la parte que hace que estas pruebas valgan la pena: en vez de dar por hecho que el enlace
- * llegó, **se lee del buzón de pruebas**, que es exactamente lo que haría una persona.
+ * This is the part that makes these tests worth it: instead of assuming the link arrived, **it is
+ * read from the test mailbox**, which is exactly what a person would do.
  */
 
-/** La dirección del buzón de pruebas, por dentro de la red de los contenedores. */
+/** The test mailbox address, from inside the container network. */
 export const BUZON = process.env['MAILPIT_URL'] ?? 'http://mail:8025';
 
-/** La cuenta de fábrica: la única que existe siempre, sin crear nada. */
+/** The factory account: the only one that always exists, without creating anything. */
 export const FABRICA = {
   email: 'admin',
   password: process.env['ADMIN_PASSWORD'] ?? '',
@@ -23,10 +23,10 @@ interface Mensaje {
 }
 
 /**
- * Espera a que llegue un correo a esa dirección y devuelve su HTML.
+ * Waits for an email to arrive at that address and returns its HTML.
  *
- * Espera de verdad, en lugar de dormir: el envío va en segundo plano a propósito, así que el
- * correo puede tardar un poco en aparecer.
+ * It really waits instead of sleeping: sending runs in the background on purpose, so the email
+ * may take a moment to appear.
  */
 export async function esperarMensaje(
   peticion: APIRequestContext,
@@ -58,7 +58,7 @@ export async function esperarMensaje(
   return correo.HTML;
 }
 
-/** Lo mismo, pero devolviendo el enlace que trae el correo. */
+/** Same as above, but returning the link the email carries. */
 export async function esperarEnlaceDelCorreo(
   peticion: APIRequestContext,
   destinatario: string,
@@ -71,24 +71,24 @@ export async function esperarEnlaceDelCorreo(
   return enlace!;
 }
 
-/** Vacía el buzón, para que una prueba no lea el correo de la anterior. */
+/** Empties the mailbox so a test does not read the previous test's email. */
 export async function vaciarBuzon(peticion: APIRequestContext): Promise<void> {
   await peticion.delete(`${BUZON}/api/v1/messages`);
 }
 
-/** La cuenta con la que se prueba el camino local, distinta en cada ejecución. */
+/** The account used to test the local path, different on every run. */
 export function cuentaDePrueba(): { name: string; lastName: string; email: string } {
   const marca = Date.now().toString(36);
   return { name: 'Prueba', lastName: 'Automática', email: `e2e-${marca}@demo.com` };
 }
 
-/** La contraseña que se le pone a las cuentas de prueba: larga, y la misma siempre. */
+/** The password set on test accounts: long, and always the same. */
 export const CONTRASENA_DE_PRUEBA = 'una-contraseña-larga';
 
-/** El asunto del correo del alta: es el que trae el enlace, y el que hay que buscar. */
+/** The subject of the sign-up email: it carries the link, and it is the one to look for. */
 export const ASUNTO_DEL_ALTA = 'Establece tu contraseña de Catalina Support';
 
-/** Una cuenta de prueba ya terminada: existe, tiene contraseña y se puede entrar con ella. */
+/** A finished test account: it exists, has a password and can be signed in with. */
 export interface CuentaListaDePrueba {
   readonly id: number;
   readonly name: string;
@@ -97,7 +97,7 @@ export interface CuentaListaDePrueba {
   readonly password: string;
 }
 
-/** Entra por la API con una cuenta y devuelve su token, para montar los datos de una prueba. */
+/** Signs in through the API with an account and returns its token, to set up a test's data. */
 export async function tokenDe(
   peticion: APIRequestContext,
   email: string,
@@ -110,7 +110,7 @@ export async function tokenDe(
   return cuerpo.token!;
 }
 
-/** Entra por la API con la cuenta de fábrica y devuelve su token, para montar los datos de una prueba. */
+/** Signs in through the API with the factory account and returns its token, to set up a test's data. */
 export async function tokenDeFabrica(peticion: APIRequestContext): Promise<string> {
   const respuesta = await peticion.post('/api/auth/login', {
     data: { email: FABRICA.email, password: FABRICA.password },
@@ -123,10 +123,10 @@ export async function tokenDeFabrica(peticion: APIRequestContext): Promise<strin
 }
 
 /**
- * Deja una cuenta lista para entrar con ella: **dada de alta y con su contraseña puesta**.
+ * Leaves an account ready to sign in: **signed up and with its password set**.
  *
- * Se hace por la API y **leyendo el correo del buzón de pruebas**, que es el mismo camino que sigue
- * una persona: no se inventa una contraseña por detrás ni se toca la base de datos.
+ * It is done through the API and **by reading the email from the test mailbox**, which is the same
+ * path a person follows: no password is invented behind the scenes and the database is not touched.
  */
 export async function crearCuentaLista(
   peticion: APIRequestContext,
@@ -135,11 +135,11 @@ export async function crearCuentaLista(
     isAdmin?: boolean;
     token?: string;
     /**
-     * El nombre y los apellidos se pueden fijar desde la prueba.
+     * The first and last name can be set by the test.
      *
-     * Hace falta cuando la prueba tiene que **reconocer a esa persona en pantalla** entre las demás
-     * —el buscador de a quién etiquetar enseña nombres, y todas las cuentas de prueba se llaman igual—:
-     * con un nombre propio, el botón de esa persona es el único que se llama así.
+     * It is needed when the test has to **recognize that person on screen** among the others —the
+     * search for whom to tag shows names, and all test accounts are named the same—: with a name of
+     * its own, that person's button is the only one named like that.
      */
     name?: string;
     lastName?: string;
@@ -154,7 +154,7 @@ export async function crearCuentaLista(
     headers: { Authorization: `Bearer ${token}` },
     data: {
       ...cuenta,
-      role: opciones.role ?? 'usuario',
+      role: opciones.role ?? 'user',
       isAdmin: opciones.isAdmin ?? false,
       origin: 'local',
     },
@@ -172,7 +172,7 @@ export async function crearCuentaLista(
   return { ...cuenta, id: cuerpo.user.id, password: CONTRASENA_DE_PRUEBA };
 }
 
-/** Entra con esa cuenta por la pantalla de entrada. */
+/** Signs in with that account through the login screen. */
 export async function entrar(
   page: Page,
   email: string,
@@ -181,13 +181,15 @@ export async function entrar(
 ): Promise<void> {
   await page.goto('/login');
 
-  // **Con el método en Keycloak no hay formulario**, y la cuenta de fábrica tiene su puerta discreta:
-  // es la única que entra siempre, sea cual sea el método (docs/usuarios-y-permisos.md, sección 8).
+  // **With the method set to Keycloak there is no form**, and the factory account has its discreet
+  // door: it is the only one that always gets in, whatever the method (docs/usuarios-y-permisos.md,
+  // section 8).
   //
-  // **Se espera a que una de las dos cosas esté**, y no se pregunta nada más llegar: la pantalla pide
-  // sus caminos al backend al montarse, así que preguntar antes de que pinte devolvía «no hay
-  // formulario» con el formulario por aparecer, y el clic se quedaba esperando un botón que en una
-  // instalación `local` no existe. Es la misma carrera que ya apareció con el cajón del menú.
+  // **It waits for one of the two things to be there**, and does not ask right after arriving: the
+  // screen requests its paths from the backend when it mounts, so asking before it paints returned
+  // "there is no form" while the form was about to appear, and the click was left waiting for a
+  // button that does not exist in a `local` installation. It is the same race that already showed
+  // up with the menu drawer.
   const correo = page.getByLabel('Correo electrónico');
   const puerta = page.getByRole('button', { name: 'Entrar como administrador' });
   await expect(correo.or(puerta).first()).toBeVisible();
@@ -198,34 +200,35 @@ export async function entrar(
 
   await correo.fill(email);
   await page.getByLabel('Contraseña', { exact: true }).fill(password);
-  // **El nombre va exacto**: el botón de la pantalla de entrada se llama «Entrar» y el de Keycloak
-  // «Entrar con Keycloak», y sin `exact` el localizador encuentra los dos y el clic no sabe a cuál ir.
+  // **The name is exact**: the login screen button is called «Entrar» and the Keycloak one «Entrar
+  // con Keycloak», and without `exact` the locator finds both and the click does not know which one
+  // to go to.
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  // **Se espera a que la entrada termine**. Sin esto, la llamada siguiente (`goto('/settings')`)
-  // puede adelantar a la respuesta del login y quedarse en la pantalla de entrada; así fallaban
-  // pruebas de Configuración que no tenían nada que ver con el cambio que se estaba midiendo.
-  // Las pruebas que esperan un rechazo pasan `esperarExito = false`.
+  // **It waits for the sign-in to finish**. Without this, the next call (`goto('/settings')`) can
+  // get ahead of the login response and stay on the login screen; that is how Configuración tests
+  // that had nothing to do with the change being measured used to fail.
+  // Tests that expect a rejection pass `esperarExito = false`.
   if (esperarExito) {
     await expect(page).not.toHaveURL(/\/login(?:\?.*)?$/, { timeout: 15_000 });
   }
 }
 
-/** Sale por donde sale una persona: el botón del menú lateral. */
+/** Signs out the way a person does: the sidebar button. */
 export async function salir(page: Page): Promise<void> {
   await abrirMenuSiEsCajon(page);
   await page.getByRole('button', { name: 'Salir' }).click();
 
-  // **Salir se confirma** (decisión del responsable, 2026-09-29): el botón abre su ventana y hay que
-  // confirmar. El «Salir» de dentro de la ventana es el único que cierra la sesión.
+  // **Signing out is confirmed** (owner's decision, 2026-09-29): the button opens its window and it
+  // must be confirmed. The «Salir» inside the window is the only one that ends the session.
   await page.getByRole('dialog').getByRole('button', { name: 'Salir' }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
 
 /**
- * Entra con una cuenta local, saliendo antes de la que hubiera.
+ * Signs in with a local account, signing out of any previous one first.
  *
- * Con sesión puesta la pantalla de entrada no se enseña, así que primero hay que salir: es lo que
- * haría una persona que va a entrar con otra cuenta.
+ * With a session in place the login screen is not shown, so the first step is to sign out: that is
+ * what a person about to sign in with another account would do.
  */
 export async function entrarComo(
   page: Page,
@@ -240,36 +243,36 @@ export async function entrarComo(
 
   await entrar(page, email, password);
 
-  // Entrar es navegar: se espera a estar dentro antes de tocar nada del armazón.
+  // Signing in is navigating: it waits to be inside before touching anything in the shell.
   await expect(page).not.toHaveURL(/\/login$/);
 }
 
-/** El token que el frontend guarda en el navegador, leído como lo leería el interceptor. */
+/** The token the frontend stores in the browser, read the way the interceptor would read it. */
 export async function tokenGuardado(page: Page): Promise<string | null> {
   return page.evaluate(() => localStorage.getItem('catalina-support.token'));
 }
 
 /**
- * El botón de salir, el perfil y los controles viven en el menú lateral, que **en móvil es un cajón**:
- * hay que abrirlo para llegar a ellos, igual que haría una persona.
+ * The sign-out button, the profile and the controls live in the sidebar, which **on mobile is a
+ * drawer**: it has to be opened to reach them, just as a person would do.
  *
- * Se decide mirando si el botón de abrir está a la vista, y no por el ancho del proyecto: así la misma
- * prueba vale para PC y para móvil sin preguntar en qué proyecto corre.
+ * It decides by looking at whether the open button is visible, not by the project's width: that way
+ * the same test works for PC and mobile without asking which project it runs in.
  *
- * **Se espera a que el cajón termine de entrar.** Entra deslizándose (200 ms) y, mientras se mueve,
- * pulsar algo de dentro es una carrera: el punto del clic se calcula sobre una caja que se está
- * desplazando, y el clic acaba donde ya no está el botón. Playwright lo cuenta como «otro elemento
- * intercepta el clic», que es un mensaje que despista y no dice nada del problema de verdad.
+ * **It waits for the drawer to finish sliding in.** It slides in (200 ms) and, while it moves,
+ * pressing anything inside is a race: the click point is computed on a box that is moving, and the
+ * click ends where the button no longer is. Playwright reports it as «another element intercepts the
+ * click», which is a misleading message that says nothing about the real problem.
  */
 export async function abrirMenuSiEsCajon(page: Page): Promise<void> {
   const abrir = page.getByRole('button', { name: 'Abrir el menú' });
   const menu = page.locator('aside');
 
-  // **Se espera a que el armazón esté montado antes de decidir nada.** `isVisible()` no espera:
-  // llamarlo nada más navegar devolvía «no está a la vista» con el menú todavía por pintar, así que
-  // el cajón no se abría y el clic siguiente se quedaba esperando —treinta segundos— a un botón que
-  // existía pero estaba fuera de la pantalla. Pasó en dos ejecuciones seguidas de la suite entera y
-  // no en una prueba suelta, que es justo la firma de una carrera.
+  // **It waits for the shell to be mounted before deciding anything.** `isVisible()` does not wait:
+  // calling it right after navigating returned "not visible" with the menu still to be painted, so
+  // the drawer did not open and the next click was left waiting —thirty seconds— for a button that
+  // existed but was off screen. It happened in two consecutive runs of the whole suite and not in a
+  // single test, which is exactly the signature of a race.
   await expect(menu).toBeAttached();
   await expect(menu.getByRole('navigation', { name: 'Opciones' })).toBeAttached();
 
@@ -288,9 +291,9 @@ export async function abrirMenuSiEsCajon(page: Page): Promise<void> {
 }
 
 /**
- * El método de entrada que tiene puesta la instalación: `local`, `ad` o `keycloak`.
+ * The entry method the installation has set: `local`, `ad` or `keycloak`.
  *
- * Lo dice el endpoint público de los caminos de entrada, que es el mismo que lee la pantalla.
+ * It is reported by the public endpoint for the entry paths, the same one the screen reads.
  */
 export async function metodoDeEntrada(peticion: APIRequestContext): Promise<string> {
   const caminos = (await (await peticion.get('/api/auth/methods')).json()) as { method?: string };
@@ -299,22 +302,23 @@ export async function metodoDeEntrada(peticion: APIRequestContext): Promise<stri
 }
 
 /**
- * Busca en una lista de tickets: **abre el modal, escribe y aplica**.
+ * Searches a ticket list: **opens the modal, types and applies**.
  *
- * Es como se busca desde el 2026-09-27 (decisión del responsable): los criterios viven en **un modal**
- * que abre el botón «Buscar», y en la lista queda sólo el resumen de lo filtrado. Antes había tres
- * filas de filtros a la vista, y la de categorías se salía de la pantalla en cuanto el catálogo
- * crecía.
+ * This is how searching works since 2026-09-27 (owner's decision): the criteria live in **a modal**
+ * opened by the «Buscar» button, and the list keeps only the summary of what is filtered. Before,
+ * there were three rows of visible filters, and the category one overflowed the screen as soon as
+ * the catalog grew.
  *
- * Los dos botones se llaman «Buscar» —el que abre y el que aplica—, así que el de dentro se busca
- * **dentro del diálogo**: es lo que hace una persona, que ve uno antes y otro después.
+ * Both buttons are called «Buscar» —the one that opens and the one that applies—, so the inner one
+ * is looked up **inside the dialog**: that is what a person does, seeing one first and the other
+ * afterwards.
  */
-/** Abre un ticket desde la lista: la fila abre la vista rápida y el botón del modal navega al detalle. */
+/** Opens a ticket from the list: the row opens the quick view and the modal button navigates to the detail. */
 export async function abrirDesdeLaLista(page: Page, numero: string): Promise<void> {
-  const fila = page.locator('tr, li').filter({ hasText: numero }).last();
+  // The row is the control: since 1.0 there is no quick view and no separate «Abrir ticket» link.
+  const fila = page.locator(`[aria-label="Abrir ticket: ${numero}"]`).last();
   await expect(fila).toBeVisible();
   await fila.click();
-  await page.getByRole('link', { name: 'Abrir ticket' }).click();
 }
 
 export async function buscarEnLaLista(page: Page, texto: string): Promise<void> {
@@ -327,10 +331,10 @@ export async function buscarEnLaLista(page: Page, texto: string): Promise<void> 
 }
 
 /**
- * Pone un criterio del modal de búsqueda y aplica: es para los chips (tipo, estado, categoría…).
+ * Sets one criterion in the search modal and applies it: it is for the chips (type, state, category…).
  *
- * `grupo` es el nombre del grupo del conmutador —«Tipo», «Estado», «Categoría»— y `opcion` el del
- * botón que se pulsa dentro.
+ * `grupo` is the name of the switch group —«Tipo», «Estado», «Categoría»— and `opcion` is the name
+ * of the button pressed inside it.
  */
 export async function filtrarEnLaLista(page: Page, grupo: string, opcion: string): Promise<void> {
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
@@ -342,14 +346,14 @@ export async function filtrarEnLaLista(page: Page, grupo: string, opcion: string
 }
 
 /**
- * Pone el método de entrada de la instalación, **como lo haría un administrador desde Configuración**.
+ * Sets the installation's entry method, **the way an administrator would from Configuración**.
  *
- * Estas pruebas lo necesitan porque **la instalación entra por un método a la vez**: el camino de AD y
- * el de Keycloak no se pueden probar con el método en `local`, y por eso cada uno lo pone al empezar y
- * **lo devuelve a `local` al terminar**.
+ * These tests need it because **the installation enters through one method at a time**: the AD path
+ * and the Keycloak path cannot be tested with the method set to `local`, so each one sets it at the
+ * start and **returns it to `local` at the end**.
  *
- * Se guarda con la cuenta de fábrica, que **entra siempre**, sea cual sea el método: es lo que hace que
- * una prueba que falle a medias no deje el entorno sin puerta.
+ * It is saved with the factory account, which **always gets in**, whatever the method: that is what
+ * keeps a test that fails halfway from leaving the environment without a door.
  */
 export async function ponerElMetodo(peticion: APIRequestContext, metodo: string): Promise<void> {
   const token = await tokenDeFabrica(peticion);
@@ -367,13 +371,11 @@ export async function ponerElMetodo(peticion: APIRequestContext, metodo: string)
 }
 
 /**
- * ¿Está el servicio de pruebas levantado? Se pregunta **por el botón de Configuración**, que es lo que
- * pregunta una persona: se manda la configuración guardada —sin la contraseña y sin el secreto, que no
- * salen nunca por la API— y se mira si contesta que sí.
+ * Is the test service up? It asks **through the Configuración button**, which is what a person asks:
+ * the saved configuration is sent —without the password and without the secret, which never leave
+ * through the API— and it checks whether it answers yes.
  *
- * Es lo que permite saltarse las pruebas de los caminos de directorio cuando su servicio no está
- * levantado —`active-directory.yml` o `keycloak.yml`—, **sin depender del método que esté puesto**, y
- * las del motor de IA cuando no está su contenedor.
+ * It is what allows skipping the directory path tests when their service is not up —`active-directory.yml` or `keycloak.yml`—, **without depending on the method currently set**, and the AI engine tests when its container is not up.
  */
 export async function respondeAlProbar(
   peticion: APIRequestContext,
@@ -388,8 +390,8 @@ export async function respondeAlProbar(
 
   const configuracion = (await ajustes.json()) as Record<string, unknown>;
 
-  // El motor de IA no tiene su configuración anidada: su dirección vive en la raíz y su prueba la
-  // recibe como `url`. Los otros dos caminos mandan su objeto tal cual (docs/modules/ai.md).
+  // The AI engine does not have its configuration nested: its address lives at the root and its test
+  // receives it as `url`. The other two paths send their object as is (docs/modules/ai.md).
   const ai = configuracion['ai'] as Record<string, unknown> | undefined;
   const cuerpo =
     camino === 'ai'
@@ -405,20 +407,20 @@ export async function respondeAlProbar(
 }
 
 /**
- * Elige un estado en el desplegable del ticket (decisiones 80 y 81).
+ * Chooses a state in the ticket dropdown (decisions 80 and 81).
  *
- * El control **cambia el estado**, no ejecuta acciones sueltas: sus opciones son los estados a los que
- * el ticket puede pasar —`en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado`— y cada uno abre
- * su ventana de confirmación. El control es uno por ticket: `#acciones-<número>`.
+ * The control **changes the state**, it does not run standalone actions: its options are the states
+ * the ticket can move to —`in_progress`, `waiting`, `escalated`, `resolved`, `closed`— and each
+ * one opens its confirmation window. There is one control per ticket: `#acciones-<número>`.
  */
 export async function elegirEstado(page: Page, numero: string, estado: string): Promise<void> {
   await page.locator(`#acciones-${numero}`).selectOption(estado);
 }
 
 /**
- * Reasigna el ticket a una cuenta (decisión 50): **el botón que está junto al responsable abre el modal**
- * y la elección se hace dentro (decisión del responsable, 2026-09-29). El campo «Asignar a» ya no vive
- * suelto en la ficha.
+ * Reassigns the ticket to an account (decision 50): **the button next to the assignee opens the
+ * modal** and the choice is made inside it (owner's decision, 2026-09-29). The «Asignar a» field no
+ * longer lives loose in the side panel.
  */
 export async function asignarA(page: Page, cuenta: number): Promise<void> {
   await page.getByRole('button', { name: 'Asignar a', exact: true }).click();

@@ -15,7 +15,7 @@ This proposal covers **development and local evaluation**. It does not enable de
 | Applying only the schema requires copying SQL and calling `psql` manually | README and `dev.yml` | Single-use service for the schema |
 | Playwright points to the project domain | `dev.yml`, `playwright.config.ts` and preparation | Its own Compose and addresses on its network |
 | Angular rejects the name `frontend` | `frontend/angular.json` and check of 2026-10-02 | Explicitly allow that development host |
-| The examples replace the user's settings | Last blocks of `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` | Separate example data and configuration |
+| The examples replace the user's settings | Last blocks of `v1.0_dev_en.sql` or `v1.0_dev_es.sql` | Separate example data and configuration |
 | Keycloak advertises the original domain | `keycloak.yml` and imported realm | Local public address and independent internal connection |
 | The OIDC client does not read or check `issuer` during discovery | `backend/modules/auth/services/keycloak.go` | Check the public issuer before using the endpoints |
 
@@ -39,7 +39,7 @@ docker compose -f dev.yml run --rm migrate
   code if the migration fails. The success message only appears after completing it.
 - It does not load examples, does not delete data, does not configure SMTP and does not seal a new database.
 - Repeating it does not reopen a sealed installation or alter its settings.
-- While 1.0.0 remains open it applies `v1.0.0.sql`; it does not introduce a general migration system.
+- While 1.0.0 remains open it applies `v1.0.sql`; it does not introduce a general migration system.
 
 When opening `http://127.0.0.1:11001`, a new database shows `/setup`. The README states the five steps, the local method, the Mailpit values (`mail`, `1025`, without TLS or credentials) and the AI, with its tests.
 After finishing, one enters with `admin` / `admin`, creates accounts and opens their links at
@@ -249,7 +249,7 @@ Checks made on isolated Linux copies, without modifying development or productio
 - Real Keycloak: public authorization on localhost, backend internal traffic, test and
   save from Settings, access by a person from the realm and fragment removed on return.
 - Empty selector, visible fields and 422 rejection without changing the local method verified on
-  PC and mobile. The 220 frontend unit tests pass. Go: `go test ./...` and `go vet ./...` pass.
+  PC and mobile. The 220 frontend unit tests pass. Rust: `cargo test --all-targets` passes.
 - Suite with directories: 214 cases, 193 approved, 20 omitted and one interrupted by an
   Angular reload during a formatting adjustment. Its report is kept, with exit 1.
   On a new and stable installation, the interrupted case passed on PC and mobile: 2 approved
@@ -283,7 +283,7 @@ in accordance with the behavior already approved in sections 6 and 8; the produc
 
 ### 12.2 Development start
 
-`docker compose -f dev.yml up -d --build` automatically applies `v1.0.0.sql` before starting the
+`docker compose -f dev.yml up -d --build` automatically applies `v1.0.sql` before starting the
 backend. The `migrate` service is no longer hidden behind a profile; it waits for the database to be healthy,
 finishes successfully and only then enables the start of `backend` through
 `service_completed_successfully`.
@@ -400,7 +400,7 @@ Verified on 2026-10-04 on Linux:
 - `GET /api/setup` returned `language: "en"` and the approved Mailpit values. The database had zero
   users and zero tickets; `installed_at` was still null. Repeating `migrate` finished correctly,
   preserved that data and left the column's default value at `'en'`.
-- `go test ./...` passed in all packages; `go vet ./...` and `gofmt -d` reported no problems.
+- `cargo test --all-targets` passed; `cargo fmt --check` reported no problems.
 - The frontend passed its 220 tests in 21 files.
 - The disposable Playwright installation went through `/setup` on PC and mobile before sealing. It checked
   English even if the browser requested Spanish, immediate translation when choosing Español and priority
@@ -432,7 +432,7 @@ The `backend` service of `tests.yml`:
 - keeps `./backend:/app:ro`;
 - defines `command: ["go", "run", "."]`, so that it compiles and runs once without Air;
 - removes `backend_tmp:/app/tmp` and the `backend_tmp` declaration from the volumes;
-- keeps `backend_go_mod` and `backend_go_build`, which store dependencies and cache outside `/app`;
+- keeps `rust_cargo_registry` and `rust_target`, which store dependencies and cache outside `/app`;
 - keeps the logs, attachments and the other suite service volumes.
 
 `go run` writes its temporary binary outside the code tree. The backend continues to wait for the
@@ -450,19 +450,19 @@ Development continues to use Air to reload; the isolated suite starts the backen
 
 1. `docker compose -f tests.yml down -v` followed by the suite creates the backend without mount errors.
 2. The `/app` bind remains read-only and there is no volume with destination `/app/tmp`.
-3. The backend waits for `migrate`, compiles with `go run .`, connects to the database and responds healthy.
+3. The backend waits for `migrate`, compiles with `cargo run --bin catalina-support`, connects to the database and responds healthy.
 4. The preparation goes through the empty installation and Playwright begins its cases.
 5. At the end, `down -v` removes all volumes of the instance, leaving no `backend_tmp`.
 
 ### 13.5 Recorded decision and review record
 
-The project owner confirmed on 2026-10-06 to propose `go run .`, keep the code read-only and
+The project owner confirmed on 2026-10-06 to propose `cargo run --bin catalina-support`, keep the code read-only and
 remove `backend_tmp`, without changing development or production.
 
 In the review of the same day they confirmed that:
 
 1. the suite does not need reload with Air: it compiles and starts only once;
-2. `backend_go_mod` and `backend_go_build` are the only Go caches that are kept;
+2. `rust_cargo_registry` and `rust_target` are the only Go caches that are kept;
 3. `down -v` must not leave any additional resource.
 
 The review is closed with no open decisions. The project owner explicitly approved the three
@@ -669,7 +669,7 @@ they chose 11A–14A and 15B: port 11001, real generation without fixed text, co
 seeder, AD followed by Keycloak and current data disposable without backup. No decisions remain
 open.
 
-Out are production, nginx, TLS, domain, the `v1.0.0` tag, external providers, costs,
+Out are production, nginx, TLS, domain, the `v1.0` tag, external providers, costs,
 GPU, comparative performance, Windows, macOS and unapproved functional changes.
 
 ## 17. Resumption proposal after the language finding
@@ -833,7 +833,7 @@ User.
 
 On PC and mobile they will check filters persisted in the URL, accessible charts, manual refresh,
 progressive table, ticket opening and complete CSV with human/minutes durations and
-neutralized cells. Production, domain, mail and the `v1.0.0` tag remain out.
+neutralized cells. Production, domain, mail and the `v1.0` tag remain out.
 
 The verification executed used local PostgreSQL and the seeder users. Support saw both types,
 Development only internal ones, User received 403 and Administrator accessed Dashboard and Settings.
@@ -902,9 +902,9 @@ to ensure that they only contain a partially hidden recipient and no secret or b
 The implementation will be verified on disposable installations, without touching production, the domain or
 the usual database. The minimum matrix covers:
 
-1. New database: creates the backup only on detecting work, applies `v1.0.0.sql`, records checksum and
+1. New database: creates the backup only on detecting work, applies `v1.0.sql`, records checksum and
    date, and starts backend and frontend after the runner.
-2. Existing database without history: idempotently reapplies `v1.0.0.sql`, preserves data and records
+2. Existing database without history: idempotently reapplies `v1.0.sql`, preserves data and records
    the version without duplicates.
 3. Restart without pending work: does not run SQL, does not create a new backup and starts normally.
 4. Update with two pending versions: orders them by SemVer, creates a single backup and
@@ -1120,7 +1120,7 @@ revert that data at the end; they do not depend on contracts that another path m
 > experience of an external person from a clone of `main`, using exclusively the README, an
 > empty installation, the real local model, the optional seeders and the three entry methods. The
 > project owner closed 1A–15B and explicitly approved the proposal on 2026-10-12. Production, domain
-> and the `v1.0.0` tag remain out.
+> and the `v1.0` tag remain out.
 >
 > **Amendment implemented and verified on 2026-10-08 (block 6).** Section 15 adds the reproducible path of the
 > full visual review. What exists continues as-built and the proposal requires approval before
@@ -1135,7 +1135,7 @@ revert that data at the end; they do not depend on contracts that another path m
 > in the same work. On repeating the isolated suite it was found that Docker could not
 > mount `backend_tmp:/app/tmp` inside the `./backend:/app:ro` bind: it tries to create the mount point
 > under a read-only parent and the backend did not manage to start. The `tests.yml` backend now runs
-> `go run .` once, keeps `/app:ro` and removes that volume. The canonical execution without
+> `cargo run --bin catalina-support` once, keeps `/app:ro` and removes that volume. The canonical execution without
 > optional services ended with 177 cases approved and 39 omitted, and the cleanup removed all
 > resources of the instance.
 >

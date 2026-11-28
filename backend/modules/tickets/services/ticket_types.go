@@ -12,9 +12,9 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-var prefijoDeTipo = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
+var prefijoOfKind = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
 
-// TicketTypeInfo es lo que viaja a la pantalla de configuración y al alta.
+// TicketTypeInfo is what travels to the settings screen and to the creation form.
 type TicketTypeInfo struct {
 	Code      string
 	Prefix    string
@@ -29,53 +29,53 @@ type TicketTypeInput struct {
 	IsDefault bool
 }
 
-func tipoInfo(t repositories.TicketType) TicketTypeInfo {
+func kindInfo(t repositories.TicketType) TicketTypeInfo {
 	return TicketTypeInfo{Code: t.Code, Prefix: t.Prefix, Active: t.Active, IsDefault: t.IsDefault}
 }
 
-// TicketTypes devuelve los tipos que ese actor puede ver. El Administrador ve también los inactivos.
+// TicketTypes returns the types that actor can see. The Administrator also sees the inactive ones.
 func (s *Service) TicketTypes(actor auth.Identity) ([]TicketTypeInfo, error) {
-	var tipos []repositories.TicketType
+	var kinds []repositories.TicketType
 	var err error
 	if actor.IsAdministrator() {
-		tipos, err = s.tickets.Types()
+		kinds, err = s.tickets.Types()
 	} else {
-		tipos, err = s.tickets.ActiveTypes()
+		kinds, err = s.tickets.ActiveTypes()
 	}
 	if err != nil {
 		return nil, err
 	}
-	out := make([]TicketTypeInfo, 0, len(tipos))
-	for _, t := range tipos {
-		out = append(out, tipoInfo(t))
+	out := make([]TicketTypeInfo, 0, len(kinds))
+	for _, t := range kinds {
+		out = append(out, kindInfo(t))
 	}
 	return out, nil
 }
 
-func (s *Service) UpdateTicketTypes(entrada []TicketTypeInput, actor auth.Identity) ([]TicketTypeInfo, error) {
+func (s *Service) UpdateTicketTypes(input []TicketTypeInput, actor auth.Identity) ([]TicketTypeInfo, error) {
 	if !actor.IsAdministrator() {
 		return nil, ErrReclassifyForbidden
 	}
-	if len(entrada) == 0 {
+	if len(input) == 0 {
 		return nil, ErrTicketTypesEmpty
 	}
 
-	activos := 0
+	active := 0
 	defectos := 0
 	vistos := map[string]bool{}
 	prefijos := map[string]bool{}
-	var tipos []repositories.TicketType
-	for _, item := range entrada {
+	var kinds []repositories.TicketType
+	for _, item := range input {
 		code := strings.TrimSpace(item.Code)
 		prefix := strings.ToUpper(strings.TrimSpace(item.Prefix))
-		if code != "incidente" && code != "desarrollo" {
+		if code != "incident" && code != "development" {
 			return nil, ErrTicketTypeInvalid
 		}
 		if vistos[code] {
 			return nil, ErrTicketTypeConflict
 		}
 		vistos[code] = true
-		if !prefijoDeTipo.MatchString(prefix) || prefix == "INT" {
+		if !prefijoOfKind.MatchString(prefix) || prefix == "INT" {
 			return nil, ErrTicketTypeInvalid
 		}
 		if prefijos[prefix] {
@@ -83,18 +83,18 @@ func (s *Service) UpdateTicketTypes(entrada []TicketTypeInput, actor auth.Identi
 		}
 		prefijos[prefix] = true
 		if item.Active {
-			activos++
+			active++
 			if item.IsDefault {
 				defectos++
 			}
 		} else if item.IsDefault {
 			return nil, ErrTicketTypeDefault
 		}
-		tipos = append(tipos, repositories.TicketType{
+		kinds = append(kinds, repositories.TicketType{
 			Code: code, Prefix: prefix, Active: item.Active, IsDefault: item.IsDefault,
 		})
 	}
-	if activos == 0 {
+	if active == 0 {
 		return nil, ErrTicketTypesEmpty
 	}
 	if defectos != 1 {
@@ -102,7 +102,7 @@ func (s *Service) UpdateTicketTypes(entrada []TicketTypeInput, actor auth.Identi
 	}
 
 	err := s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		return s.tickets.UpdateTicketTypes(tx, tipos)
+		return s.tickets.UpdateTicketTypes(tx, kinds)
 	})
 	if err != nil {
 		return nil, err
@@ -110,42 +110,42 @@ func (s *Service) UpdateTicketTypes(entrada []TicketTypeInput, actor auth.Identi
 	return s.TicketTypes(actor)
 }
 
-// resolverTipoDeAlta elige el tipo efectivo y comprueba que el actor pueda crear ese flujo.
-func (s *Service) resolverTipoDeAlta(pedido string, actor auth.Identity) (repositories.TicketType, error) {
-	tipos, err := s.tickets.ActiveTypes()
+// resolveKindOfCreation chooses the effective type and checks that the actor can create that flow.
+func (s *Service) resolveKindOfCreation(pedido string, actor auth.Identity) (repositories.TicketType, error) {
+	kinds, err := s.tickets.ActiveTypes()
 	if err != nil {
 		return repositories.TicketType{}, err
 	}
-	if len(tipos) == 0 {
+	if len(kinds) == 0 {
 		return repositories.TicketType{}, ErrTicketTypesEmpty
 	}
 
 	pedido = strings.TrimSpace(pedido)
 	var elegido repositories.TicketType
 	if pedido == "" {
-		for _, t := range tipos {
+		for _, t := range kinds {
 			if t.IsDefault {
 				elegido = t
 				break
 			}
 		}
 		if elegido.Code == "" {
-			elegido = tipos[0]
+			elegido = kinds[0]
 		}
 	} else {
-		for _, t := range tipos {
+		for _, t := range kinds {
 			if t.Code == pedido {
 				elegido = t
 				break
 			}
 		}
 		if elegido.Code == "" {
-			var existe repositories.TicketType
-			existe, err = s.tickets.TicketTypeByCode(pedido)
+			var exists repositories.TicketType
+			exists, err = s.tickets.TicketTypeByCode(pedido)
 			if err != nil {
 				return repositories.TicketType{}, ErrTicketTypeInvalid
 			}
-			if !existe.Active {
+			if !exists.Active {
 				return repositories.TicketType{}, ErrTicketTypeInactive
 			}
 			return repositories.TicketType{}, ErrTicketTypeInvalid
@@ -153,14 +153,14 @@ func (s *Service) resolverTipoDeAlta(pedido string, actor auth.Identity) (reposi
 	}
 
 	switch actor.Role {
-	case auth.RoleUsuario:
-		// Puede abrir cualquiera de los flujos activos.
-	case auth.RoleSoporte:
-		if elegido.Code != "incidente" {
+	case auth.RoleUser:
+		// Can open any of the active flows.
+	case auth.RoleSupport:
+		if elegido.Code != "incident" {
 			return repositories.TicketType{}, ErrForbidden
 		}
-	case auth.RoleDesarrollo:
-		if elegido.Code != "desarrollo" {
+	case auth.RoleDevelopment:
+		if elegido.Code != "development" {
 			return repositories.TicketType{}, ErrForbidden
 		}
 	default:
@@ -169,7 +169,7 @@ func (s *Service) resolverTipoDeAlta(pedido string, actor auth.Identity) (reposi
 	return elegido, nil
 }
 
-// TicketTypeByCode expone el tipo ya validado para la reclasificación.
+// TicketTypeByCode exposes the already validated type for reclassification.
 func (s *Service) TicketTypeByCode(code string) (repositories.TicketType, error) {
 	t, err := s.tickets.TicketTypeByCode(code)
 	if errors.Is(err, repositories.ErrTicketTypeNotFound) {
@@ -186,4 +186,4 @@ func (s *Service) requireAdmin(actor auth.Identity) error {
 }
 
 // small helper for the error text without leaking SQL details.
-func tipoError(code string) error { return fmt.Errorf("%w: %s", ErrTicketTypeInvalid, code) }
+func kindError(code string) error { return fmt.Errorf("%w: %s", ErrTicketTypeInvalid, code) }

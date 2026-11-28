@@ -3,84 +3,84 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { Controles } from '../components/controles';
+import { Controls } from '../components/controls';
 import { Logo } from '../components/logo';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { BrandService } from '../../core/services/brand.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Tarjeta } from '../../shared/components/tarjeta';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Card } from '../../shared/components/card';
 
 /**
- * Pantalla de entrada: correo y contraseña, «he olvidado mi contraseña» y el conmutador de idioma.
+ * Entry screen: email and password, "I forgot my password" and the language switcher.
  *
- * Es una de las seis pantallas del armazón y vive en `core` porque la sesión no es de ningún
- * módulo (docs/modules/auth.md, sección 9).
+ * It is one of the six screens of the shell and lives in `core` because the session does not belong
+ * to any module (docs/modules/auth.md, section 9).
  */
 @Component({
   selector: 'app-login-page',
-  imports: [FormsModule, RouterLink, Aviso, Boton, Campo, Tarjeta, Controles, Logo],
+  imports: [FormsModule, RouterLink, Notice, Button, Field, Card, Controls, Logo],
   template: `
     <main class="min-h-dvh p-4">
       <div class="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:items-center lg:gap-16">
-        <section class="flex flex-col items-center gap-1 lg:gap-4">
+        <section class="flex w-full max-w-md flex-col items-center gap-1 lg:gap-4">
         <!--
-          La marca de la instalación, arriba del formulario (interfaz-y-experiencia, 6.4).
+          The installation brand above the form (interfaz-y-experiencia, 6.4).
 
-          **El ancho se pide en el elemento, no sólo dentro** (decisión del responsable, 2026-09-28): esta
-          columna centra a sus hijos, así que un componente encoge hasta lo que mida su
-          contenido —medido: el logo 136 px y el formulario 329— aunque por dentro ocupe el 100 %. El ancho
-          se pide aquí, que es donde se decide, y así el logo, la tarjeta y los controles cuadran.
+          **Width is requested on the element, not only inside it** (owner's decision, 2026-09-28):
+          this column centers its children, so a component shrinks to its content —measured: logo
+          136 px, form 329 px— even when it fills 100% internally. Width is requested here, where
+          the decision lives, so the logo, card and controls line up.
         -->
-          <app-logo class="w-full max-w-md lg:max-w-2xl" tamano="entrada" [sinMarco]="true" />
+          <app-logo class="w-full max-w-md" size="entrada" [withoutFrame]="true" />
           <p class="text-center text-2xl font-semibold text-texto lg:text-3xl">
-            {{ nombre() }}
+            {{ name() }}
           </p>
         </section>
 
         <section class="flex w-full max-w-md flex-col items-center justify-self-center gap-6 lg:mr-10 lg:justify-self-end xl:mr-12">
-        @if (avisoCompartido(); as aviso) {
-          <app-aviso class="w-full" forma="informacion" [texto]="aviso" />
+        @if (noticeShared(); as notice) {
+          <app-notice class="w-full" variant="informacion" [text]="notice" />
         }
 
-        <!-- El ancho también aquí: si no, la tarjeta encoge a lo que mida su contenido y queda más
-             estrecha que el logo y los controles (medido: 329 contra 380). -->
-        <app-tarjeta class="w-full" [titulo]="t().entrada.titulo" [descripcion]="t().entrada.acceso">
-          <form class="flex flex-col gap-4" (ngSubmit)="entrar()">
+        <!-- Width here too: otherwise the card shrinks to its content and ends up narrower than
+             the logo and controls (measured: 329 versus 380). -->
+        <app-card class="w-full" [title]="t().entrada.titulo" [description]="t().entrada.acceso">
+          <form class="flex flex-col gap-4" (ngSubmit)="signIn()">
             <!--
               Con el método en AD **el formulario es el mismo** —correo y contraseña— y lo que cambia
               es quién lo contesta, así que se dice de dónde es la contraseña que se espera. Con el
               método en Keycloak no hay formulario: se entra desde su pantalla.
             -->
-            @if (porDirectorio()) {
-              <app-aviso forma="informacion" [texto]="t().entrada.porDirectorio" />
-            } @else if (!hayFormulario()) {
-              <app-aviso forma="informacion" [texto]="t().entrada.soloKeycloak" />
+            @if (byDirectory()) {
+              <app-notice variant="informacion" [text]="t().entrada.porDirectorio" />
+            } @else if (!thereAreForm()) {
+              <app-notice variant="informacion" [text]="t().entrada.soloKeycloak" />
             }
 
-            @if (hayFormulario()) {
-              <app-campo
+            @if (thereAreForm()) {
+              <app-field
                 identificador="correo"
-                tipo="email"
+                type="email"
                 autocomplete="username"
-                [etiqueta]="t().entrada.correo"
-                [ayuda]="t().entrada.correoAyuda"
-                [(valor)]="email"
+                [label]="t().entrada.correo"
+                [help]="t().entrada.correoAyuda"
+                [(value)]="email"
               />
 
-              <app-campo
+              <app-field
                 identificador="contrasena"
-                tipo="password"
+                type="password"
                 autocomplete="current-password"
-                [etiqueta]="t().entrada.contrasena"
-                [(valor)]="password"
+                [label]="t().entrada.contrasena"
+                [(value)]="password"
               />
             }
 
-            @if (mensajeError(); as error) {
-              <app-aviso forma="error" [texto]="error" />
+            @if (errorMessage(); as error) {
+              <app-notice variant="error" [text]="error" />
             }
 
             <!--
@@ -88,21 +88,21 @@ import { Tarjeta } from '../../shared/components/tarjeta';
               no ve el asistente, en vez de encontrarse la entrada sin explicación
               (docs/primer-arranque.md, sección 6).
             -->
-            @if (yaInstalada()) {
-              <app-aviso forma="informacion" [texto]="t().instalacion.terminada" />
+            @if (alreadyInstalled()) {
+              <app-notice variant="informacion" [text]="t().instalacion.terminada" />
             }
 
-            @if (sesionCaducada()) {
-              <app-aviso forma="informacion" [texto]="t().sesion.caducada" />
+            @if (sessionExpired()) {
+              <app-notice variant="informacion" [text]="t().sesion.caducada" />
             }
 
-            @if (hayFormulario()) {
-              <app-boton
-                tipo="submit"
-                [ancho]="true"
-                [texto]="t().entrada.entrar"
-                [textoTrabajando]="t().entrada.entrando"
-                [trabajando]="entrando()"
+            @if (thereAreForm()) {
+              <app-button
+                type="submit"
+                [width]="true"
+                [text]="t().entrada.entrar"
+                [textWorking]="t().entrada.entrando"
+                [working]="entering()"
               />
             }
 
@@ -111,7 +111,7 @@ import { Tarjeta } from '../../shared/components/tarjeta';
               contraseña no es de aquí, y un enlace que manda un correo para cambiarla sería mentira
               (docs/modules/auth.md, sección 5.2).
             -->
-            @if (caminos().local && !entornoCompartido()) {
+            @if (paths().local && !environmentShared()) {
               <a routerLink="/forgot-password" class="text-center text-sm text-primario underline">
                 {{ t().entrada.olvidada }}
               </a>
@@ -124,58 +124,58 @@ import { Tarjeta } from '../../shared/components/tarjeta';
               secundario y con la navegación del navegador, que es la que tiene que llevarse las
               cookies de Keycloak.
             -->
-            @if (caminos().keycloak) {
+            @if (paths().keycloak) {
               <div class="flex flex-col gap-4 border-t border-borde pt-4">
                 <p class="text-center text-xs text-apagado">{{ t().entrada.oCon }}</p>
-                <app-boton
-                  [ancho]="true"
-                  forma="secundario"
-                  [texto]="t().entrada.conKeycloak"
-                  (pulsado)="entrarConKeycloak()"
+                <app-button
+                  [width]="true"
+                  variant="secundario"
+                  [text]="t().entrada.conKeycloak"
+                  (clicked)="signInWithKeycloak()"
                 />
               </div>
             }
 
             <!--
-              **La puerta de la cuenta de fábrica.** Con el método en Keycloak no hay formulario, y sin
-              esta salida una instalación a la que se le elige mal el método se quedaría sin nadie que
-              pudiera volver a cambiarlo. Es discreta a propósito: no se le ofrece a quien entra todos
-              los días, pero está donde hay que buscarla (docs/usuarios-y-permisos.md, sección 8).
+              **The factory-account door.** With the Keycloak method there is no form, and without
+              this exit an installation whose method was chosen wrongly would have nobody able to
+              change it again. It is intentionally discreet: it is not offered to everyday users,
+              but it sits where it can be found (docs/usuarios-y-permisos.md, section 8).
             -->
-            @if (!caminos().local && !caminos().ad && !puertaDeFabrica()) {
+            @if (!paths().local && !paths().ad && !doorOfFactory()) {
               <button
                 type="button"
                 class="text-center text-xs text-apagado underline"
-                (click)="puertaDeFabrica.set(true)"
+                (click)="doorOfFactory.set(true)"
               >
                 {{ t().entrada.comoAdministrador }}
               </button>
             }
 
-            @if (puertaDeFabrica()) {
-              <app-aviso forma="informacion" [texto]="t().entrada.cuentaDeFabrica" />
+            @if (doorOfFactory()) {
+              <app-notice variant="informacion" [text]="t().entrada.cuentaDeFabrica" />
             }
           </form>
-        </app-tarjeta>
+        </app-card>
 
         <div class="mt-4 flex w-full flex-col items-center gap-3">
-          <app-controles class="w-full" />
+          <app-controls class="w-full" />
 
           <!--
-            **La versión del sistema, en el pie de la pantalla de entrada** (decisión del responsable,
-            2026-09-25): es donde alguien que no puede entrar mira para decir qué versión está usando,
-            y esta pantalla es lo único que ve. No es un enlace: se lee y ya.
+            **The system version, in the footer of the sign-in screen** (owner's decision,
+            2026-09-25): it is where someone who cannot sign in looks to report the version they
+            are using, and this screen is all they see. It is not a link: it is read and that is all.
           -->
-          @if (versionDelSistema(); as version) {
+          @if (versionOfSystem(); as version) {
             <p class="text-xs text-apagado">{{ version }}</p>
           }
-          @if (fuente(); as fuente) {
+          @if (source(); as source) {
             <a
               class="text-xs text-apagado underline hover:text-texto"
-              [href]="fuente.url"
+              [href]="source.url"
               target="_blank"
               rel="noopener noreferrer"
-              >{{ t().entrada.codigoFuente }} · {{ fuente.licencia }}</a
+              >{{ t().entrada.codigoFuente }} · {{ source.license }}</a
             >
           }
         </div>
@@ -185,201 +185,200 @@ import { Tarjeta } from '../../shared/components/tarjeta';
   `,
 })
 export class LoginPage implements OnInit {
-  protected readonly textos = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
-  private readonly marca = inject(BrandService);
+  protected readonly texts = inject(TranslationService);
+  private readonly session = inject(SessionService);
+  private readonly brand = inject(BrandService);
   private readonly router = inject(Router);
-  private readonly ruta = inject(ActivatedRoute);
-  protected readonly avisoCompartido = this.marca.avisoCompartido;
-  protected readonly entornoCompartido = this.marca.entornoCompartido;
+  private readonly route = inject(ActivatedRoute);
+  protected readonly noticeShared = this.brand.noticeShared;
+  protected readonly environmentShared = this.brand.environmentShared;
 
   protected readonly email = signal('');
   protected readonly password = signal('');
-  protected readonly entrando = signal(false);
-  protected readonly mensajeError = signal('');
-  protected readonly sesionCaducada = this.sesion.sesionCaducada;
-  protected readonly caminos = this.sesion.caminos;
+  protected readonly entering = signal(false);
+  protected readonly errorMessage = signal('');
+  protected readonly sessionExpired = this.session.sessionExpired;
+  protected readonly paths = this.session.paths;
 
   /**
-   * Si se ha llegado aquí **desde `/setup` con la instalación ya terminada**.
+   * Whether this screen was reached **from `/setup` with the installation already complete**.
    *
-   * Lo pone la guarda del primer arranque con `?installed=1`: es lo que explica por qué esta
-   * instalación no vuelve a enseñar el asistente (`docs/primer-arranque.md`, sección 6).
+   * The first-start guard sets it with `?installed=1`: it explains why this installation no longer
+   * shows the wizard (`docs/primer-arranque.md`, section 6).
    */
-  protected readonly yaInstalada = signal(false);
+  protected readonly alreadyInstalled = signal(false);
 
   /**
-   * Si se ha pedido la puerta de la cuenta de fábrica.
+   * Whether the factory account door was requested.
    *
-   * **Es la única puerta que no se puede cerrar**: con el método en Keycloak no hay formulario, y sin
-   * esta salida una instalación a la que se le elige mal el método se quedaría sin nadie que pudiera
-   * volver a cambiarlo. La cuenta de fábrica entra siempre, y su contraseña vive en la configuración
-   * (docs/usuarios-y-permisos.md, sección 8).
+   * **It is the only door that cannot be closed**: with the Keycloak method there is no form, and
+   * without this exit an installation whose method was chosen wrongly would be left with nobody able
+   * to change it back. The factory account always signs in, and its password lives in configuration
+   * (docs/usuarios-y-permisos.md, section 8).
    */
-  protected readonly puertaDeFabrica = signal(false);
+  protected readonly doorOfFactory = signal(false);
 
   /**
-   * Si hay formulario de correo y contraseña.
+   * Whether the email and password form is shown.
    *
-   * Lo hay con el método local y **también con el de AD**: es el mismo formulario, y lo que cambia es
-   * quién contesta. Con el de Keycloak no lo hay —se entra desde su pantalla—, y ahí aparece sólo si
-   * se pide la puerta de la cuenta de fábrica.
+   * It is shown with the local method and **also with AD**: it is the same form, and what changes is
+   * who answers. With Keycloak it is not there —sign-in happens on its screen— and appears only when
+   * the factory account door is requested.
    */
-  protected readonly hayFormulario = computed(
-    () => this.caminos().local || this.caminos().ad || this.puertaDeFabrica(),
+  protected readonly thereAreForm = computed(
+    () => this.paths().local || this.paths().ad || this.doorOfFactory(),
   );
 
-  /** Si la contraseña que se espera es la de la organización y no la de aquí. */
-  protected readonly porDirectorio = computed(() => this.caminos().ad);
+  /** Whether the expected password is the organization one rather than the local one. */
+  protected readonly byDirectory = computed(() => this.paths().ad);
 
   /**
-   * El nombre de la instalación, que es lo que se lee bajo el título.
+   * The installation name, which is shown below the title.
    *
-   * Sale de la marca y **no del diccionario de textos**: es de la instalación, no del idioma, y una
-   * empresa que se llama de una manera se llama igual en los dos idiomas
+   * It comes from the brand and **not from the text dictionary**: it belongs to the installation, not
+   * to the language, and a company with one name has the same name in both languages
    * (docs/modules/settings.md).
    */
-  protected readonly nombre = this.marca.nombre;
+  protected readonly name = this.brand.name;
 
-  /** La versión del sistema, con su `v`, en el pie de la pantalla. */
-  protected readonly versionDelSistema = this.marca.versionDelSistema;
-  protected readonly fuente = this.marca.fuente;
+  /** The system version, with its `v`, in the screen footer. */
+  protected readonly versionOfSystem = this.brand.versionOfSystem;
+  protected readonly source = this.brand.source;
 
   /**
-   * Si ya hay sesión, esta pantalla no tiene nada que hacer: se vuelve al inicio.
+   * If there is already a session, this screen has nothing to do: return to the home route.
    *
-   * Pasa al recargar justo después de entrar, o al abrir un enlace a `/login` teniendo sesión:
-   * enseñar el formulario ahí es pedir dos veces lo mismo.
+   * It happens when reloading right after signing in, or when opening a `/login` link while signed
+   * in: showing the form there would ask for the same thing twice.
    */
   async ngOnInit(): Promise<void> {
-    // Quien llega desde `/setup` con la instalación ya sellada trae la marca en la dirección: se lee
-    // aquí y se le cuenta, en vez de dejarle delante de la entrada sin saber qué ha pasado.
-    this.yaInstalada.set(this.ruta.snapshot.queryParamMap.get('installed') === '1');
+    // Someone arriving from `/setup` with the installation already sealed brings the marker in the
+    // address: it is read here and reported, instead of leaving them at entry without knowing why.
+    this.alreadyInstalled.set(this.route.snapshot.queryParamMap.get('installed') === '1');
 
-    // La vuelta de Keycloak llega aquí, con lo que haya pasado **en el fragmento**: el token si se ha
-    // entrado, y la clave del fallo si no. Se lee antes que nada y se borra de la dirección en el
-    // mismo momento, para que no quede en el historial ni al recargar (decisiones 13 y 30).
-    const vuelta = leerLaVuelta();
-    if (vuelta) {
-      this.aplicarLaVuelta(vuelta);
+    // The Keycloak return arrives here with whatever happened **in the fragment**: the token if sign-in
+    // succeeded, and the error key if not. It is read before anything else and removed from the address
+    // at once, so it does not remain in history or survive a reload (decisions 13 and 30).
+    const keycloakReturn = readKeycloakReturn();
+    if (keycloakReturn) {
+      this.applyKeycloakReturn(keycloakReturn);
     }
 
-    // Y los caminos de entrada, que es lo que decide si se ofrece el botón de Keycloak.
-    if (!this.caminos().keycloak) {
-      void this.sesion.cargarCaminos();
+    // And the entry paths, which determine whether the Keycloak button is offered.
+    if (!this.paths().keycloak) {
+      void this.session.loadPaths();
     }
 
-    if (!this.sesion.hayToken()) {
-      // Con un token recién adoptado sí hay sesión: el backend dirá quién es y con qué papel.
-      if (vuelta?.token) {
-        await this.sesion.comprobar();
+    if (!this.session.thereAreToken()) {
+      // With a newly adopted token there is a session: the backend will say who it is and with which role.
+      if (keycloakReturn?.token) {
+        await this.session.check();
         await this.router.navigate(['/']);
       }
       return;
     }
 
-    if (await this.sesion.comprobar()) {
+    if (await this.session.check()) {
       await this.router.navigate(['/']);
     }
   }
 
   /**
-   * Aplica lo que traía la vuelta de Keycloak: el token, o el motivo por el que no se ha entrado.
+   * Applies what the Keycloak return carried: the token, or the reason sign-in did not happen.
    *
-   * **No se enseña la clave, se traduce** (`textos.error`), y si la clave es de las que la pantalla de
-   * entrada no conoce sale el mensaje genérico en vez de un texto raro.
+   * **The key is not shown, it is translated** (`textos.error`), and if the key is one the entry
+   * screen does not know, the generic message appears instead of odd text.
    */
-  private aplicarLaVuelta(vuelta: VueltaDeKeycloak): void {
-    if (vuelta.token) {
-      this.sesion.adoptarToken(vuelta.token);
+  private applyKeycloakReturn(keycloakReturn: KeycloakReturn): void {
+    if (keycloakReturn.token) {
+      this.session.adoptToken(keycloakReturn.token);
       return;
     }
 
-    this.mensajeError.set(this.textos.error(vuelta.error ?? 'error interno'));
+    this.errorMessage.set(this.texts.error(keycloakReturn.error ?? 'error interno'));
   }
 
   /**
-   * Entra por Keycloak.
+   * Signs in through Keycloak.
    *
-   * **No es una llamada del servicio HTTP**: es llevar el navegador a la ruta que redirige a Keycloak,
-   * porque la autenticación ocurre allí y hay que irse con la navegación de verdad.
+   * **It is not an HTTP service call**: it takes the browser to the route that redirects to Keycloak,
+   * because authentication happens there and real navigation is required.
    */
-  protected entrarConKeycloak(): void {
+  protected signInWithKeycloak(): void {
     window.location.href = '/api/auth/keycloak/start';
   }
 
-  /** Los textos de ahora mismo, para no repetir `textos.textos()` en cada línea. */
+  /** The current texts, to avoid repeating `textos.textos()` on every line. */
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected async entrar(): Promise<void> {
-    this.mensajeError.set('');
+  protected async signIn(): Promise<void> {
+    this.errorMessage.set('');
 
     if (!this.email().trim() || !this.password()) {
-      this.mensajeError.set(this.t().entrada.obligatorios);
+      this.errorMessage.set(this.t().entrada.obligatorios);
       return;
     }
 
-    this.entrando.set(true);
+    this.entering.set(true);
     try {
-      await this.sesion.entrar(this.email().trim(), this.password());
-      // Con la sesión puesta, a la raíz: allí decide la guarda a dónde puede ir cada papel.
+      await this.session.signIn(this.email().trim(), this.password());
+      // With a session in place, to the root: the guard decides where each role may go.
       await this.router.navigate(['/']);
     } catch (error) {
-      this.mensajeError.set(this.textoDelError(error));
+      this.errorMessage.set(this.errorText(error));
     } finally {
-      this.entrando.set(false);
+      this.entering.set(false);
     }
   }
 
   /**
-   * Un fallo al entrar **no borra nada ni lleva a ninguna parte**: se cuenta en la propia pantalla,
-   * que es donde está el formulario. El interceptor sólo actúa si la petición llevaba sesión.
+   * A sign-in failure **clears nothing and leads nowhere**: it is reported on the screen itself, where
+   * the form is. The interceptor only acts when the request carried a session.
    */
-  private textoDelError(error: unknown): string {
+  private errorText(error: unknown): string {
     if (error instanceof HttpErrorResponse && typeof error.error?.error === 'string') {
-      return this.textos.error(error.error.error);
+      return this.texts.error(error.error.error);
     }
-    return this.textos.error('error interno');
+    return this.texts.error('error interno');
   }
 }
 
 /**
- * Lo que puede traer la vuelta de Keycloak en el fragmento de la dirección.
+ * What the Keycloak return may carry in the URL fragment.
  *
- * `token` cuando se ha entrado y `error` cuando no, con la clave que traduce la pantalla. Los dos van
- * en el fragmento y no en la consulta: **el fragmento no viaja al servidor**, así que el token no
- * queda en los registros de nginx (docs/modules/auth.md, decisión 13).
+ * `token` when sign-in succeeded and `error` when it did not, with the key the screen translates. Both
+ * travel in the fragment rather than the query: **the fragment is not sent to the server**, so the
+ * token does not end up in nginx logs (docs/modules/auth.md, decision 13).
  */
-interface VueltaDeKeycloak {
+interface KeycloakReturn {
   token?: string;
   error?: string;
 }
 
 /**
- * Lee la vuelta de Keycloak del fragmento y **lo borra de la dirección**.
+ * Reads the Keycloak return from the fragment and **removes it from the address**.
  *
- * Se borra siempre, hasta cuando no hay nada que leer, y con `replaceState` para no dejar un paso de
- * más en el historial: lo que se ha leído ya está en memoria, y volver atrás no tiene que volver a
- * aplicarlo.
+ * It is always removed, even when there is nothing to read, and with `replaceState` so no extra step
+ * is left in history: what was read is already in memory, and going back must not apply it again.
  */
-function leerLaVuelta(): VueltaDeKeycloak | null {
-  const fragmento = window.location.hash.replace(/^#/, '');
-  if (!fragmento) {
+function readKeycloakReturn(): KeycloakReturn | null {
+  const fragment = window.location.hash.replace(/^#/, '');
+  if (!fragment) {
     return null;
   }
 
-  const parametros = new URLSearchParams(fragmento);
-  const vuelta: VueltaDeKeycloak = {};
-  if (parametros.get('token')) {
-    vuelta.token = parametros.get('token')!;
+  const params = new URLSearchParams(fragment);
+  const keycloakReturn: KeycloakReturn = {};
+  if (params.get('token')) {
+    keycloakReturn.token = params.get('token')!;
   }
-  if (parametros.get('error')) {
-    vuelta.error = parametros.get('error')!;
+  if (params.get('error')) {
+    keycloakReturn.error = params.get('error')!;
   }
 
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
 
-  return vuelta.token || vuelta.error ? vuelta : null;
+  return keycloakReturn.token || keycloakReturn.error ? keycloakReturn : null;
 }

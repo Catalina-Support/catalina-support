@@ -28,34 +28,34 @@ func (r *TicketRepository) Systems() ([]SystemWithCount, error) {
 }
 
 func (r *TicketRepository) SystemByID(id int64) (System, error) {
-	var sistema System
-	err := r.db.Where("id = ?", id).First(&sistema).Error
+	var system System
+	err := r.db.Where("id = ?", id).First(&system).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return System{}, ErrSystemNotFound
 	}
-	return sistema, err
+	return system, err
 }
 
 func (r *TicketRepository) SystemByNormalized(normalized string) (System, error) {
-	var sistema System
-	err := r.db.Where("normalized = ?", normalized).First(&sistema).Error
+	var system System
+	err := r.db.Where("normalized = ?", normalized).First(&system).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return System{}, ErrSystemNotFound
 	}
-	return sistema, err
+	return system, err
 }
 
-func (r *TicketRepository) CreateSystem(tx *gorm.DB, nombre System) (System, error) {
-	ahora := time.Now()
-	nombre.CreatedAt = ahora
-	nombre.UpdatedAt = ahora
-	if err := tx.Create(&nombre).Error; err != nil {
+func (r *TicketRepository) CreateSystem(tx *gorm.DB, name System) (System, error) {
+	now := time.Now()
+	name.CreatedAt = now
+	name.UpdatedAt = now
+	if err := tx.Create(&name).Error; err != nil {
 		return System{}, err
 	}
-	return nombre, nil
+	return name, nil
 }
 
-func (r *TicketRepository) UpdateSystem(tx *gorm.DB, sistema System) error {
-	sistema.UpdatedAt = time.Now()
-	return tx.Save(&sistema).Error
+func (r *TicketRepository) UpdateSystem(tx *gorm.DB, system System) error {
+	system.UpdatedAt = time.Now()
+	return tx.Save(&system).Error
 }

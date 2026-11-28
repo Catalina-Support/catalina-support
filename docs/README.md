@@ -21,11 +21,11 @@ written without an approved document first.
 | `modules/mail.md` | **as-built** | Internal notice of a private comment without sensitive content |
 | `modules/auth.md` | **as-built** | Verification of consecutive password links |
 | `modules/users.md` | **as-built** | A single accessible control to create accounts |
-| `interfaz-y-experiencia.md` | **as-built** | 1.0.3 ticket quick view, single scroll and global toast |
+| `interfaz-y-experiencia.md` | **as-built** | 1.0 queued cards, single scroll and global toast |
 | `primer-arranque.md` | **as-built** (8 previous amendments) | Missing local catalog without a false server-down |
-| `ambientes.md` | **as-built** | `v1.0.4.sql` migration and version 1.0.4 |
+| `ambientes.md` | **as-built** | `v1.0.sql` migration and version 1.0 |
 | `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
-| `modules/tickets.md` | **as-built** | 1.0.4 card queues, quick view, shared close and returns |
+| `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation and shared close |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |
 | `entornos-compartidos.md` | **as-built** | Compact dismissible shared notice on mobile |
 

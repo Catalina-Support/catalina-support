@@ -3,81 +3,81 @@ import { Router } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
-import { Area } from '../../shared/components/area';
-import { Boton } from '../../shared/components/boton';
-import { Dialogo } from '../../shared/components/dialogo';
-import { Conmutador, type OpcionConmutador } from '../../shared/components/conmutador';
-import { Estado } from '../../shared/components/estado';
-import { Selector, type OpcionSelector } from '../../shared/components/selector';
-import { claveDelError } from '../../shared/errores';
-import { consultaDeAncho } from '../../shared/pantalla';
+import { TextArea } from '../../shared/components/text-area';
+import { Button } from '../../shared/components/button';
+import { Dialog } from '../../shared/components/dialog';
+import { Switch, type SwitchOption } from '../../shared/components/switch';
+import { Status } from '../../shared/components/status';
+import { Select, type SelectOption } from '../../shared/components/select';
+import { errorKey } from '../../shared/errors';
+import { queryOfWidth } from '../../shared/screen';
 import { ToastService } from '../../shared/components/toast';
-import { AccionesDelTicket } from './acciones-del-ticket';
-import { etiquetaDeEstado } from './etiquetas';
-import { TicketVista, type Responsables } from './ticket-vista';
-import { TicketsService, type Categoria, type DetalleDeTicket, type TicketType } from './tickets.service';
-import { SystemsService, type Sistema } from '../../shared/services/systems.service';
+import { ActionsOfTicket } from './ticket-actions';
+import { labelOfState } from './tags';
+import { TicketView, type Owners } from './ticket-view';
+import { TicketsService, type Category, type DetailOfTicket, type TicketType } from './tickets.service';
+import { SystemsService, type System } from '../../shared/services/systems.service';
 
-/** Las tres formas de mirar un detalle con interno. */
-type FormaDeVer = 'principal' | 'losdos' | 'interno';
+/** The three ways to look at a detail with an internal ticket. */
+type VariantOfView = 'principal' | 'losdos' | 'interno';
 
 /**
- * El detalle de un ticket: **la pieza central**, y una sola pantalla para los cuatro papeles.
+ * The ticket detail: **the central piece**, and a single screen for the four roles.
  *
- * Aquí vive **la vista doble** (`docs/interfaz-y-experiencia.md`, sección 5): cuando el ticket tiene
- * interno y quien mira puede verlo, aparece el conmutador —Principal · Los dos · Interno— y por
- * defecto se ven los dos, porque quien está ahí quiere las dos cosas. **En móvil y tableta vertical
- * «Los dos» no se ofrece**: no caben dos columnas y se cambia entre Principal e Interno. **Si no hay
- * interno no aparece nada**: no hay nada que comparar.
+ * Here lives **the dual view** (`docs/interfaz-y-experiencia.md`, section 5): when the ticket has an
+ * internal one and the viewer can see it, the switch appears —Main · Both · Internal— and by
+ * default both are seen, because whoever is there wants both things. **On mobile and portrait tablet
+ * "Both" is not offered**: two columns do not fit and it switches between Main and Internal. **If there is no
+ * internal one, nothing appears**: there is nothing to compare.
  *
- * El usuario **nunca ve el interno** —ni el conmutador, ni la columna—: lo que ve es su principal con
- * lo que Soporte le haya escrito (`docs/usuarios-y-permisos.md`, regla 1 de la sección 3).
+ * The user **never sees the internal one** —neither the switch nor the column—: what they see is their main ticket with
+ * what Support has written to them (`docs/usuarios-y-permisos.md`, rule 1 of section 3).
  */
 @Component({
   selector: 'app-ticket-page',
-  imports: [AccionesDelTicket, Area, Boton, Conmutador, Dialogo, Estado, Selector, TicketVista],
+  imports: [ActionsOfTicket, TextArea, Button, Switch, Dialog, Status, Select, TicketView],
   templateUrl: './ticket-page.html',
 })
 export class TicketPage implements OnInit, OnDestroy {
-  /** El número que viene en la dirección: `ACME-2026-0042` o `INT-ACME-2026-0042`. */
-  readonly numero = input.required<string>();
+  /** The number that comes in the address: `ACME-2026-0042` or `INT-ACME-2026-0042`. */
+  readonly number = input.required<string>();
 
   private readonly tickets = inject(TicketsService);
   private readonly systems = inject(SystemsService);
-  private readonly textos = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
+  private readonly texts = inject(TranslationService);
+  private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
-  /** El principal, si lo hay: es el que se pide o el padre de un interno. */
-  protected readonly principal = signal<DetalleDeTicket | null>(null);
-  protected readonly interno = signal<DetalleDeTicket | null>(null);
+  /** The main ticket, if any: it is the one requested or the parent of an internal one. */
+  protected readonly main = signal<DetailOfTicket | null>(null);
+  protected readonly internal = signal<DetailOfTicket | null>(null);
 
-  protected readonly cargando = signal(true);
+  protected readonly loading = signal(true);
   private readonly toast = inject(ToastService);
-  protected readonly responsables = signal<Responsables>({ main: [], internal: [] });
-  /** El catálogo de categorías, que la ficha necesita para poder cambiar la clasificación. */
-  protected readonly categorias = signal<readonly Categoria[]>([]);
-  protected readonly forma = signal<FormaDeVer>('principal');
-  protected readonly copiado = signal(false);
-  private ultimaFormaIndividual: Exclude<FormaDeVer, 'losdos'> | null = null;
+  protected readonly owners = signal<Owners>({ main: [], internal: [] });
+  /** The category catalog, which the record needs to be able to change classification. */
+  protected readonly categories = signal<readonly Category[]>([]);
+  protected readonly variant = signal<VariantOfView>('principal');
+  protected readonly copied = signal(false);
+  private lastVariantIndividual: Exclude<VariantOfView, 'losdos'> | null = null;
 
-  /** Las dos conversaciones caben como comparación desde 1152 px (decisión 8B). */
-  private readonly consultaDeComparacion = consultaDeAncho(1152);
-  protected readonly cabeLaComparacion = signal(this.consultaDeComparacion?.matches ?? true);
-  private readonly alCambiarElAncho = (evento: MediaQueryListEvent): void => {
-    this.cabeLaComparacion.set(evento.matches);
-    if (!evento.matches && this.forma() === 'losdos') {
-      this.forma.set(this.ultimaFormaIndividual ?? this.vistaDeEntrada());
+  /** The two conversations fit as a comparison from 1152 px (decision 8B). */
+  private readonly queryOfComparison = queryOfWidth(1152);
+  protected readonly fitsTheComparison = signal(this.queryOfComparison?.matches ?? true);
+  private readonly toChangeTheWidth = (event: MediaQueryListEvent): void => {
+    this.fitsTheComparison.set(event.matches);
+    if (!event.matches && this.variant() === 'losdos') {
+      this.variant.set(this.lastVariantIndividual ?? this.viewOfEntry());
     }
   };
 
-  protected readonly esUsuario = computed(() => this.sesion.usuario()?.role === 'usuario');
+  protected readonly isUser = computed(() => this.session.user()?.role === 'user');
 
-  /** Desarrollo entra por el interno: es el ticket con el que trabaja. */
-  protected readonly esDesarrollo = computed(() => this.sesion.usuario()?.role === 'desarrollo');
-  protected readonly esAdministrador = this.sesion.esAdministrador;
+  /** Development enters through the internal one: it is the ticket they work on. */
+  protected readonly isDevelopment = computed(() => this.session.user()?.role === 'development');
+  protected readonly isAdministrator = this.session.isAdministrator;
 
-  /** La reclasificación es una acción del Administrador. */
+  /** Reclassification is an Administrator action. */
   protected readonly reclassifying = signal(false);
   protected readonly reclassifyOpen = signal(false);
   protected readonly reclassifyType = signal('');
@@ -85,350 +85,350 @@ export class TicketPage implements OnInit, OnDestroy {
   protected readonly reclassifyTypes = signal<readonly TicketType[]>([]);
   protected readonly reclassifySystem = signal('');
   protected readonly reclassifyCategory = signal('');
-  protected readonly sistemas = signal<readonly Sistema[]>([]);
+  protected readonly systemList = signal<readonly System[]>([]);
 
-  /** El principal no puede cerrarse mientras su interno no esté resuelto. */
-  protected readonly cierreBloqueado = computed(() => {
-    const interno = this.interno();
-    return interno !== null && interno.ticket.state !== 'resuelto';
+  /** The main ticket cannot be closed while its internal one is not resolved. */
+  protected readonly closureBlocked = computed(() => {
+    const internal = this.internal();
+    return internal !== null && internal.ticket.state !== 'resolved';
   });
 
-  /** Si hay interno y quien mira puede verlo: sólo entonces existe la vista doble. */
-  protected readonly hayInterno = computed(() => !this.esUsuario() && this.interno() !== null);
+  /** Whether there is an internal one and the viewer can see it: only then does the dual view exist. */
+  protected readonly thereAreInternal = computed(() => !this.isUser() && this.internal() !== null);
 
   /**
-   * La vista con la que se abre el ticket.
+   * The view with which the ticket opens.
    *
-   * **Y si se ha pedido el interno, se enseña el interno** aunque seas Soporte: es lo que espera
-   * cualquiera que pulse el enlace de un `INT-…` (decisión del responsable, 2026-09-27).
+   * **And if the internal one was requested, the internal one is shown** even if you are Support: it is what
+   * anyone pressing an `INT-…` link expects (owner's decision, 2026-09-27).
    */
-  private vistaDeEntrada(): FormaDeVer {
-    if (!this.hayInterno()) {
+  private viewOfEntry(): VariantOfView {
+    if (!this.thereAreInternal()) {
       return 'principal';
     }
 
-    // Lo que se ha pedido manda: si la dirección era la de un `INT-…`, se enseña el interno.
-    if (this.interno() !== null && this.principal() !== null && this.pedidoEraElInterno) {
+    // What was requested rules: if the address was an `INT-…` one, the internal one is shown.
+    if (this.internal() !== null && this.main() !== null && this.requestWasTheInternal) {
       return 'interno';
     }
 
-    return this.esDesarrollo() ? 'interno' : 'principal';
+    return this.isDevelopment() ? 'interno' : 'principal';
   }
 
-  /** Si el número que se abrió era el del interno y no el del principal. */
-  private pedidoEraElInterno = false;
+  /** Whether the number opened was the internal one and not the main one. */
+  private requestWasTheInternal = false;
 
-  protected readonly opcionesDeVista = computed<readonly OpcionConmutador[]>(() => {
-    const opciones: OpcionConmutador[] = [
-      { valor: 'principal', etiqueta: this.t().tickets.vistaPrincipal },
+  protected readonly optionsOfView = computed<readonly SwitchOption[]>(() => {
+    const options: SwitchOption[] = [
+      { value: 'principal', label: this.t().tickets.vistaPrincipal },
     ];
-    if (this.cabeLaComparacion()) {
-      opciones.push({ valor: 'losdos', etiqueta: this.t().tickets.vistaDoble });
+    if (this.fitsTheComparison()) {
+      options.push({ value: 'losdos', label: this.t().tickets.vistaDoble });
     }
-    opciones.push({ valor: 'interno', etiqueta: this.t().tickets.vistaInterna });
-    return opciones;
+    options.push({ value: 'interno', label: this.t().tickets.vistaInterna });
+    return options;
   });
 
   constructor() {
-    this.consultaDeComparacion?.addEventListener('change', this.alCambiarElAncho);
+    this.queryOfComparison?.addEventListener('change', this.toChangeTheWidth);
   }
 
   ngOnDestroy(): void {
-    this.consultaDeComparacion?.removeEventListener('change', this.alCambiarElAncho);
+    this.queryOfComparison?.removeEventListener('change', this.toChangeTheWidth);
   }
 
-  protected clasesDePagina(): string {
+  protected classesOfPage(): string {
     const base = 'flex flex-col gap-6';
-    return this.forma() === 'losdos'
+    return this.variant() === 'losdos'
       ? `${base} h-[calc(100dvh-4.5rem)] min-h-0 w-full max-w-none overflow-hidden`
       : `${base} mx-auto max-w-[88rem]`;
   }
 
-  protected cambiarForma(valor: string): void {
-    const forma = valor as FormaDeVer;
-    if (forma !== 'losdos') {
-      this.ultimaFormaIndividual = forma;
+  protected changeVariant(value: string): void {
+    const variant = value as VariantOfView;
+    if (variant !== 'losdos') {
+      this.lastVariantIndividual = variant;
     }
-    this.forma.set(forma);
+    this.variant.set(variant);
   }
 
   /**
-   * El ticket que se está mirando cuando **sólo se ve uno**, que es el que lleva el desplegable de
-   * acciones en la fila de arriba (decisión 78).
+   * The ticket being viewed when **only one is seen**, which is the one carrying the actions
+   * dropdown in the top row (decision 78).
    *
-   * Con el conmutador en «Los dos» devuelve nulo a propósito: ahí no hay un solo ticket, y cada
-   * columna lleva su propio desplegable en su cabecera, porque cada uno tiene su estado y desde un
-   * control de arriba no se sabría a cuál se le cambia.
+   * With the switch on "Both" it returns null on purpose: there is not a single ticket there, and each
+   * column carries its own dropdown in its header, because each one has its status and from a
+   * control above it would not be known which one is being changed.
    */
-  protected readonly detalleUnico = computed<DetalleDeTicket | null>(() => {
-    switch (this.forma()) {
+  protected readonly detailUnique = computed<DetailOfTicket | null>(() => {
+    switch (this.variant()) {
       case 'interno':
-        return this.interno();
+        return this.internal();
       case 'losdos':
         return null;
       default:
-        return this.principal();
+        return this.main();
     }
   });
 
   ngOnInit(): void {
-    this.mostrarAvisoDeCuentaCreada();
-    void this.cargar();
+    this.showNoticeOfAccountCreated();
+    void this.load();
   }
 
   /**
-   * Recoge el aviso que dejó el alta cuando creó la cuenta del solicitante. Se muestra una sola vez,
-   * al llegar al ticket, y no viaja en la URL.
+   * Collects the notice creation left when it made the requester's account. It is shown only once,
+   * when arriving at the ticket, and it does not travel in the URL.
    */
-  private mostrarAvisoDeCuentaCreada(): void {
-    const aviso = this.tickets.tomarAvisoDeCuentaCreada();
-    if (!aviso) {
+  private showNoticeOfAccountCreated(): void {
+    const notice = this.tickets.takeNoticeOfAccountCreated();
+    if (!notice) {
       return;
     }
 
-    const textos = this.t().tickets;
-    const texto =
-      aviso.origin === 'ad'
-        ? aviso.notified
-          ? textos.cuentaCreadaAvisada
-          : textos.cuentaCreadaSinAviso
-        : textos.cuentaCreadaLocal;
+    const texts = this.t().tickets;
+    const text =
+      notice.origin === 'ad'
+        ? notice.notified
+          ? texts.cuentaCreadaAvisada
+          : texts.cuentaCreadaSinAviso
+        : texts.cuentaCreadaLocal;
 
-    this.toast.mostrar({
-      forma: aviso.notified || aviso.origin !== 'ad' ? 'exito' : 'atencion',
-      texto,
+    this.toast.show({
+      variant: notice.notified || notice.origin !== 'ad' ? 'exito' : 'atencion',
+      text,
     });
   }
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  /** El número que se enseña arriba: el que se ha pedido. */
+  /** The number shown at the top: the one that was requested. */
   /**
-   * **El número con el que trabaja quien mira** (decisión del responsable, 2026-09-29): Desarrollo entra
-   * por el interno, así que el interno es su número; Soporte y el Administrador, por el principal. El
-   * otro va al lado, como referencia y en apagado.
+   * **The number the viewer works with** (owner's decision, 2026-09-29): Development enters
+   * through the internal one, so the internal one is their number; Support and the Administrator, through the main one. The
+   * other goes next to it, as a reference and muted.
    */
-  protected numeroDeArriba(): string {
-    return this.numeroDeMiEquipo() ?? this.numeroDeReferencia() ?? this.numero();
+  protected numberOfTop(): string {
+    return this.numberOfMyTeam() ?? this.numberOfReference() ?? this.number();
   }
 
-  /** El número del otro ticket, el que no es el de quien mira: la referencia. */
-  protected numeroDeReferencia(): string | null {
-    return this.esDesarrollo()
-      ? (this.principal()?.ticket.number ?? null)
-      : (this.interno()?.ticket.number ?? null);
+  /** The other ticket's number, the one that is not the viewer's: the reference. */
+  protected numberOfReference(): string | null {
+    return this.isDevelopment()
+      ? (this.main()?.ticket.number ?? null)
+      : (this.internal()?.ticket.number ?? null);
   }
 
-  /** El número del ticket del equipo de quien mira, si el ticket tiene los dos lados. */
-  private numeroDeMiEquipo(): string | null {
-    if (this.esDesarrollo()) {
-      return this.interno()?.ticket.number ?? null;
+  /** The number of the viewer's team ticket, if the ticket has both sides. */
+  private numberOfMyTeam(): string | null {
+    if (this.isDevelopment()) {
+      return this.internal()?.ticket.number ?? null;
     }
 
-    return this.principal()?.ticket.number ?? null;
+    return this.main()?.ticket.number ?? null;
   }
 
-  protected estadoDeArriba(): { estado: string; texto: string } | null {
-    // **El chip es el del ticket cuyo número se enseña**, no siempre el del principal. Con Desarrollo
-    // en el interno, la cabecera lleva el `INT-…` y su estado tiene que ser el del interno; si no, el
-    // número y el chip se contradicen (decisión 90 de `docs/modules/tickets.md`).
-    const detalle = this.detalleDeArriba();
-    if (!detalle) {
+  protected stateOfTop(): { state: string; text: string } | null {
+    // **The chip is the one of the ticket whose number is shown**, not always the main one's. With Development
+    // on the internal one, the header carries the `INT-…` and its status has to be the internal one's; otherwise, the
+    // number and the chip contradict each other (decision 90 of `docs/modules/tickets.md`).
+    const detail = this.detailOfTop();
+    if (!detail) {
       return null;
     }
 
-    // **Con el mismo lenguaje que el resto de la pantalla**: si el usuario lee «Recibido» abajo, no
-    // puede leer «Nuevo» arriba (docs/interfaz-y-experiencia.md, sección 3.5). Lo encontró la prueba
-    // de aspecto, que buscaba «Recibido» y encontró «Nuevo».
+    // **With the same language as the rest of the screen**: if the user reads "Received" below, they cannot
+    // read "New" above (docs/interfaz-y-experiencia.md, section 3.5). The appearance test found it,
+    // looking for "Received" and finding "New".
     return {
-      estado: detalle.ticket.state,
-      texto: etiquetaDeEstado(this.t(), detalle.ticket.state, this.esUsuario()),
+      state: detail.ticket.state,
+      text: labelOfState(this.t(), detail.ticket.state, this.isUser()),
     };
   }
 
-  /** El detalle que corresponde al número de la cabecera: el interno o el principal. */
-  private detalleDeArriba(): DetalleDeTicket | null {
-    const interno = this.interno();
-    if (interno && this.numeroDeArriba() === interno.ticket.number) {
-      return interno;
+  /** The detail corresponding to the header's number: the internal one or the main one. */
+  private detailOfTop(): DetailOfTicket | null {
+    const internal = this.internal();
+    if (internal && this.numberOfTop() === internal.ticket.number) {
+      return internal;
     }
 
-    return this.principal() ?? interno;
+    return this.main() ?? internal;
   }
 
   /**
-   * Copia el número: es lo que se dice en voz alta y lo que se pega en un correo.
+   * Copies the number: it is what is said out loud and what is pasted into an email.
    *
-   * Si el navegador no deja usar el portapapeles, **se dice**: un botón que no hace nada y no lo
-   * cuenta es peor que no tenerlo, porque quien lo pulsa se queda creyendo que ya lo tiene copiado.
+   * If the browser does not allow using the clipboard, **it is said**: a button that does nothing and does not
+   * say so is worse than not having it, because whoever presses it is left believing they already have it copied.
    */
-  protected async copiar(): Promise<void> {
+  protected async copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.numeroDeArriba());
-      this.toast.cerrar();
-      this.copiado.set(true);
-      setTimeout(() => this.copiado.set(false), 2000);
+      await navigator.clipboard.writeText(this.numberOfTop());
+      this.toast.close();
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2000);
     } catch {
-      this.toast.mostrar({ forma: 'atencion', texto: this.t().tickets.copiarNoSePudo });
+      this.toast.show({ variant: 'atencion', text: this.t().tickets.copiarNoSePudo });
     }
   }
 
-  protected irALaBandeja(): void {
+  protected goToTheInbox(): void {
     void this.router.navigate(['/my-tickets']);
   }
 
-  /** Vuelve a leer el ticket y su interno, después de cualquier cambio. */
-  protected async abrirReclasificacion(): Promise<void> {
+  /** Reads the ticket and its internal one again, after any change. */
+  protected async openReclassification(): Promise<void> {
     try {
-      const [respuesta, categorias, sistemas] = await Promise.all([
-        this.tickets.tipos(),
-        this.tickets.categorias(),
-        this.systems.sistemas(),
+      const [response, categories, systemList] = await Promise.all([
+        this.tickets.types(),
+        this.tickets.categories(),
+        this.systems.systemList(),
       ]);
-      const actual = this.principal()?.ticket.requestType ?? 'incidente';
-      const otros = respuesta.types.filter((t) => t.active && t.code !== actual);
-      this.reclassifyTypes.set(otros);
-      this.reclassifyType.set(otros[0]?.code ?? '');
+      const current = this.main()?.ticket.requestType ?? 'incident';
+      const others = response.types.filter((t) => t.active && t.code !== current);
+      this.reclassifyTypes.set(others);
+      this.reclassifyType.set(others[0]?.code ?? '');
       this.reclassifyReason.set('');
       this.reclassifySystem.set('');
       this.reclassifyCategory.set('');
-      this.categorias.set(categorias.categories);
-      this.sistemas.set(sistemas.systems);
+      this.categories.set(categories.categories);
+      this.systemList.set(systemList.systems);
       this.reclassifyOpen.set(true);
     } catch (error) {
-      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     }
   }
 
-  protected opcionesDeReclasificacion(): readonly OpcionSelector[] {
+  protected optionsOfReclassification(): readonly SelectOption[] {
     return this.reclassifyTypes().map((t) => ({
-      valor: t.code,
-      etiqueta: t.code === 'incidente' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
-      grupo: this.t().tickets.tipoSolicitud,
+      value: t.code,
+      label: t.code === 'incident' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
+      group: this.t().tickets.tipoSolicitud,
     }));
   }
 
-  protected opcionesDeSistemaReclasificacion(): readonly OpcionSelector[] {
+  protected optionsOfSystemReclassification(): readonly SelectOption[] {
     return [
-      { valor: '', etiqueta: this.t().tickets.elegirSistema, grupo: this.t().tickets.sistema, deshabilitado: true },
-      ...this.sistemas().filter((s) => s.active !== false).map((s) => ({ valor: String(s.id), etiqueta: s.name, grupo: this.t().tickets.sistema })),
+      { value: '', label: this.t().tickets.elegirSistema, group: this.t().tickets.sistema, disabled: true },
+      ...this.systemList().filter((s) => s.active !== false).map((s) => ({ value: String(s.id), label: s.name, group: this.t().tickets.sistema })),
     ];
   }
 
-  protected opcionesDeCategoriaReclasificacion(): readonly OpcionSelector[] {
+  protected optionsOfCategoryReclassification(): readonly SelectOption[] {
     return [
-      { valor: '', etiqueta: this.t().tickets.elegirCategoria, grupo: this.t().tickets.categoria, deshabilitado: true },
-      ...this.categorias().filter((c) => c.active).map((c) => ({ valor: String(c.id), etiqueta: c.name, grupo: this.t().tickets.categoria })),
+      { value: '', label: this.t().tickets.elegirCategoria, group: this.t().tickets.categoria, disabled: true },
+      ...this.categories().filter((c) => c.active).map((c) => ({ value: String(c.id), label: c.name, group: this.t().tickets.categoria })),
     ];
   }
 
-  protected cambiarTipoDeReclasificacion(valor: string): void {
-    this.reclassifyType.set(valor);
+  protected changeTypeOfReclassification(value: string): void {
+    this.reclassifyType.set(value);
     this.reclassifySystem.set('');
     this.reclassifyCategory.set('');
   }
 
-  protected async confirmarReclasificacion(): Promise<void> {
-    const actual = this.principal();
-    const esDesarrollo = this.reclassifyType() === 'desarrollo';
-    if (!actual || !this.reclassifyType() || !this.reclassifyReason().trim()) {
+  protected async confirmReclassification(): Promise<void> {
+    const current = this.main();
+    const isDevelopment = this.reclassifyType() === 'development';
+    if (!current || !this.reclassifyType() || !this.reclassifyReason().trim()) {
       return;
     }
-    if (esDesarrollo && !this.reclassifySystem()) return;
-    if (!esDesarrollo && !this.reclassifyCategory()) return;
+    if (isDevelopment && !this.reclassifySystem()) return;
+    if (!isDevelopment && !this.reclassifyCategory()) return;
     this.reclassifying.set(true);
     try {
-      const respuesta = await this.tickets.reclasificar(
-        actual.ticket.number,
-        this.reclassifyType() as 'incidente' | 'desarrollo',
+      const response = await this.tickets.reclassify(
+        current.ticket.number,
+        this.reclassifyType() as 'incident' | 'development',
         this.reclassifyReason().trim(),
-        esDesarrollo
+        isDevelopment
           ? { systemId: Number(this.reclassifySystem()) }
           : { categoryId: Number(this.reclassifyCategory()) },
       );
       this.reclassifyOpen.set(false);
-      this.toast.mostrar({ forma: 'exito', texto: this.t().tickets.reclasificado });
-      await this.router.navigate(['/tickets', respuesta.ticket.number]);
+      this.toast.show({ variant: 'exito', text: this.t().tickets.reclasificado });
+      await this.router.navigate(['/tickets', response.ticket.number]);
     } catch (error) {
-      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
       this.reclassifying.set(false);
     }
   }
 
-  protected async recargar(): Promise<void> {
-    await this.cargar(false);
+  protected async reload(): Promise<void> {
+    await this.load(false);
   }
 
-  private async cargar(conCargando = true): Promise<void> {
-    if (conCargando) {
-      this.cargando.set(true);
+  private async load(withLoading = true): Promise<void> {
+    if (withLoading) {
+      this.loading.set(true);
     }
 
     try {
-      const pedido = await this.tickets.ficha(this.numero());
+      const request = await this.tickets.record(this.number());
 
-      if (pedido.ticket.internal) {
-        // Se ha abierto el interno: su principal es el otro lado de la vista doble.
-        this.pedidoEraElInterno = true;
-        this.interno.set(pedido);
-        this.principal.set(
-          pedido.ticket.parent ? await this.tickets.ficha(pedido.ticket.parent) : null,
+      if (request.ticket.internal) {
+        // The internal one has been opened: its main one is the other side of the dual view.
+        this.requestWasTheInternal = true;
+        this.internal.set(request);
+        this.main.set(
+          request.ticket.parent ? await this.tickets.record(request.ticket.parent) : null,
         );
       } else {
-        this.principal.set(pedido);
-        this.interno.set(
-          pedido.ticket.child ? await this.tickets.ficha(pedido.ticket.child) : null,
+        this.main.set(request);
+        this.internal.set(
+          request.ticket.child ? await this.tickets.record(request.ticket.child) : null,
         );
       }
 
-      // **La vista por defecto es la del papel** (decisión del responsable, 2026-09-27): Soporte entra
-      // por el principal y Desarrollo por el interno, que es el ticket con el que cada uno trabaja. Los
-      // dos pueden cambiar a «Los dos» o al otro con el conmutador.
+      // **The default view is the role's** (owner's decision, 2026-09-27): Support enters
+      // through the main one and Development through the internal one, which is the ticket each one works on. Both
+      // can switch to "Both" or the other one.
       //
-      // **Sólo al abrir el ticket**: en una recarga posterior —después de asignar, comentar o mover— se
-      // conserva la vista que eligió quien mira. Volver a la de por defecto sacaba a Soporte del
-      // interno justo después de reasignarlo y se perdía el aviso de que se había asignado.
-      if (conCargando) {
-        this.cambiarForma(this.vistaDeEntrada());
+      // **Only when opening the ticket**: on a later reload —after assigning, commenting or moving— the
+      // view the viewer chose is kept. Returning to the default one took Support out of the
+      // internal one right after reassigning it and the notice that it had been assigned was lost.
+      if (withLoading) {
+        this.changeVariant(this.viewOfEntry());
       }
 
-      await this.cargarResponsables();
-      await this.cargarCategorias();
+      await this.loadOwners();
+      await this.loadCategories();
     } catch (error) {
-      this.principal.set(null);
-      this.interno.set(null);
-      this.toast.mostrar({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.main.set(null);
+      this.internal.set(null);
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.cargando.set(false);
+      this.loading.set(false);
     }
   }
 
-  /** Quién puede ser responsable: lo dice el módulo de tickets, que es la API de esta pantalla. */
-  private async cargarResponsables(): Promise<void> {
-    if (this.esUsuario()) {
+  /** Who can be the assignee: the tickets module says so, which is this screen's API. */
+  private async loadOwners(): Promise<void> {
+    if (this.isUser()) {
       return;
     }
 
     try {
-      this.responsables.set(await this.tickets.responsables());
+      this.owners.set(await this.tickets.owners());
     } catch {
-      // Sin la lista no se puede asignar, pero el ticket se sigue viendo: no es un fallo de la pantalla.
+      // Without the list assigning is impossible, but the ticket is still visible: it is not a screen failure.
     }
   }
 
   /**
-   * El catálogo de categorías, que la ficha necesita para poder cambiar la clasificación.
+   * The category catalog, which the record needs to be able to change classification.
    *
-   * Si no llega, el ticket se sigue viendo con la categoría que trae: sólo se pierde poder cambiarla.
+   * If it does not arrive, the ticket is still visible with the category it brings: only the ability to change it is lost.
    */
-  private async cargarCategorias(): Promise<void> {
+  private async loadCategories(): Promise<void> {
     try {
-      this.categorias.set((await this.tickets.categorias()).categories);
+      this.categories.set((await this.tickets.categories()).categories);
     } catch {
-      this.categorias.set([]);
+      this.categories.set([]);
     }
   }
 }

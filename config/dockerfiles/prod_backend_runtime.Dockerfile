@@ -1,8 +1,8 @@
-# Runtime del backend: sin Go, sin air y sin código fuente. El binario entra por
-# volumen desde /srv/catalina-support (ver prod.yml).
+# Backend runtime: no Go, no air and no source code. The binary is mounted as a
+# volume from /srv/catalina-support (see prod.yml).
 FROM postgres:18-alpine
 
-# El ejecutor usa las herramientas oficiales para crear y verificar el respaldo previo.
+# The runner uses the official tools to create and verify the previous backup.
 RUN apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app

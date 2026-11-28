@@ -1,5 +1,32 @@
 # AGENTS.md
 
+## Regla — Código técnico y comentarios en inglés
+
+Todo el código técnico y **todos los comentarios** se escriben en inglés. Lo único que puede estar
+en español es el **texto visible de la interfaz**, que vive en los catálogos de traducción
+inglés/español.
+
+- Nombres de funciones, métodos, variables, constantes, tipos, interfaces, paquetes, módulos,
+  archivos, carpetas, pruebas y herramientas: **en inglés**.
+- Claves JSON, nombres de tablas y columnas, valores técnicos de dominio, eventos, estados y
+  parámetros de API: **en inglés**.
+- Comentarios de código, pruebas, plantillas y estilos: **en inglés**. No deben citar identificadores
+  antiguos en español.
+- Los textos de interfaz, correos y mensajes visibles viven en los catálogos de traducción y son lo
+  único que puede estar en español.
+- Las pruebas usan nombres técnicos y comentarios en inglés; sus descripciones visibles de interfaz
+  pueden estar en español.
+
+## Regla — Versión 1.0
+
+El proyecto se mantiene en la versión **1.0** salvo instrucción explícita del responsable para
+cambiarla.
+
+- Los renombrados, refactorizaciones y correcciones internas **no cambian la versión**.
+- No se crean migraciones nuevas sólo para un renombrado o una corrección de código: el cambio se
+  integra en la migración estable de la versión actual.
+- Si una modificación exige cambiar la versión, se pide autorización explícita antes de hacerlo.
+
 ## Regla 0 — Documentación antes que código (obligatoria)
 
 **En este proyecto no se escribe código sin un documento aprobado antes.** La documentación va
@@ -653,14 +680,14 @@ parecería una web rota.
   2026-09-23): es lo que permite responder a «no me ha llegado nada», y sin ella un envío fallido no
   se puede investigar. Fuera de eso, nada de datos personales: para referirse a una cuenta se usa su
   identificador, no su nombre.
-- **Base de datos**: el esquema vive en `backend/migrations/`, **un archivo por versión**
-  (`v1.0.0.sql`, `v1.1.0.sql`…) **más archivos de datos de ejemplo por versión e idioma con sufijo
-  `_dev_en` o `_dev_es`** (`v1.0.0_dev_en.sql`, `v1.0.0_dev_es.sql`), transaccionales e idempotentes, aplicados con
-  `psql -v ON_ERROR_STOP=1` en orden hasta la versión publicada. **El `_dev` no se aplica nunca en
-  producción**, y lo que la aplicación necesita para funcionar —las filas de configuración y las
-  plantillas de correo— va en el archivo de la versión, no en el de ejemplos. Nunca `AutoMigrate` ni
-  un `ALTER` a mano (`docs/ambientes.md`, sección 5).
-- **Cuenta de fábrica**: el usuario `admin` (papel `administrador`) **no está en la base de datos**:
+- **Base de datos**: el esquema estable vive en `backend/migrations/v1.0.sql`, **sin migraciones
+  nuevas para renombrados o refactorizaciones**, más los datos de ejemplo por idioma
+  `v1.0_dev_en.sql` y `v1.0_dev_es.sql`. Son transaccionales e idempotentes y se aplican con
+  `psql -v ON_ERROR_STOP=1`. **El `_dev` no se aplica nunca en producción**, y lo que la aplicación
+  necesita para funcionar —las filas de configuración y las plantillas de correo— va en el archivo
+  estable, no en el de ejemplos. Nunca `AutoMigrate` ni un `ALTER` a mano
+  (`docs/ambientes.md`, sección 5).
+- **Cuenta de fábrica**: el usuario `admin` (role `administrator`) **no está en la base de datos**:
   vive en la configuración y su contraseña es `ADMIN_PASSWORD`, obligatoria en producción y
   comprobada en cada entrada. Es la única cuenta sin correo, la única que no sigue la política de
   contraseñas y la única que no aparece en los tickets. El valor de producción vive sólo en

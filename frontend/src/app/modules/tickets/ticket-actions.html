@@ -1,0 +1,92 @@
+<!--
+  **The status dropdown** (owner's correction of 2026-09-29, decision 80): it is not a
+  list of actions, it is for changing the ticket's status. It shows **the current status as first
+  option**, checked and impossible to choose —it is disabled—, and behind it **only the statuses it
+  can move to now**.
+
+  It is only shown if there is somewhere to move: otherwise, the Administrator or a user with nothing pending does not see
+  an empty control, and the notice "There is nothing to do here" keeps appearing where it did —in the actions
+  card of the record—. The label goes **hidden but real** (`etiquetaVisible` false): it is
+  the control's accessible name, and without it a screen reader would announce a dropdown without
+  saying what it is for (`docs/interfaz-y-experiencia.md`, section 8).
+-->
+@if (states().length) {
+  <div class="flex flex-col gap-2">
+    <!--
+      **The value is always the current status option**: choosing a status opens its window and the
+      control returns to its place, so it never keeps showing the last chosen one. Its value changes
+      with each choice (`valorDelEstadoActual`) because Angular only rewrites the checked option when
+      the expression changes.
+    -->
+    <app-select
+      [identificador]="'acciones-' + ticket().number"
+      [label]="labelOfControl()"
+      [labelVisible]="false"
+      [options]="options()"
+      [value]="valueOfStateCurrent()"
+      [disabled]="working()"
+      (valueChange)="choose($event)"
+    />
+
+  </div>
+
+  <!--
+    **The status change window**: a single one, the same for all (decision 80). It says which one it
+    moves to —the title is interpolated with the status name—, explains what is going to happen with the help
+    that already existed, and **if that transition needs a text, it asks for it right here**: the reason when
+    escalating, what has been done when resolving, the question or what is needed from Support when going on
+    hold, and the comment when closing, which is required (decision 81).
+  -->
+  <app-dialog
+    [title]="window().title"
+    [open]="pending() !== null"
+    (closed)="closeDialog()"
+  >
+    <div class="flex flex-col gap-4">
+      @if (window().explanation) {
+        <p class="text-sm text-apagado">{{ window().explanation }}</p>
+      }
+
+      <!-- What the change drags along in addition to the status: today, returning the internal ticket to Support. -->
+      @if (window().consequence) {
+        <p class="text-sm text-apagado">{{ window().consequence }}</p>
+      }
+
+      @if (optionsResult().length) {
+        <app-switch
+          [label]="t().tickets.resultadoResolucion"
+          [options]="optionsResult()"
+          [(value)]="result"
+        />
+      }
+
+      @if (window().field) {
+        <app-text-area
+          [identificador]="'accion-' + ticket().number"
+          [label]="window().field"
+          [value]="text()"
+          (valueChange)="text.set($event)"
+        />
+      }
+
+      <!-- The notice that the required text is missing appears here, next to the field asking for it. -->
+      @if (errorOfTheWindow(); as error) {
+        <app-notice variant="error" [text]="error" />
+      }
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeDialog()"
+        />
+        <app-button
+          [text]="t().tickets.confirmar"
+          [disabled]="working()"
+          (clicked)="confirm()"
+        />
+      </div>
+    </div>
+  </app-dialog>
+}

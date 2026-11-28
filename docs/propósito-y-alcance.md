@@ -262,7 +262,7 @@ and detail views of the tickets module.
 > **State:** as-built
 > **Last updated:** 2026-11-24
 >
-> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket has four states; its close is shared and the main ticket is not closed while it is unresolved.
+> **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket has four states; its close is shared and the main ticket is not closed while it is unresolved.
 >
 > **Correction approved, implemented and verified on 2026-10-19.** The Dashboard is exclusively
 > statistical: it does not list or link individual tickets. Detail remains in the existing

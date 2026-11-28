@@ -10,59 +10,59 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Estas pruebas cubren la decisión 85: **las etiquetas las ponen los dos equipos, y son del principal**.
-// Se comprueban contra la base de datos **de verdad** —dentro de una transacción que se deshace al
-// terminar— porque lo que importa es dónde acaban: en el principal, aunque el número que llegue sea el
-// del interno. Sin base a mano, se saltan como las demás de este estilo.
+// These tests cover decision 85: **both teams set tags, and the tags belong to the main ticket**.
+// They are checked against the **real** database —inside a transaction that is undone at
+// the end— because what matters is where they end up: on the main ticket, even if the number that arrives is the
+// internal ticket's. Without a database at hand, they are skipped like the others of this style.
 
-// TestDesarrolloCambiaLasEtiquetasDesdeElInterno es el encargo: Desarrollo manda las etiquetas **al
-// número del interno** y quedan en **el principal**, que es de quien son (decisiones 67 y 85). También
-// se lee la ficha con la que contesta, para que lo que se enseña sea lo que de verdad hay.
-func TestDesarrolloCambiaLasEtiquetasDesdeElInterno(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestDevelopmentChangesTheTagsFromTheInternal is the assignment: Development sends the tags **to
+// the internal ticket's number** and they stay on **the main ticket**, which is whose they are (decisions 67 and 85). The
+// ticket view it responds with is also read, so that what is shown is what actually exists.
+func TestDevelopmentChangesTheTagsFromTheInternal(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	interno, principal := internoAbierto(t, tx)
-	desarrollo1 := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	antes := etiquetasDe(t, servicio, principal.ID)
-	catalogo := etiquetasDelCatalogoQueNoLleva(t, tx, antes, 2)
+	internal, main := internalOpen(t, tx)
+	development1 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	before := tagsOf(t, servicio, main.ID)
+	catalog := tagsOfCatalogThatNoCarries(t, tx, before, 2)
 
-	// La ficha del interno trae lo que cuelga de él: el dueño del ticket y poco más hacen falta.
-	servicio.SetAccounts(cuentasStub{desarrollo1.ID: desarrollo1})
+	// The internal ticket's view brings what hangs from it: the ticket owner and little else are needed.
+	servicio.SetAccounts(accountsStub{development1.ID: development1})
 
-	actor := auth.Identity{ID: desarrollo1.ID, Role: auth.RoleDesarrollo}
+	actor := auth.Identity{ID: development1.ID, Role: auth.RoleDevelopment}
 
-	detalle, err := servicio.UpdateTags(interno.Number, catalogo, actor)
+	detail, err := servicio.UpdateTags(internal.Number, catalog, actor)
 	if err != nil {
 		t.Fatalf("Desarrollo debería poder etiquetar desde el interno: %v", err)
 	}
-	if !detalle.Internal || detalle.Number != interno.Number {
-		t.Fatalf("la ficha devuelta debería ser el interno %q: %+v", interno.Number, detalle)
+	if !detail.Internal || detail.Number != internal.Number {
+		t.Fatalf("la ficha devuelta debería ser el interno %q: %+v", internal.Number, detail)
 	}
 
-	// **En el principal**, que es donde viven las etiquetas: el interno no tiene tabla propia.
-	enElPrincipal := etiquetasDe(t, servicio, principal.ID)
-	if !mismasEtiquetas(enElPrincipal, catalogo) {
-		t.Fatalf("el principal debería llevar %v y lleva %v", catalogo, enElPrincipal)
+	// **On the main ticket**, which is where the tags live: the internal ticket has no table of its own.
+	inTheMain := tagsOf(t, servicio, main.ID)
+	if !sameTags(inTheMain, catalog) {
+		t.Fatalf("el principal debería llevar %v y lleva %v", catalog, inTheMain)
 	}
-	if !mismasEtiquetas(detalle.Tags, catalogo) {
-		t.Fatalf("la ficha del interno debería heredar %v y enseña %v", catalogo, detalle.Tags)
+	if !sameTags(detail.Tags, catalog) {
+		t.Fatalf("la ficha del interno debería heredar %v y enseña %v", catalog, detail.Tags)
 	}
 }
 
-// TestDesarrolloNoTocaElPrincipal: Desarrollo no escribe el texto del principal —ni el asunto, ni la
-// descripción, ni la categoría— y **tampoco sus etiquetas por el número del principal**: la 85 le deja
-// etiquetar *desde el interno*, no cambiar el principal. Las dos puertas responden `403`.
-func TestDesarrolloNoTocaElPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestDevelopmentDoesNotTouchTheMain: Development does not write the main ticket's text —neither the subject, nor the
+// description, nor the category— and **neither its tags through the main ticket's number**: decision 85 lets it
+// tag *from the internal ticket*, not change the main ticket. Both doors respond `403`.
+func TestDevelopmentDoesNotTouchTheMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	_, principal := internoAbierto(t, tx)
-	desarrollo1 := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	servicio.SetAccounts(cuentasStub{desarrollo1.ID: desarrollo1})
+	_, main := internalOpen(t, tx)
+	development1 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	servicio.SetAccounts(accountsStub{development1.ID: development1})
 
-	actor := auth.Identity{ID: desarrollo1.ID, Role: auth.RoleDesarrollo}
+	actor := auth.Identity{ID: development1.ID, Role: auth.RoleDevelopment}
 
-	// El `PATCH` de texto y categoría, como siempre.
-	_, err := servicio.Update(principal.Number, UpdateInput{
+	// The text and category `PATCH`, as usual.
+	_, err := servicio.Update(main.Number, UpdateInput{
 		Subject:     "otro asunto",
 		Description: "<p>otra descripción</p>",
 	}, actor)
@@ -70,208 +70,208 @@ func TestDesarrolloNoTocaElPrincipal(t *testing.T) {
 		t.Fatalf("Desarrollo debería recibir %v al editar el principal y recibió %v", ErrForbidden, err)
 	}
 
-	// Y el `PATCH` de sólo etiquetas contra el número del principal: tampoco.
-	_, err = servicio.UpdateTags(principal.Number, etiquetasDelCatalogo(t, tx, 1), actor)
+	// And the tags-only `PATCH` against the main ticket's number: neither.
+	_, err = servicio.UpdateTags(main.Number, tagsOfCatalog(t, tx, 1), actor)
 	if !errors.Is(err, ErrForbidden) {
 		t.Fatalf("Desarrollo debería recibir %v al etiquetar el principal y recibió %v", ErrForbidden, err)
 	}
 }
 
-// TestSoporteSigueEtiquetandoElPrincipal: la regla de siempre no se toca. Soporte etiqueta el
-// principal —por su número— y el solicitante sigue pudiendo su ticket.
-func TestSoporteSigueEtiquetandoElPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestSupportKeepsTaggingTheMain: the usual rule is not touched. Support tags the
+// main ticket —by its number— and the requester can still tag their own ticket.
+func TestSupportKeepsTaggingTheMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	_, principal := internoAbierto(t, tx)
-	soporte1 := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
-	solicitante := cuentaPorID(t, tx, principal.RequesterID)
-	catalogo := etiquetasDelCatalogo(t, tx, 1)
-	servicio.SetAccounts(cuentasStub{soporte1.ID: soporte1, solicitante.ID: solicitante})
+	_, main := internalOpen(t, tx)
+	support1 := accountOfTheBase(t, tx, auth.RoleSupport, true)
+	requester := accountByID(t, tx, main.RequesterID)
+	catalog := tagsOfCatalog(t, tx, 1)
+	servicio.SetAccounts(accountsStub{support1.ID: support1, requester.ID: requester})
 
-	deSoporte := auth.Identity{ID: soporte1.ID, Role: auth.RoleSoporte}
-	if _, err := servicio.UpdateTags(principal.Number, catalogo, deSoporte); err != nil {
+	ofSupport := auth.Identity{ID: support1.ID, Role: auth.RoleSupport}
+	if _, err := servicio.UpdateTags(main.Number, catalog, ofSupport); err != nil {
 		t.Fatalf("Soporte debería poder etiquetar el principal: %v", err)
 	}
-	if enElPrincipal := etiquetasDe(t, servicio, principal.ID); !mismasEtiquetas(enElPrincipal, catalogo) {
-		t.Fatalf("Soporte dejó %v y debería dejar %v", enElPrincipal, catalogo)
+	if inTheMain := tagsOf(t, servicio, main.ID); !sameTags(inTheMain, catalog) {
+		t.Fatalf("Soporte dejó %v y debería dejar %v", inTheMain, catalog)
 	}
 
-	// Y el texto, que es lo que ya podía: el asunto y la descripción siguen siendo suyos.
-	if _, err := servicio.Update(principal.Number, UpdateInput{
+	// And the text, which is what it could already do: the subject and description remain theirs.
+	if _, err := servicio.Update(main.Number, UpdateInput{
 		Subject:     "asunto corregido",
 		Description: "<p>descripción corregida</p>",
-	}, deSoporte); err != nil {
+	}, ofSupport); err != nil {
 		t.Fatalf("Soporte debería poder editar el texto del principal: %v", err)
 	}
 
-	// Y el solicitante, con su propio ticket.
-	delSolicitante := auth.Identity{ID: solicitante.ID, Role: auth.RoleUsuario}
-	if _, err := servicio.UpdateTags(principal.Number, nil, delSolicitante); err != nil {
+	// And the requester, with their own ticket.
+	ofRequester := auth.Identity{ID: requester.ID, Role: auth.RoleUser}
+	if _, err := servicio.UpdateTags(main.Number, nil, ofRequester); err != nil {
 		t.Fatalf("el solicitante debería poder cambiar las etiquetas de su ticket: %v", err)
 	}
-	if enElPrincipal := etiquetasDe(t, servicio, principal.ID); len(enElPrincipal) != 0 {
-		t.Fatalf("quitar todas las etiquetas debería dejarlas en cero y quedaron %v", enElPrincipal)
+	if inTheMain := tagsOf(t, servicio, main.ID); len(inTheMain) != 0 {
+		t.Fatalf("quitar todas las etiquetas debería dejarlas en cero y quedaron %v", inTheMain)
 	}
 }
 
-// TestEtiquetaQueNoEstaEnElCatalogo: el catálogo se cura (decisión 84), así que **quien etiqueta elige
-// de las que hay** —Desarrollo desde el interno igual que Soporte— y una etiqueta que no existe
-// responde `422` (`tickets.etiqueta.desconocida`).
-func TestEtiquetaQueNoEstaEnElCatalogo(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestTagThatIsNotInTheCatalog: the catalog is curated (decision 84), so **whoever tags chooses
+// from the ones that exist** —Development from the internal ticket just like Support— and a tag that does not exist
+// responds `422` (`tickets.etiqueta.desconocida`).
+func TestTagThatIsNotInTheCatalog(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	interno, principal := internoAbierto(t, tx)
-	desarrollo1 := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	soporte1 := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
-	servicio.SetAccounts(cuentasStub{desarrollo1.ID: desarrollo1, soporte1.ID: soporte1})
+	internal, main := internalOpen(t, tx)
+	development1 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	support1 := accountOfTheBase(t, tx, auth.RoleSupport, true)
+	servicio.SetAccounts(accountsStub{development1.ID: development1, support1.ID: support1})
 
 	const inventada = "etiqueta-que-no-existe-catalina"
 
-	var existe int64
-	if err := tx.Raw(`SELECT count(*) FROM ticket_tag_names WHERE normalized = ?`, inventada).Scan(&existe).Error; err != nil {
+	var exists int64
+	if err := tx.Raw(`SELECT count(*) FROM ticket_tag_names WHERE normalized = ?`, inventada).Scan(&exists).Error; err != nil {
 		t.Fatalf("no se pudo comprobar el catálogo: %v", err)
 	}
-	if existe != 0 {
+	if exists != 0 {
 		t.Skipf("la etiqueta %q ya existe en el catálogo de desarrollo", inventada)
 	}
 
-	if _, err := servicio.UpdateTags(interno.Number, []string{inventada}, auth.Identity{ID: desarrollo1.ID, Role: auth.RoleDesarrollo}); !errors.Is(err, ErrTagDesconocida) {
+	if _, err := servicio.UpdateTags(internal.Number, []string{inventada}, auth.Identity{ID: development1.ID, Role: auth.RoleDevelopment}); !errors.Is(err, ErrTagDesconocida) {
 		t.Fatalf("Desarrollo debería recibir %v y recibió %v", ErrTagDesconocida, err)
 	}
-	if _, err := servicio.UpdateTags(principal.Number, []string{inventada}, auth.Identity{ID: soporte1.ID, Role: auth.RoleSoporte}); !errors.Is(err, ErrTagDesconocida) {
+	if _, err := servicio.UpdateTags(main.Number, []string{inventada}, auth.Identity{ID: support1.ID, Role: auth.RoleSupport}); !errors.Is(err, ErrTagDesconocida) {
 		t.Fatalf("Soporte debería recibir %v y recibió %v", ErrTagDesconocida, err)
 	}
 }
 
 // ============================================================================
-// Utilidades
+// Utilities
 // ============================================================================
 
-// internoAbierto devuelve un interno que no está cerrado con su principal, que tampoco lo está: es lo
-// que hace falta para probar un cambio de etiquetas sin chocar con la puerta del ticket cerrado.
-func internoAbierto(t *testing.T, tx *gorm.DB) (repositories.InternalTicket, repositories.Ticket) {
+// internalOpen returns an internal ticket that is not closed together with its main ticket, which is not closed either: it is what
+// is needed to test a tag change without hitting the closed-ticket gate.
+func internalOpen(t *testing.T, tx *gorm.DB) (repositories.InternalTicket, repositories.Ticket) {
 	t.Helper()
 
-	var interno repositories.InternalTicket
+	var internal repositories.InternalTicket
 	if err := tx.Raw(`
 		SELECT i.id, i.ticket_id, i.number, i.state
 		FROM internal_tickets i
 		JOIN tickets t ON t.id = i.ticket_id
-		WHERE i.state <> 'cerrado' AND t.state <> 'cerrado'
-		ORDER BY i.id LIMIT 1`).Scan(&interno).Error; err != nil {
+		WHERE i.state <> 'closed' AND t.state <> 'closed'
+		ORDER BY i.id LIMIT 1`).Scan(&internal).Error; err != nil {
 		t.Fatalf("no se pudo leer un interno: %v", err)
 	}
-	if interno.ID == 0 {
-		t.Skip("no hay ningún interno abierto: aplica backend/migrations/v1.0.0_dev.sql")
+	if internal.ID == 0 {
+		t.Skip("no hay ningún interno abierto: aplica backend/migrations/v1.0_dev_es.sql")
 	}
 
-	return interno, principalDeID(t, tx, interno.TicketID)
+	return internal, mainOfID(t, tx, internal.TicketID)
 }
 
-// principalDeID lee el principal con lo que necesitan estas pruebas.
-func principalDeID(t *testing.T, tx *gorm.DB, id int64) repositories.Ticket {
+// mainOfID reads the main ticket with what these tests need.
+func mainOfID(t *testing.T, tx *gorm.DB, id int64) repositories.Ticket {
 	t.Helper()
 
-	var principal repositories.Ticket
+	var main repositories.Ticket
 	if err := tx.Raw(`SELECT id, number, requester_id, category_id, state FROM tickets WHERE id = ?`, id).
-		Scan(&principal).Error; err != nil {
+		Scan(&main).Error; err != nil {
 		t.Fatalf("no se pudo leer el principal %d: %v", id, err)
 	}
 
-	return principal
+	return main
 }
 
-// etiquetasDelCatalogo trae las primeras etiquetas del catálogo, por nombre. Sin suficientes, se salta.
-func etiquetasDelCatalogo(t *testing.T, tx *gorm.DB, cuantas int) []string {
+// tagsOfCatalog brings the first catalog tags, by name. If there are not enough, it skips.
+func tagsOfCatalog(t *testing.T, tx *gorm.DB, cuantas int) []string {
 	t.Helper()
 
-	var etiquetas []string
+	var tags []string
 	if err := tx.Raw(`SELECT tag FROM ticket_tag_names WHERE system_id IS NULL ORDER BY tag ASC LIMIT ?`, cuantas).
-		Scan(&etiquetas).Error; err != nil {
+		Scan(&tags).Error; err != nil {
 		t.Fatalf("no se pudo leer el catálogo: %v", err)
 	}
-	if len(etiquetas) < cuantas {
-		t.Skip("el catálogo de desarrollo no tiene etiquetas suficientes: aplica backend/migrations/v1.0.0_dev.sql")
+	if len(tags) < cuantas {
+		t.Skip("el catálogo de desarrollo no tiene etiquetas suficientes: aplica backend/migrations/v1.0_dev_es.sql")
 	}
 
-	return etiquetas
+	return tags
 }
 
-// etiquetasDelCatalogoQueNoLleva trae del catálogo las primeras que **ese ticket no lleva ya**, para
-// que la prueba compruebe un cambio de verdad y no un no-op. Sin suficientes, se salta.
-func etiquetasDelCatalogoQueNoLleva(t *testing.T, tx *gorm.DB, lleva []string, cuantas int) []string {
+// tagsOfCatalogThatNoCarries brings from the catalog the first ones that **that ticket does not already carry**, so
+// that the test checks a real change and not a no-op. If there are not enough, it skips.
+func tagsOfCatalogThatNoCarries(t *testing.T, tx *gorm.DB, carries []string, cuantas int) []string {
 	t.Helper()
 
-	var todas []string
-	if err := tx.Raw(`SELECT tag FROM ticket_tag_names WHERE system_id IS NULL ORDER BY tag ASC`).Scan(&todas).Error; err != nil {
+	var all []string
+	if err := tx.Raw(`SELECT tag FROM ticket_tag_names WHERE system_id IS NULL ORDER BY tag ASC`).Scan(&all).Error; err != nil {
 		t.Fatalf("no se pudo leer el catálogo: %v", err)
 	}
 
-	ya := map[string]bool{}
-	for _, etiqueta := range lleva {
-		ya[etiqueta] = true
+	already := map[string]bool{}
+	for _, tag := range carries {
+		already[tag] = true
 	}
 
 	elegidas := make([]string, 0, cuantas)
-	for _, etiqueta := range todas {
-		if ya[etiqueta] {
+	for _, tag := range all {
+		if already[tag] {
 			continue
 		}
 
-		elegidas = append(elegidas, etiqueta)
+		elegidas = append(elegidas, tag)
 		if len(elegidas) == cuantas {
 			return elegidas
 		}
 	}
 
-	t.Skip("el catálogo no tiene etiquetas libres suficientes: aplica backend/migrations/v1.0.0_dev.sql")
+	t.Skip("el catálogo no tiene etiquetas libres suficientes: aplica backend/migrations/v1.0_dev_es.sql")
 
 	return nil
 }
 
-// cuentaPorID lee la cuenta que hace falta —por ejemplo, el solicitante de un ticket—. Sin ella, se
-// salta: `users` es de otro módulo y esta prueba se limita a traer lo que el servicio vería.
-func cuentaPorID(t *testing.T, tx *gorm.DB, id int64) auth.Account {
+// accountByID reads the account that is needed —for example, the ticket requester—. Without it, it
+// skips: `users` belongs to another module and this test limits itself to bringing what the service would see.
+func accountByID(t *testing.T, tx *gorm.DB, id int64) auth.Account {
 	t.Helper()
 
-	var cuenta auth.Account
+	var account auth.Account
 	if err := tx.Raw(
 		`SELECT id, name, last_name, email, role, is_active FROM users WHERE id = ?`, id,
-	).Scan(&cuenta).Error; err != nil {
+	).Scan(&account).Error; err != nil {
 		t.Fatalf("no se pudo leer la cuenta %d: %v", id, err)
 	}
-	if cuenta.ID == 0 {
-		t.Skipf("la cuenta %d no está en la base: aplica backend/migrations/v1.0.0_dev.sql", id)
+	if account.ID == 0 {
+		t.Skipf("la cuenta %d no está en la base: aplica backend/migrations/v1.0_dev_es.sql", id)
 	}
 
-	return cuenta
+	return account
 }
 
-// etiquetasDe lee las etiquetas de un ticket por su identificador.
-func etiquetasDe(t *testing.T, servicio *Service, ticketID int64) []string {
+// tagsOf reads a ticket's tags by its identifier.
+func tagsOf(t *testing.T, servicio *Service, ticketID int64) []string {
 	t.Helper()
 
-	etiquetas, err := servicio.categories.TagsByTicket(ticketID)
+	tags, err := servicio.categories.TagsByTicket(ticketID)
 	if err != nil {
 		t.Fatalf("no se pudieron leer las etiquetas del ticket %d: %v", ticketID, err)
 	}
 
-	return etiquetas
+	return tags
 }
 
-// mismasEtiquetas compara dos listas sin importar el orden: `TagsByTicket` las devuelve por nombre.
-func mismasEtiquetas(una, otra []string) bool {
-	if len(una) != len(otra) {
+// sameTags compares two lists regardless of order: `TagsByTicket` returns them by name.
+func sameTags(a, other []string) bool {
+	if len(a) != len(other) {
 		return false
 	}
 
-	vistas := map[string]int{}
-	for _, etiqueta := range una {
-		vistas[etiqueta]++
+	views := map[string]int{}
+	for _, tag := range a {
+		views[tag]++
 	}
-	for _, etiqueta := range otra {
-		vistas[etiqueta]--
-		if vistas[etiqueta] < 0 {
+	for _, tag := range other {
+		views[tag]--
+		if views[tag] < 0 {
 			return false
 		}
 	}

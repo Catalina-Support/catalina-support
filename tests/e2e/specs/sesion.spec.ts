@@ -3,16 +3,16 @@ import { expect, test } from '@playwright/test';
 import { abrirMenuSiEsCajon, cuentaDePrueba, entrar, FABRICA, tokenGuardado } from '../ayudas';
 
 /**
- * El primer caso de la tabla de `docs/ambientes.md`, sección 8.3: **entrar y salir**.
+ * The first case in the table of `docs/ambientes.md`, section 8.3: **signing in and out**.
  *
- * Es un recorrido completo y no veinte comprobaciones de detalle: entra una persona de verdad en un
- * navegador de verdad, contra el entorno de desarrollo, y se comprueba lo que pasa por debajo
- * —la cabecera de la sesión, `GET /api/auth/me` y el token guardado—.
+ * It is a complete journey and not twenty detail checks: a real person signs in in a real browser,
+ * against the development environment, and what happens underneath is checked —the session header,
+ * `GET /api/auth/me` and the stored token—.
  */
-test.describe('Entrar y salir', () => {
-  test('salir pregunta antes, y cancelar deja la sesión puesta', async ({ page }) => {
-    // **Salir se confirma** (decisión del responsable, 2026-09-29): se pierde la sesión y hay que volver
-    // a entrar —y con el directorio, volver a pasar por allí—, así que el botón del menú pregunta.
+test.describe('Signing in and out', () => {
+  test('signing out asks first, and cancelling keeps the session', async ({ page }) => {
+    // **Signing out is confirmed** (owner's decision, 2026-09-29): the session is lost and one has to
+    // sign in again —and with the directory, go through it again—, so the menu button asks.
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no hay cuenta con la que entrar');
 
     await entrar(page, FABRICA.email, FABRICA.password);
@@ -25,26 +25,36 @@ test.describe('Entrar y salir', () => {
     await expect(ventana).toBeVisible();
     await expect(ventana).toContainText('Tendrás que volver a entrar');
 
-    // Cancelar no sale: se sigue dentro, y la ventana se cierra.
+    // The footer goes to the right and Cancelar stays to the left of the confirming action.
+    const cancelar = await ventana.getByRole('button', { name: 'Cancelar' }).boundingBox();
+    const confirmar = await ventana.getByRole('button', { name: 'Salir' }).boundingBox();
+    const caja = await ventana.boundingBox();
+    expect(cancelar).not.toBeNull();
+    expect(confirmar).not.toBeNull();
+    expect(caja).not.toBeNull();
+    expect(cancelar!.x + cancelar!.width).toBeLessThan(confirmar!.x);
+    expect(caja!.x + caja!.width - (confirmar!.x + confirmar!.width)).toBeLessThanOrEqual(30);
+
+    // Cancelar does not sign out: one stays inside, and the window closes.
     await ventana.getByRole('button', { name: 'Cancelar' }).click();
     await expect(ventana).toHaveCount(0);
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
 
-    // Y confirmar sí: se vuelve a la entrada.
+    // And confirming does: it returns to the login screen.
     await abrirMenuSiEsCajon(page);
     await page.getByRole('button', { name: 'Salir' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Salir' }).click();
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('la entrada está cuadrada: el logo, el formulario y los controles, del mismo ancho', async ({
+  test('the sign-in screen is squared up: logo, form and controls of the same width', async ({
     page,
   }) => {
-    // **Petición del responsable, 2026-09-28**: el recuadro del logo no medía lo mismo que el formulario,
-    // y el idioma y el tema medían cada uno lo suyo —104 y 140 px—. Aquí se mide, y no se mira: es la
-    // única forma de que no se vuelva a torcer, porque una pantalla descentrada pasa cualquier prueba de
-    // texto.
+    // **Owner's request, 2026-09-28**: the logo box did not measure the same as the form, and the
+    // language and theme each measured their own thing —104 and 140 px—. Here it is measured, not
+    // eyeballed: it is the only way to keep it from bending again, because an off-center screen
+    // passes any text test.
     await page.goto('/login');
     await page.waitForLoadState('networkidle');
 
@@ -55,21 +65,21 @@ test.describe('Entrar y salir', () => {
     };
 
     const logo = await ancho('app-logo > span');
-    const tarjeta = await ancho('app-tarjeta');
-    const controles = await ancho('app-controles > div');
+    const tarjeta = await ancho('app-card');
+    const controles = await ancho('app-controls > div');
 
     expect(logo, 'el logo tiene que medir lo mismo que el formulario').toBe(tarjeta);
     expect(controles, 'los controles también').toBe(tarjeta);
 
-    // Sólo queda el tema como preferencia del navegador; el idioma es global.
+    // Only the theme remains as a browser preference; the language is global.
     await expect(page.locator('#idioma')).toHaveCount(0);
     expect(await ancho('#tema')).toBeLessThanOrEqual(controles);
   });
 
-  test('la cuenta de fábrica entra, se la reconoce y sale', async ({ page }) => {
+  test('the factory account signs in, is recognised and signs out', async ({ page }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no hay cuenta con la que entrar');
 
-    // Al entrar, el frontend pregunta quién es con la cabecera de la sesión puesta.
+    // On sign-in, the frontend asks who it is with the session header in place.
     const quienSoy = page.waitForRequest(
       (peticion) =>
         peticion.url().endsWith('/api/auth/me') &&
@@ -78,25 +88,27 @@ test.describe('Entrar y salir', () => {
 
     await entrar(page, FABRICA.email, FABRICA.password);
 
-    // Se entra de verdad: la raíz deja de ser la pantalla de entrada y aparece **lo que le toca al
-    // papel**. Un Administrador entra en el Dashboard, su inicio actual
-    // (docs/interfaz-y-experiencia.md, sección 4.4).
+    // Sign-in is real: the root stops being the login screen and **what belongs to the role** appears.
+    // An Administrator lands on the Dashboard, their current home
+    // (docs/interfaz-y-experiencia.md, section 4.4).
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
 
     await quienSoy;
     expect(await tokenGuardado(page)).toBeTruthy();
 
-    // Con sesión, la pantalla de entrada ya no tiene nada que hacer: lleva a donde toca entrar.
+    // With a session, the login screen has nothing left to do: it takes you where sign-in belongs.
     await page.goto('/login');
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    // Y desde dentro se llega a cambiar la contraseña, que es de `auth` y no del módulo de usuarios.
+    // And from inside one reaches the password change, which belongs to `auth` and not to the users
+    // module.
     await page.goto('/change-password');
     await expect(page).toHaveURL(/\/change-password$/);
     await expect(page.getByRole('heading', { name: 'Cambiar mi contraseña' })).toBeVisible();
 
-    // Se sale desde el menú, que es donde está el botón, y **salir se confirma** (2026-09-29).
+    // Sign-out happens from the menu, which is where the button is, and **signing out is confirmed**
+    // (2026-09-29).
     await page.goto('/');
     await abrirMenuSiEsCajon(page);
     await page.getByRole('button', { name: 'Salir' }).click();
@@ -104,26 +116,26 @@ test.describe('Entrar y salir', () => {
     await expect(page).toHaveURL(/\/login$/);
     expect(await tokenGuardado(page)).toBeNull();
 
-    // Al volver a la raíz, sin sesión, la guarda manda otra vez a la entrada.
+    // Returning to the root, without a session, the guard sends to the login screen again.
     await page.goto('/');
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('con la contraseña equivocada no se entra y se dice por qué', async ({ page }) => {
+  test('a wrong password does not get you in and it says why', async ({ page }) => {
     await entrar(page, FABRICA.email, 'esta-no-es-la-contraseña', false);
 
-    // El mensaje es el traducido, no la clave del backend.
+    // The message is the translated one, not the backend key.
     await expect(page.getByText('El correo o la contraseña no son correctos.')).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
     expect(await tokenGuardado(page)).toBeNull();
   });
 
-  test('sin sesión no se llega a cambiar la contraseña', async ({ page }) => {
+  test('without a session the password change cannot be reached', async ({ page }) => {
     await page.goto('/change-password');
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('el aviso de «he olvidado mi contraseña» no dice si la cuenta existe', async ({ page }) => {
+  test('the «he olvidado mi contraseña» notice does not say whether the account exists', async ({ page }) => {
     await page.goto('/forgot-password');
     await page.getByLabel('Correo electrónico').fill('quien-sea@demo.com');
     await page.getByRole('button', { name: 'Mandar el enlace' }).click();
@@ -131,9 +143,9 @@ test.describe('Entrar y salir', () => {
     await expect(page.getByText('Si esa dirección tiene cuenta, te ha llegado un enlace.')).toBeVisible();
   });
 
-  test('el saludo depende de la cuenta, no del navegador', async ({ page }) => {
-    // Una cuenta cualquiera no entra si no existe: aquí lo que se comprueba es que el error es el
-    // mismo que con una contraseña mal puesta, sin decir si la cuenta existe.
+  test('the greeting depends on the account, not on the browser', async ({ page }) => {
+    // Any account does not get in if it does not exist: what is checked here is that the error is
+    // the same as with a wrong password, without saying whether the account exists.
     const cuenta = cuentaDePrueba();
     await entrar(page, cuenta.email, 'una-contraseña-larga', false);
 

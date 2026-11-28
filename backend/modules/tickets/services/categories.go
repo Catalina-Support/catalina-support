@@ -11,78 +11,80 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// MaxTagLength es el tope de una etiqueta ya normalizada.
+// MaxTagLength is the limit of an already normalized tag.
 //
-// **32 caracteres**, y elegido, no heredado: una etiqueta es un matiz que se lee en un chip al lado de
-// la categoría, y `licencia-office-2026` cabe de sobra. Un tope corto mantiene los chips legibles y el
-// índice pequeño; sin tope, una etiqueta de mil caracteres se guarda igual y estropea la lista. La
-// columna es `text`, así que el tope lo pone el servicio: es una regla de producto, no del esquema.
+// **32 characters**, and chosen, not inherited: a tag is a nuance read in a chip next to
+// the category, and `licencia-office-2026` fits easily. A short limit keeps the chips readable and the
+// index small; without a limit, a thousand-character tag is stored anyway and breaks the list. The
+// column is `text`, so the limit is enforced by the service: it is a product rule, not a schema one.
 const MaxTagLength = 32
 
-// MaxEtiquetasSugeridas es cuántas se ofrecen mientras se escribe. Es un desplegable, no una lista:
-// con diez se elige sin buscar.
-const MaxEtiquetasSugeridas = 10
+// MaxTagsSugeridas is how many are offered while typing. It is a dropdown, not a list:
+// with ten, one chooses without searching.
+const MaxTagsSugeridas = 10
 
-// Catalogo es lo que este módulo necesita del catálogo de categorías y de las etiquetas.
+// Catalog is what this module needs from the category catalog and tags.
 //
-// Se declara aquí, en quien lo usa, como `Accounts` y `Mailer`: así las pruebas del servicio pueden
-// doblarlo sin base de datos y el repositorio no sabe que existe esta interfaz.
-type Catalogo interface {
-	ListCategories(soloActivas bool) ([]repositories.CategoryConCuenta, error)
-	CategoryWithCount(id int64) (repositories.CategoryConCuenta, error)
+// It is declared here, where it is used, like `Accounts` and `Mailer`: so the service tests can
+// fake it without a database and the repository does not know this interface exists.
+type Catalog interface {
+	ListCategories(onlyActive bool) ([]repositories.CategoryWithAccount, error)
+	CategoryWithCount(id int64) (repositories.CategoryWithAccount, error)
 	CategoryByID(id int64) (repositories.TicketCategory, error)
 	CategoryByNormalized(normalized string) (repositories.TicketCategory, error)
 	CategoriesByIDs(ids []int64) (map[int64]repositories.TicketCategory, error)
-	CreateCategory(categoria repositories.TicketCategory) (repositories.TicketCategory, error)
-	UpdateCategory(categoria repositories.TicketCategory) error
+	CreateCategory(category repositories.TicketCategory) (repositories.TicketCategory, error)
+	UpdateCategory(category repositories.TicketCategory) error
 	CountActiveCategories() (int64, error)
-	// Las subcategorías: el segundo nivel del catálogo, opcional en la categoría y obligatorio en el
-	// ticket cuando la categoría tiene alguna activa.
-	ListSubcategories(soloActivas bool) ([]repositories.SubcategoryConCuenta, error)
-	SubcategoryWithCount(id int64) (repositories.SubcategoryConCuenta, error)
+	// Subcategories: the catalog's second level, optional on the category and required on the
+	// ticket when the category has any active one.
+	ListSubcategories(onlyActive bool) ([]repositories.SubcategoryWithAccount, error)
+	SubcategoryWithCount(id int64) (repositories.SubcategoryWithAccount, error)
 	SubcategoryByID(id int64) (repositories.TicketSubcategory, error)
 	SubcategoryByNormalized(categoryID int64, normalized string) (repositories.TicketSubcategory, error)
 	SubcategoriesByIDs(ids []int64) (map[int64]repositories.TicketSubcategory, error)
-	CreateSubcategory(subcategoria repositories.TicketSubcategory) (repositories.TicketSubcategory, error)
-	UpdateSubcategory(subcategoria repositories.TicketSubcategory) error
+	CreateSubcategory(subcategory repositories.TicketSubcategory) (repositories.TicketSubcategory, error)
+	UpdateSubcategory(subcategory repositories.TicketSubcategory) error
 	CountActiveSubcategories(categoryID int64) (int64, error)
-	ListTags(prefijo string, limite int) ([]repositories.TagConCuenta, error)
-	// ListAllTags es el catálogo entero, sin tope y por nombre: es el listado de mantenimiento, no el
-	// de sugerencias (docs/modules/tickets.md, decisión 72).
-	ListAllTags() ([]repositories.TagConCuenta, error)
-	ListSystemTags(systemID int64) ([]repositories.TagConCuenta, error)
+	ListTags(prefijo string, limit int) ([]repositories.TagWithAccount, error)
+	// ListAllTags is the entire catalog, without a limit and by name: it is the maintenance listing, not the
+	// suggestions one (docs/modules/tickets.md, decision 72).
+	ListAllTags() ([]repositories.TagWithAccount, error)
+	ListSystemTags(systemID int64) ([]repositories.TagWithAccount, error)
 	CountSystemTags(systemID int64) (int64, error)
+	ListGlobalDevelopmentTags() ([]repositories.TagWithAccount, error)
 	TagsByTicket(ticketID int64) ([]string, error)
 	TagsByTickets(ticketIDs []int64) (map[int64][]string, error)
 	ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, createdByID int64) error
-	// El catálogo de etiquetas: se mantiene como el de categorías, pero una etiqueta puede existir sin
-	// que ningún ticket la lleve (docs/modules/tickets.md, decisión 72).
+	// The tag catalog: it is maintained like the category one, but a tag can exist without
+	// any ticket carrying it (docs/modules/tickets.md, decision 72).
 	TagNameByNormalized(normalized string) (repositories.TicketTagName, error)
 	TagNameBySystemNormalized(systemID int64, normalized string) (repositories.TicketTagName, error)
 	TagNameByID(id int64) (repositories.TicketTagName, error)
-	CreateTagName(nombre repositories.TicketTagName) (repositories.TicketTagName, error)
-	UpdateTagName(nombre repositories.TicketTagName) error
+	TagNameByGlobalDevelopmentNormalized(normalized string) (repositories.TicketTagName, error)
+	CreateTagName(name repositories.TicketTagName) (repositories.TicketTagName, error)
+	UpdateTagName(name repositories.TicketTagName) error
 	DeleteTagName(id int64) error
 	CountTicketsWithTag(id int64) (int64, error)
 }
 
-// Category es la categoría tal y como viaja dentro de un ticket.
+// Category is the category as it travels inside a ticket.
 type Category struct {
 	ID     int64
 	Name   string
 	Active bool
 }
 
-// CategoryWithCount es una categoría del catálogo con cuántos tickets la usan.
+// CategoryWithCount is a catalog category with how many tickets use it.
 type CategoryWithCount struct {
 	Category
 	Tickets int64
-	// Subcategories son las subcategorías que cuelgan de ella. Un array vacío significa que la
-	// categoría no tiene subcategorías, que es un estado válido.
+	// Subcategories are the subcategories that hang from it. An empty array means the
+	// category has no subcategories, which is a valid state.
 	Subcategories []SubcategoryWithCount
 }
 
-// Subcategory es la subcategoría tal y como viaja dentro de un ticket.
+// Subcategory is the subcategory as it travels inside a ticket.
 type Subcategory struct {
 	ID         int64
 	CategoryID int64
@@ -90,64 +92,64 @@ type Subcategory struct {
 	Active     bool
 }
 
-// SubcategoryWithCount es una subcategoría del catálogo con cuántos tickets la usan.
+// SubcategoryWithCount is a catalog subcategory with how many tickets use it.
 type SubcategoryWithCount struct {
 	Subcategory
 	Tickets int64
 }
 
-// TagCount es una etiqueta con cuántos tickets la llevan.
+// TagCount is a tag with how many tickets carry it.
 type TagCount struct {
 	ID      int64
 	Tag     string
 	Tickets int64
 }
 
-// acentos quita los acentos y la eñe. Se hace con una tabla y no con normalización Unicode —que
-// pediría una dependencia más para esto— porque los acentos que llegan aquí son los del español, que
-// son los que escribe quien rellena un ticket.
+// acentos removes accents and the ñ. It is done with a table and not with Unicode normalization —which
+// would require one more dependency for this— because the accents that arrive here are the Spanish ones, which
+// are the ones written by whoever fills in a ticket.
 var acentos = strings.NewReplacer(
 	"á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n",
 )
 
-// NormalizarCategoria deja un nombre de categoría en lo que se compara: minúsculas, sin acentos y sin
-// espacios de sobra. **Es lo que impide «Red» y «red» en el mismo catálogo** (decisión 65).
+// NormalizeCategory leaves a category name as what is compared: lowercase, without accents, and without
+// extra spaces. **It is what prevents “Red” and “red” in the same catalog** (decision 65).
 //
-// No se tocan los espacios de dentro a propósito: el nombre se lee tal cual se escribió, y «Software
-// interno» y «Software  interno» no son la misma cosa escrita de dos maneras, son dos nombres.
-func NormalizarCategoria(nombre string) string {
-	return acentos.Replace(strings.ToLower(strings.TrimSpace(nombre)))
+// Inner spaces are deliberately not touched: the name is read as it was written, and “Software
+// interno” and “Software  interno” are not the same thing written two ways, they are two names.
+func NormalizeCategory(name string) string {
+	return acentos.Replace(strings.ToLower(strings.TrimSpace(name)))
 }
 
-// NormalizarEtiqueta deja una etiqueta como se guarda (decisión 68): minúsculas, sin acentos, los
-// espacios vueltos guiones y fuera todo lo que no sea letra, número o guion.
+// NormalizeTag leaves a tag as it is stored (decision 68): lowercase, without accents, spaces
+// turned into hyphens, and everything that is not a letter, number, or hyphen removed.
 //
-// **Una etiqueta que se queda vacía se rechaza** con `tickets.tag.required`: sólo signos, o espacios,
-// no es una etiqueta, y guardar la cadena vacía sería guardar un hueco que nadie puede leer. Los
-// guiones repetidos se juntan en uno y los de los extremos se caen, para que `Red  wifi` y `red-wifi`
-// sean la misma etiqueta.
-func NormalizarEtiqueta(bruta string) (string, error) {
-	texto := acentos.Replace(strings.ToLower(strings.TrimSpace(bruta)))
+// **A tag that comes out empty is rejected** with `tickets.tag.required`: only signs, or spaces,
+// is not a tag, and storing the empty string would be storing a hole nobody can read. Repeated
+// hyphens are merged into one and those at the ends are dropped, so that `Red  wifi` and `red-wifi`
+// are the same tag.
+func NormalizeTag(bruta string) (string, error) {
+	text := acentos.Replace(strings.ToLower(strings.TrimSpace(bruta)))
 
 	var (
-		constructor    strings.Builder
-		guionPendiente bool
+		constructor  strings.Builder
+		guionPending bool
 	)
 
-	for _, letra := range texto {
+	for _, letra := range text {
 		switch {
 		case letra >= 'a' && letra <= 'z', letra >= '0' && letra <= '9':
-			if guionPendiente && constructor.Len() > 0 {
+			if guionPending && constructor.Len() > 0 {
 				constructor.WriteByte('-')
 			}
-			guionPendiente = false
+			guionPending = false
 			constructor.WriteRune(letra)
 
 		case letra == '-' || unicode.IsSpace(letra):
-			guionPendiente = true
+			guionPending = true
 
 		default:
-			// Todo lo demás se cae: ni puntos, ni comas, ni barras, ni signos de interrogación.
+			// Everything else is dropped: no periods, no commas, no slashes, no question marks.
 		}
 	}
 
@@ -162,37 +164,37 @@ func NormalizarEtiqueta(bruta string) (string, error) {
 	return normalizada, nil
 }
 
-// NormalizarEtiquetas normaliza una lista entera, **sin repetidas** y en el orden en que se escriben:
-// el orden es el de la pantalla, y la misma etiqueta dos veces es una vez.
-func NormalizarEtiquetas(brutas []string) ([]string, error) {
+// NormalizeTags normalizes a whole list, **without duplicates** and in the order in which they are written:
+// the order is the screen's, and the same tag twice is once.
+func NormalizeTags(brutas []string) ([]string, error) {
 	normalizadas := make([]string, 0, len(brutas))
-	vistas := map[string]bool{}
+	views := map[string]bool{}
 
 	for _, bruta := range brutas {
-		normalizada, err := NormalizarEtiqueta(bruta)
+		normalizada, err := NormalizeTag(bruta)
 		if err != nil {
 			return nil, err
 		}
-		if vistas[normalizada] {
+		if views[normalizada] {
 			continue
 		}
 
-		vistas[normalizada] = true
+		views[normalizada] = true
 		normalizadas = append(normalizadas, normalizada)
 	}
 
 	return normalizadas, nil
 }
 
-// creadorDelCatalogo es el autor que se guarda al crear una categoría o una etiqueta, o **nada** si
-// quien crea es la cuenta de fábrica.
+// creadorOfCatalog is the author stored when creating a category or a tag, or **nothing** if
+// whoever creates it is the factory account.
 //
-// **La cuenta de fábrica no está en `users`: lo que se guarda es que no la creó nadie, y no un cero
-// que no existe.** Las dos columnas del catálogo (`ticket_categories.created_by_id` y
-// `ticket_tag_names.created_by_id`) son anulables justo para esto; guardar el cero de la cuenta de
-// fábrica revienta la clave ajena contra `users` y deja al Administrador sin poder crear nada
-// (docs/modules/tickets.md, decisiones 64, 72 y 73).
-func creadorDelCatalogo(actor auth.Identity) *int64 {
+// **The factory account is not in `users`: what is stored is that nobody created it, and not a zero
+// that does not exist.** The catalog's two columns (`ticket_categories.created_by_id` and
+// `ticket_tag_names.created_by_id`) are nullable precisely for this; storing the zero of the factory
+// account breaks the foreign key against `users` and leaves the Administrator unable to create anything
+// (docs/modules/tickets.md, decisions 64, 72, and 73).
+func creadorOfCatalog(actor auth.Identity) *int64 {
 	if actor.Factory || actor.ID == 0 {
 		return nil
 	}
@@ -200,70 +202,70 @@ func creadorDelCatalogo(actor auth.Identity) *int64 {
 	return &actor.ID
 }
 
-// puedeMantenerElCatalogo: **el catálogo lo mantiene sólo el Administrador** —crear, renombrar y
-// retirar, categorías y etiquetas— (docs/modules/tickets.md, decisión 83, que corrige la 73). **Soporte
-// y Desarrollo lo usan** —clasifican tickets y filtran con él— pero **no lo cambian**, y Desarrollo
-// tampoco lo mantiene.
+// canMantenerTheCatalog: **the catalog is maintained only by the Administrator** —create, rename, and
+// retire, categories and tags— (docs/modules/tickets.md, decision 83, which corrects 73). **Support
+// and Development use it** —they classify tickets and filter with it— but **do not change it**, and Development
+// does not maintain it either.
 //
-// De aquí sale también **qué se enseña en el catálogo**: quien no lo mantiene **sólo ve las categorías y
-// las etiquetas activas** (`soloActivas`), que es lo coherente con no poder cambiarlas.
-func puedeMantenerElCatalogo(actor auth.Identity) bool {
+// This also determines **what is shown in the catalog**: whoever does not maintain it **only sees active
+// categories and tags** (`onlyActive`), which is consistent with not being able to change them.
+func canMantenerTheCatalog(actor auth.Identity) bool {
 	return actor.IsAdministrator()
 }
 
-// Categories devuelve el catálogo con su cuenta de tickets.
+// Categories returns the catalog with its ticket count.
 //
-// **Lo ve cualquiera que haya entrado** —el alta de un ticket necesita las categorías—, pero lo
-// retirado sólo lo ven quienes lo mantienen: Soporte y el Administrador. Así la pantalla de alta no
-// ofrece una categoría que ya no se puede elegir.
+// **Anyone who has logged in sees it** —creating a ticket needs the categories—, but retired ones
+// are only seen by those who maintain it: Support and the Administrator. Thus the creation screen does not
+// offer a category that can no longer be chosen.
 func (s *Service) Categories(actor auth.Identity) ([]CategoryWithCount, error) {
-	soloActivas := !puedeMantenerElCatalogo(actor)
+	onlyActive := !canMantenerTheCatalog(actor)
 
-	filas, err := s.categories.ListCategories(soloActivas)
+	filas, err := s.categories.ListCategories(onlyActive)
 	if err != nil {
 		return nil, err
 	}
 
-	subfilas, err := s.categories.ListSubcategories(soloActivas)
+	subfilas, err := s.categories.ListSubcategories(onlyActive)
 	if err != nil {
 		return nil, err
 	}
 
-	// Las subcategorías se agrupan por categoría en memoria: son pocas y así el catálogo entero se
-	// lee con dos consultas en vez de una por categoría.
-	porCategoria := make(map[int64][]SubcategoryWithCount, len(filas))
+	// Subcategories are grouped by category in memory: there are few and thus the entire catalog is
+	// read with two queries instead of one per category.
+	byCategory := make(map[int64][]SubcategoryWithCount, len(filas))
 	for _, fila := range subfilas {
-		porCategoria[fila.CategoryID] = append(porCategoria[fila.CategoryID], aSubcategoryWithCount(fila))
+		byCategory[fila.CategoryID] = append(byCategory[fila.CategoryID], toSubcategoryWithCount(fila))
 	}
 
-	categorias := make([]CategoryWithCount, 0, len(filas))
+	categories := make([]CategoryWithCount, 0, len(filas))
 	for _, fila := range filas {
-		categoria := aCategoryWithCount(fila)
-		categoria.Subcategories = porCategoria[fila.ID]
-		if categoria.Subcategories == nil {
-			categoria.Subcategories = []SubcategoryWithCount{}
+		category := toCategoryWithCount(fila)
+		category.Subcategories = byCategory[fila.ID]
+		if category.Subcategories == nil {
+			category.Subcategories = []SubcategoryWithCount{}
 		}
-		categorias = append(categorias, categoria)
+		categories = append(categories, category)
 	}
 
-	return categorias, nil
+	return categories, nil
 }
 
-// CreateCategory da de alta una categoría nueva: Soporte y el Administrador.
-func (s *Service) CreateCategory(nombre string, actor auth.Identity) (CategoryWithCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+// CreateCategory creates a new category: Support and the Administrator.
+func (s *Service) CreateCategory(name string, actor auth.Identity) (CategoryWithCount, error) {
+	if !canMantenerTheCatalog(actor) {
 		return CategoryWithCount{}, ErrCategoryForbidden
 	}
 
-	limpio := strings.TrimSpace(nombre)
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
 		return CategoryWithCount{}, ErrCategoryNameRequired
 	}
 
-	normalizado := NormalizarCategoria(limpio)
+	normalizado := NormalizeCategory(limpio)
 
-	// Se comprueba antes de escribir para poder decir **«ya existe»** y no el error de la base; la
-	// restricción única se queda detrás, porque dos peticiones a la vez también pueden chocar.
+	// It is checked before writing so as to be able to say **“already exists”** and not the database error; the
+	// unique constraint stays behind, because two requests at once can also collide.
 	_, err := s.categories.CategoryByNormalized(normalizado)
 	if err == nil {
 		return CategoryWithCount{}, ErrCategoryDuplicate
@@ -272,11 +274,11 @@ func (s *Service) CreateCategory(nombre string, actor auth.Identity) (CategoryWi
 		return CategoryWithCount{}, err
 	}
 
-	creada, err := s.categories.CreateCategory(repositories.TicketCategory{
+	created, err := s.categories.CreateCategory(repositories.TicketCategory{
 		Name:        limpio,
 		Normalized:  normalizado,
 		Active:      true,
-		CreatedByID: creadorDelCatalogo(actor),
+		CreatedByID: creadorOfCatalog(actor),
 	})
 	if errors.Is(err, repositories.ErrCategoryDuplicate) {
 		return CategoryWithCount{}, ErrCategoryDuplicate
@@ -286,66 +288,66 @@ func (s *Service) CreateCategory(nombre string, actor auth.Identity) (CategoryWi
 	}
 
 	return CategoryWithCount{Category: Category{
-		ID:     creada.ID,
-		Name:   creada.Name,
-		Active: creada.Active,
+		ID:     created.ID,
+		Name:   created.Name,
+		Active: created.Active,
 	}}, nil
 }
 
-// RenameCategory cambia el nombre de una categoría. La comparación para el choque es **por el nombre
-// normalizado**: renombrar «red» a «Red» es renombrarse a sí misma, y a «RED» también.
-func (s *Service) RenameCategory(id int64, nombre string, actor auth.Identity) (CategoryWithCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+// RenameCategory changes a category's name. The comparison for a collision is **by normalized
+// name**: renaming “red” to “Red” is renaming itself, and to “RED” too.
+func (s *Service) RenameCategory(id int64, name string, actor auth.Identity) (CategoryWithCount, error) {
+	if !canMantenerTheCatalog(actor) {
 		return CategoryWithCount{}, ErrCategoryForbidden
 	}
 
-	limpio := strings.TrimSpace(nombre)
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
 		return CategoryWithCount{}, ErrCategoryNameRequired
 	}
 
-	normalizado := NormalizarCategoria(limpio)
+	normalizado := NormalizeCategory(limpio)
 
-	existente, err := s.categories.CategoryByNormalized(normalizado)
-	if err == nil && existente.ID != id {
+	existing, err := s.categories.CategoryByNormalized(normalizado)
+	if err == nil && existing.ID != id {
 		return CategoryWithCount{}, ErrCategoryDuplicate
 	}
 	if err != nil && !errors.Is(err, repositories.ErrCategoryNotFound) {
 		return CategoryWithCount{}, err
 	}
 
-	categoria, err := s.categories.CategoryByID(id)
+	category, err := s.categories.CategoryByID(id)
 	if err != nil {
-		return CategoryWithCount{}, traducirCategoria(err)
+		return CategoryWithCount{}, translateCategory(err)
 	}
 
-	categoria.Name = limpio
-	categoria.Normalized = normalizado
-	if err := s.categories.UpdateCategory(categoria); err != nil {
+	category.Name = limpio
+	category.Normalized = normalizado
+	if err := s.categories.UpdateCategory(category); err != nil {
 		return CategoryWithCount{}, err
 	}
 
-	return s.categoriaConCuenta(id)
+	return s.categoryWithAccount(id)
 }
 
-// CategoryState retira o vuelve a poner una categoría. **Retirar es desactivarla**: deja de ofrecerse
-// al crear un ticket y los tickets que la tienen la conservan (decisión 66).
+// CategoryState retires or restores a category. **Retiring means deactivating it**: it stops being offered
+// when creating a ticket and the tickets that have it keep it (decision 66).
 //
-// Es **sólo del Administrador**, y **no se puede retirar la última activa**: un catálogo sin ninguna
-// categoría activa dejaría el alta de tickets sin nada que ofrecer, y la categoría es obligatoria.
+// It is **Administrator-only**, and **the last active one cannot be retired**: a catalog without any
+// active category would leave ticket creation with nothing to offer, and the category is mandatory.
 func (s *Service) CategoryState(id int64, active bool, actor auth.Identity) (CategoryWithCount, error) {
 	if !actor.IsAdministrator() {
 		return CategoryWithCount{}, ErrCategoryForbidden
 	}
 
-	categoria, err := s.categories.CategoryByID(id)
+	category, err := s.categories.CategoryByID(id)
 	if err != nil {
-		return CategoryWithCount{}, traducirCategoria(err)
+		return CategoryWithCount{}, translateCategory(err)
 	}
 
-	if categoria.Active != active {
+	if category.Active != active {
 		if active {
-			categoria.DeactivatedAt = nil
+			category.DeactivatedAt = nil
 		} else {
 			total, err := s.categories.CountActiveCategories()
 			if err != nil {
@@ -355,39 +357,39 @@ func (s *Service) CategoryState(id int64, active bool, actor auth.Identity) (Cat
 				return CategoryWithCount{}, ErrCategoryLastActive
 			}
 
-			ahora := s.now()
-			categoria.DeactivatedAt = &ahora
+			now := s.now()
+			category.DeactivatedAt = &now
 		}
 
-		categoria.Active = active
-		if err := s.categories.UpdateCategory(categoria); err != nil {
+		category.Active = active
+		if err := s.categories.UpdateCategory(category); err != nil {
 			return CategoryWithCount{}, err
 		}
 	}
 
-	return s.categoriaConCuenta(id)
+	return s.categoryWithAccount(id)
 }
 
-// CreateSubcategory da de alta una subcategoría dentro de una categoría. Es **sólo del
-// Administrador**, como el resto del catálogo (decisión 83).
-func (s *Service) CreateSubcategory(categoryID int64, nombre string, actor auth.Identity) (SubcategoryWithCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+// CreateSubcategory creates a subcategory within a category. It is **Administrator-only**,
+// like the rest of the catalog (decision 83).
+func (s *Service) CreateSubcategory(categoryID int64, name string, actor auth.Identity) (SubcategoryWithCount, error) {
+	if !canMantenerTheCatalog(actor) {
 		return SubcategoryWithCount{}, ErrSubcategoryForbidden
 	}
 
-	categoria, err := s.categories.CategoryByID(categoryID)
+	category, err := s.categories.CategoryByID(categoryID)
 	if err != nil {
-		return SubcategoryWithCount{}, traducirCategoria(err)
+		return SubcategoryWithCount{}, translateCategory(err)
 	}
 
-	limpio := strings.TrimSpace(nombre)
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
 		return SubcategoryWithCount{}, ErrSubcategoryNameRequired
 	}
-	normalizado := NormalizarCategoria(limpio)
+	normalizado := NormalizeCategory(limpio)
 
-	// El nombre es único **dentro de su categoría**: dos categorías pueden tener cada una su «Web».
-	_, err = s.categories.SubcategoryByNormalized(categoria.ID, normalizado)
+	// The name is unique **within its category**: two categories can each have their own “Web”.
+	_, err = s.categories.SubcategoryByNormalized(category.ID, normalizado)
 	if err == nil {
 		return SubcategoryWithCount{}, ErrSubcategoryDuplicate
 	}
@@ -395,12 +397,12 @@ func (s *Service) CreateSubcategory(categoryID int64, nombre string, actor auth.
 		return SubcategoryWithCount{}, err
 	}
 
-	creada, err := s.categories.CreateSubcategory(repositories.TicketSubcategory{
-		CategoryID:  categoria.ID,
+	created, err := s.categories.CreateSubcategory(repositories.TicketSubcategory{
+		CategoryID:  category.ID,
 		Name:        limpio,
 		Normalized:  normalizado,
 		Active:      true,
-		CreatedByID: creadorDelCatalogo(actor),
+		CreatedByID: creadorOfCatalog(actor),
 	})
 	if errors.Is(err, repositories.ErrSubcategoryDuplicate) {
 		return SubcategoryWithCount{}, ErrSubcategoryDuplicate
@@ -410,83 +412,83 @@ func (s *Service) CreateSubcategory(categoryID int64, nombre string, actor auth.
 	}
 
 	return SubcategoryWithCount{Subcategory: Subcategory{
-		ID: creada.ID, CategoryID: creada.CategoryID, Name: creada.Name, Active: creada.Active,
+		ID: created.ID, CategoryID: created.CategoryID, Name: created.Name, Active: created.Active,
 	}}, nil
 }
 
-// RenameSubcategory cambia el nombre de una subcategoría. La comparación para el choque es por el
-// nombre normalizado y dentro de su categoría.
-func (s *Service) RenameSubcategory(id int64, nombre string, actor auth.Identity) (SubcategoryWithCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+// RenameSubcategory changes a subcategory's name. The comparison for a collision is by
+// normalized name and within its category.
+func (s *Service) RenameSubcategory(id int64, name string, actor auth.Identity) (SubcategoryWithCount, error) {
+	if !canMantenerTheCatalog(actor) {
 		return SubcategoryWithCount{}, ErrSubcategoryForbidden
 	}
 
-	limpio := strings.TrimSpace(nombre)
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
 		return SubcategoryWithCount{}, ErrSubcategoryNameRequired
 	}
-	normalizado := NormalizarCategoria(limpio)
+	normalizado := NormalizeCategory(limpio)
 
-	actual, err := s.categories.SubcategoryByID(id)
+	current, err := s.categories.SubcategoryByID(id)
 	if err != nil {
-		return SubcategoryWithCount{}, traducirSubcategoria(err)
+		return SubcategoryWithCount{}, translateSubcategory(err)
 	}
 
-	existente, err := s.categories.SubcategoryByNormalized(actual.CategoryID, normalizado)
-	if err == nil && existente.ID != id {
+	existing, err := s.categories.SubcategoryByNormalized(current.CategoryID, normalizado)
+	if err == nil && existing.ID != id {
 		return SubcategoryWithCount{}, ErrSubcategoryDuplicate
 	}
 	if err != nil && !errors.Is(err, repositories.ErrSubcategoryNotFound) {
 		return SubcategoryWithCount{}, err
 	}
 
-	actual.Name = limpio
-	actual.Normalized = normalizado
-	if err := s.categories.UpdateSubcategory(actual); err != nil {
+	current.Name = limpio
+	current.Normalized = normalizado
+	if err := s.categories.UpdateSubcategory(current); err != nil {
 		return SubcategoryWithCount{}, err
 	}
 
-	return s.subcategoriaConCuenta(id)
+	return s.subcategoryWithAccount(id)
 }
 
-// SubcategoryState retira o vuelve a poner una subcategoría. **Retirar es desactivarla**: deja de
-// ofrecerse al crear un ticket y los tickets que la tienen la conservan.
+// SubcategoryState retires or restores a subcategory. **Retiring means deactivating it**: it stops
+// being offered when creating a ticket and the tickets that have it keep it.
 //
-// No se impide retirar la última activa: una categoría puede volver a quedarse sin subcategorías, y
-// entonces el alta deja de pedir una. Es distinto de la categoría, que no puede quedarse sin ninguna
-// porque el ticket no puede existir sin ella.
+// Retiring the last active one is not prevented: a category can end up without subcategories again, and
+// then creation stops requiring one. It is different from the category, which cannot be left without any
+// because the ticket cannot exist without it.
 func (s *Service) SubcategoryState(id int64, active bool, actor auth.Identity) (SubcategoryWithCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+	if !canMantenerTheCatalog(actor) {
 		return SubcategoryWithCount{}, ErrSubcategoryForbidden
 	}
 
-	subcategoria, err := s.categories.SubcategoryByID(id)
+	subcategory, err := s.categories.SubcategoryByID(id)
 	if err != nil {
-		return SubcategoryWithCount{}, traducirSubcategoria(err)
+		return SubcategoryWithCount{}, translateSubcategory(err)
 	}
 
-	if subcategoria.Active != active {
+	if subcategory.Active != active {
 		if active {
-			subcategoria.DeactivatedAt = nil
+			subcategory.DeactivatedAt = nil
 		} else {
-			ahora := s.now()
-			subcategoria.DeactivatedAt = &ahora
+			now := s.now()
+			subcategory.DeactivatedAt = &now
 		}
 
-		subcategoria.Active = active
-		if err := s.categories.UpdateSubcategory(subcategoria); err != nil {
+		subcategory.Active = active
+		if err := s.categories.UpdateSubcategory(subcategory); err != nil {
 			return SubcategoryWithCount{}, err
 		}
 	}
 
-	return s.subcategoriaConCuenta(id)
+	return s.subcategoryWithAccount(id)
 }
 
-// Subcategoría obligatoria cuando la categoría tiene alguna activa. Se comprueba **al crear y al
-// cambiar la clasificación**, no en cada edición: los tickets que ya existían no se rellenan hacia
-// atrás y tienen que seguir siendo editables.
-func (s *Service) subcategoriaParaTicket(categoria repositories.TicketCategory, id *int64) (*repositories.TicketSubcategory, error) {
-	total, err := s.categories.CountActiveSubcategories(categoria.ID)
+// Subcategory required when the category has any active one. It is checked **when creating and when
+// changing the classification**, not on every edit: tickets that already existed are not filled
+// retroactively and must remain editable.
+func (s *Service) subcategoryToTicket(category repositories.TicketCategory, id *int64) (*repositories.TicketSubcategory, error) {
+	total, err := s.categories.CountActiveSubcategories(category.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -502,85 +504,85 @@ func (s *Service) subcategoriaParaTicket(categoria repositories.TicketCategory, 
 		return nil, ErrSubcategoryRequired
 	}
 
-	subcategoria, err := s.categories.SubcategoryByID(*id)
+	subcategory, err := s.categories.SubcategoryByID(*id)
 	if err != nil {
-		return nil, traducirSubcategoria(err)
+		return nil, translateSubcategory(err)
 	}
-	if subcategoria.CategoryID != categoria.ID {
+	if subcategory.CategoryID != category.ID {
 		return nil, ErrSubcategoryMismatch
 	}
-	if !subcategoria.Active {
+	if !subcategory.Active {
 		return nil, ErrSubcategoryInactive
 	}
 
-	return &subcategoria, nil
+	return &subcategory, nil
 }
 
-// Tags devuelve las etiquetas del catálogo. Hay dos preguntas distintas y por eso dos caminos:
+// Tags returns the catalog tags. There are two different questions and therefore two paths:
 //
-// **Sin `catalogoCompleto` son las sugerencias**: como mucho diez, por uso, para ofrecerlas mientras se
-// escribe. Es un desplegable, no una lista, y con diez se elige sin buscar.
+// **Without `catalogCompleto` they are the suggestions**: at most ten, by usage, to offer while
+// typing. It is a dropdown, not a list, and with ten one chooses without searching.
 //
-// **Con `catalogoCompleto` es el listado de mantenimiento** (la pantalla «Categorías y etiquetas»): el
-// catálogo entero, **sin tope y por nombre**, porque una etiqueta recién creada que no lleva ningún
-// ticket tiene que poder verse para mantenerla, y por uso se quedaría fuera de las diez primeras
-// (docs/modules/tickets.md, decisión 72). Salen también las que no lleva nadie, con `tickets: 0`.
-func (s *Service) Tags(q string, catalogoCompleto bool) ([]TagCount, error) {
-	filas, err := s.filasDeEtiquetas(q, catalogoCompleto)
+// **With `catalogCompleto` it is the maintenance listing** (the “Categories and tags” screen): the
+// entire catalog, **without a limit and by name**, because a newly created tag that no
+// ticket carries must be viewable in order to maintain it, and by usage it would be left out of the first ten
+// (docs/modules/tickets.md, decision 72). Those that nobody carries also appear, with `tickets: 0`.
+func (s *Service) Tags(q string, catalogCompleto bool) ([]TagCount, error) {
+	filas, err := s.filasOfTags(q, catalogCompleto)
 	if err != nil {
 		return nil, err
 	}
 
-	etiquetas := make([]TagCount, 0, len(filas))
+	tags := make([]TagCount, 0, len(filas))
 	for _, fila := range filas {
-		etiquetas = append(etiquetas, TagCount{ID: fila.ID, Tag: fila.Tag, Tickets: fila.Tickets})
+		tags = append(tags, TagCount{ID: fila.ID, Tag: fila.Tag, Tickets: fila.Tickets})
 	}
 
-	return etiquetas, nil
+	return tags, nil
 }
 
-// filasDeEtiquetas elige de dónde salen las etiquetas: el catálogo entero o las diez sugeridas.
-func (s *Service) filasDeEtiquetas(q string, catalogoCompleto bool) ([]repositories.TagConCuenta, error) {
-	// El listado completo no filtra por lo que se escribe: es el catálogo, no una búsqueda.
-	if catalogoCompleto {
+// filasOfTags chooses where the tags come from: the entire catalog or the ten suggestions.
+func (s *Service) filasOfTags(q string, catalogCompleto bool) ([]repositories.TagWithAccount, error) {
+	// The full listing does not filter by what is typed: it is the catalog, not a search.
+	if catalogCompleto {
 		return s.categories.ListAllTags()
 	}
 
 	var prefijo string
 
 	if strings.TrimSpace(q) != "" {
-		normalizada, err := NormalizarEtiqueta(q)
+		normalizada, err := NormalizeTag(q)
 		if err != nil {
-			// Lo que se escribe no puede ser el principio de ninguna etiqueta guardada —se normaliza
-			// igual al guardar—, así que no hay sugerencias. No es un error de quien escribe.
-			return []repositories.TagConCuenta{}, nil
+			// What is typed cannot be the beginning of any stored tag —it is normalized
+			// the same way when storing—, so there are no suggestions. It is not an error by whoever writes.
+			return []repositories.TagWithAccount{}, nil
 		}
 
 		prefijo = normalizada
 	}
 
-	return s.categories.ListTags(prefijo, MaxEtiquetasSugeridas)
+	return s.categories.ListTags(prefijo, MaxTagsSugeridas)
 }
 
-// CreateTag da de alta una etiqueta en el catálogo, **aunque no la lleve ningún ticket**
-// (docs/modules/tickets.md, decisión 72).
+// CreateTag creates a tag in the catalog, **even if no ticket carries it**
+// (docs/modules/tickets.md, decision 72).
 //
-// La crean Soporte y el Administrador, como las categorías; Desarrollo tampoco, porque el catálogo lo
-// mantiene quien mantiene el de categorías (decisión 73). El nombre se normaliza, y de ahí salen las
-// dos claves que ya existían: una que queda vacía es `tickets.tag.required`, y una que pasa del tope,
+// Support and the Administrator create it, like categories; Development does not either, because the catalog is
+// maintained by whoever maintains the category one (decision 73). The name is normalized, and from that come the
+// two keys that already existed: one that remains empty is `tickets.tag.required`, and one that exceeds the limit,
 // `tickets.tag.tooLong`.
-func (s *Service) CreateTag(nombre string, actor auth.Identity) (TagCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+func (s *Service) CreateTag(name string, actor auth.Identity) (TagCount, error) {
+	if !canMantenerTheCatalog(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
 
-	normalizada, err := NormalizarEtiqueta(nombre)
+	normalizada, err := NormalizeTag(name)
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	// Se comprueba antes de escribir para poder decir **«ya existe»** y no el error de la base; la
-	// restricción única del catálogo se queda detrás, porque dos peticiones a la vez también chocan.
+	// It is checked before writing so as to be able to say **“already exists”** and not the database error; the
+	// catalog's unique constraint stays behind, because two requests at once also collide.
 	_, err = s.categories.TagNameByNormalized(normalizada)
 	if err == nil {
 		return TagCount{}, ErrTagDuplicate
@@ -589,10 +591,11 @@ func (s *Service) CreateTag(nombre string, actor auth.Identity) (TagCount, error
 		return TagCount{}, err
 	}
 
-	creada, err := s.categories.CreateTagName(repositories.TicketTagName{
+	created, err := s.categories.CreateTagName(repositories.TicketTagName{
+		Scope:       repositories.TagScopeSupport,
 		Tag:         normalizada,
 		Normalized:  normalizada,
-		CreatedByID: creadorDelCatalogo(actor),
+		CreatedByID: creadorOfCatalog(actor),
 	})
 	if errors.Is(err, repositories.ErrTagDuplicate) {
 		return TagCount{}, ErrTagDuplicate
@@ -601,38 +604,38 @@ func (s *Service) CreateTag(nombre string, actor auth.Identity) (TagCount, error
 		return TagCount{}, err
 	}
 
-	// Nace sin tickets: puede que nadie la use todavía.
-	return TagCount{Tag: creada.Tag, Tickets: 0}, nil
+	// It is born without tickets: nobody may use it yet.
+	return TagCount{Tag: created.Tag, Tickets: 0}, nil
 }
 
-// RenameTag cambia el nombre de una etiqueta **en el catálogo**, y el cambio vale para **todos los
-// tickets que la llevan** (docs/modules/tickets.md, decisión 72): ellos sólo guardan la clave ajena,
-// así que renombrar es cambiar esta fila y nada más.
+// RenameTag changes a tag's name **in the catalog**, and the change applies to **all
+// tickets that carry it** (docs/modules/tickets.md, decision 72): they only store the foreign key,
+// so renaming means changing this row and nothing else.
 //
-// La etiqueta de la ruta se normaliza antes de buscarla, así que `Red-Wifi` encuentra `red-wifi`. Si
-// el nombre nuevo normaliza al mismo —`red-wifi` → `Red-Wifi`— **vale y no es un duplicado**: es
-// renombrarse a sí misma, y la comparación es por el nombre normalizado. Si choca con otra etiqueta,
+// The path's tag is normalized before looking it up, so `Red-Wifi` finds `red-wifi`. If
+// the new name normalizes to the same one —`red-wifi` → `Red-Wifi`— **it is valid and not a duplicate**: it is
+// renaming itself, and the comparison is by normalized name. If it collides with another tag,
 // `tickets.tag.duplicate`.
-func (s *Service) RenameTag(ruta string, nuevo string, actor auth.Identity) (TagCount, error) {
-	if !puedeMantenerElCatalogo(actor) {
+func (s *Service) RenameTag(path string, nuevo string, actor auth.Identity) (TagCount, error) {
+	if !canMantenerTheCatalog(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
 
-	actual, err := s.etiquetaDeLaRuta(ruta)
+	current, err := s.tagOfThePath(path)
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	normalizada, err := NormalizarEtiqueta(nuevo)
+	normalizada, err := NormalizeTag(nuevo)
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	// Sólo se comprueba el choque si de verdad cambia la etiqueta: renombrarse a sí misma, aunque
-	// cambien las mayúsculas, no es un duplicado.
-	if normalizada != actual.Normalized {
-		existente, err := s.categories.TagNameByNormalized(normalizada)
-		if err == nil && existente.ID != actual.ID {
+	// The collision is only checked if the tag really changes: renaming itself, even if
+	// the case changes, is not a duplicate.
+	if normalizada != current.Normalized {
+		existing, err := s.categories.TagNameByNormalized(normalizada)
+		if err == nil && existing.ID != current.ID {
 			return TagCount{}, ErrTagDuplicate
 		}
 		if err != nil && !errors.Is(err, repositories.ErrTagNotFound) {
@@ -640,47 +643,47 @@ func (s *Service) RenameTag(ruta string, nuevo string, actor auth.Identity) (Tag
 		}
 	}
 
-	actual.Tag = normalizada
-	actual.Normalized = normalizada
-	if err := s.categories.UpdateTagName(actual); err != nil {
+	current.Tag = normalizada
+	current.Normalized = normalizada
+	if err := s.categories.UpdateTagName(current); err != nil {
 		return TagCount{}, err
 	}
 
-	total, err := s.categories.CountTicketsWithTag(actual.ID)
+	total, err := s.categories.CountTicketsWithTag(current.ID)
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	return TagCount{Tag: actual.Tag, Tickets: total}, nil
+	return TagCount{Tag: current.Tag, Tickets: total}, nil
 }
 
-// DeleteTag retira una etiqueta del catálogo **y la quita de todos sus tickets** (docs/modules/
-// tickets.md, decisión 72). Es **sólo del Administrador** (decisión 73), porque toca todos los
-// tickets que la llevan.
-func (s *Service) DeleteTag(ruta string, actor auth.Identity) error {
+// DeleteTag retires a tag from the catalog **and removes it from all its tickets** (docs/modules/
+// tickets.md, decision 72). It is **Administrator-only** (decision 73), because it touches all
+// tickets that carry it.
+func (s *Service) DeleteTag(path string, actor auth.Identity) error {
 	if !actor.IsAdministrator() {
 		return ErrTagForbidden
 	}
 
-	etiqueta, err := s.etiquetaDeLaRuta(ruta)
+	tag, err := s.tagOfThePath(path)
 	if err != nil {
 		return err
 	}
 
-	// Las filas de los tickets se van con ella por el `ON DELETE CASCADE` de la clave ajena: no hay
-	// que borrarlas una a una ni puede quedar una etiqueta apuntando a algo que ya no existe.
-	return s.categories.DeleteTagName(etiqueta.ID)
+	// Ticket rows go with it through the foreign key's `ON DELETE CASCADE`: there is no
+	// need to delete them one by one, and no tag can be left pointing to something that no longer exists.
+	return s.categories.DeleteTagName(tag.ID)
 }
 
-// etiquetaDeLaRuta busca la etiqueta que trae la ruta, **normalizándola antes**: el nombre viaja como
-// se escribe y lo que se guarda es su forma normalizada. Una que no normaliza a nada no existe.
-func (s *Service) etiquetaDeLaRuta(ruta string) (repositories.TicketTagName, error) {
-	normalizada, err := NormalizarEtiqueta(ruta)
+// tagOfThePath looks for the tag that the path brings, **normalizing it first**: the name travels as
+// it is written and what is stored is its normalized form. One that normalizes to nothing does not exist.
+func (s *Service) tagOfThePath(path string) (repositories.TicketTagName, error) {
+	normalizada, err := NormalizeTag(path)
 	if err != nil {
 		return repositories.TicketTagName{}, ErrTagNotFound
 	}
 
-	etiqueta, err := s.categories.TagNameByNormalized(normalizada)
+	tag, err := s.categories.TagNameByNormalized(normalizada)
 	if errors.Is(err, repositories.ErrTagNotFound) {
 		return repositories.TicketTagName{}, ErrTagNotFound
 	}
@@ -688,48 +691,48 @@ func (s *Service) etiquetaDeLaRuta(ruta string) (repositories.TicketTagName, err
 		return repositories.TicketTagName{}, err
 	}
 
-	return etiqueta, nil
+	return tag, nil
 }
 
-// categoriaParaTicket valida la categoría que llega al crear o editar un ticket: **obligatoria**, del
-// catálogo y activa. Las tres claves son distintas a propósito, porque son tres cosas distintas: no
-// la has puesto, no existe, o está retirada (decisiones 65 y 66).
-func (s *Service) categoriaParaTicket(id int64) (repositories.TicketCategory, error) {
+// categoryToTicket validates the category that arrives when creating or editing a ticket: **mandatory**, from the
+// catalog, and active. The three keys are different on purpose, because they are three different things: you did not
+// set it, it does not exist, or it is retired (decisions 65 and 66).
+func (s *Service) categoryToTicket(id int64) (repositories.TicketCategory, error) {
 	if id <= 0 {
 		return repositories.TicketCategory{}, ErrCategoryRequired
 	}
 
-	categoria, err := s.categories.CategoryByID(id)
+	category, err := s.categories.CategoryByID(id)
 	if err != nil {
-		return repositories.TicketCategory{}, traducirCategoria(err)
+		return repositories.TicketCategory{}, translateCategory(err)
 	}
-	if !categoria.Active {
+	if !category.Active {
 		return repositories.TicketCategory{}, ErrCategoryInactive
 	}
 
-	return categoria, nil
+	return category, nil
 }
 
-// categoriaConCuenta lee una categoría con su cuenta de tickets después de cambiarla.
-func (s *Service) categoriaConCuenta(id int64) (CategoryWithCount, error) {
+// categoryWithAccount reads a category with its ticket count after changing it.
+func (s *Service) categoryWithAccount(id int64) (CategoryWithCount, error) {
 	fila, err := s.categories.CategoryWithCount(id)
 	if err != nil {
-		return CategoryWithCount{}, traducirCategoria(err)
+		return CategoryWithCount{}, translateCategory(err)
 	}
 
-	return aCategoryWithCount(fila), nil
+	return toCategoryWithCount(fila), nil
 }
 
-// aCategoryWithCount traduce la fila del repositorio a lo que viaja por la API.
-func aCategoryWithCount(fila repositories.CategoryConCuenta) CategoryWithCount {
+// toCategoryWithCount translates the repository row into what travels through the API.
+func toCategoryWithCount(fila repositories.CategoryWithAccount) CategoryWithCount {
 	return CategoryWithCount{
 		Category: Category{ID: fila.ID, Name: fila.Name, Active: fila.Active},
 		Tickets:  fila.Tickets,
 	}
 }
 
-// aSubcategoryWithCount traduce la fila del repositorio a lo que viaja por la API.
-func aSubcategoryWithCount(fila repositories.SubcategoryConCuenta) SubcategoryWithCount {
+// toSubcategoryWithCount translates the repository row into what travels through the API.
+func toSubcategoryWithCount(fila repositories.SubcategoryWithAccount) SubcategoryWithCount {
 	return SubcategoryWithCount{
 		Subcategory: Subcategory{
 			ID: fila.ID, CategoryID: fila.CategoryID, Name: fila.Name, Active: fila.Active,
@@ -738,84 +741,84 @@ func aSubcategoryWithCount(fila repositories.SubcategoryConCuenta) SubcategoryWi
 	}
 }
 
-// subcategoriaConCuenta lee una subcategoría con su cuenta de tickets después de cambiarla.
-func (s *Service) subcategoriaConCuenta(id int64) (SubcategoryWithCount, error) {
+// subcategoryWithAccount reads a subcategory with its ticket count after changing it.
+func (s *Service) subcategoryWithAccount(id int64) (SubcategoryWithCount, error) {
 	fila, err := s.categories.SubcategoryWithCount(id)
 	if err != nil {
-		return SubcategoryWithCount{}, traducirSubcategoria(err)
+		return SubcategoryWithCount{}, translateSubcategory(err)
 	}
 
-	return aSubcategoryWithCount(fila), nil
+	return toSubcategoryWithCount(fila), nil
 }
 
-// aSubcategoria traduce una subcategoría del repositorio a la que viaja dentro de un ticket.
-func aSubcategoria(subcategoria repositories.TicketSubcategory) *Subcategory {
+// toSubcategory translates a repository subcategory into the one that travels inside a ticket.
+func toSubcategory(subcategory repositories.TicketSubcategory) *Subcategory {
 	return &Subcategory{
-		ID: subcategoria.ID, CategoryID: subcategoria.CategoryID, Name: subcategoria.Name,
-		Active: subcategoria.Active,
+		ID: subcategory.ID, CategoryID: subcategory.CategoryID, Name: subcategory.Name,
+		Active: subcategory.Active,
 	}
 }
 
-// aSubcategoriaDe hace lo mismo con una que puede no existir: sin subcategoría no se inventa nada.
-func aSubcategoriaDe(subcategoria *repositories.TicketSubcategory) *Subcategory {
-	if subcategoria == nil {
+// toSubcategoryOf does the same with one that may not exist: without a subcategory nothing is invented.
+func toSubcategoryOf(subcategory *repositories.TicketSubcategory) *Subcategory {
+	if subcategory == nil {
 		return nil
 	}
 
-	return aSubcategoria(*subcategoria)
+	return toSubcategory(*subcategory)
 }
 
-// idDeSubcategoria devuelve la clave ajena del ticket, o nil cuando no hay subcategoría.
-func idDeSubcategoria(subcategoria *repositories.TicketSubcategory) *int64 {
-	if subcategoria == nil {
+// idOfSubcategory returns the ticket's foreign key, or nil when there is no subcategory.
+func idOfSubcategory(subcategory *repositories.TicketSubcategory) *int64 {
+	if subcategory == nil {
 		return nil
 	}
 
-	return &subcategoria.ID
+	return &subcategory.ID
 }
 
-// subcategoriasDe lee varias subcategorías de una vez y las deja listas para pegar en una lista de
-// tickets. Es lo que evita preguntar una a una al pintar una página.
-func (s *Service) subcategoriasDe(ids []int64) (map[int64]*Subcategory, error) {
+// subcategoriesOf reads several subcategories at once and leaves them ready to attach to a list of
+// tickets. It is what avoids asking one by one when rendering a page.
+func (s *Service) subcategoriesOf(ids []int64) (map[int64]*Subcategory, error) {
 	filas, err := s.categories.SubcategoriesByIDs(ids)
 	if err != nil {
 		return nil, err
 	}
 
-	porID := make(map[int64]*Subcategory, len(filas))
+	byID := make(map[int64]*Subcategory, len(filas))
 	for id, fila := range filas {
-		porID[id] = aSubcategoria(fila)
+		byID[id] = toSubcategory(fila)
 	}
 
-	return porID, nil
+	return byID, nil
 }
 
-// aCategoria traduce una categoría del repositorio a la que viaja dentro de un ticket.
-func aCategoria(categoria repositories.TicketCategory) *Category {
-	if categoria.ID == 0 {
+// toCategory translates a repository category into the one that travels inside a ticket.
+func toCategory(category repositories.TicketCategory) *Category {
+	if category.ID == 0 {
 		return nil
 	}
-	return &Category{ID: categoria.ID, Name: categoria.Name, Active: categoria.Active}
+	return &Category{ID: category.ID, Name: category.Name, Active: category.Active}
 }
 
-// categoriasDe lee varias categorías de una vez y las deja listas para pegar en una lista de tickets.
-// Es lo que evita preguntar una a una al pintar una página.
-func (s *Service) categoriasDe(ids []int64) (map[int64]*Category, error) {
+// categoriesOf reads several categories at once and leaves them ready to attach to a ticket list.
+// It is what avoids asking one by one when rendering a page.
+func (s *Service) categoriesOf(ids []int64) (map[int64]*Category, error) {
 	filas, err := s.categories.CategoriesByIDs(ids)
 	if err != nil {
 		return nil, err
 	}
 
-	porID := make(map[int64]*Category, len(filas))
+	byID := make(map[int64]*Category, len(filas))
 	for id, fila := range filas {
-		porID[id] = aCategoria(fila)
+		byID[id] = toCategory(fila)
 	}
 
-	return porID, nil
+	return byID, nil
 }
 
-// traducirCategoria deja el error del repositorio en el del servicio, que es el que viaja a la API.
-func traducirCategoria(err error) error {
+// translateCategory turns the repository error into the service error, which is the one that travels to the API.
+func translateCategory(err error) error {
 	if errors.Is(err, repositories.ErrCategoryNotFound) {
 		return ErrCategoryNotFound
 	}
@@ -823,8 +826,8 @@ func traducirCategoria(err error) error {
 	return err
 }
 
-// traducirSubcategoria hace lo mismo con las subcategorías.
-func traducirSubcategoria(err error) error {
+// translateSubcategory does the same with subcategories.
+func translateSubcategory(err error) error {
 	if errors.Is(err, repositories.ErrSubcategoryNotFound) {
 		return ErrSubcategoryNotFound
 	}
@@ -832,8 +835,8 @@ func traducirSubcategoria(err error) error {
 	return err
 }
 
-// mismoID compara dos claves ajenas opcionales: nil sólo es igual a nil.
-func mismoID(a, b *int64) bool {
+// sameID compares two optional foreign keys: nil is only equal to nil.
+func sameID(a, b *int64) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}

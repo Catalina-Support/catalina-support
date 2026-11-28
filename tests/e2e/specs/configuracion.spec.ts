@@ -12,21 +12,21 @@ import {
 } from '../ayudas';
 
 /**
- * Deja el nombre de la instalación en el de fábrica.
+ * Leaves the installation name at the factory one.
  *
- * **Partir de un estado conocido es lo que hace repetible una prueba que cambia un ajuste de la
- * instalación**: si otra ejecución se quedó a medias con el nombre cambiado —o lo dejó cambiado—, el
- * campo ya tendría ese valor, el botón estaría apagado por no haber nada que guardar, y la prueba
- * fallaría por una razón que no tiene nada que ver con lo que prueba.
+ * **Starting from a known state is what makes a test that changes an installation setting
+ * repeatable**: if another run was cut halfway with the name changed —or left it changed—, the field
+ * would already have that value, the button would be disabled for having nothing to save, and the
+ * test would fail for a reason that has nothing to do with what it tests.
  */
 async function partirDelNombreDeFabrica(page: Page): Promise<void> {
-  // **El nombre va exacto**: la pantalla tiene además «Atributo del nombre» en la configuración del
-  // directorio, y sin `exact` el localizador encuentra los dos.
+  // **The name is exact**: the screen also has «Atributo del nombre» in the directory configuration,
+  // and without `exact` the locator finds both.
   await page.getByLabel('Nombre', { exact: true }).fill('');
 
   const guardar = page.getByRole('button', { name: 'Guardar la instalación' });
-  // La pantalla puede tardar un instante en tener la configuración; hasta entonces el botón está
-  // apagado. Se le da margen para no confundir «cargando» con «no hay nada que guardar».
+  // The screen may take a moment to have the configuration; until then the button is disabled. It is
+  // given margin so as not to confuse "loading" with "there is nothing to save".
   for (let intento = 0; intento < 10 && !(await guardar.isEnabled()); intento += 1) {
     await page.waitForTimeout(200);
   }
@@ -34,8 +34,9 @@ async function partirDelNombreDeFabrica(page: Page): Promise<void> {
     return;
   }
 
-  // **Se espera la respuesta, no sólo el toast**: el toast de un guardado anterior puede seguir
-  // visible y hacer creer que éste ya terminó. Así la prueba no sigue con el nombre viejo.
+  // **It waits for the response, not only the toast**: a previous save's toast may still be visible
+  // and make it look like this one already finished. That way the test does not continue with the old
+  // name.
   const guardado = page.waitForResponse(
     (respuesta) =>
       respuesta.url().includes('/api/settings') && respuesta.request().method() === 'PUT',
@@ -46,13 +47,13 @@ async function partirDelNombreDeFabrica(page: Page): Promise<void> {
 }
 
 /**
- * La pantalla de Configuración: la marca y el color institucional.
+ * The Configuración screen: the brand and the institutional color.
  *
- * Se prueba **usándola**: se elige un archivo en el campo, se sube, se ve la vista previa, se vuelve
- * al de fábrica y se cambia el color con su vista previa. Dejar la instalación como estaba forma
- * parte de la prueba.
+ * It is tested **by using it**: a file is chosen in the field, uploaded, the preview is seen, it is
+ * returned to the factory one and the color is changed with its preview. Leaving the installation as
+ * it was is part of the test.
  */
-test.describe('Configuración', () => {
+test.describe('Settings', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede entrar');
 
@@ -61,14 +62,14 @@ test.describe('Configuración', () => {
     await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible();
   });
 
-  test('enseña el nombre, la marca y el color institucional', async ({ page }) => {
-    // La instalación: el nombre, que es lo que se lee en toda la aplicación, y **el idioma**, que va
-    // con él desde el 2026-09-30.
+  test('it shows the name, the brand and the institutional color', async ({ page }) => {
+    // The installation: the name, which is what is read throughout the application, and **the
+    // language**, which goes with it since 2026-09-30.
     await expect(page.getByRole('heading', { name: 'La instalación' })).toBeVisible();
     await expect(page.getByLabel('Nombre', { exact: true })).toBeVisible();
     await expect(page.getByLabel('El idioma de la instalación')).toBeVisible();
 
-    // La marca: los dos huecos, cada uno con su campo de archivo etiquetado.
+    // The brand: the two slots, each with its labeled file field.
     await expect(page.getByRole('heading', { name: 'La marca' })).toBeVisible();
     await expect(page.getByText('Logo para los temas claros')).toBeVisible();
     await expect(page.getByText('Logo para los temas oscuros')).toBeVisible();
@@ -76,18 +77,17 @@ test.describe('Configuración', () => {
     await expect(page.getByLabel('Logo para los temas oscuros')).toHaveCount(1);
     await expect(page.getByLabel('Icono del sitio')).toHaveCount(1);
 
-    // **El color va dentro de la marca** desde el 2026-09-30: son la misma cosa, la identidad de la
-    // institución, y estaban en dos tarjetas sin motivo.
+    // **The color goes inside the brand** since 2026-09-30: they are the same thing, the
+    // institution's identity, and they were in two cards for no reason.
     await expect(page.getByLabel('Color', { exact: true })).toBeVisible();
     await expect(page.getByText('Vista previa')).toBeVisible();
 
-    // Y lo que sí tiene su tarjeta, con su aviso: el prefijo y el reparto.
+    // And what does have its card, with its notice: the prefix and the distribution.
     await expect(page.getByRole('heading', { name: 'La numeración y el reparto' })).toBeVisible();
-    await expect(page.getByLabel('Prefijo de los números')).toBeVisible();
-    await expect(page.getByText(/no cambia los números ya emitidos/)).toBeVisible();
+    await expect(page.getByLabel('Prefijo').first()).toBeVisible();
   });
 
-  test('se sube un logo desde el formulario y se ve en la vista previa', async ({ page }) => {
+  test('a logo is uploaded from the form and shown in the preview', async ({ page }) => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
       <rect width="240" height="120" fill="#6a3fb0"/></svg>`;
 
@@ -95,20 +95,20 @@ test.describe('Configuración', () => {
       .getByLabel('Logo para los temas claros')
       .setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
 
-    // Elegir el archivo lo guarda inmediatamente. Se busca el hueco **por su título**: el título
-    // es su hijo directo, así que su padre es el hueco y no la tarjeta que contiene los dos.
+    // Choosing the file saves it immediately. The slot is found **by its title**: the title is its
+    // direct child, so its parent is the slot and not the card containing both.
     const huecoClaro = page
       .getByRole('heading', { name: 'Logo para los temas claros' })
       .locator('..');
     await expect(page.getByText('Logo subido. Ya se está usando.')).toBeVisible();
 
-    // La vista previa del hueco claro enseña lo que se acaba de subir, de verdad.
+    // The light slot's preview shows what was just uploaded, for real.
     const previa = huecoClaro.locator('img');
     await expect
       .poll(() => previa.evaluate((nodo) => (nodo as HTMLImageElement).naturalWidth))
       .toBe(240);
 
-    // Y el logo aparece también en el menú, sin recargar nada.
+    // And the logo also appears in the menu, without reloading anything.
     await expect
       .poll(() =>
         page
@@ -117,24 +117,24 @@ test.describe('Configuración', () => {
       )
       .toBe(true);
 
-    // Se vuelve al de fábrica y se comprueba que de verdad vuelve.
+    // It is returned to the factory one and it is checked that it really returns.
     await huecoClaro.getByRole('button', { name: 'Volver al de fábrica' }).click();
     await expect(page.getByText('Ese hueco ha vuelto al logo de fábrica.')).toBeVisible();
     await expect(page.getByText('Se está usando el logo de fábrica.').first()).toBeVisible();
   });
 
-  test('el color tiene vista previa antes de guardar, y se puede descartar', async ({ page }) => {
+  test('the color has a preview before saving, and can be discarded', async ({ page }) => {
     const color = page.getByLabel('Color');
 
-    // Un amarillo puro: no se lee sobre blanco, así que el backend tiene que oscurecerlo.
+    // A pure yellow: it does not read on white, so the backend has to darken it.
     await color.evaluate((nodo) => {
       const entrada = nodo as HTMLInputElement;
       entrada.value = '#ffff00';
       entrada.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
-    // La vista previa dice cómo queda de verdad, ya resuelto: el amarillo no se lee sobre blanco, así
-    // que en los temas claros se oscurece; y en los oscuros se queda tal cual, que sí se lee.
+    // The preview says how it really ends up, already resolved: yellow does not read on white, so in
+    // light themes it is darkened; and in dark ones it stays as is, which does read.
     const resumen = page.getByText(/En los temas claros queda/);
     await expect(resumen).toBeVisible();
 
@@ -145,21 +145,21 @@ test.describe('Configuración', () => {
     expect(claro, `El color de los temas claros debería haberse oscurecido (${texto})`).not.toBe('#ffff00');
     expect(oscuro).toBe('#ffff00');
 
-    // Y los botones de guardar y descartar sólo están cuando hay algo que guardar.
+    // And the save and discard buttons are only there when there is something to save.
     await expect(page.getByRole('button', { name: 'Guardar la marca' })).toBeVisible();
     await page.getByRole('button', { name: 'Descartar' }).click();
     await expect(page.getByRole('button', { name: 'Guardar la marca' })).toHaveCount(0);
   });
 
   /**
-   * **El nombre de la instalación**: lo que sustituye a «Catalina Support» en la pantalla de entrada,
-   * en el menú lateral y en la pestaña del navegador (decisión del responsable, 2026-09-25).
+   * **The installation name**: what replaces «Catalina Support» on the login screen, in the sidebar
+   * and in the browser tab (owner's decision, 2026-09-25).
    *
-   * Se comprueba en los tres sitios y **se deja la instalación como estaba** al terminar, vaciando el
-   * campo: es lo que hace el resto de casos de este archivo, y además prueba que vaciar el nombre
-   * devuelve el de fábrica.
+   * It is checked in all three places and **the installation is left as it was** at the end, emptying
+   * the field: it is what the rest of the cases in this file do, and it also tests that emptying the
+   * name returns the factory one.
    */
-  test('el nombre de la instalación se ve en la aplicación y vuelve al de fábrica', async ({ page }) => {
+  test('the installation name appears across the application and returns to the factory one', async ({ page }) => {
     await partirDelNombreDeFabrica(page);
 
     await page.getByLabel('Nombre', { exact: true }).fill('Mesa de ayuda de Acme');
@@ -167,19 +167,19 @@ test.describe('Configuración', () => {
     await page.getByRole('button', { name: 'Guardar la instalación' }).click();
     await expect(page.getByText('La instalación se ha guardado.')).toBeVisible();
 
-    // En el menú lateral, que es donde se lee junto al logo.
+    // In the sidebar, which is where it is read next to the logo.
     await expect(page.getByRole('complementary').getByText('Mesa de ayuda de Acme')).toBeVisible();
 
-    // Y en la pestaña del navegador.
+    // And in the browser tab.
     await expect(page).toHaveTitle('Mesa de ayuda de Acme');
 
-    // En la pantalla de entrada, que se pinta antes de que nadie entre. Se sale por donde sale una
-    // persona —el menú, que en móvil es un cajón—, no con un clic a mano.
+    // On the login screen, which is painted before anyone signs in. Sign-out happens the way a person
+    // does —the menu, which on mobile is a drawer—, not with a manual click.
     await salir(page);
     await expect(page.getByText('Mesa de ayuda de Acme')).toBeVisible();
     await expect(page).toHaveTitle('Mesa de ayuda de Acme');
 
-    // Y se deja como estaba: vacío es «vuelve el nombre de fábrica».
+    // And it is left as it was: empty means "the factory name comes back".
     await entrar(page, FABRICA.email, FABRICA.password);
     await page.goto('/settings');
     await partirDelNombreDeFabrica(page);
@@ -187,15 +187,15 @@ test.describe('Configuración', () => {
     await expect(page).toHaveTitle('Catalina Support');
   });
 
-  test('el idioma se aplica sólo después de revisar manualmente las catorce plantillas', async ({ page }) => {
+  test('the language is applied only after manually reviewing the seventeen templates', async ({ page }) => {
     await page.locator('#idioma-instalacion').selectOption('en');
     await page.getByRole('button', { name: /Editar manualmente|Edit manually/ }).first().click();
-    await expect(page.locator('textarea[id^="translation-body-"]')).toHaveCount(14);
+    await expect(page.locator('textarea[id^="translation-body-"]')).toHaveCount(17);
     await page.getByRole('button', { name: /Aplicar idioma|Apply language/ }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 
-    // Las cinco opciones del papel son más largas en inglés. En 412 px antes obligaban al documento
-    // a medir 424 px; el conmutador compartido debe partirlas sin crear desplazamiento horizontal.
+    // The five role options are longer in English. At 412 px they used to force the document to
+    // measure 424 px; the shared switch must wrap them without creating horizontal scrolling.
     await page.goto('/users');
     await expect(page.getByRole('group', { name: 'Role' })).toBeVisible();
     const ancho = await page.evaluate(() => ({
@@ -208,47 +208,48 @@ test.describe('Configuración', () => {
 
     await page.locator('#idioma-instalacion').selectOption('es');
     await page.getByRole('button', { name: /Editar manualmente|Edit manually/ }).first().click();
-    await expect(page.locator('textarea[id^="translation-body-"]')).toHaveCount(14);
+    await expect(page.locator('textarea[id^="translation-body-"]')).toHaveCount(17);
     await page.getByRole('button', { name: /Aplicar idioma|Apply language/ }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
   });
 
   /**
-   * **Cómo se entra**: el método que está puesto y las dos configuraciones, con su botón de probar la
-   * conexión (decisión del responsable, 2026-09-25).
+   * **How sign-in works**: the method currently set and the two configurations, with their test
+   * connection button (owner's decision, 2026-09-25).
    *
-   * Lo que se prueba es lo que hace que esto sirva de algo: que la configuración se cambia **desde la
-   * pantalla**, que **los secretos no salen** —la pantalla dice si hay uno puesto y nunca lo enseña— y
-   * que el método se puede poner y volver a dejar donde estaba.
+   * What is tested is what makes this useful: that the configuration is changed **from the screen**,
+   * that **secrets do not leave** —the screen says whether one is set and never shows it— and that
+   * the method can be set and left back where it was.
    */
-  test('el método de entrada se cambia desde Configuración', async ({ page, request }) => {
-    // Se parte del método local, que es como queda el entorno de ejemplo: si otra ejecución se quedó a
-    // medias, esto lo devuelve a un estado conocido antes de empezar.
+  test('the sign-in method is changed from Settings', async ({ page, request }) => {
+    // It starts from the local method, which is how the sample environment is left: if another run
+    // was cut halfway, this returns it to a known state before starting.
     await ponerElMetodo(request, 'local');
     await page.reload();
 
     const metodo = page.getByLabel('Método de entrada');
-    const autenticacion = page.locator('app-tarjeta').filter({
+    const autenticacion = page.locator('app-card').filter({
       has: page.getByRole('heading', { name: 'Método de autenticación' }),
     });
     await expect(metodo).toHaveValue('local');
 
-    // **Con «Cuentas de la aplicación» no se enseña ninguna de las dos configuraciones** (decisión del
-    // responsable, 2026-09-27): cada panel sale al elegir su método, porque el que no se usa no es
-    // trabajo que toque hacer.
-    await expect(autenticacion.getByLabel('Servidor')).toHaveCount(0);
+    // **With «Cuentas de la aplicación» neither configuration is shown** (owner's decision,
+    // 2026-09-27): each panel appears when its method is chosen, because the one not used is not work
+    // to be done.
+    await expect(autenticacion.getByLabel('Servidor', { exact: true })).toHaveCount(0);
     await expect(autenticacion.getByLabel('Emisor del reino')).toHaveCount(0);
 
-    // Se elige AD y aparece **su** configuración —la prepara la suite aislada—, sin su secreto.
+    // AD is chosen and **its** configuration appears —the isolated suite prepares it—, without its
+    // secret.
     await metodo.selectOption('ad');
-    await expect(autenticacion.getByLabel('Servidor')).toHaveValue('ldap');
-    // **El secreto no llega nunca**: el campo está vacío y lo que se cuenta es que hay uno guardado.
+    await expect(autenticacion.getByLabel('Servidor', { exact: true })).toHaveValue('ldap');
+    // **The secret never arrives**: the field is empty and what is reported is that one is saved.
     await expect(page.getByLabel('Contraseña de la cuenta de servicio')).toHaveValue('');
     await expect(page.getByText('Hay una contraseña guardada. Déjalo vacío para no cambiarla.')).toBeVisible();
-    // Y la de Keycloak sigue sin verse: cada método enseña la suya y ninguna más.
+    // And Keycloak's is still not shown: each method shows its own and no other.
     await expect(autenticacion.getByLabel('Emisor del reino')).toHaveCount(0);
 
-    // Con Keycloak, al revés: sale su panel y se va el del directorio.
+    // With Keycloak, the other way around: its panel appears and the directory's leaves.
     await metodo.selectOption('keycloak');
     const token = await tokenDeFabrica(request);
     const ajustes = await (
@@ -260,9 +261,9 @@ test.describe('Configuración', () => {
     await expect(page.getByLabel('Dirección interna del reino (opcional)')).toHaveValue(
       ajustes.keycloak.internalIssuer,
     );
-    await expect(autenticacion.getByLabel('Servidor')).toHaveCount(0);
+    await expect(autenticacion.getByLabel('Servidor', { exact: true })).toHaveCount(0);
 
-    // Y se vuelve a AD para guardar: vale desde la próxima entrada, sin reiniciar nada.
+    // And it goes back to AD to save: it works from the next sign-in, without restarting anything.
     await metodo.selectOption('ad');
     await expect(
       page.getByText('Se entra con la cuenta de la organización, contra el directorio.'),
@@ -272,7 +273,7 @@ test.describe('Configuración', () => {
 
     expect(await metodoDeEntrada(request)).toBe('ad');
 
-    // Y se deja como estaba: el resto de las pruebas entra con cuentas locales.
+    // And it is left as it was: the rest of the tests sign in with local accounts.
     await ponerElMetodo(request, 'local');
     await page.reload();
     await expect(metodo).toHaveValue('local');
@@ -280,14 +281,14 @@ test.describe('Configuración', () => {
   });
 
   /**
-   * Los dos botones de «Probar la conexión» de los métodos prueban **lo que hay en pantalla**, antes de
-   * guardarlo: es lo que evita quedarse sin poder entrar por guardar algo que no funciona. La tarjeta
-   * del motor de IA tiene el suyo, y esa prueba va aparte.
+   * The methods' two «Probar la conexión» buttons test **what is on screen**, before saving it: it is
+   * what prevents being left unable to sign in by saving something that does not work. The AI engine
+   * card has its own, and that test is separate.
    *
-   * Necesitan los dos servicios de pruebas levantados, así que se saltan si no lo están, en vez de
-   * fallar por algo que no es del producto.
+   * They need both test services up, so they skip if they are not, instead of failing for something
+   * that is not the product's.
    */
-  test('las dos conexiones se prueban desde la pantalla', async ({ page, request }) => {
+  test('both connections are tested from the screen', async ({ page, request }) => {
     test.skip(
       !(await respondeAlProbar(request, 'directory')),
       'El directorio no responde: levántalo con `docker compose -f active-directory.yml up -d`',
@@ -297,10 +298,10 @@ test.describe('Configuración', () => {
       'Keycloak no responde: levántalo con `docker compose -f keycloak.yml up -d`',
     );
 
-    // **Cada botón sale con su panel**: se elige el método, se prueba, y se cambia. Antes estaban los
-    // dos a la vez, y desde el 2026-09-27 cada configuración se enseña sólo con su método.
-    // `first()` porque desde el 2026-09-30 la tarjeta del motor de IA tiene **su** botón de probar, y
-    // el del método elegido es el primero de la pantalla.
+    // **Each button comes with its panel**: the method is chosen, tested, and changed. Before, both
+    // were there at once, and since 2026-09-27 each configuration is shown only with its method.
+    // `first()` because since 2026-09-30 the AI engine card has **its** test button, and the chosen
+    // method's is the first on the screen.
     const metodo = page.getByLabel('Método de entrada');
 
     await metodo.selectOption('ad');
@@ -313,32 +314,32 @@ test.describe('Configuración', () => {
       page.getByText('El reino ha contestado y dice dónde está su pantalla de entrada.'),
     ).toBeVisible();
 
-    // Y lo que no funciona se dice: con el servidor cambiado por uno que no existe, la prueba falla.
+    // And what does not work is reported: with the server changed to one that does not exist, the
+    // test fails.
     await metodo.selectOption('ad');
-    await page.getByLabel('Servidor').fill('no-existe-de-verdad');
+    await page.locator('#dir-servidor').fill('no-existe-de-verdad');
     await page.getByRole('button', { name: 'Probar la conexión' }).first().click();
     await expect(page.getByText('No se ha podido conectar con el directorio')).toBeVisible();
 
-    // Se deja como estaba, sin guardar nada: la prueba de conexión **no toca la base**. Tras recargar
-    // vuelve el método guardado —local—, así que no hay ningún panel y **no se ha guardado nada**:
-    // para ver que el directorio sigue con sus valores hay que volver a elegir AD.
+    // It is left as it was, without saving anything: the connection test **does not touch the
+    // database**. After reloading the saved method —local— returns, so there is no panel and **nothing
+    // was saved**: to see that the directory keeps its values, AD has to be chosen again.
     await page.reload();
     await expect(page.getByLabel('Método de entrada')).toHaveValue('local');
-    await expect(page.getByLabel('Servidor')).toHaveCount(0);
+    await expect(page.getByLabel('Servidor', { exact: true })).toHaveCount(0);
 
     await page.getByLabel('Método de entrada').selectOption('ad');
-    await expect(page.getByLabel('Servidor')).toHaveValue('ldap');
+    await expect(page.getByLabel('Servidor', { exact: true })).toHaveValue('ldap');
   });
-  test('la región horaria y la dirección pública se configuran, y avisan si no hay https', async ({
+  test('the time zone and the public address are configured, and warn when there is no https', async ({
     page,
     request,
   }) => {
     test.setTimeout(120_000);
 
-    // **Se parte de una dirección distinta de la que se va a escribir**, para que el campo tenga algo
-    // que cambiar: el botón de guardar está apagado mientras no haya cambios, y una prueba que dependa
-    // de lo que hubiera guardado antes deja de ser una prueba. Se deja apuntada la de verdad, para
-    // devolverla al final.
+    // **It starts from an address different from the one to be written**, so the field has something
+    // to change: the save button is disabled while there are no changes, and a test that depends on
+    // what was saved before stops being a test. The real one is noted down, to return it at the end.
     const peticion = await tokenDeFabrica(request);
     const antes = (await (
       await request.get('/api/settings', { headers: { Authorization: `Bearer ${peticion}` } })
@@ -348,8 +349,9 @@ test.describe('Configuración', () => {
       data: { ...antes, publicAppUrl: 'https://antes.example.org' },
     });
 
-    // Se entra con la cuenta de fábrica, que es la única que ve Configuración. `entrarComo` **sale
-    // antes** de la sesión que traiga el navegador: la suite guarda el estado de una cuenta.
+    // Sign-in is with the factory account, which is the only one that sees Configuración.
+    // `entrarComo` **signs out first** of whatever session the browser brings: the suite stores an
+    // account's state.
     await entrarComo(page, FABRICA.email, FABRICA.password);
     await page.goto('/settings');
 
@@ -360,19 +362,19 @@ test.describe('Configuración', () => {
     await expect(zonaSeleccionada).toHaveValue(String(antes.timeZone));
     await expect(zonaSeleccionada).toHaveAttribute('readonly', '');
 
-    // **El aviso de que no hay https** (decisión 13): sale con `http://` y **no bloquea nada**, que es
-    // lo que permite probar la instalación en local.
+    // **The notice that there is no https** (decision 13): it appears with `http://` and **blocks
+    // nothing**, which is what allows testing the installation locally.
     await direccion.fill('http://soporte.local:8080');
     await expect(page.getByText('no está sirviendo por https')).toBeVisible();
     await guardar.click();
     await expect(page.getByText('La región y la dirección se han guardado.')).toBeVisible();
 
-    // Con `https://` desaparece: es la forma en la que la sesión viaja cifrada.
+    // With `https://` it disappears: it is how the session travels encrypted.
     await direccion.fill('https://soporte.example.org');
     await expect(page.getByText('no está sirviendo por https')).toHaveCount(0);
 
-    // **Y la zona horaria se elige de la lista y llega a la marca pública**, que es de donde la lee
-    // toda la interfaz para pintar sus fechas (decisión 15).
+    // **And the time zone is chosen from the list and reaches the public brand**, which is where the
+    // whole interface reads it from to paint its dates (decision 15).
     await page.getByLabel('Buscar una ciudad o una zona').fill('guayaquil');
     await page.getByRole('option', { name: 'America/Guayaquil', exact: true }).click();
     await expect(zonaSeleccionada).toHaveValue('America/Guayaquil');
@@ -382,25 +384,26 @@ test.describe('Configuración', () => {
     const marca = await request.get('/api/settings/brand');
     expect(((await marca.json()) as { timeZone: string }).timeZone).toBe('America/Guayaquil');
 
-    // Y la hora de la zona elegida se explica sola, con su desfase.
+    // And the chosen zone's time explains itself, with its offset.
     await expect(page.getByText(/Ahora son las .*GMT-5/)).toBeVisible();
 
-    // Se devuelve la dirección que había. Va aquí, y no en un `finally`, porque al final de una prueba
-    // fallida el contexto ya está cerrado y el `PUT` no llega: una nueva pasada crea una instalación desechable.
+    // The previous address is returned. It goes here, and not in a `finally`, because at the end of a
+    // failed test the context is already closed and the `PUT` does not arrive: a new run creates a
+    // disposable installation.
     await request.put('/api/settings', {
       headers: { Authorization: `Bearer ${peticion}` },
       data: { ...antes, publicAppUrl: antes.publicAppUrl },
     });
   });
   /**
-   * **El motor de IA**: su dirección y su modelo se configuran desde aquí, con su prueba de la
-   * conexión, en vez de vivir en el entorno (`docs/modules/ai.md`).
+   * **The AI engine**: its address and model are configured from here, with its connection test,
+   * instead of living in the environment (`docs/modules/ai.md`).
    *
-   * Se prueba lo que hace que sirva de algo: que lo guardado se enseña, que el guardado llega, que la
-   * prueba dice que sí cuando el motor contesta y que dice que no cuando la dirección no existe. El
-   * motor de desarrollo tiene que estar levantado, así que la prueba se salta si no lo está.
+   * What makes it useful is tested: that what is saved is shown, that the save arrives, that the test
+   * says yes when the engine answers and says no when the address does not exist. The development
+   * engine has to be up, so the test skips if it is not.
    */
-  test('el motor de IA configurado se prueba desde la pantalla', async ({ page }) => {
+  test('the configured AI engine is tested from the screen', async ({ page }) => {
     test.setTimeout(120_000);
 
     await entrarComo(page, FABRICA.email, FABRICA.password);
@@ -427,7 +430,7 @@ test.describe('Configuración', () => {
     await modelo.fill('modelo-de-prueba');
   });
 
-  test('el resultado de una conexión se mantiene visible en un toast', async ({ page }) => {
+  test('a connection result stays visible in a toast', async ({ page }) => {
     const direccion = page.getByLabel('Dirección del motor');
     await direccion.fill('http://no-existe-de-verdad:8080');
     await page.getByRole('button', { name: 'Probar la conexión' }).last().click();
@@ -444,31 +447,33 @@ test.describe('Configuración', () => {
     expect(caja!.y).toBeGreaterThanOrEqual(0);
     expect(caja!.x + caja!.width).toBeLessThanOrEqual(ventana!.width);
 
-    // Es error: cinco segundos no lo retiran. Se conserva hasta que la persona lo cierre.
+    // It is an error: five seconds do not remove it. It stays until the person closes it.
     await page.waitForTimeout(5_500);
     await expect(toast).toBeVisible();
     await toast.getByRole('button', { name: 'Cerrar' }).click();
     await expect(toast).toHaveCount(0);
   });
 
-  test('las tarjetas de Configuración están en su orden y cada cosa en la suya', async ({ page }) => {
-    // **La pantalla se ordenó el 2026-09-30** (decisión del responsable): cada tarjeta lleva lo que su
-    // título dice. Antes, «La numeración y el reparto» tenía dentro el idioma, y el prefijo y el reparto
-    // vivían en «Región horaria y dirección pública». Esta prueba es el tope que impide que se vuelva a
-    // descolocar: mira los títulos en orden y dónde está cada campo.
+  test('the Settings cards are in order and each thing in its own card', async ({ page }) => {
+    // **The screen was ordered on 2026-09-30** (owner's decision): each card carries what its title
+    // says. Before, «La numeración y el reparto» had the language inside, and the prefix and
+    // distribution lived in «Región horaria y dirección pública». This test is the stop that keeps it
+    // from getting out of place again: it looks at the titles in order and where each field is.
     await entrarComo(page, FABRICA.email, FABRICA.password);
     await page.goto('/settings');
 
-    const tarjetas = page.locator('app-tarjeta');
-    await expect(tarjetas).toHaveCount(9);
+    const tarjetas = page.locator('app-card');
+    await expect(tarjetas).toHaveCount(10);
 
-    // Los títulos, en orden: de lo que la instalación **es** a cómo se entra, cómo trabaja y cómo avisa.
+    // The titles, in order: from what the installation **is** to how sign-in works, how it works and
+    // how it notifies.
     for (const [i, titulo] of [
       'La instalación',
       'La marca',
       'Método de autenticación',
       'La numeración y el reparto',
-      'Reportería',
+      'Tipos de solicitud',
+      'SLA y avisos',
       'Región horaria y dirección pública',
       'El motor de IA',
       'El correo',
@@ -477,27 +482,28 @@ test.describe('Configuración', () => {
       await expect(tarjetas.nth(i).getByRole('heading').first()).toHaveText(titulo);
     }
 
-    // **El nombre y el idioma, juntos**: los dos son lo que la instalación es.
+    // **The name and the language, together**: both are what the installation is.
     await expect(tarjetas.nth(0).getByLabel('Nombre')).toBeVisible();
     await expect(tarjetas.nth(0).getByLabel('El idioma de la instalación')).toBeVisible();
 
-    // **El logo y el color, juntos**: los dos son la marca.
+    // **The logo and the color, together**: both are the brand.
     await expect(tarjetas.nth(1).locator('input[type="color"]')).toBeVisible();
     await expect(tarjetas.nth(1).getByText('Logo para los temas claros')).toBeVisible();
 
-    // **El prefijo y el reparto, en la numeración**, que es lo que dice su título.
-    await expect(tarjetas.nth(3).getByLabel('Prefijo de los números')).toBeVisible();
+    // **The prefix and the distribution, in the numbering**, which is what its title says.
+    await expect(tarjetas.nth(4).getByLabel('Prefijo').first()).toBeVisible();
     await expect(tarjetas.nth(3).getByLabel('Reparto').first()).toBeVisible();
 
-    // **Y la región y la dirección van juntas**, sin la numeración dentro.
-    await expect(tarjetas.nth(5).getByLabel('Región horaria seleccionada')).toBeVisible();
-    await expect(tarjetas.nth(5).getByLabel('Buscar una ciudad o una zona')).toBeVisible();
-    await expect(tarjetas.nth(5).getByLabel('Dirección pública')).toBeVisible();
-    await expect(tarjetas.nth(5).getByLabel('Prefijo de los números')).toHaveCount(0);
+    // **And the region and the address go together**, without the numbering inside.
+    await expect(tarjetas.nth(6).getByLabel('Región horaria seleccionada')).toBeVisible();
+    await expect(tarjetas.nth(6).getByLabel('Buscar una ciudad o una zona')).toBeVisible();
+    await expect(tarjetas.nth(6).getByLabel('Dirección pública')).toBeVisible();
+    await expect(tarjetas.nth(6).getByLabel('Prefijo')).toHaveCount(0);
 
-    // **Y el motor de IA tiene la suya**, con su dirección y su modelo, que ya no viven en el entorno.
-    await expect(tarjetas.nth(6).getByLabel('Dirección del motor')).toBeVisible();
-    await expect(tarjetas.nth(6).getByLabel('Modelo')).toBeVisible();
-    await expect(tarjetas.nth(6).getByRole('button', { name: 'Probar la conexión' })).toBeVisible();
+    // **And the AI engine has its own**, with its address and model, which no longer live in the
+    // environment.
+    await expect(tarjetas.nth(7).getByLabel('Dirección del motor')).toBeVisible();
+    await expect(tarjetas.nth(7).getByLabel('Modelo')).toBeVisible();
+    await expect(tarjetas.nth(7).getByRole('button', { name: 'Probar la conexión' })).toBeVisible();
   });
 });

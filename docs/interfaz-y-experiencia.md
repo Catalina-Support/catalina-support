@@ -71,7 +71,7 @@ The order matters: when two clash, the one higher up wins.
 - On PC the menu can be **collapsed** and a strip of icons remains; on tablet it will collapse by itself. **The
   state is remembered** in the browser, like the theme: those who work with the menu collapsed do not have to
   collapse it every morning.
-- **It measures 13 rem (208 px)** and **3.5 rem (56 px) collapsed**. The reduction gives more width to
+- **It measures 12 rem (192 px)** and **3.5 rem (56 px) collapsed**. The reduction gives more width to
   the content without narrowing the touch targets. The installation name is shown complete,
   centred and in as many lines as needed below the logo; it does not widen the menu and the header can
   grow vertically.
@@ -95,10 +95,9 @@ The order matters: when two clash, the one higher up wins.
 | **User** | My tickets |
 | **Support** | My tickets · Main tickets · Internal tickets · **Classification** · Users |
 | **Development** | My tickets · Main tickets · Internal tickets |
-| **Administrator** | Inbox (read-only) · **Classification** · Users · Settings |
+| **Administrator** | Tickets (read-only) · Systems · **Classification** · Users · Settings |
 
-**Five entries at most** in the busiest case —Support— and four for the Administrator, and **the
-controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
+**The menu shows only the entries each role can use**, and **the controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
 **They were four until 2026-09-27**, when the screen now called **“Classification”** entered with the categories: it is a
 ticket screen —the catalogue is ticket data, not installation configuration— and that is why
 it lives in the menu and not inside Settings (`docs/modules/tickets.md`, decision 64). If any role
@@ -115,8 +114,8 @@ in the inbox, which is what stopped working when the inbox became “mine”.
 
 ### 3.3 The inboxes
 
-**Three inboxes and one screen.** The same list screen serves all three —the content
-and the title change—, because separating them into three screens would triple the table, the filters and the pagination
+**Three inboxes and one screen.** The same list screen serves the personal inboxes and the
+Administrator list —the content and the title change—, because separating them into three screens would triple the table, the filters and the pagination
 to change one condition (`docs/modules/tickets.md`, section 8).
 
 | Inbox | Who | What it shows |
@@ -124,7 +123,7 @@ to change one condition (`docs/modules/tickets.md`, section 8).
 | **My tickets** (`/tickets`) | User, Support and Development | User: their requested main tickets. Teams: assigned or currently watched, limited to their operational level |
 | **Main tickets** (`/tickets/main`) | Support and Development | **All** main tickets |
 | **Internal tickets** (`/tickets/internal`) | Support and Development | **All** internal tickets |
-| **Administrator inbox** (`/tickets`) | Administrator | Both types, with their chip and read-only |
+| **Administrator list** (`/tickets`) | Administrator | Both types, with their chip and read-only |
 
 - **“Mine” is a current relationship** (updated on 2026-10-19): for Support and Development it is what is
   assigned or currently watched. Opening or commenting does not add the ticket, and ceasing to watch it
@@ -317,14 +316,13 @@ changes is what each one can do inside, not the screen.
 | **My tickets** | `/tickets` | User, Support and Development | **My tickets** |
 | **Main tickets** | `/tickets/main` | Support and Development | **Main tickets** |
 | **Internal tickets** | `/tickets/internal` | Support and Development | **Internal tickets** |
-| **The Administrator inbox** | `/tickets` | Administrator | **Inbox** |
+| **The Administrator list** | `/tickets` | Administrator | **Tickets** |
 | Creation | `/tickets/new` | User, Support and Development | — (it is entered from the inbox button) |
 | Detail | `/tickets/{numero}` | Whoever can see it | — |
 | **Classification** | `/tickets/categories` | Support (consults the catalogue) and Administrator (maintains it) | **Classification** |
 | The prefix and dispatch | `/settings` | Administrator | **Settings** |
 
-- **A single list screen with four names**: it is the role that decides what is seen inside, and the
-  document already calls it differently by role. The name is the only thing that changes.
+- **A single list screen with different names**: it is the role that decides what is seen inside. The name is the only thing that changes.
 - **The four addresses belong to the `tickets` module** and none of them asks the backend for anything new: the lists
   are already distinguished by their type and by whose ticket it is (`docs/modules/tickets.md`, section 5).
 - **The catalogue screen has two halves with the same weight** (owner's decision,
@@ -338,7 +336,7 @@ changes is what each one can do inside, not the screen.
   is allowed and **does not touch the tickets that have it**: it stops being offered on creation—. Below, **the list of
   tags that are being used**, with their count, which is what makes people see that `red-wifi` already
   exists and not write `wifi-red`.
-- **The Administrator keeps the usual inbox**, with its type chip and read-only
+- **The Administrator uses the single Tickets list**, with its type chip and read-only
   (owner's decision, 2026-09-26): **they do not have their own tickets**, so “My tickets” means
   nothing to them, and the two “everything” inboxes would give them the same as they already have, split in
   two.
@@ -611,7 +609,7 @@ shown together and always the same:
 | **Entry screen** | **Below the controls**, centred and in small, muted text: it is the footer of the screen |
 | **Nowhere else** | It does not go in emails, nor in the tab title, nor on product screens |
 
-- **It is written `v1.0.0`, with the `v`**: that is how a version is read, and without it a loose `1.0.0`
+- **It is written `v1.0`, with the `v`**: that is how a version is read, and without it a loose `1.0`
   looks like anything else.
 - **It is not a link or a button**: it leads nowhere. It is read and that is it.
 - **On the entry screen it does make sense** (owner's decision, 2026-09-25): it is where
@@ -1173,7 +1171,7 @@ card.
 
 ### 16.4 Review of the language change
 
-The review presents the fourteen templates as a list of pending items. Opening one shows origin and
+The review presents the seventeen templates as a list of pending items. Opening one shows origin and
 draft side by side on PC and stacked on mobile, with subject, body and placeholders. If a custom
 destination already exists, it appears as a third version and the Administrator chooses to keep it, use the
 draft or combine them in the editor. It is not replaced silently. **Apply language** is only enabled
@@ -1498,6 +1496,8 @@ includes the four current deletions of installed model or partial download in `/
 `/settings`, and any later confirmation. The dialog inherits the active theme's variables,
 uses the danger button to confirm and the secondary one to cancel, traps focus, returns focus
 to the trigger and closes with Escape. The text remains translated and specifies which resource is deleted.
+All modal footers are aligned to the right; when there is a cancel action it sits to the left of the
+action that confirms the modal.
 
 ### 25.3 Theme and colour in step 1
 
@@ -1888,92 +1888,30 @@ theme, layout and controls unrelated to insights do not change.
 
 ## 36. Ordered and legible ticket summary table
 
-### 36.1 Reproduced finding
+The wide list has four columns:
 
-In the desktop inbox, the **Open/Abrir** link is technically inside the table and occupies
-the eleventh cell of each row. However, the header of that column exists only for screen
-readers through `sr-only`. The screenshot and the measurement at 1440×900 confirmed that the table
-ends exactly after that cell, but the absence of a visible label makes the button
-seem placed outside the summary table.
+1. **Ticket**: number, priority and state.
+2. **Subject**: subject, the combined category/subcategory chip and the visible tags.
+3. **Summary**: the AI summary and the last action.
+4. **Last updated**: date, time and `Requester · Assignee`.
 
-### 36.2 Agreed columns and order
+The last column has no **Open/Abrir** button. The entire row is the target: clicking it, pressing
+Enter or pressing Space opens `/tickets/{number}`. The row keeps its keyboard focus and accessible
+name (“Open ticket: …”). No quick-view modal is opened, so the list does not request the ticket
+detail in the background.
 
-The wide table keeps the eleven columns, but orders them by the operational reading sequence:
+The date and time remain right-aligned and compact. Requester and assignee move from the Subject
+column to this last column, separated by a middle dot. Missing people show `—`.
 
-1. **Ticket**;
-2. **Priority/Prioridad**;
-3. **State/Estado**;
-4. **Subject/Asunto**;
-5. **Classification/Clasificación**;
-6. **Summary/Resumen**;
-7. **Last action/Última acción**;
-8. **Requested by/Solicitante**;
-9. **Assignee/Responsable**;
-10. **Update date/Fecha actualización**;
-11. **Action/Acción**.
+On mobile, the card follows the same order: number/priority/state, subject and classification,
+summary/last action, **Last updated** with date, time and `Requester · Assignee`. The card itself
+opens the detail; there is no **Open** button.
 
-Summary receives the largest flexible space; then Subject and Last action. Subject, Summary and Last
-action occupy at most two lines with ellipsis and expose the full text through the
-native help on hovering. Rows grow only to what those two lines require and
-all content is aligned at the top.
+The list no longer writes or keeps `?type=...`. `/tickets?type=main|internal` is cleaned to
+`/tickets`, and the list always requests principals.
 
-**Ticket** always remains on a single line, without truncation and with enough width for the number.
-Priority and State adjust their width to the longest chip and centre both header and content.
-Requested by and Assignee allow up to two lines and show `—` when there is no value. Update date
-uses one line for the date and another for the time within a compact column.
-
-Classification keeps category and tags together. It shows at most two lines of chips; if
-there are more tags than fit, a focusable `+N` indicator reports how many remain hidden. On
-hovering or focusing it, it enumerates their names; its accessible name also enumerates them. It does not let
-the row grow without limit.
-
-The help for Subject, Summary and Last action with the full text opens both on hovering
-and on focusing the cell with the keyboard; truncation does not turn that information into something exclusive
-to the mouse.
-
-### 36.3 Visible and compact Action
-
-The last column shows the visible header **Action** in English and **Acción** in Spanish. The
-header is left-aligned, like the other titles; the buttons remain centred within
-their cells. The column uses only the minimum width necessary
-for the button and its spacing; it does not receive a fixed width or steal additional space from subject, Summary or
-Last action.
-
-The button still says **Open/Abrir** and keeps its link, focus, size and permissions. The ticket
-number remains an independent link. The entire row does not become clickable, so as not to
-open a ticket when selecting text or interacting with other content.
-
-The header remains on a single line and does not offer sorting: it describes an action, not a sortable
-datum.
-
-### 36.4 Intermediate width and mobile
-
-At intermediate width, Requested by and Assignee are hidden first. These remain visible:
-
-`Ticket · Priority · State · Subject · Classification · Summary · Last action · Update date · Action`.
-
-When those nine columns stop fitting legibly, the table allows native horizontal
-scrolling and keeps its measurements; it does not compress the controls. Only below 768 px does it switch to cards.
-The real available width still decides whether the eleven columns or the intermediate variant appear,
-so it also responds to opening or collapsing the sidebar and not only to the window.
-
-The mobile card adopts the same conceptual order: Ticket, Priority, State, Subject,
-Classification, Summary, Last action, Requested by, Assignee, Update date and Open. The button
-**Open/Abrir** remains at the end. Missing people show `—` on the card too.
-
-### 36.5 Tests and scope
-
-The tests check both languages; order and number of columns; Ticket without wrapping; priority and
-state centred, Action header on the left and its button centred; two-line texts with complete accessible content; limited chips and
-`+N` counter; dashes for missing people; date and time on two lines; Action header
-visible, not sortable and compact; the nine intermediate columns; timely switch to cards; and the
-mobile order. The browser will go through wide desktop, intermediate width and mobile in English and Spanish.
-Priority and Update date keep only the sorting already offered by the inbox; changing their
-position does not add interactive headers or duplicate the existing sorting controls.
-
-Data, API, permissions, navigation, summary content, filters, ticket order,
-themes and production do not change. The visual order of the columns does change, as does the responsive point at which
-the table gives way to cards, in accordance with this proposal.
+The tests cover the four headers, the absence of the quick-view modal and Open button, row click
+and keyboard navigation, the names in the last column, the mobile layout and the clean URL.
 
 ## 37. Ticket fixed during horizontal scrolling
 
@@ -2116,7 +2054,7 @@ frontend boundaries and the build.
 ## 41. Narrower sidebar and vertical brand
 
 The sidebar keeps its three zones and its same permissions, routes and controls, but makes better
-use of the view's width. On desktop and in the mobile drawer it measures **208 px open**. On desktop
+use of the view's width. On desktop and in the mobile drawer it measures **192 px open**. On desktop
 collapsed it measures **56 px**; the mobile drawer does not offer the collapsed state. The links keep their touch
 area, their icons, the active state and visible focus.
 
@@ -2151,7 +2089,7 @@ the administration of categories or tags.
 
 ### 41.2 Tests
 
-The tests must cover 208 px open and 56 px collapsed, logo of 80 and 40 px, institutional name
+The tests must cover 192 px open and 56 px collapsed, logo of 80 and 40 px, institutional name
 of several lines, a single expand button, absence of lateral shift of the brand,
 tooltip and accessible name in collapsed links, and the new name in both languages. The
 browser check will go through desktop and mobile, menu open and collapsed, short and long name,
@@ -2162,7 +2100,7 @@ the eight themes and the roles that see Classification.
 The owner decided on 2026-10-17:
 
 1. keep a single screen and call it Classification / Clasificación;
-2. use 208 px open and 56 px collapsed, also 208 px in the mobile drawer;
+2. use 192 px open and 56 px collapsed, also 192 px in the mobile drawer;
 3. show the logo at 80 × 80 px open and 40 × 40 px collapsed;
 4. show the full name, centred and without a line limit;
 5. reserve the top right corner to collapse or close without moving the brand;
@@ -2393,18 +2331,11 @@ boundaries and the production build passed on 2026-10-20.
 ## 49. Unified navigation and administrative modules
 
 The Support and Development menu replaces **Main tickets** and **Internal tickets** with a
-single **Tickets** entry. **My tickets** remains independent. On entering, the screen opens
-**Main** and presents a segmented selector **Main / Internal**; on mobile that control
-becomes a dropdown so as not to compress the two labels.
+single **Tickets** entry. **My tickets** remains independent. `/tickets` shows principals of Incident
+and Development without a type selector or a `type` URL parameter; legacy `type` links are cleaned.
 
-The selector writes `type=main|internal` in the URL and responds to browser history. Each side
-keeps its own filters while the screen remains mounted. It does not show counters. The old
-routes disappear without redirection, and the menu always links to `/tickets?type=main`.
-
-In the main view, Development sees an editor labelled **Internal comment**. Everything published
-there is private automatically: no visibility selector or blocked control appears. Support
-and Development can read it; the User cannot infer it. Support keeps the current public/private selector in its own
-comments.
+Development writes public comments or private notes in Development tickets. In Incident principals,
+its comments remain private. The User only sees public comments and never private notes.
 
 **Classification** and **Users** only appear when the identity has the Administrator capability.
 A combined account orders its menu as Panel, My tickets, Tickets, Classification, Users and
@@ -2441,6 +2372,9 @@ The four ticket inboxes take the available width inside the shell and leave 16 p
 side on desktop. This exception replaces for those screens the general 40 px and its limit of
 88 rem; it does not widen forms or reading pages. The sidebar keeps its widths, collapse
 control and current state.
+
+The Dashboard uses the same 16 px shell margin and its own 16 px padding, so its indicators and
+charts get the freed width without touching the form and reading pages.
 
 The table distributes the freed space among its descriptive columns. Ticket remains fixed to the
 left and Action to the right when there is scrolling. The first column adds air next to the
@@ -2528,12 +2462,13 @@ at `y: 0–59`, closed, and returned on reload.
    container scrolls and the sidebar remains fixed.
 5. Keyboard, focus, Escape, contrast and the eight themes are checked on PC and mobile.
 
-## Systems and the global list (1.1.0)
+## Systems and the global list (1.0)
 
 - `/tickets` is a unified list of principals, without the Principal/Internal switch. Internal tickets
   are reached from their principal.
-- `/systems` is the Systems module for the Administrator and Development: systems, their state and
-  their tags. Each system is an accordion: expanding it shows its tags, their usage count and their
+- Incident principal tickets show an SLA countdown in the detail: green before notice 1, yellow after notice 1, orange after notice 2, and red with an ascending counter once expired. Resolved and closed tickets show the clock paused.
+- `/systems` is the Systems module for the Administrator and Development: global Development tags,
+  systems, their state and their tags. Each system is an accordion: expanding it shows its tags, their usage count and their
   actions in the same row, so the system–tag relationship is visible without a second panel.
 - The classification screen keeps Categories and Support tags and adds a third Systems column that
   links to `/systems`.
@@ -2628,7 +2563,7 @@ at `y: 0–59`, closed, and returned on reload.
 > User inboxes the compact header, the use of the available height and the preservation of the mobile cards.
 >
 > **Amendment approved, implemented and verified on 2026-10-17.** Section 41 reduces and
-> recomposes the sidebar: 208 px open and 56 px collapsed, centred vertical brand, larger logo and
+> recomposes the sidebar: 192 px open and 56 px collapsed, centred vertical brand, larger logo and
 > a single collapse control at the top. It also adopts **Classification / Clasificación**
 > as the short name of the joint category and tag screen. The starting finding is that
 > this section still documented and the implementation still uses 240/64 px and a horizontal

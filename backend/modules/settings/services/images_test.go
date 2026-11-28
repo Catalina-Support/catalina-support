@@ -12,48 +12,48 @@ import (
 	"testing"
 )
 
-// Un PNG de verdad, del tamaño que se le pida, para probar la validación con algo real.
-func pngDe(ancho, alto int) []byte {
+// A real PNG, of whatever size is requested, to test validation with something real.
+func pngOf(ancho, alto int) []byte {
 	imagen := image.NewRGBA(image.Rect(0, 0, ancho, alto))
 	imagen.Set(0, 0, color.RGBA{R: 255, A: 255})
 
-	var salida bytes.Buffer
-	if err := png.Encode(&salida, imagen); err != nil {
+	var output bytes.Buffer
+	if err := png.Encode(&output, imagen); err != nil {
 		panic(err)
 	}
 
-	return salida.Bytes()
+	return output.Bytes()
 }
 
-// Un JPEG de verdad, del tamaño que se le pida: el contenido se valida de verdad, no sólo su firma.
-func jpegDe(ancho, alto int) []byte {
+// A real JPEG, of whatever size is requested: the content is really validated, not just its signature.
+func jpegOf(ancho, alto int) []byte {
 	imagen := image.NewRGBA(image.Rect(0, 0, ancho, alto))
 	imagen.Set(0, 0, color.RGBA{G: 255, A: 255})
 
-	var salida bytes.Buffer
-	if err := jpeg.Encode(&salida, imagen, nil); err != nil {
+	var output bytes.Buffer
+	if err := jpeg.Encode(&output, imagen, nil); err != nil {
 		panic(err)
 	}
 
-	return salida.Bytes()
+	return output.Bytes()
 }
 
-// Un WebP de verdad, de 1x1: no hay codificador en la biblioteca estándar, así que sus bytes van
-// aquí. Un WebP inventado no valdría: lo que se valida es que la imagen se pueda leer.
-var webpMinimo, _ = base64.StdEncoding.DecodeString(
+// A real WebP, 1x1: there is no encoder in the standard library, so its bytes go
+// here. An invented WebP would not do: what is validated is that the image can be read.
+var webpMin, _ = base64.StdEncoding.DecodeString(
 	"UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/vuUAAA=",
 )
 
-func TestInspectLogoAceptaLosCuatroFormatos(t *testing.T) {
-	casos := []struct {
-		nombre      string
-		datos       []byte
+func TestInspectLogoAcceptsTheFourFormats(t *testing.T) {
+	cases := []struct {
+		name        string
+		data        []byte
 		contentType string
 		extension   string
 	}{
-		{"png", pngDe(10, 10), "image/png", ".png"},
-		{"jpeg", jpegDe(10, 10), "image/jpeg", ".jpg"},
-		{"webp", webpMinimo, "image/webp", ".webp"},
+		{"png", pngOf(10, 10), "image/png", ".png"},
+		{"jpeg", jpegOf(10, 10), "image/jpeg", ".jpg"},
+		{"webp", webpMin, "image/webp", ".webp"},
 		{
 			"svg",
 			[]byte(`<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect/></svg>`),
@@ -62,9 +62,9 @@ func TestInspectLogoAceptaLosCuatroFormatos(t *testing.T) {
 		},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			logo, err := InspectLogo(bytes.NewReader(caso.datos))
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			logo, err := InspectLogo(bytes.NewReader(caso.data))
 			if err != nil {
 				t.Fatalf("debería aceptarlo: %v", err)
 			}
@@ -78,41 +78,41 @@ func TestInspectLogoAceptaLosCuatroFormatos(t *testing.T) {
 	}
 }
 
-// Se mira el contenido, no la extensión: un archivo con nombre de imagen y contenido que no lo es se
-// rechaza. Y al revés: un PNG con nombre raro se acepta, porque el nombre lo pone la aplicación.
-func TestInspectLogoMiraElContenido(t *testing.T) {
+// The content is checked, not the extension: a file with an image name and content that is not one is
+// rejected. And the other way around: a PNG with a strange name is accepted, because the application sets the name.
+func TestInspectLogoChecksTheContent(t *testing.T) {
 	_, err := InspectLogo(strings.NewReader("<?php echo 'hola'; ?>"))
 	if !errors.Is(err, ErrLogoFormat) {
 		t.Fatalf("se esperaba ErrLogoFormat y llegó %v", err)
 	}
 
-	if _, err := InspectLogo(bytes.NewReader(pngDe(4, 4))); err != nil {
+	if _, err := InspectLogo(bytes.NewReader(pngOf(4, 4))); err != nil {
 		t.Fatalf("un PNG válido debería valer: %v", err)
 	}
 }
 
-func TestInspectLogoRechazaLoQuePasa(t *testing.T) {
-	// Peso: un byte más del límite.
+func TestInspectLogoRejectsWhatExceeds(t *testing.T) {
+	// Weight: one byte over the limit.
 	grande := make([]byte, MaxLogoBytes+1)
-	copy(grande, pngDe(2, 2))
+	copy(grande, pngOf(2, 2))
 
 	if _, err := InspectLogo(bytes.NewReader(grande)); !errors.Is(err, ErrLogoTooBig) {
 		t.Fatalf("se esperaba ErrLogoTooBig y llegó %v", err)
 	}
 
-	// Lado: una imagen válida pero más ancha de lo permitido.
-	if _, err := InspectLogo(bytes.NewReader(pngDe(MaxLogoLado+1, 10))); !errors.Is(err, ErrLogoInvalid) {
+	// Side: a valid image but wider than allowed.
+	if _, err := InspectLogo(bytes.NewReader(pngOf(MaxLogoLado+1, 10))); !errors.Is(err, ErrLogoInvalid) {
 		t.Fatalf("se esperaba ErrLogoInvalid y llegó %v", err)
 	}
 
-	// Y un archivo vacío no es una imagen.
+	// And an empty file is not an image.
 	if _, err := InspectLogo(bytes.NewReader(nil)); !errors.Is(err, ErrLogoInvalid) {
 		t.Fatalf("se esperaba ErrLogoInvalid y llegó %v", err)
 	}
 }
 
-func TestInspectLogoLeeElTamanio(t *testing.T) {
-	logo, err := InspectLogo(bytes.NewReader(pngDe(300, 120)))
+func TestInspectLogoReadsTheSize(t *testing.T) {
+	logo, err := InspectLogo(bytes.NewReader(pngOf(300, 120)))
 	if err != nil {
 		t.Fatalf("no se pudo leer: %v", err)
 	}
@@ -122,26 +122,26 @@ func TestInspectLogoLeeElTamanio(t *testing.T) {
 	}
 }
 
-func TestInspectSiteIconExigeTreintaYDosPixelesPorLado(t *testing.T) {
-	if _, err := InspectSiteIcon(bytes.NewReader(pngDe(31, 64))); !errors.Is(err, ErrSiteIconTooSmall) {
+func TestInspectSiteIconRequiresThirtyTwoPixelsPerSide(t *testing.T) {
+	if _, err := InspectSiteIcon(bytes.NewReader(pngOf(31, 64))); !errors.Is(err, ErrSiteIconTooSmall) {
 		t.Fatalf("se esperaba ErrSiteIconTooSmall y llegó %v", err)
 	}
-	icono, err := InspectSiteIcon(bytes.NewReader(pngDe(32, 48)))
+	icon, err := InspectSiteIcon(bytes.NewReader(pngOf(32, 48)))
 	if err != nil {
 		t.Fatalf("un icono rectangular de 32x48 debería valer: %v", err)
 	}
-	if icono.Width != 32 || icono.Height != 48 {
-		t.Fatalf("medidas inesperadas: %dx%d", icono.Width, icono.Height)
+	if icon.Width != 32 || icon.Height != 48 {
+		t.Fatalf("medidas inesperadas: %dx%d", icon.Width, icon.Height)
 	}
 }
 
-// El SVG se mide por sus atributos o por su `viewBox`, y uno sin ninguno de los dos se acepta.
-func TestMedidasDelSVG(t *testing.T) {
-	casos := []struct {
-		nombre string
-		svg    string
-		ancho  int
-		alto   int
+// SVG is measured by its attributes or by its `viewBox`, and one without either is accepted.
+func TestSVGMeasurements(t *testing.T) {
+	cases := []struct {
+		name  string
+		svg   string
+		ancho int
+		alto  int
 	}{
 		{"con width y height", `<svg width="120" height="40"></svg>`, 120, 40},
 		{"con unidades", `<svg width="120px" height="40px"></svg>`, 120, 40},
@@ -150,9 +150,9 @@ func TestMedidasDelSVG(t *testing.T) {
 		{"sin medidas", `<svg></svg>`, 1, 1},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			ancho, alto, err := medidasDelSVG([]byte(caso.svg))
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			ancho, alto, err := medidasOfSVG([]byte(caso.svg))
 			if err != nil {
 				t.Fatalf("no se pudo medir: %v", err)
 			}
@@ -163,37 +163,37 @@ func TestMedidasDelSVG(t *testing.T) {
 	}
 }
 
-// Un SVG con XML roto se rechaza: no se puede medir, y no se acepta lo que no se entiende.
-func TestMedidasDelSVGFallaConXMLRoto(t *testing.T) {
-	if _, _, err := medidasDelSVG([]byte("<svg width=\"10\"")); err == nil {
+// An SVG with broken XML is rejected: it cannot be measured, and what is not understood is not accepted.
+func TestSVGMeasurementsFailWithBrokenXML(t *testing.T) {
+	if _, _, err := medidasOfSVG([]byte("<svg width=\"10\"")); err == nil {
 		t.Fatal("un SVG sin cerrar no debería medirse")
 	}
 }
 
-func TestNombreDeLogo(t *testing.T) {
-	nombre := NombreDeLogo(VarianteClaro, "20260924T181500", ".png")
+func TestNameOfLogo(t *testing.T) {
+	name := NameOfLogo(VariantLight, "20260924T181500", ".png")
 
-	if nombre != "logo-claro-20260924T181500.png" {
-		t.Fatalf("el nombre es %q", nombre)
+	if name != "logo-light-20260924T181500.png" {
+		t.Fatalf("el nombre es %q", name)
 	}
-	// El nombre lo pone la aplicación: no lleva nada de lo que mandó quien subió el archivo.
-	if strings.Contains(nombre, "/") || strings.Contains(nombre, "..") {
-		t.Fatalf("el nombre no puede llevar rutas: %q", nombre)
+	// The application sets the name: it carries nothing from what the uploader sent.
+	if strings.Contains(name, "/") || strings.Contains(name, "..") {
+		t.Fatalf("el nombre no puede llevar rutas: %q", name)
 	}
 }
 
-func TestTipoDeLogo(t *testing.T) {
-	casos := map[string]string{
-		"logo-claro-1.png":  "image/png",
-		"logo-claro-1.jpg":  "image/jpeg",
-		"logo-claro-1.webp": "image/webp",
-		"logo-claro-1.svg":  "image/svg+xml",
-		"logo-claro-1.bin":  "application/octet-stream",
+func TestKindOfLogo(t *testing.T) {
+	cases := map[string]string{
+		"logo-light-1.png":  "image/png",
+		"logo-light-1.jpg":  "image/jpeg",
+		"logo-light-1.webp": "image/webp",
+		"logo-light-1.svg":  "image/svg+xml",
+		"logo-light-1.bin":  "application/octet-stream",
 	}
 
-	for nombre, esperado := range casos {
-		if obtenido := TipoDeLogo(nombre); obtenido != esperado {
-			t.Fatalf("TipoDeLogo(%q) = %q y se esperaba %q", nombre, obtenido, esperado)
+	for name, expected := range cases {
+		if obtenido := KindOfLogo(name); obtenido != expected {
+			t.Fatalf("TipoDeLogo(%q) = %q y se esperaba %q", name, obtenido, expected)
 		}
 	}
 }

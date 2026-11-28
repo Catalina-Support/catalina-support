@@ -7,11 +7,11 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-func TestImproveDraftRechazaPapelesSinPermisoAntesDeLeerElTicket(t *testing.T) {
+func TestImproveDraftRejectsRolesWithoutPermissionBeforeReadingTheTicket(t *testing.T) {
 	servicio := &Service{}
 	for _, actor := range []auth.Identity{
-		{Role: auth.RoleUsuario},
-		{Role: auth.RoleAdministrador},
+		{Role: auth.RoleUser},
+		{Role: auth.RoleAdministrator},
 	} {
 		_, err := servicio.ImproveDraft("CS-2026-0001", "comment", "borrador", "", actor)
 		if !errors.Is(err, ErrForbidden) {
@@ -20,21 +20,21 @@ func TestImproveDraftRechazaPapelesSinPermisoAntesDeLeerElTicket(t *testing.T) {
 	}
 }
 
-func TestImproveDraftValidaBorradorYEditorAntesDelMotor(t *testing.T) {
+func TestImproveDraftValidatesDraftAndEditorBeforeEngine(t *testing.T) {
 	servicio := &Service{}
-	actor := auth.Identity{Role: auth.RoleSoporte}
-	casos := []struct {
-		editor, borrador string
-		esperado         error
+	actor := auth.Identity{Role: auth.RoleSupport}
+	cases := []struct {
+		editor, draft string
+		expected      error
 	}{
 		{"comment", "   ", ErrWritingDraftRequired},
 		{"subject", "texto", ErrWritingEditorInvalid},
 	}
-	for _, caso := range casos {
-		_, err := servicio.ImproveDraft("CS-2026-0001", caso.editor, caso.borrador, "", actor)
-		if !errors.Is(err, caso.esperado) {
+	for _, caso := range cases {
+		_, err := servicio.ImproveDraft("CS-2026-0001", caso.editor, caso.draft, "", actor)
+		if !errors.Is(err, caso.expected) {
 			t.Fatalf("editor=%q borrador=%q: se esperaba %v y llegó %v",
-				caso.editor, caso.borrador, caso.esperado, err)
+				caso.editor, caso.draft, caso.expected, err)
 		}
 	}
 }

@@ -14,15 +14,15 @@ import {
 } from '../ayudas';
 
 /**
- * El camino de Keycloak, desde el navegador (`docs/modules/auth.md`, secciones 5.3 y 5.4).
+ * The Keycloak path, from the browser (`docs/modules/auth.md`, sections 5.3 and 5.4).
  *
- * Lo que se prueba es lo que se le pidió a este camino: **una persona con cuenta en Keycloak entra
- * directamente, sin que nadie le dé de alta nada** —es la misma corrección del responsable que en
- * AD— y **el navegador no ve el token en ninguna parte salvo en el fragmento**, que es lo que no
- * viaja al servidor.
+ * What is tested is what this path was asked for: **a person with a Keycloak account gets in
+ * directly, without anyone signing them up for anything** —it is the same owner's correction as in
+ * AD— and **the browser does not see the token anywhere except in the fragment**, which is what does
+ * not travel to the server.
  *
- * **Estas pruebas necesitan Keycloak levantado**, que en desarrollo vive en su propio archivo
- * con el perfil `directory` de la instancia aislada (`tests.yml`):
+ * **These tests need Keycloak up**, which in development lives in its own file with the `directory`
+ * profile of the isolated instance (`tests.yml`):
  *
  * ```bash
  * docker compose -f tests.yml --profile directory down -v
@@ -30,29 +30,29 @@ import {
  * docker compose -f tests.yml run --rm e2e
  * ```
  *
- * Sin él se saltan en vez de fallar: la suite entera tiene que poder correr en una instalación que no
- * tenga Keycloak (`docs/modules/auth.md`, decisión 28).
+ * Without it they skip instead of failing: the whole suite has to be able to run on an installation
+ * that does not have Keycloak (`docs/modules/auth.md`, decision 28).
  *
- * Las tres personas están en `config/keycloak/realm-catalina-support.json`, que es el reino de
- * pruebas del repositorio: aquí la contraseña de una prueba vive en el reino, y no en la base de
- * datos, porque es de allí de donde sale.
+ * The three people are in `config/keycloak/realm-catalina-support.json`, which is the repository's
+ * test realm: here a test password lives in the realm, and not in the database, because that is where
+ * it comes from.
  */
 const SARA = { email: 'sara.keycloak@demo.com', password: 'la-de-keycloak-larga' };
 const NURIA = { email: 'nuria.keycloak@demo.com', password: 'la-de-nuria-larga' };
 const PABLO = { email: 'pablo.keycloak@demo.com', password: 'la-de-pablo-larga' };
 
 /**
- * ¿Responde Keycloak? Se pregunta **por el botón de «Probar la conexión» de Configuración**, que es lo
- * que pregunta una persona: lee el documento del reino y no entra con nadie.
+ * Does Keycloak answer? It asks **through Configuración's «Probar la conexión» button**, which is what
+ * a person asks: it reads the realm document and does not sign in as anyone.
  *
- * Así la pregunta **no depende del método que esté puesto**, que es lo que hace falta para poder
- * saltarse estas pruebas cuando Keycloak no está levantado.
+ * That way the question **does not depend on the method currently set**, which is what is needed to
+ * be able to skip these tests when Keycloak is not up.
  */
 async function hayKeycloak(request: APIRequestContext): Promise<boolean> {
   return respondeAlProbar(request, 'keycloak');
 }
 
-/** Las cuentas que la lista enseña con ese correo, vistas por la API de administración. */
+/** The accounts the list shows with that email, seen through the administration API. */
 async function cuentasConEseCorreo(
   request: APIRequestContext,
   email: string,
@@ -69,13 +69,13 @@ async function cuentasConEseCorreo(
 }
 
 /**
- * Entra por Keycloak como lo haría una persona: desde la pantalla de entrada, por su botón.
+ * Signs in through Keycloak the way a person would: from the login screen, through its button.
  *
- * **Keycloak puede no preguntar nada**, y no es un fallo: si esa persona ya tiene sesión allí —que es
- * lo normal cuando acaba de entrar en la misma prueba—, Keycloak vuelve sola con el código y la
- * aplicación la deja dentro sin enseñar su formulario. Eso es el SSO de Keycloak, y **no hay cierre de
- * sesión en Keycloak** (`docs/modules/auth.md`, sección 5.3), así que la prueba tiene que aceptar las
- * dos cosas: el formulario, o estar ya dentro.
+ * **Keycloak may ask nothing**, and it is not a failure: if that person already has a session there
+ * —which is normal when they have just signed in within the same test—, Keycloak comes back on its
+ * own with the code and the application lets them in without showing its form. That is Keycloak's
+ * SSO, and **there is no sign-out in Keycloak** (`docs/modules/auth.md`, section 5.3), so the test has
+ * to accept both things: the form, or already being inside.
  */
 async function entrarPorKeycloak(page: Page, persona: { email: string; password: string }): Promise<void> {
   await page.goto('/login');
@@ -84,7 +84,8 @@ async function entrarPorKeycloak(page: Page, persona: { email: string; password:
   await expect(boton).toBeVisible();
   await boton.click();
 
-  // O el formulario de Keycloak —que es suyo y está en su dirección—, o la aplicación, ya dentro.
+  // Either the Keycloak form —which is theirs and lives at their address— or the application, already
+  // inside.
   const formulario = page.locator('#username');
   const dentro = page.getByRole('heading', { name: 'Mis tickets' });
   await expect(formulario.or(dentro).first()).toBeVisible();
@@ -100,11 +101,11 @@ async function entrarPorKeycloak(page: Page, persona: { email: string; password:
   await page.locator('#kc-login').click();
 }
 
-test.describe('El camino de Keycloak', () => {
+test.describe('The Keycloak path', () => {
   /**
-   * **La instalación entra por un método a la vez**: con el método en `local` —que es como queda el
-   * entorno de ejemplo— el botón de Keycloak no se enseña siquiera. Así que este camino se pone, y se
-   * devuelve el método a `local` al terminar, pase lo que pase.
+   * **The installation enters through one method at a time**: with the method set to `local` —which
+   * is how the sample environment is left— the Keycloak button is not even shown. So this path is
+   * set, and the method is returned to `local` at the end, whatever happens.
    */
   test.beforeAll(async ({ request }) => {
     test.skip(
@@ -120,10 +121,11 @@ test.describe('El camino de Keycloak', () => {
   });
 
   /**
-   * Con el método en Keycloak **no hay formulario**: se entra desde su pantalla, y por eso lo único
-   * que la pantalla de entrada ofrece es el botón. Es la otra mitad de «un método a la vez».
+   * With the method set to Keycloak **there is no form**: sign-in happens on their screen, and that
+   * is why the only thing the login screen offers is the button. It is the other half of «un método a
+   * la vez».
    */
-  test('la pantalla de entrada no tiene formulario cuando el método es Keycloak', async ({ page }) => {
+  test('the sign-in screen has no form when the method is Keycloak', async ({ page }) => {
     await page.goto('/login');
 
     await expect(
@@ -131,15 +133,15 @@ test.describe('El camino de Keycloak', () => {
     ).toBeVisible();
     await expect(page.getByLabel('Correo electrónico')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toHaveCount(0);
-    // Y no se ofrece «he olvidado mi contraseña»: la contraseña no es de aquí.
+    // And «he olvidado mi contraseña» is not offered: the password is not from here.
     await expect(page.getByRole('link', { name: 'He olvidado mi contraseña' })).toHaveCount(0);
   });
 
   /**
-   * El botón está **sólo si la instalación tiene ese camino**, y lleva de verdad a Keycloak: es lo
-   * que dice la decisión 27, y lo que impide ofrecer un botón que lleva a un error.
+   * The button is **only there if the installation has that path**, and it really leads to Keycloak:
+   * that is what decision 27 says, and what prevents offering a button that leads to an error.
    */
-  test('la pantalla de entrada ofrece Keycloak y lleva allí', async ({ page }) => {
+  test('the sign-in screen offers Keycloak and leads there', async ({ page }) => {
     await page.goto('/login');
 
     await expect(page.getByRole('button', { name: 'Entrar con Keycloak' })).toBeVisible();
@@ -147,17 +149,17 @@ test.describe('El camino de Keycloak', () => {
     await page.getByRole('button', { name: 'Entrar con Keycloak' }).click();
     await expect(page).toHaveURL(/\/sso\/realms\/catalina-support\/protocol\/openid-connect\/auth/);
 
-    // Y allí está su formulario, que es suyo y no nuestro.
+    // And their form is there, which is theirs and not ours.
     await expect(page.locator('#username')).toBeVisible();
     await expect(page.locator('#password')).toBeVisible();
   });
 
   /**
-   * El alta automática, igual que en AD: alguien del directorio de Keycloak entra con su cuenta de la
-   * organización y **su cuenta nace sola**, con papel `usuario` y sin contraseña nuestra.
+   * Automatic sign-up, as in AD: someone from the Keycloak directory signs in with their organization
+   * account and **their account is born on its own**, with the `usuario` role and no password of ours.
    */
-  test('una persona de Keycloak entra sin que nadie le dé de alta nada', async ({ page, request }, info) => {
-    // Se prueba una vez: el camino no depende del ancho, y los dos proyectos comparten la base.
+  test('a person from Keycloak signs in without anyone creating their account', async ({ page, request }, info) => {
+    // It is tested once: the path does not depend on width, and both projects share the database.
     test.skip(info.project.name !== 'pc', 'El alta automática no depende del ancho: se prueba en PC');
 
     const token = await tokenDeFabrica(request);
@@ -170,31 +172,31 @@ test.describe('El camino de Keycloak', () => {
 
     await entrarPorKeycloak(page, SARA);
 
-    // Vuelve a la aplicación, ya dentro: un `usuario` va a sus tickets.
+    // It returns to the application, already inside: a `usuario` goes to their tickets.
     await expect(page).toHaveURL(/\/my-tickets$/);
     await expect(page.getByRole('heading', { name: 'Mis tickets' })).toBeVisible();
 
-    // **El fragmento se borra en cuanto se usa**: el token no se queda en la barra de direcciones.
+    // **The fragment is removed as soon as it is used**: the token is not left in the address bar.
     expect(page.url()).not.toContain('#token=');
 
-    // Y quedó la sesión guardada, que es lo que hace que lo anterior sea entrar de verdad.
+    // And the session was stored, which is what makes the above a real sign-in.
     expect(await tokenGuardado(page)).toBeTruthy();
 
-    // La cuenta existe con lo que dijo Keycloak: origen `keycloak` y el papel de quien entra solo.
+    // The account exists with what Keycloak said: `keycloak` origin and the role of a self entrant.
     const despues = await cuentasConEseCorreo(request, SARA.email, token);
     expect(despues).toHaveLength(1);
     expect(despues[0]!.origin).toBe('keycloak');
-    expect(despues[0]!.role).toBe('usuario');
+    expect(despues[0]!.role).toBe('user');
     expect(despues[0]!.isActive).toBe(true);
 
-    // El nombre del menú es el del directorio, que es quien manda en los datos.
+    // The menu name is the directory's, which is what rules the data.
     await expect(page.getByText('Sara Núñez').first()).toBeVisible();
 
     await salir(page);
   });
 
-  /** Quien ya es de Keycloak vuelve a entrar, y sin dejar cuentas de más por el camino. */
-  test('una cuenta que ya es de Keycloak vuelve a entrar', async ({ page, request }, info) => {
+  /** Someone who is already from Keycloak signs in again, without leaving extra accounts along the way. */
+  test('an account that already belongs to Keycloak signs in again', async ({ page, request }, info) => {
     test.skip(info.project.name !== 'pc', 'No depende del ancho: se prueba en PC');
 
     await entrarPorKeycloak(page, PABLO);
@@ -211,11 +213,11 @@ test.describe('El camino de Keycloak', () => {
   });
 
   /**
-   * **El vínculo**, igual que en AD: una cuenta que nació local, con el correo de alguien que está en
-   * Keycloak, pasa a ser de Keycloak al entrar por su camino, y **su contraseña local ya no sirve**
-   * (sección 5.4).
+   * **Linking**, as in AD: an account that was born local, with the email of someone who is in
+   * Keycloak, becomes Keycloak's when signing in through its path, and **its local password no longer
+   * works** (section 5.4).
    */
-  test('una cuenta local con el correo de alguien de Keycloak se vincula al entrar', async ({
+  test('a local account with the email of someone from Keycloak is linked on sign-in', async ({
     page,
     request,
   }, info) => {
@@ -229,14 +231,14 @@ test.describe('El camino de Keycloak', () => {
         '(docs/ambientes.md, sección 9.3) y vuelve a correr',
     );
 
-    // Una cuenta local con ese correo, con su contraseña puesta desde el enlace del correo.
+    // A local account with that email, with its password set from the email link.
     const alta = await request.post('/api/users', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         name: 'Nuria',
         lastName: 'Local',
         email: NURIA.email,
-        role: 'usuario',
+        role: 'user',
         origin: 'local',
       },
     });
@@ -248,16 +250,16 @@ test.describe('El camino de Keycloak', () => {
     });
     expect(conPassword.status(), await conPassword.text()).toBe(200);
 
-    // Entra por Keycloak, con la contraseña de allí, que no es la suya local.
+    // They sign in through Keycloak, with the password from there, which is not their local one.
     await entrarPorKeycloak(page, NURIA);
     await expect(page).toHaveURL(/\/my-tickets$/);
 
     const despues = await cuentasConEseCorreo(request, NURIA.email, token);
     expect(despues[0]!.origin).toBe('keycloak');
 
-    // Y su contraseña local ya no sirve: la cuenta es de Keycloak. Con el método en Keycloak no hay
-    // formulario que rellenar —se entra desde su pantalla—, así que se comprueba por la API, que es
-    // donde está la regla.
+    // And their local password no longer works: the account is Keycloak's. With the method set to
+    // Keycloak there is no form to fill in —sign-in happens on their screen—, so it is checked
+    // through the API, which is where the rule is.
     await salir(page);
     const intento = await request.post('/api/auth/login', {
       data: { email: NURIA.email, password: CONTRASENA_DE_PRUEBA },
@@ -266,10 +268,10 @@ test.describe('El camino de Keycloak', () => {
   });
 
   /**
-   * Una vuelta que no vale se cuenta en la pantalla de entrada y **el fragmento se borra**: si
-   * alguien abre a mano una dirección con `#error=…`, no se queda ahí para siempre.
+   * A return that is not valid is reported on the login screen and **the fragment is removed**: if
+   * someone opens an address with `#error=…` by hand, it does not stay there forever.
    */
-  test('una vuelta que no vale se cuenta y no deja el fragmento', async ({ page }) => {
+  test('an invalid return is reported and leaves no fragment', async ({ page }) => {
     await page.goto('/login#error=auth.oidc.state');
 
     await expect(page.getByText('La vuelta del acceso no vale o ha caducado. Prueba a entrar otra vez.')).toBeVisible();
@@ -277,21 +279,21 @@ test.describe('El camino de Keycloak', () => {
   });
 
   /**
-   * **Una cuenta de Keycloak no se reactiva a mano, y se dice por qué.** Su camino no tiene forma de
-   * preguntar «¿sigues conociendo a esta persona?» sin una cuenta de servicio en el reino, así que la
-   * interfaz **no ofrece el botón** y explica lo que pasa: esa cuenta entra sola y al entrar se
-   * reactiva (docs/modules/users.md, sección 5, punto 4).
+   * **A Keycloak account is not reactivated by hand, and it says why.** Its path has no way of asking
+   * «do you still know this person?» without a service account in the realm, so the interface **does
+   * not offer the button** and explains what happens: that account signs itself in and is reactivated
+   * on sign-in (docs/modules/users.md, section 5, point 4).
    *
-   * Lo que se comprueba no es el mensaje: es que el acceso **vuelve de verdad** al entrar, que es lo
-   * que se le ha contado a quien mira la ficha.
+   * What is checked is not the message: it is that access **really comes back** on sign-in, which is
+   * what has been told to whoever looks at the record.
    */
-  test('una cuenta de Keycloak desactivada no se reactiva a mano, y vuelve al entrar', async ({
+  test('a deactivated Keycloak account is not reactivated by hand, and comes back on sign-in', async ({
     page,
     request,
   }, info) => {
     test.skip(info.project.name !== 'pc', 'No depende del ancho: se prueba en PC');
 
-    // La cuenta tiene que existir: entra por Keycloak (o vuelve a entrar).
+    // The account has to exist: sign in through Keycloak (or sign in again).
     await entrarPorKeycloak(page, PABLO);
     await expect(page).toHaveURL(/\/my-tickets$/);
     await salir(page);
@@ -306,7 +308,7 @@ test.describe('El camino de Keycloak', () => {
     });
     expect(baja.status(), await baja.text()).toBe(200);
 
-    // En su ficha no hay botón de reactivar, y se cuenta lo que pasa.
+    // Its record has no reactivation button, and it tells what happens.
     await entrarComo(page, FABRICA.email, FABRICA.password);
     await page.goto(`/users/${id}`);
     await expect(page.getByRole('button', { name: 'Reactivar' })).toHaveCount(0);
@@ -316,16 +318,16 @@ test.describe('El camino de Keycloak', () => {
       ),
     ).toBeVisible();
 
-    // Y por la API se rechaza con su motivo, por si alguien la pide a mano.
+    // And the API rejects it with its reason, in case someone requests it by hand.
     const intento = await request.post(`/api/users/${id}/activate`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(intento.status(), await intento.text()).toBe(422);
     expect(((await intento.json()) as { error: string }).error).toBe('users.directory.activatesItself');
 
-    // Lo que se le ha contado es verdad: al entrar por su camino, la cuenta vuelve sola. Hay que
-    // salir antes, porque la sesión que hay ahora es la del administrador y con sesión la pantalla
-    // de entrada no se enseña.
+    // What has been told is true: when signing in through its path, the account comes back on its
+    // own. One has to sign out first, because the current session is the administrator's and with a
+    // session the login screen is not shown.
     await salir(page);
     await entrarPorKeycloak(page, PABLO);
     await expect(page).toHaveURL(/\/my-tickets$/);

@@ -17,7 +17,7 @@ that is shown **only the first time** and asks for what is needed, in order, wit
 ## 2. How the application knows it is not installed
 
 **A seal in the configuration row itself**: `installation_settings.installed_at`
-(`timestamptz`, **null** while nobody has finished the wizard). It goes **in `v1.0.0.sql`** —the
+(`timestamptz`, **null** while nobody has finished the wizard). It goes **in `v1.0.sql`** —the
 version is still open— with **backfill for installations that already exist**: a database that was already
 configured **is sealed** with the date of its last update, so the wizard **does not
 appear** in production just because of upgrading.
@@ -131,7 +131,7 @@ Production does not declare those suggestions and starts empty. The `mail` modul
 
 ## 8. What this document enables
 
-Approving this proposal enables: the seal column in `v1.0.0.sql` with its backfill, the route
+Approving this proposal enables: the seal column in `v1.0.sql` with its backfill, the route
 `/setup` with its five steps and its summary, the `/api/setup/**` endpoints with their lock, outgoing mail
 in the database —and out of the environment—, and the tests of the three layers. **None of that is
 written until the project owner approves it.**
@@ -345,7 +345,7 @@ allows retrying. This manual test does not replace the automatic test that enabl
 
 The 1.5B/3B/7B catalog is kept, a single simultaneous download, a single active model and the existing
 permissions. Custom models, production, the domain and the tag
-`v1.0.0` are not included.
+`v1.0` are not included.
 
 The tests cover services, controllers and components, and a disposable run on PC and mobile:
 progress, cancellation, reload, resumption, background work, activation, failure and retry,

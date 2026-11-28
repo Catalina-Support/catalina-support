@@ -35,26 +35,26 @@ func (s *Service) XLSX(w io.Writer, filters Filters, identity auth.Identity, lan
 		}
 		tr := dashboardTranslations(language)
 		sheets := make([]workbookSheet, 0, 2)
-		for _, tipo := range []string{"incidente", "desarrollo"} {
+		for _, kind := range []string{"incident", "development"} {
 			ft := filters
 			ft.General = false
-			ft.RequestType = tipo
-			resumen, err := s.Summary(ft, identity)
+			ft.RequestType = kind
+			summary, err := s.Summary(ft, identity)
 			if err != nil {
 				return err
 			}
-			nombre := "Incidentes"
-			if tipo == "desarrollo" {
-				nombre = "Desarrollo"
+			name := "Incidentes"
+			if kind == "development" {
+				name = "Desarrollo"
 			}
 			if language == "en" {
-				if tipo == "desarrollo" {
-					nombre = "Development"
+				if kind == "development" {
+					name = "Development"
 				} else {
-					nombre = "Incidents"
+					name = "Incidents"
 				}
 			}
-			sheets = append(sheets, workbookSheet{name: nombre, rows: generalTypeRows(resumen, ft, tr, language, location)})
+			sheets = append(sheets, workbookSheet{name: name, rows: generalTypeRows(summary, ft, tr, language, location)})
 		}
 		return writeWorkbook(w, sheets)
 	}
@@ -320,11 +320,11 @@ func localizedValue(kind, key, language, fallback string) string {
 	}
 	values := map[string]map[string][2]string{
 		"type":     {"main": {"Main", "Principal"}, "internal": {"Internal", "Interno"}},
-		"state":    {"nuevo": {"New", "Nuevo"}, "en progreso": {"In progress", "En progreso"}, "en espera": {"Waiting", "Esperando"}, "escalado": {"Escalated", "Escalado"}, "resuelto": {"Resolved", "Resuelto"}, "cerrado": {"Closed", "Cerrado"}},
+		"state":    {"new": {"New", "Nuevo"}, "in_progress": {"In progress", "En progreso"}, "waiting": {"Waiting", "Esperando"}, "escalated": {"Escalated", "Escalado"}, "resolved": {"Resolved", "Resuelto"}, "closed": {"Closed", "Cerrado"}},
 		"priority": {"critical": {"Critical", "Crítica"}, "high": {"High", "Alta"}, "medium": {"Medium", "Media"}, "low": {"Low", "Baja"}},
 		"category": {"other": {"Other", "Otras"}},
 		"assignee": {"unassigned": {"Unassigned", "Sin responsable"}},
-		"request":  {"incidente": {"Incident", "Incidente"}, "desarrollo": {"Development", "Desarrollo"}},
+		"request":  {"incident": {"Incident", "Incidente"}, "development": {"Development", "Desarrollo"}},
 	}
 	if pair, ok := values[kind][key]; ok {
 		if language == "es" {

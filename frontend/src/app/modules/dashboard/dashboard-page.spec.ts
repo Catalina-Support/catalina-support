@@ -28,14 +28,19 @@ function summary(closed: number): DashboardSummary {
 }
 
 describe('DashboardPage timeline', () => {
-  async function mount(closed: number) {
+  async function mount(closed: number, createdClosed?: DashboardSummary['createdClosed'] | null) {
     await TestBed.configureTestingModule({
       imports: [DashboardPage],
       providers: [
         {
           provide: DashboardService,
           useValue: {
-            summary: () => Promise.resolve(summary(closed)),
+            summary: () =>
+              Promise.resolve(
+                createdClosed === null
+                  ? { ...summary(closed), createdClosed: null as unknown as DashboardSummary['createdClosed'] }
+                  : summary(closed),
+              ),
             export: () => Promise.resolve(new Blob()),
           },
         },
@@ -43,7 +48,7 @@ describe('DashboardPage timeline', () => {
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
       ],
     }).compileComponents();
-    TestBed.inject(TranslationService).cambiar('en');
+    TestBed.inject(TranslationService).change('en');
     const fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -72,6 +77,14 @@ describe('DashboardPage timeline', () => {
 
     expect(root.querySelector('[aria-label="2026-10-19 · Closed: 2"]')?.textContent).toContain('2');
     expect(root.textContent).not.toContain('No tickets closed in this period.');
+  });
+
+  it('does not fail when the period comes without created/closed rows', async () => {
+    const fixture = await mount(0, null);
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('No tickets closed in this period.');
+    expect(root.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('shows a download icon before the XLSX export label', async () => {

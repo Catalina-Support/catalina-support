@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// La contraseña se guarda cifrada y se comprueba sin verla nunca.
+// The password is stored hashed and checked without ever seeing it.
 func TestHashPassword(t *testing.T) {
 	hash, err := HashPassword("una-contraseña-larga")
 	if err != nil {
@@ -28,25 +28,25 @@ func TestHashPassword(t *testing.T) {
 	}
 }
 
-// El mismo texto cifrado dos veces da hashes distintos: si no, mirar la base diría quién tiene la
-// misma contraseña que quién.
-func TestHashPasswordLlevaSal(t *testing.T) {
-	primero, _ := HashPassword("una-contraseña-larga")
+// The same text hashed twice gives different hashes: otherwise, looking at the database would say
+// who shares a password with whom.
+func TestHashPasswordCarriesSalt(t *testing.T) {
+	first, _ := HashPassword("una-contraseña-larga")
 	segundo, _ := HashPassword("una-contraseña-larga")
 
-	if primero == segundo {
+	if first == segundo {
 		t.Fatal("dos hashes de la misma contraseña no pueden ser iguales")
 	}
 }
 
-// La única regla de la política: **ocho caracteres** (decisión del responsable, 2026-09-25).
+// The only rule of the policy: **eight characters** (decision of the person in charge, 2026-09-25).
 func TestPasswordTooShort(t *testing.T) {
 	if _, err := HashPassword("1234567"); !errors.Is(err, ErrPasswordTooShort) {
 		t.Fatalf("se esperaba ErrPasswordTooShort y llegó %v", err)
 	}
 
-	// Ocho justos valen, y se cuentan caracteres y no bytes: con acentos, ocho letras ocupan más de
-	// ocho bytes y tienen que valer igual.
+	// Exactly eight are valid, and characters are counted rather than bytes: with accents, eight
+	// letters take more than eight bytes and must still be valid.
 	if _, err := HashPassword("12345678"); err != nil {
 		t.Fatalf("ocho caracteres deberían valer: %v", err)
 	}
@@ -58,8 +58,8 @@ func TestPasswordTooShort(t *testing.T) {
 	}
 }
 
-// Una cuenta sin contraseña no coincide con nada, ni con la cadena vacía.
-func TestPasswordMatchesSinHash(t *testing.T) {
+// An account without a password does not match anything, not even the empty string.
+func TestPasswordMatchesWithoutHash(t *testing.T) {
 	if PasswordMatches("", "") {
 		t.Fatal("sin hash no puede coincidir nada")
 	}
@@ -68,18 +68,18 @@ func TestPasswordMatchesSinHash(t *testing.T) {
 	}
 }
 
-// El token son 43 caracteres de base64url, y dos seguidos nunca son iguales.
+// The token is 43 base64url characters, and two in a row are never the same.
 func TestNewToken(t *testing.T) {
 	uno, err := newToken()
 	if err != nil {
 		t.Fatalf("no se pudo generar: %v", err)
 	}
-	otro, _ := newToken()
+	other, _ := newToken()
 
 	if len(uno) != 43 {
 		t.Fatalf("el token mide %d caracteres y debería medir 43", len(uno))
 	}
-	if uno == otro {
+	if uno == other {
 		t.Fatal("dos tokens seguidos no pueden ser iguales")
 	}
 	if !TokenIsWellFormed(uno) {
@@ -88,7 +88,7 @@ func TestNewToken(t *testing.T) {
 }
 
 func TestTokenIsWellFormed(t *testing.T) {
-	casos := map[string]bool{
+	cases := map[string]bool{
 		"":                            false,
 		"corto":                       false,
 		strings.Repeat("a", 43):       true,
@@ -98,19 +98,19 @@ func TestTokenIsWellFormed(t *testing.T) {
 		strings.Repeat("a", 42) + " ": false,
 	}
 
-	for token, esperado := range casos {
-		if obtenido := TokenIsWellFormed(token); obtenido != esperado {
-			t.Fatalf("TokenIsWellFormed(%q) = %v y se esperaba %v", token, obtenido, esperado)
+	for token, expected := range cases {
+		if obtenido := TokenIsWellFormed(token); obtenido != expected {
+			t.Fatalf("TokenIsWellFormed(%q) = %v y se esperaba %v", token, obtenido, expected)
 		}
 	}
 
-	// Se admiten espacios alrededor: vienen de copiar y pegar un enlace.
+	// Spaces around it are accepted: they come from copying and pasting a link.
 	if !TokenIsWellFormed("  " + strings.Repeat("a", 43) + " ") {
 		t.Fatal("un token copiado con espacios debería valer")
 	}
 }
 
-// La huella es estable y no se parece al token.
+// The hash is stable and does not look like the token.
 func TestHashToken(t *testing.T) {
 	token := strings.Repeat("a", 43)
 	huella := hashToken(token)
@@ -129,25 +129,25 @@ func TestHashToken(t *testing.T) {
 	}
 }
 
-// El texto de la caducidad que va en el correo: en el idioma global y con la duración que toca.
+// The expiry text that goes in the email: in the global language and with the right duration.
 func TestExpiryTextFor(t *testing.T) {
-	casos := []struct {
+	cases := []struct {
 		language string
 		duration time.Duration
-		esperado string
+		expected string
 	}{
 		{"es", InvitationDuration, "24 horas"},
 		{"es", RecoveryDuration, "1 hora"},
 		{"en", InvitationDuration, "24 hours"},
 		{"en", RecoveryDuration, "1 hour"},
-		// Un idioma que no conocemos: se cae al español, que es el de la instalación por defecto.
+		// A language we do not know: it falls back to Spanish, the default installation language.
 		{"fr", InvitationDuration, "24 horas"},
 		{"", RecoveryDuration, "1 hora"},
 	}
 
-	for _, caso := range casos {
-		if obtenido := expiryTextFor(caso.language, caso.duration); obtenido != caso.esperado {
-			t.Fatalf("expiryTextFor(%q, %v) = %q y se esperaba %q", caso.language, caso.duration, obtenido, caso.esperado)
+	for _, caso := range cases {
+		if obtenido := expiryTextFor(caso.language, caso.duration); obtenido != caso.expected {
+			t.Fatalf("expiryTextFor(%q, %v) = %q y se esperaba %q", caso.language, caso.duration, obtenido, caso.expected)
 		}
 	}
 }

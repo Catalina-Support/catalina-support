@@ -1,187 +1,248 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { TranslationService } from '../../core/i18n/translation.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Tarjeta } from '../../shared/components/tarjeta';
-import { claveDelError } from '../../shared/errores';
-import { SystemsService, type EtiquetaDeSistema, type Sistema } from '../../shared/services/systems.service';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Card } from '../../shared/components/card';
+import { errorKey } from '../../shared/errors';
+import { SystemsService, type SystemTag, type System } from '../../shared/services/systems.service';
 
 @Component({
   selector: 'app-systems-page',
-  imports: [Aviso, Boton, Campo, Tarjeta],
+  imports: [Notice, Button, Field, Card],
   templateUrl: './systems-page.html',
 })
 export class SystemsPage implements OnInit {
   private readonly systems = inject(SystemsService);
-  private readonly textos = inject(TranslationService);
+  private readonly texts = inject(TranslationService);
 
-  protected readonly sistemas = signal<readonly Sistema[]>([]);
-  protected readonly seleccionado = signal<number | null>(null);
-  protected readonly etiquetas = signal<readonly EtiquetaDeSistema[]>([]);
-  protected readonly cargando = signal(true);
-  protected readonly trabajando = signal(false);
-  protected readonly nuevoSistema = signal('');
-  protected readonly nuevoTag = signal('');
-  protected readonly renombrando = signal<number | null>(null);
-  protected readonly nombreEditado = signal('');
-  protected readonly tagRenombrando = signal<number | null>(null);
-  protected readonly nombreTagEditado = signal('');
-  protected readonly mensaje = signal<{ forma: 'error' | 'exito' | 'atencion'; texto: string } | null>(null);
+  protected readonly systemList = signal<readonly System[]>([]);
+  protected readonly selected = signal<number | null>(null);
+  protected readonly labels = signal<readonly SystemTag[]>([]);
+  protected readonly labelsGlobal = signal<readonly SystemTag[]>([]);
+  protected readonly newTagGlobal = signal('');
+  protected readonly tagGlobalRenaming = signal<number | null>(null);
+  protected readonly nameTagGlobalEdited = signal('');
+  protected readonly loading = signal(true);
+  protected readonly working = signal(false);
+  protected readonly newSystem = signal('');
+  protected readonly newTag = signal('');
+  protected readonly renaming = signal<number | null>(null);
+  protected readonly nameEdited = signal('');
+  protected readonly tagRenaming = signal<number | null>(null);
+  protected readonly nameTagEdited = signal('');
+  protected readonly message = signal<{ variant: 'error' | 'exito' | 'atencion'; text: string } | null>(null);
 
   ngOnInit(): void {
-    void this.cargar();
+    void this.load();
   }
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected async cargar(): Promise<void> {
-    this.cargando.set(true);
+  protected async load(): Promise<void> {
+    this.loading.set(true);
     try {
-      const { systems } = await this.systems.sistemas();
-      this.sistemas.set(systems);
-      if (this.seleccionado() === null && systems.length) this.seleccionar(systems[0].id);
+      const [{ systems }, global] = await Promise.all([
+        this.systems.systemList(),
+        this.systems.labelsGlobalDevelopment(),
+      ]);
+      this.systemList.set(systems);
+      this.labelsGlobal.set(global.tags);
+      if (this.selected() === null && systems.length) this.select(systems[0].id);
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.cargando.set(false);
+      this.loading.set(false);
     }
   }
 
-  protected seleccionar(id: number): void {
-    this.seleccionado.set(id);
-    void this.cargarEtiquetas();
+  protected select(id: number): void {
+    this.selected.set(id);
+    void this.loadLabels();
   }
 
-  protected alternarSistema(id: number): void {
-    if (this.seleccionado() === id) {
-      this.seleccionado.set(null);
-      this.etiquetas.set([]);
+  protected toggleSystem(id: number): void {
+    if (this.selected() === id) {
+      this.selected.set(null);
+      this.labels.set([]);
       return;
     }
-    this.seleccionar(id);
+    this.select(id);
   }
 
-  private async cargarEtiquetas(): Promise<void> {
-    const id = this.seleccionado();
+  private async loadLabels(): Promise<void> {
+    const id = this.selected();
     if (id === null) return;
     try {
-      this.etiquetas.set((await this.systems.etiquetasDeSistema(id)).tags);
+      this.labels.set((await this.systems.labelsOfSystem(id)).tags);
     } catch {
-      this.etiquetas.set([]);
+      this.labels.set([]);
     }
   }
 
-  protected async crearSistema(): Promise<void> {
-    const nombre = this.nuevoSistema().trim();
-    if (!nombre || this.trabajando()) return;
-    this.trabajando.set(true);
+  protected async createSystem(): Promise<void> {
+    const name = this.newSystem().trim();
+    if (!name || this.working()) return;
+    this.working.set(true);
     try {
-      await this.systems.crearSistema(nombre);
-      this.nuevoSistema.set('');
-      await this.cargar();
-      this.mensaje.set({ forma: 'exito', texto: this.t().tickets.sistemaCreado });
+      await this.systems.createSystem(name);
+      this.newSystem.set('');
+      await this.load();
+      this.message.set({ variant: 'exito', text: this.t().tickets.sistemaCreado });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  protected empezarRenombrado(sistema: Sistema): void {
-    this.renombrando.set(sistema.id);
-    this.nombreEditado.set(sistema.name);
+  protected startRenamed(system: System): void {
+    this.renaming.set(system.id);
+    this.nameEdited.set(system.name);
   }
 
-  protected cancelarRenombrado(): void {
-    this.renombrando.set(null);
-    this.nombreEditado.set('');
+  protected cancelRenamed(): void {
+    this.renaming.set(null);
+    this.nameEdited.set('');
   }
 
-  protected async guardarRenombrado(sistema: Sistema): Promise<void> {
-    const nombre = this.nombreEditado().trim();
-    if (!nombre || this.trabajando()) return;
-    this.trabajando.set(true);
+  protected async saveRenamed(system: System): Promise<void> {
+    const name = this.nameEdited().trim();
+    if (!name || this.working()) return;
+    this.working.set(true);
     try {
-      await this.systems.actualizarSistema(sistema.id, nombre, sistema.active !== false);
-      this.cancelarRenombrado();
-      await this.cargar();
+      await this.systems.updateSystem(system.id, name, system.active !== false);
+      this.cancelRenamed();
+      await this.load();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  protected empezarRenombradoDeTag(tag: EtiquetaDeSistema): void {
-    this.tagRenombrando.set(tag.id);
-    this.nombreTagEditado.set(tag.name);
+  protected startRenamedOfTag(tag: SystemTag): void {
+    this.tagRenaming.set(tag.id);
+    this.nameTagEdited.set(tag.name);
   }
 
-  protected cancelarRenombradoDeTag(): void {
-    this.tagRenombrando.set(null);
-    this.nombreTagEditado.set('');
+  protected cancelRenamedOfTag(): void {
+    this.tagRenaming.set(null);
+    this.nameTagEdited.set('');
   }
 
-  protected async guardarRenombradoDeTag(tag: EtiquetaDeSistema): Promise<void> {
-    const nombre = this.nombreTagEditado().trim();
-    if (!nombre || this.trabajando()) return;
-    this.trabajando.set(true);
+  protected async saveRenamedOfTag(tag: SystemTag): Promise<void> {
+    const name = this.nameTagEdited().trim();
+    if (!name || this.working()) return;
+    this.working.set(true);
     try {
-      await this.systems.renombrarEtiquetaDeSistema(tag.id, nombre);
-      this.cancelarRenombradoDeTag();
-      await this.cargarEtiquetas();
+      await this.systems.renameLabelOfSystem(tag.id, name);
+      this.cancelRenamedOfTag();
+      await this.loadLabels();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  protected async alternar(sistema: Sistema): Promise<void> {
-    if (this.trabajando()) return;
-    this.trabajando.set(true);
+  protected async createTagGlobal(): Promise<void> {
+    const name = this.newTagGlobal().trim();
+    if (!name || this.working()) return;
+    this.working.set(true);
     try {
-      await this.systems.actualizarSistema(sistema.id, sistema.name, sistema.active === false);
-      await this.cargar();
+      await this.systems.createLabelGlobalDevelopment(name);
+      this.newTagGlobal.set('');
+      await this.load();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  protected async crearTag(): Promise<void> {
-    const id = this.seleccionado();
-    const nombre = this.nuevoTag().trim();
-    if (id === null || !nombre || this.trabajando()) return;
-    this.trabajando.set(true);
+  protected startRenamedOfTagGlobal(tag: SystemTag): void {
+    this.tagGlobalRenaming.set(tag.id);
+    this.nameTagGlobalEdited.set(tag.name);
+  }
+
+  protected cancelRenamedOfTagGlobal(): void {
+    this.tagGlobalRenaming.set(null);
+    this.nameTagGlobalEdited.set('');
+  }
+
+  protected async saveRenamedOfTagGlobal(tag: SystemTag): Promise<void> {
+    const name = this.nameTagGlobalEdited().trim();
+    if (!name || this.working()) return;
+    this.working.set(true);
     try {
-      await this.systems.crearEtiquetaDeSistema(id, nombre);
-      this.nuevoTag.set('');
-      await this.cargarEtiquetas();
-      await this.cargar();
+      await this.systems.renameLabelGlobalDevelopment(tag.id, name);
+      this.cancelRenamedOfTagGlobal();
+      await this.load();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  protected async borrarTag(tag: EtiquetaDeSistema): Promise<void> {
-    if (this.trabajando()) return;
-    this.trabajando.set(true);
+  protected async removeTagGlobal(tag: SystemTag): Promise<void> {
+    if (this.working()) return;
+    this.working.set(true);
     try {
-      await this.systems.borrarEtiquetaDeSistema(tag.id);
-      await this.cargarEtiquetas();
-      await this.cargar();
+      await this.systems.removeLabelGlobalDevelopment(tag.id);
+      await this.load();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
+    }
+  }
+
+  protected async toggle(system: System): Promise<void> {
+    if (this.working()) return;
+    this.working.set(true);
+    try {
+      await this.systems.updateSystem(system.id, system.name, system.active === false);
+      await this.load();
+    } catch (error) {
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  protected async createTag(): Promise<void> {
+    const id = this.selected();
+    const name = this.newTag().trim();
+    if (id === null || !name || this.working()) return;
+    this.working.set(true);
+    try {
+      await this.systems.createLabelOfSystem(id, name);
+      this.newTag.set('');
+      await this.loadLabels();
+      await this.load();
+    } catch (error) {
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  protected async removeTag(tag: SystemTag): Promise<void> {
+    if (this.working()) return;
+    this.working.set(true);
+    try {
+      await this.systems.removeLabelOfSystem(tag.id);
+      await this.loadLabels();
+      await this.load();
+    } catch (error) {
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.working.set(false);
     }
   }
 }

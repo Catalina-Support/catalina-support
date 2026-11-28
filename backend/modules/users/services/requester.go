@@ -11,12 +11,13 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// EnsureRequester devuelve la cuenta del solicitante y dice si acaba de crearla.
+// EnsureRequester returns the requester account and says whether it has just been created.
 //
-// Lo usa el alta de un ticket cuando Soporte escribe el correo de una persona que todavía no tiene
-// cuenta. La cuenta local nace **sin contraseña y sin correo de alta**: identifica y avisa, pero no
-// da acceso. Con AD se crea o vincula desde el directorio; con Keycloak no se puede buscar y se
-// rechaza. Las reglas están en docs/modules/users.md, sección 18.
+// The ticket creation uses it when Support writes the email of a person who does not yet have an
+// account. The local account is born **without a password and without an invitation email**: it
+// identifies and notifies, but it does not grant access. With AD it is created or linked from the
+// directory; with Keycloak it cannot be searched and it is rejected. The rules are in
+// docs/modules/users.md, section 18.
 func (s *Service) EnsureRequester(email, name, lastName string, actor auth.Identity) (auth.Account, bool, error) {
 	email = strings.TrimSpace(email)
 	if !EmailIsValid(email) {
@@ -55,8 +56,8 @@ func (s *Service) EnsureRequester(email, name, lastName string, actor auth.Ident
 	}
 }
 
-// createLocalRequester crea la cuenta mínima que identifica al solicitante. No manda correo ni
-// establece contraseña: no le da acceso a la plataforma.
+// createLocalRequester creates the minimum account that identifies the requester. It sends no email
+// and sets no password: it does not give access to the platform.
 func (s *Service) createLocalRequester(email, name, lastName string) (auth.Account, bool, error) {
 	name = strings.TrimSpace(name)
 	lastName = strings.TrimSpace(lastName)
@@ -68,19 +69,19 @@ func (s *Service) createLocalRequester(email, name, lastName string) (auth.Accou
 		Name:     name,
 		LastName: lastName,
 		Email:    email,
-		Role:     auth.RoleUsuario,
+		Role:     auth.RoleUser,
 		Origin:   auth.OriginLocal,
 		IsActive: true,
 	}
 
 	if err := s.repo.Create(nueva); err != nil {
-		// Si otra petición ganó la carrera, la cuenta ya está y el ticket puede usarla.
-		if existente, buscarErr := s.ByEmail(email); buscarErr == nil {
-			if !existente.IsActive {
+		// If another request won the race, the account already exists and the ticket can use it.
+		if existing, searchErr := s.ByEmail(email); searchErr == nil {
+			if !existing.IsActive {
 				return auth.Account{}, false, auth.ErrRequesterInactive
 			}
 
-			return existente, false, nil
+			return existing, false, nil
 		}
 
 		return auth.Account{}, false, err
@@ -91,22 +92,22 @@ func (s *Service) createLocalRequester(email, name, lastName string) (auth.Accou
 	return nueva.Account(), true, nil
 }
 
-// createRequesterFromDirectory busca a la persona por su correo y la crea o vincula con los datos
-// del directorio. Si no está, el ticket no se abre.
+// createRequesterFromDirectory looks up the person by email and creates or links them with the
+// directory data. If they are not there, the ticket is not opened.
 func (s *Service) createRequesterFromDirectory(email string, actor auth.Identity) (auth.Account, bool, error) {
 	buscador, ok := s.directory.(DirectorySearch)
 	if !ok || !buscador.DirectoryEnabled() {
 		return auth.Account{}, false, auth.ErrRequesterDirectoryDown
 	}
 
-	personas, err := buscador.SearchDirectory(email, true, 20)
+	people, err := buscador.SearchDirectory(email, true, 20)
 	if err != nil {
 		return auth.Account{}, false, auth.ErrRequesterDirectoryDown
 	}
 
-	for i := range personas {
-		if strings.EqualFold(personas[i].Email, email) || strings.EqualFold(personas[i].Username, email) {
-			cuenta, err := s.CreateFromDirectory(personas[i].Username, auth.RoleUsuario, false, false, actor)
+	for i := range people {
+		if strings.EqualFold(people[i].Email, email) || strings.EqualFold(people[i].Username, email) {
+			account, err := s.CreateFromDirectory(people[i].Username, auth.RoleUser, false, false, actor)
 			if err != nil {
 				if errors.Is(err, ErrDirectoryUnavailable) {
 					return auth.Account{}, false, auth.ErrRequesterDirectoryDown
@@ -118,7 +119,7 @@ func (s *Service) createRequesterFromDirectory(email string, actor auth.Identity
 				return auth.Account{}, false, err
 			}
 
-			return cuenta, true, nil
+			return account, true, nil
 		}
 	}
 

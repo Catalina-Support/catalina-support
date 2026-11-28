@@ -382,7 +382,7 @@ Development **does not publish on the main ticket**: if it comments there, the b
 private note. The requester cannot write on the internal ticket or choose a private note. The
 Administrator reads and does not comment.
 
-## 1.1.0 Global list
+## 1.0 Global list
 
 - Support, the Administrator and Development see all **principals** in `/tickets`; internal tickets
   stay linked to their principal and are not separate rows in that list.
@@ -394,12 +394,12 @@ Administrator reads and does not comment.
 
 ## Document control
 
-> **Version 1.1.0.** Incident flow updated for request types and the Development flow split.
+> **Version 1.0.** Incident flow updated for request types and the Development flow split.
 >
 > **State:** as-built
 > **Last updated:** 2026-11-25
 >
-> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket ends in `resuelto`
+> **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket ends in `resuelto`
 > and closing is shared; the main ticket is not closed while the internal ticket is pending;
 > resolving the main ticket resolves the internal one; "not a code change" is a return with result
 > `devuelto`; and a requester reply moves the main ticket from `en espera` back to `en progreso`.

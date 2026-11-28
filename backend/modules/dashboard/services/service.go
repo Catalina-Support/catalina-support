@@ -89,19 +89,19 @@ type Summary struct {
 }
 
 func (s *Service) allowed(identity auth.Identity) bool {
-	return identity.IsAdministrator() || identity.Role == auth.RoleSoporte || identity.Role == auth.RoleDesarrollo
+	return identity.IsAdministrator() || identity.Role == auth.RoleSupport || identity.Role == auth.RoleDevelopment
 }
 func scope(filters Filters, identity auth.Identity) Filters {
 	if identity.IsAdministrator() {
 		return filters
 	}
 	switch identity.Role {
-	case auth.RoleDesarrollo:
-		// Desarrollo ve sus tickets de Desarrollo y los internos de Incidente.
+	case auth.RoleDevelopment:
+		// Development sees its Development tickets and Incident internals.
 		filters.DevelopmentScope = true
-	case auth.RoleSoporte:
-		// Soporte no ve el flujo de Desarrollo.
-		filters.RequestType = "incidente"
+	case auth.RoleSupport:
+		// Support does not see the Development flow.
+		filters.RequestType = "incident"
 	}
 	return filters
 }
@@ -140,7 +140,7 @@ func (s *Service) Summary(filters Filters, identity auth.Identity) (Summary, err
 }
 
 func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summary {
-	result := Summary{Thresholds: thresholds, ByState: []Point{}, ByPriority: []Point{}, ByCategory: []Point{}, ByAssignee: []Point{}}
+	result := Summary{Thresholds: thresholds, CreatedClosed: []Point{}, ByState: []Point{}, ByPriority: []Point{}, ByCategory: []Point{}, ByAssignee: []Point{}, ByRequestType: []Point{}}
 	days := to.Sub(from).Hours() / 24
 	if days <= 31 {
 		result.Grouping = "day"
@@ -152,7 +152,7 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	var firstTotal, resolutionTotal float64
 	var firstCount, resolutionCount int
 	for _, row := range rows {
-		open := row.State != "cerrado"
+		open := row.State != "closed"
 		if open {
 			result.Open.Value++
 			result.Open.Available = true
@@ -173,12 +173,12 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 			result.Unanswered++
 		}
 		if row.FirstResolutionAt != nil && !row.FirstResolutionAt.Before(from) && row.FirstResolutionAt.Before(to) {
-			if row.Type == "internal" && row.ResolutionKind == "devuelto" {
+			if row.Type == "internal" && row.ResolutionKind == "returned" {
 				result.ReturnedToSupport++
 			}
-			// Un interno devuelto o resuelto sólo porque se resolvió el principal no es trabajo de
-			// Desarrollo: no entra en el tiempo medio de resolución.
-			if row.Type != "internal" || (row.ResolutionKind != "devuelto" && row.ResolutionKind != "cierre_principal") {
+			// An internal ticket returned or resolved only because the main ticket was resolved is
+			// not Development work: it does not count toward average resolution time.
+			if row.Type != "internal" || (row.ResolutionKind != "returned" && row.ResolutionKind != "main_closure") {
 				resolutionTotal += row.FirstResolutionAt.Sub(row.CreatedAt).Minutes()
 				resolutionCount++
 			}
@@ -187,7 +187,7 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 		result.Reopens.Available = true
 		state[row.State]++
 		priority[row.Priority]++
-		requestType[blank(row.RequestType, "incidente")]++
+		requestType[blank(row.RequestType, "incident")]++
 		category[blank(row.Category, "other")]++
 		if open {
 			assignee[blank(row.Assignee, "unassigned")]++

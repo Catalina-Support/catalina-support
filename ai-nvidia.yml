@@ -1,6 +1,6 @@
-# Overlay opcional para Linux con NVIDIA Container Toolkit y para Windows con Docker Desktop WSL2.
-# El archivo base sigue siendo ai.yml; este overlay cambia únicamente la imagen y expone a Docker
-# las GPU elegidas por el servidor.
+# Optional overlay for Linux with NVIDIA Container Toolkit and for Windows with Docker Desktop WSL2.
+# The base file remains ai.yml; this overlay only changes the image and exposes to Docker
+# the GPUs selected by the server.
 services:
   ai:
     build:

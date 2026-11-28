@@ -71,10 +71,11 @@ technical contract is in [tickets](modules/tickets.md).
   reclassifies it to Incident; if work already started, the old ticket is closed as reclassified and
   a new Incident is created.
 
-## 1.1.0 Systems
+## 1.0 Systems
 
 - The ticket uses a **System**, not a Category.
-- Tags belong to the selected system and are maintained by Development or the Administrator.
+- Tags can be **global Development tags** or tags of the selected system; both are maintained by
+  Development or the Administrator.
 - The requester does not close or reopen the ticket; that belongs to Development.
 - Reclassification from Incident to Development requires choosing a system.
 
@@ -83,6 +84,6 @@ technical contract is in [tickets](modules/tickets.md).
 > **State:** as-built
 > **Last updated:** 2026-11-25
 >
-> **Version 1.1.0.** Development is a separate flow. It uses one main ticket, no internal ticket, no
+> **Version 1.0.** Development is a separate flow. It uses one main ticket, no internal ticket, no
 > escalation and a direct public conversation between Development and the requester. Support does not
 > participate in or access these tickets.

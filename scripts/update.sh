@@ -16,18 +16,18 @@ trap finish EXIT
 
 echo "update_started=$(date -u -Is)"
 if [ "$(git -C "$REPO_DIR" branch --show-current)" != "main" ]; then
-  echo "ERROR: la actualización sólo se ejecuta desde la rama main." >&2
+  echo "ERROR: updates only run from the main branch." >&2
   exit 1
 fi
 if [ -n "$(git -C "$REPO_DIR" status --porcelain)" ]; then
-  echo "ERROR: el árbol tiene cambios locales; no se modificó nada." >&2
+  echo "ERROR: the working tree has local changes; nothing was modified." >&2
   exit 1
 fi
 
 OLD_COMMIT="$(git -C "$REPO_DIR" rev-parse HEAD)"
 git -C "$REPO_DIR" fetch origin main
 if ! git -C "$REPO_DIR" merge-base --is-ancestor HEAD origin/main; then
-  echo "ERROR: main y origin/main divergen; no se puede avanzar de forma rápida." >&2
+  echo "ERROR: main and origin/main diverged; a fast-forward is not possible." >&2
   exit 1
 fi
 git -C "$REPO_DIR" merge --ff-only origin/main
@@ -35,7 +35,7 @@ NEW_COMMIT="$(git -C "$REPO_DIR" rev-parse HEAD)"
 echo "source_commit=$OLD_COMMIT target_commit=$NEW_COMMIT"
 
 if ! "$REPO_DIR/scripts/prod-build.sh"; then
-  echo "ERROR: la construcción o actualización falló; revise $LOG_FILE." >&2
+  echo "ERROR: build or update failed; check $LOG_FILE." >&2
   exit 1
 fi
 

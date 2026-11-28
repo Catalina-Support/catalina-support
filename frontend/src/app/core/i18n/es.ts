@@ -1,12 +1,12 @@
 /**
- * Los textos de la interfaz, en español.
+ * The interface texts, in Spanish.
  *
- * **Este archivo es la fuente del tipo**: `Textos` sale de aquí, así que el diccionario inglés
- * está obligado a tener las mismas claves. Una clave que falte en un idioma **no compila**, que
- * es la única forma de que la regla «cada clave necesita su texto en los dos idiomas» no dependa
- * de que alguien se acuerde (docs/modules/auth.md, decisión 26).
+ * **This file is the source of the type**: `Textos` comes from here, so the English dictionary is
+ * required to have the same keys. A key missing from one language **does not compile**, which is the
+ * only way the rule "every key needs its text in both languages" does not depend on someone
+ * remembering it (docs/modules/auth.md, decision 26).
  *
- * Los textos de error van en el mismo diccionario: son textos de interfaz como los demás.
+ * Error texts live in the same dictionary: they are interface texts like any other.
  */
 export const ES = {
   idioma: {
@@ -28,10 +28,10 @@ export const ES = {
     marca: 'La marca',
     marcaAyuda:
       'El logo y el color de la institución. El logo se enseña en la pantalla de entrada y en el menú, y el color tiñe los dos temas de fábrica.',
-    logoClaro: 'Logo para los temas claros',
-    logoClaroAyuda: 'Se enseña en Claro, Papel, Niebla y Alto contraste.',
-    logoOscuro: 'Logo para los temas oscuros',
-    logoOscuroAyuda:
+    lightLogo: 'Logo para los temas claros',
+    lightLogoAyuda: 'Se enseña en Claro, Papel, Niebla y Alto contraste.',
+    darkLogo: 'Logo para los temas oscuros',
+    darkLogoAyuda:
       'Se enseña en Oscuro, Grafito, Noche y Sepia. Si no pones ninguno, se usa el otro.',
     vistaPrevia: 'Vista previa',
     logoPuesto: 'Tienes un logo propio puesto.',
@@ -66,7 +66,7 @@ export const ES = {
       'El idioma de toda la instalación: interfaz, fechas, correos y textos generados por IA.',
     traduccionTitulo: 'Revisar el cambio de idioma',
     traduccionAyuda:
-      'Revisa y corrige las catorce plantillas antes de aplicar el idioma a toda la instalación.',
+      'Revisa y corrige las diecisiete plantillas antes de aplicar el idioma a toda la instalación.',
     traduccionCosto:
       'El proveedor externo puede cobrar 22 solicitudes: estimación conservadora de 12 000 tokens de entrada y 8 000 de salida. Puedes aceptarlo o editar las plantillas manualmente.',
     traducirConfirmando: 'Aceptar costo y traducir',
@@ -77,7 +77,7 @@ export const ES = {
     aplicarIdioma: 'Aplicar idioma',
     correos: 'Los correos',
     correosAyuda:
-      'Los catorce correos que manda la aplicación, en los dos idiomas, se editan en su propia pantalla: es del módulo de correo, y aquí sólo se llega a ella.',
+      'Los diecisiete correos que manda la aplicación, en los dos idiomas, se editan en su propia pantalla: es del módulo de correo, y aquí sólo se llega a ella.',
     editarCorreos: 'Editar los correos',
     region: 'Región horaria',
     regionAyuda:
@@ -224,6 +224,8 @@ export const ES = {
     tiposDeSolicitudAyuda: 'Activa los flujos disponibles, su prefijo y el tipo que se ofrece al abrir un ticket.',
     tipoIncidente: 'Incidente',
     tipoDesarrollo: 'Desarrollo',
+    tipoIncidenteInfo: 'Utilice este tipo de ticket para reportar un fallo en los sistemas o para solicitar soporte.',
+    tipoDesarrolloInfo: 'Utilice este tipo de ticket para solicitar una nueva funcionalidad o el desarrollo de un nuevo sistema.',
     sistema: 'Sistema',
     sistemaAyuda: 'Indica en qué sistema se hará el desarrollo.',
     elegirSistema: 'Elige un sistema',
@@ -240,6 +242,9 @@ export const ES = {
     retirarSistema: 'Retirar',
     etiquetasDelSistema: 'Etiquetas del sistema',
     etiquetasDelSistemaAyuda: 'Estas etiquetas sólo se ofrecen en tickets de este sistema.',
+    etiquetasGlobalesDesarrollo: 'Etiquetas globales de Desarrollo',
+    etiquetasGlobalesDesarrolloAyuda: 'Disponibles para todos los sistemas de Desarrollo, además de las etiquetas propias de cada sistema.',
+    sinEtiquetasGlobalesDesarrollo: 'Todavía no hay etiquetas globales de Desarrollo.',
     sinEtiquetasSistema: 'Este sistema todavía no tiene etiquetas.',
     sistemaCreado: 'Sistema creado.',
     tipoActivo: 'Activo',
@@ -266,20 +271,23 @@ export const ES = {
     avisoAlAsignado: 'Al asignado',
     guardarNumeracion: 'Guardar la numeración y el reparto',
     numeracionGuardada: 'La numeración y el reparto están guardados.',
-    reporteria: 'Reportería',
-    reporteriaAyuda: 'Umbrales operativos en horas corridas. No son un SLA contractual.',
-    criticaHoras: 'Crítica (horas)',
-    altaHoras: 'Alta (horas)',
-    mediaHoras: 'Media (horas)',
-    bajaHoras: 'Baja (horas)',
+    reporteria: 'SLA y avisos',
+    reporteriaAyuda: 'Tiempo total de SLA y avisos previos por prioridad. El reloj se pausa al resolver o cerrar.',
+    slaHoras: 'SLA (horas)',
+    slaAviso1: 'Aviso 1 (horas antes)',
+    slaAviso2: 'Aviso 2 (horas antes)',
+    criticaHoras: 'Crítica',
+    altaHoras: 'Alta',
+    mediaHoras: 'Media',
+    bajaHoras: 'Baja',
     guardarReporteria: 'Guardar reportería',
-    reporteriaGuardada: 'Los umbrales de reportería están guardados.',
+    reporteriaGuardada: 'El SLA y sus avisos están guardados.',
   },
 
-  // La vista de primer arranque: lo que se pide **antes de que la instalación tenga puerta**
-  // (`docs/primer-arranque.md`). La mayoría de los campos reutilizan las claves de `configuracion`:
-  // son los mismos datos, y tenerlos escritos dos veces sería la forma segura de que digan cosas
-  // distintas. Aquí sólo viven los textos propios del asistente.
+  // The first-start view: what is asked **before the installation has a door**
+  // (`docs/primer-arranque.md`). Most fields reuse the `configuracion` keys:
+  // they are the same data, and writing them twice would be the sure way for them to say
+  // different things. Only the wizard's own texts live here.
   instalacion: {
     titulo: 'Primer arranque',
     intro:
@@ -295,8 +303,8 @@ export const ES = {
     terminar: 'Terminar la instalación',
     resumen: 'Resumen',
     motorResponde: 'El motor de IA responde: los dos resúmenes del ticket están disponibles.',
-    // La contraseña de la cuenta de fábrica **no se pide aquí**: vive en el entorno, y contarlo es
-    // justo lo que evita que alguien la busque en la pantalla (sección 4 del documento).
+    // The factory account password **is not asked for here**: it lives in the environment, and saying so
+    // is exactly what stops anyone looking for it on the screen (section 4 of the document).
     cuentaDeFabrica:
       'La cuenta de fábrica se llama «admin» y su contraseña es ADMIN_PASSWORD, del archivo de entorno del servidor. Es la puerta que entra siempre, sea cual sea el método elegido, y aquí no se pide: no vive en la base de datos.',
     correoObligatorio:
@@ -408,46 +416,46 @@ export const ES = {
     empty: 'Ningún ticket coincide con estos filtros.',
   },
 
-  // Los cuatro papeles, como se llaman en la interfaz. Los valores son los del backend.
+  // The four roles, as named in the interface. The values are the backend ones.
   papeles: {
-    usuario: 'Usuario',
-    soporte: 'Soporte técnico',
-    desarrollo: 'Desarrollo',
-    administrador: 'Administrador',
+    user: 'Usuario',
+    support: 'Soporte técnico',
+    development: 'Desarrollo',
+    administrator: 'Administrador',
   },
 
-  // De dónde sale cada cuenta: es lo que decide si su contraseña es nuestra o de su directorio.
-  // Son cortos a propósito: se leen como filtro encima de la lista y dentro de un desplegable.
+  // Where each account comes from: it decides whether its password is ours or its directory's.
+  // They are short on purpose: they are read as a filter above the list and inside a dropdown.
   origenes: {
     local: 'Local',
     ad: 'Directorio (AD)',
     keycloak: 'Keycloak',
   },
 
-  // Los estados del ticket, tal y como los llama el backend. Se leen en la bandeja, en la ficha y en
-  // los filtros, siempre que quien mira trabaja con tickets.
+  // The ticket states, as the backend calls them. They are read in the inbox, the record and
+  // the filters whenever the viewer works with tickets.
   estados: {
-    nuevo: 'Nuevo',
-    'en progreso': 'En progreso',
-    'en espera': 'Esperando',
-    escalado: 'Escalado',
-    resuelto: 'Resuelto',
-    cerrado: 'Cerrado',
+    new: 'Nuevo',
+    'in_progress': 'En progreso',
+    'waiting': 'Esperando',
+    escalated: 'Escalado',
+    resolved: 'Resuelto',
+    closed: 'Cerrado',
   },
 
-  // Y los mismos estados contados al usuario, que **no lee jerga interna**: para él `escalado` es
-  // «En curso», porque no tiene por qué saber que ha pasado a Desarrollo (interfaz-y-experiencia, 3.5).
+  // And the same states as told to the user, who **does not read internal jargon**: to them `escalated` is
+  // "In progress", because they do not need to know it has gone to Development (interfaz-y-experiencia, 3.5).
   estadosDelUsuario: {
-    nuevo: 'Recibido',
-    'en progreso': 'En curso',
-    'en espera': 'Esperándote',
-    escalado: 'En curso',
-    resuelto: 'Resuelto',
-    cerrado: 'Cerrado',
+    new: 'Recibido',
+    'in_progress': 'En curso',
+    'waiting': 'Esperándote',
+    escalated: 'En curso',
+    resolved: 'Resuelto',
+    closed: 'Cerrado',
   },
 
-  // Las frases del historial. Llevan nombres y estados dentro, y por eso viven enteras aquí y no se
-  // montan a trozos en el código: en inglés el orden de las palabras cambia.
+  // The history sentences. They carry names and states inside, which is why they live whole here and are
+  // not assembled piecemeal in code: in English the word order changes.
   historial: {
     creado: '{quien} abrió el ticket',
     creadoSistema: 'Se abrió el ticket',
@@ -457,9 +465,9 @@ export const ES = {
     estadoSistema: 'El ticket volvió a «{estado}»',
     estadoAlEquipo: '{quien} pasó el ticket al equipo técnico',
     estadoAlEquipoSistema: 'El ticket pasó al equipo técnico',
-    escalado: '{quien} lo escaló a Desarrollo',
-    resuelto: '{quien} lo marcó como resuelto',
-    cerrado: '{quien} lo cerró',
+    escalated: '{quien} lo escaló a Desarrollo',
+    resolved: '{quien} lo marcó como resuelto',
+    closed: '{quien} lo cerró',
     reabierto: '{quien} lo reabrió',
     observador: '{quien} quitó a {detalle} de los observadores',
     observador_anadido: '{quien} añadió a {detalle} a los observadores',
@@ -472,11 +480,11 @@ export const ES = {
     descripcion: 'Las cuentas de la instalación. Desde aquí se dan de alta y se mantienen.',
     cargando: 'Cargando las cuentas…',
 
-    // --- la lista ---
+    // --- the list ---
     nueva: 'Nueva cuenta',
     buscar: 'Buscar por nombre o correo',
     buscarEtiqueta: 'Buscar',
-    filtroPapel: 'Rol',
+    roleFilter: 'Rol',
     filtroOrigen: 'Origen',
     filtroEstado: 'Estado',
     todos: 'Todos',
@@ -484,7 +492,7 @@ export const ES = {
     desactivadas: 'Desactivadas',
     limpiar: 'Quitar los filtros',
     columnaCuenta: 'Cuenta',
-    columnaPapel: 'Rol',
+    roleColumn: 'Rol',
     columnaOrigen: 'Origen',
     columnaEstado: 'Estado',
     columnaUltimaEntrada: 'Última entrada',
@@ -509,12 +517,12 @@ export const ES = {
     siguiente: 'Siguiente',
     tarjetaVer: 'Ver la ficha',
 
-    // --- el alta ---
+    // --- creation ---
     altaTitulo: 'Nueva cuenta',
     altaAyuda:
       'La cuenta se crea aquí y, si es local, la persona recibe un enlace para establecer su contraseña.',
     correo: 'Correo electrónico',
-    papel: 'Rol',
+    role: 'Rol',
     origen: 'Origen',
     idioma: 'Idioma de los correos',
     origenNota:
@@ -536,7 +544,7 @@ export const ES = {
       'La cuenta está creada, pero el enlace de alta no ha salido. Mándalo otra vez desde la lista.',
     obligatorios: 'Hacen falta el nombre, los apellidos y el correo.',
 
-    // --- lo que contestan las acciones ---
+    // --- what the actions answer ---
     mandarEnlacePregunta: '¿Mandar el enlace a {nombre}?',
     mandarEnlaceAlta:
       'Le llegará un correo para establecer su contraseña. El enlace caduca en 24 horas.',
@@ -547,7 +555,7 @@ export const ES = {
     reactivadaHecha: 'Cuenta reactivada. Puede entrar otra vez.',
     guardada: 'Cambios guardados.',
 
-    // --- la ficha ---
+    // --- the record ---
     fichaTitulo: 'La cuenta',
     datos: 'Los datos',
     estado: 'Estado',
@@ -584,8 +592,8 @@ export const ES = {
     apellidos: 'Apellidos',
     correo: 'Correo electrónico',
     correoAyuda: 'Tu correo es con lo que entras, y lo cambia un Administrador.',
-    papel: 'Rol',
-    papelAyuda: 'Tu rol lo cambia un Administrador.',
+    role: 'Rol',
+    roleHelp: 'Tu rol lo cambia un Administrador.',
     idioma: 'Idioma de los correos',
     idiomaAyuda: 'Es el idioma de tus correos, y con el que se te enseña la aplicación.',
     guardar: 'Guardar',
@@ -595,11 +603,11 @@ export const ES = {
     cambiarContrasena: 'Cambiar mi contraseña',
   },
 
-  // El editor de los correos, que vive en el módulo `mail` (docs/modules/mail.md).
+  // The email editor, which lives in the `mail` module (docs/modules/mail.md).
   correos: {
     titulo: 'Los correos',
     descripcion:
-      'Los catorce correos que manda la aplicación, en los dos idiomas. El texto es la voz de la institución, y lo cambia quien manda.',
+      'Los diecisiete correos que manda la aplicación, en los dos idiomas. El texto es la voz de la institución, y lo cambia quien manda.',
     queCorreo: 'Qué correo',
     editado: 'Este correo tiene tu texto, no el de fábrica.',
     deFabrica: 'Este correo lleva el texto de fábrica.',
@@ -635,8 +643,8 @@ export const ES = {
     cargando: 'Cargando los correos…',
   },
 
-  // Los catorce correos, como se llaman en la pantalla. Es una sección propia porque el tipo de los
-  // textos admite un solo nivel de claves.
+  // The seventeen emails, as named on the screen. It is a section of its own because the text type
+  // allows only one level of keys.
   plantillas: {
     'auth.accountCreated': 'Alta de una cuenta desde un ticket',
     'ticket.created': 'Ticket nuevo, al técnico',
@@ -649,6 +657,9 @@ export const ES = {
     'ticket.mentioned': 'Te han etiquetado en un ticket',
     'ticket.priorityCritical': 'Prioridad crítica, a Soporte',
     'ticket.privateComment': 'Comentario privado para el equipo',
+    'ticket.slaNotice1': 'SLA próximo a vencer, al responsable',
+    'ticket.slaNotice2': 'SLA próximo a vencer, al equipo',
+    'ticket.slaExpired': 'SLA caducado, al equipo',
     'auth.invitation': 'Alta de una cuenta',
     'auth.recovery': 'Recuperar la contraseña',
     'auth.passwordChanged': 'Contraseña cambiada',
@@ -656,15 +667,14 @@ export const ES = {
 
   tickets: {
     tipo: 'Tipo de ticket',
-    // --- la bandeja ---
-    nuevo: 'Nuevo ticket',
+    // --- the inbox ---
+    new: 'Nuevo ticket',
     buscar: 'Buscar por número, asunto o texto',
     buscarEtiqueta: 'Buscar',
     filtroEstado: 'Estado',
     filtroTipo: 'Tipo',
     filtroPrioridad: 'Prioridad',
     prioridad: 'Prioridad',
-    prioridadAyuda: 'Indica la urgencia inicial. Soporte podrá corregirla durante la atención.',
     cambiarPrioridad: 'Cambiar la prioridad',
     prioridadBaja: 'Baja',
     prioridadMedia: 'Media',
@@ -685,18 +695,19 @@ export const ES = {
     columnaEstado: 'Estado',
     columnaSolicitante: 'Solicitante',
     columnaResponsable: 'Responsable',
-    columnaActualizado: 'Actualizado',
+    columnaActualizado: 'Última actualización',
     columnaAccion: 'Acción',
+    slaRestante: 'SLA restante',
+    slaCaducado: 'SLA caducado',
+    slaCaducadoHace: 'SLA caducado hace',
+    slaEnPausa: 'SLA en pausa',
     summary: 'Resumen',
     resumenes: 'De qué va el ticket',
     columnaUltimaAccion: 'Última acción',
-    vistaRapida: 'Vista rápida',
     abrirTicket: 'Abrir ticket',
-    ultimoComentario: 'Último comentario',
-    cargandoUltimoComentario: 'Cargando el último comentario…',
 
-    // Los estados de los dos campos que redacta el motor de IA (docs/modules/ai.md). **La pantalla
-    // nunca enseña una clave**: si el motor no está o falló, lo dice en castellano.
+    // The states of the two fields written by the AI engine (docs/modules/ai.md). **The screen
+    // never shows a key**: if the engine is missing or failed, it says so in Spanish.
     resumenPendiente: 'Generando…',
     resumenSinMotor: 'Sin motor de IA',
     resumenError: 'No se pudo resumir',
@@ -709,13 +720,13 @@ export const ES = {
     iaRedaccionGenerando: 'Mejorando la redacción…',
     iaRedaccionDesactualizada:
       'El borrador cambió después de pedir esta propuesta. Genera otra antes de usarla.',
-    // --- editar donde se muestra (decisión 74) ---
+    // --- edit where it is shown (decision 74) ---
     editarElAsunto: 'Editar el asunto',
     editarLaDescripcion: 'Editar la descripción',
     anadirEtiquetaAlTicket: 'Añadir una etiqueta',
     anadirObservador: 'Añadir un observador',
 
-    // --- las menciones y los observadores ---
+    // --- mentions and watchers ---
     etiquetar: 'Etiquetar',
     etiquetarAyuda: 'Llama a otro técnico o desarrollador: pasa a seguir el ticket.',
     etiquetarA: 'A quién llamas',
@@ -727,15 +738,15 @@ export const ES = {
     quitarObservador: 'Quitar de los observadores',
     observadorQuitado: '{quien} ya no sigue el ticket.',
 
-    // --- el chip de vista de «Mis tickets» ---
+    // --- the view chip of "My tickets" ---
     vista: 'Vista',
     vistaAsignados: 'Asignados',
     vistaObservo: 'Observo',
     vistaTodos: 'Todos',
 
-    // --- la categoría y las etiquetas (docs/interfaz-y-experiencia.md, sección 3.3) ---
-    // La categoría es una palabra o dos y se lee de un vistazo; las etiquetas matizan. Las dos se
-    // enseñan como chips debajo del número, y las dos filtran y buscan (docs/modules/tickets.md, 68).
+    // --- the category and the tags (docs/interfaz-y-experiencia.md, section 3.3) ---
+    // The category is a word or two and is read at a glance; the tags add nuance. Both are
+    // shown as chips below the number, and both filter and search (docs/modules/tickets.md, 68).
     categoria: 'Categoría',
     etiquetas: 'Etiquetas',
     filtroCategoria: 'Categoría',
@@ -766,7 +777,7 @@ export const ES = {
     verVideo: 'Ver el vídeo en grande',
     tarjetaAsignado: 'Lo lleva',
 
-    // --- el alta ---
+    // --- creation ---
     reclasificar: 'Reclasificar',
     reclasificarAyuda: 'Cierra este ticket como reclasificado y crea uno nuevo del otro tipo, con un número nuevo.',
     tipoDestino: 'Tipo destino',
@@ -777,9 +788,10 @@ export const ES = {
     ticketAnterior: 'Ticket anterior',
     reclasificadoA: 'Reclasificado a',
     tipoSolicitud: 'Tipo de solicitud',
-    tipoSolicitudAyuda: 'Incidente es una incidencia; Desarrollo es una mejora o cambio de software.',
     tipoIncidente: 'Incidente',
     tipoDesarrollo: 'Desarrollo',
+    tipoIncidenteInfo: 'Utilice este tipo de ticket para reportar un fallo en los sistemas o para solicitar soporte.',
+    tipoDesarrolloInfo: 'Utilice este tipo de ticket para solicitar una nueva funcionalidad o el desarrollo de un nuevo sistema.',
     sistema: 'Sistema',
     sistemaAyuda: 'Indica en qué sistema se hará el desarrollo.',
     elegirSistema: 'Elige un sistema',
@@ -796,14 +808,15 @@ export const ES = {
     retirarSistema: 'Retirar',
     etiquetasDelSistema: 'Etiquetas del sistema',
     etiquetasDelSistemaAyuda: 'Estas etiquetas sólo se ofrecen en tickets de este sistema.',
+    etiquetasGlobalesDesarrollo: 'Etiquetas globales de Desarrollo',
+    etiquetasGlobalesDesarrolloAyuda: 'Disponibles para todos los sistemas de Desarrollo, además de las etiquetas propias de cada sistema.',
+    sinEtiquetasGlobalesDesarrollo: 'Todavía no hay etiquetas globales de Desarrollo.',
     sinEtiquetasSistema: 'Este sistema todavía no tiene etiquetas.',
     sistemaCreado: 'Sistema creado.',
     nuevoTitulo: 'Nuevo ticket',
-    nuevoAyuda: 'Cuenta qué pasa, con el mayor detalle que puedas. Si puedes, adjunta una captura.',
     asunto: 'Asunto',
     campoDescripcion: 'Descripción',
-    camposDescripcionAyuda:
-      'Escribe con formato y pon los archivos donde quieras que salgan: se ven aquí mismo.',
+    campoDescripcionJustificacion: 'Descripción/Justificación',
     archivoRechazado: 'Estos archivos no se han añadido:',
     paraQuien: '¿Para quién es el ticket?',
     paraQuienAyuda: 'Soporte puede crear un ticket en nombre de otra persona.',
@@ -826,10 +839,9 @@ export const ES = {
     volver: 'Volver',
     volverALaBandeja: 'Volver a la bandeja',
 
-    // El alta estrena la clasificación: **la categoría es obligatoria** —no hay ticket sin
-    // clasificar— y las etiquetas son opcionales y se escriben normalizándose solas (decisiones 65 y 68).
+    // Creation introduces the classification: **the category is required** —there is no unclassified
+    // ticket— and the tags are optional and normalise themselves as they are typed (decisions 65 and 68).
     elegirCategoria: 'Elige una categoría',
-    categoriaAyuda: 'Todo ticket va clasificado: Soporte y Desarrollo agrupan por aquí.',
     elegirSubcategoria: 'Elige una subcategoría',
     subcategoriaAyuda:
       'Esta categoría agrupa por subcategoría: elige la que mejor describa el caso.',
@@ -846,7 +858,7 @@ export const ES = {
     anadirEtiqueta: 'Añadir la etiqueta',
     quitarEtiqueta: 'Quitar la etiqueta',
 
-    // --- el detalle ---
+    // --- the detail ---
     copiarNumero: 'Copiar el número',
     copiado: 'Copiado',
     copiarNoSePudo: 'No se ha podido copiar solo: selecciona el número y cópialo a mano.',
@@ -860,8 +872,8 @@ export const ES = {
     resueltoEl: 'Resuelto el',
     cerradoEl: 'Cerrado el',
 
-    // La ficha enseña la clasificación y, para quien puede editar el ticket, la deja cambiar con el
-    // mismo patrón que la asignación de responsable (docs/interfaz-y-experiencia.md, sección 3.4).
+    // The record shows the classification and, for whoever can edit the ticket, lets them change it with the
+    // same pattern as assigning the person responsible (docs/interfaz-y-experiencia.md, section 3.4).
     cambiarCategoria: 'Cambiar la categoría',
     guardarClasificacion: 'Guardar la categoría y las etiquetas',
     clasificacionGuardada: 'Categoría y etiquetas guardadas.',
@@ -886,13 +898,13 @@ export const ES = {
     cargandoTicket: 'Cargando el ticket…',
     sinComentarios: 'Todavía no hay comentarios.',
 
-    // --- la vista doble ---
+    // --- the double view ---
     vistaPrincipal: 'Principal',
     vistaDoble: 'Los dos',
     vistaInterna: 'Interno',
     vistaEtiqueta: 'Qué quieres ver',
 
-    // --- las acciones ---
+    // --- the actions ---
     asignarA: 'Asignar a',
     asignar: 'Asignar',
     asignado: 'Ticket asignado.',
@@ -924,8 +936,8 @@ export const ES = {
       'Cuenta qué has probado, qué has descartado y qué hace falta. Sin el motivo, esto es un «pásalo tú».',
     motivo: 'Motivo',
     escalarBoton: 'Escalar',
-    // Lo que pide cada acción en su diálogo, con su propio nombre: nada de dos campos que se llamen
-    // igual en la misma pantalla.
+    // What each action asks for in its dialog, under its own name: no two fields with the same
+    // name on the same screen.
     laPregunta: 'La pregunta',
     enviarLaPregunta: 'Enviar la pregunta',
     loQueNecesitas: 'Qué necesitas de Soporte',
@@ -947,7 +959,7 @@ export const ES = {
     siDevolver: 'Sí, devolver',
     sinAcciones: 'No hay nada que hacer aquí: este ticket se mira.',
 
-    // --- lo que contestan las acciones ---
+    // --- what the actions answer ---
     ticketActualizado: 'Ticket actualizado.',
     categoriaCambiada: 'Categoría cambiada.',
     clasificacionCambiada: 'Clasificación cambiada.',
@@ -964,8 +976,8 @@ export const ES = {
     visibilidad: 'Visibilidad',
     publico: 'Público',
     privado: 'Privado',
-    // El comentario ya está publicado y algún archivo no ha subido: se dice cuál y se puede reintentar
-    // sin volver a escribirlo, que es lo que evita el comentario duplicado.
+    // The comment is already published and some file did not upload: it says which one, and it can be retried
+    // without writing it again, which is what avoids a duplicate comment.
     adjuntosQueFaltan: 'El comentario se ha publicado, pero no se han podido subir estos archivos:',
     reintentarAdjuntos: 'Reintentar la subida',
     adjuntosSubidos: 'Ya están subidos todos los archivos del comentario.',
@@ -973,18 +985,18 @@ export const ES = {
     comentarioBorradoAviso: 'Comentario borrado.',
     adjuntoSubido: 'Adjunto subido.',
     archivoNoTraido: 'No se ha podido traer el archivo.',
-    // El hueco de un archivo que se nombró en el texto y no llegó a subir (decisión 44): se ve dónde
-    // estaba, y no como un hueco mudo que parezca un fallo de la pantalla.
+    // The gap left by a file named in the text that never uploaded (decision 44): it is shown where
+    // it was, not as a silent hole that looks like a broken screen.
     adjuntoNoSubio: 'No subió',
     descargar: 'Descargar',
     abrirEnPestana: 'Abrir en una pestaña',
     ver: 'Ver',
     vistaPrevia: 'Vista previa',
     cerrarVistaPrevia: 'Cerrar la vista previa',
-    // Lo que se enseña mientras se está trayendo un adjunto para pintarlo dentro del texto.
+    // What is shown while an attachment is being fetched to paint it inside the text.
     trayendoAdjunto: 'Trayendo el archivo…',
 
-    // --- la búsqueda con modal: todos los criterios en un sitio, y un resumen en la lista ---
+    // --- the modal search: all criteria in one place, and a summary in the list ---
     buscarTitulo: 'Buscar tickets',
     abrirBusqueda: 'Buscar',
     buscarAyuda: 'Se pueden combinar todos los criterios: lo que salga los cumple todos.',
@@ -993,7 +1005,7 @@ export const ES = {
     sinFiltros: 'Sin filtros',
     quitarLosFiltros: 'Quitar los filtros',
 
-    // --- las etiquetas se mantienen, como las categorías ---
+    // --- tags are kept, like categories ---
     nuevaEtiqueta: 'Nueva etiqueta',
     creandoEtiqueta: 'Creando…',
     crearEtiqueta: 'Crear',
@@ -1009,9 +1021,9 @@ export const ES = {
     etiquetasDescripcion:
       'Con esto se matiza lo que una categoría no distingue. Nacen solas al escribirlas en un ticket, y aquí se corrigen y se retiran.',
 
-    // --- «Categorías y etiquetas»: el catálogo (docs/interfaz-y-experiencia.md, sección 3.7) ---
-    // La lista de categorías la mantienen Soporte y el Administrador; **retirar es sólo del
-    // Administrador** (decisión 64). Abajo, las etiquetas que se están usando, con su cuenta.
+    // --- "Categories and tags": the catalogue (docs/interfaz-y-experiencia.md, section 3.7) ---
+    // The category list is maintained by Support and the Administrator; **retiring is
+    // Administrator-only** (decision 64). Below, the tags currently in use, with their count.
     categoriasTitulo: 'Clasificación',
     categoriasDescripcion:
       'Con esto se clasifica cada ticket. Retirar una categoría deja de ofrecerla al crear, pero no toca los tickets que ya la tienen.',
@@ -1049,9 +1061,9 @@ export const ES = {
     subcategoriaReactivadaAviso: 'Subcategoría puesta otra vez.',
   },
 
-  // Los botones del editor con formato, que es el cuadro de escribir de un ticket y de un comentario
-  // (docs/interfaz-y-experiencia.md, sección 6.5). Es una sección propia, como `historial`: el tipo de
-  // los textos admite un solo nivel de claves.
+  // The rich text editor buttons, which are the writing box for a ticket and a comment
+  // (docs/interfaz-y-experiencia.md, section 6.5). It is a section of its own, like `historial`: the text
+  // type allows only one level of keys.
   editor: {
     barra: 'Formato del texto',
     negrita: 'Negrita',
@@ -1065,22 +1077,22 @@ export const ES = {
     direccion: 'La dirección del enlace',
     direccionPoner: 'Poner el enlace',
     direccionCancelar: 'Cancelar',
-    // El enlace se comprueba antes de ponerlo: lo que no empiece por uno de los tres esquemas se
-    // rechaza, y es la misma regla que aplica el backend al guardar (docs/modules/tickets.md, 2.3).
+    // The link is checked before it is inserted: anything not starting with one of the three schemes is
+    // refused, and it is the same rule the backend applies when saving (docs/modules/tickets.md, 2.3).
     direccionInvalida: 'La dirección tiene que empezar por http, https o mailto.',
   },
 
   tema: {
     etiqueta: 'Tema',
-    claro: 'Claro',
-    oscuro: 'Oscuro',
-    papel: 'Papel',
-    niebla: 'Niebla',
-    contraste: 'Alto contraste',
-    grafito: 'Grafito',
-    noche: 'Noche',
+    light: 'Claro',
+    dark: 'Oscuro',
+    paper: 'Papel',
+    fog: 'Niebla',
+    contrast: 'Alto contraste',
+    graphite: 'Grafito',
+    night: 'Noche',
     sepia: 'Sepia',
-    // Los dos grupos en los que se ordenan los ocho.
+    // The two groups into which the eight are sorted.
     claros: 'Claros',
     oscuros: 'Oscuros',
   },
@@ -1096,19 +1108,19 @@ export const ES = {
     entrando: 'Entrando…',
     olvidada: 'He olvidado mi contraseña',
     obligatorios: 'Escribe tu correo y tu contraseña.',
-    // El camino de Keycloak: el botón se enseña **sólo si esta instalación lo tiene**, y lo dice el
-    // backend (docs/modules/auth.md, decisión 27).
+    // The Keycloak path: the button is shown **only if this installation has it**, and the
+    // backend says so (docs/modules/auth.md, decision 27).
     oCon: 'O entra con la cuenta de tu organización',
     conKeycloak: 'Entrar con Keycloak',
-    // Con el método en AD el formulario **es el mismo** —correo y contraseña—, pero la contraseña no
-    // es de aquí: se dice, y se quita el enlace de recuperarla, que no serviría de nada
-    // (docs/modules/settings.md, sección 5.8).
+    // With the method set to AD the form **is the same** —email and password—, but the password is not
+    // ours: it is said, and the recovery link is removed, since it would be useless
+    // (docs/modules/settings.md, section 5.8).
     porDirectorio:
       'Esta instalación entra con las cuentas de la organización: escribe tu correo y tu contraseña de siempre.',
     soloKeycloak: 'Esta instalación entra con Keycloak: se entra desde su pantalla, no desde aquí.',
-    // La puerta de la cuenta de fábrica: con el método en Keycloak no hay formulario, y **sin ella la
-    // instalación se quedaría sin nadie que pudiera volver a cambiar el método**
-    // (docs/usuarios-y-permisos.md, sección 8).
+    // The factory account door: with the method set to Keycloak there is no form, and **without it the
+    // installation would be left with nobody able to change the method back**
+    // (docs/usuarios-y-permisos.md, section 8).
     comoAdministrador: 'Entrar como administrador',
     cuentaDeFabrica:
       'La contraseña de la cuenta de fábrica vive en la configuración de la instalación.',
@@ -1183,22 +1195,23 @@ export const ES = {
   },
 
   /*
-   * Las claves de error del backend, con su texto. Están **todas** las que el backend puede
-   * mandar: si se añade una clave nueva allí, aquí falta y no compila.
+   * The backend error keys, with their text. **All** the keys the backend may send are here: if a new
+   * key is added there, it is missing here and does not compile.
    */
   errores: {
     'error interno': 'Algo ha fallado por nuestra parte. Vuelve a intentarlo en un momento.',
+    'settings.reporting.notice.invalid': 'Cada aviso debe ser menor que el SLA y mayor que cero; el aviso 1 debe ser mayor que el aviso 2.',
     'rateLimit.exceeded': 'Has alcanzado el límite temporal de uso. Inténtalo más tarde.',
 
-    // El motor de IA (docs/modules/ai.md): o no está, o contestó algo que no vale.
+    // The AI engine (docs/modules/ai.md): either it is missing, or it answered something invalid.
     'ai.unavailable': 'El motor de resúmenes no está disponible. Los tickets funcionan igual.',
     'ai.invalid': 'El motor de resúmenes contestó algo que no se entiende.',
     'mail.translation.costConfirmationRequired':
       'Confirma el posible costo del proveedor o edita las plantillas manualmente.',
-    'mail.translation.incomplete': 'Revisa las catorce plantillas antes de aplicar el idioma.',
+    'mail.translation.incomplete': 'Revisa las diecisiete plantillas antes de aplicar el idioma.',
     'mail.translation.protectedChanged':
       'La traducción alteró el HTML o un marcador. Corrige esa plantilla manualmente.',
-    'settings.language.reviewRequired': 'Revisa las catorce plantillas antes de aplicar el idioma.',
+    'settings.language.reviewRequired': 'Revisa las diecisiete plantillas antes de aplicar el idioma.',
     'tickets.mention.notAllowed': 'No puedes etiquetar a nadie en este ticket.',
 
     'auth.invalidCredentials': 'El correo o la contraseña no son correctos.',
@@ -1292,7 +1305,7 @@ export const ES = {
     'settings.ai.required': 'Configura y prueba el motor de IA antes de entrar al producto.',
     'settings.unavailable': 'No se ha podido leer la configuración de la instalación.',
     'settings.ai.licenseRequired': 'Debes aceptar la licencia antes de descargar el modelo.',
-    // Las cuatro claves del asistente de primer arranque (docs/primer-arranque.md, sección 6).
+    // The four keys of the first-start wizard (docs/primer-arranque.md, section 6).
     'setup.alreadyInstalled': 'Esta instalación ya está terminada: no se configura dos veces.',
     'setup.step.incomplete': 'A este paso le falta algún dato. Repásalo y vuelve a intentarlo.',
     'setup.mail.incomplete':
@@ -1303,7 +1316,7 @@ export const ES = {
       'No hay dirección pública configurada: sin ella no se puede armar el enlace que va en el correo. Se configura en Configuración.',
     'users.accountInactive': 'Esa cuenta está desactivada: actívala antes de mandarle un enlace.',
     'users.selfDeactivation': 'No puedes desactivar tu propia cuenta: pídeselo a otra persona.',
-    // Un aviso, no un error: la acción se hace, pero conviene saber esto.
+    // A notice, not an error: the action is performed, but this is worth knowing.
     'users.directoryMayReturn':
       'Es una cuenta de directorio: si allí sigue activa, volverá a entrar y se reactivará sola.',
     'users.stateHasItsOwnAction':
@@ -1316,10 +1329,10 @@ export const ES = {
     'tickets.writing.editor.invalid': 'Ese editor no admite la mejora de redacción.',
     'tickets.writing.unavailable': 'El motor de IA no está disponible. El borrador se conserva.',
     'tickets.writing.invalid': 'El motor devolvió una propuesta que no se puede utilizar.',
-    // El saneador del backend sólo admite las etiquetas y los atributos de su lista blanca, y lo que
-    // no está **no se guarda**: se dice, porque un texto que se guarda a medias es peor que uno que se
-    // rechaza (docs/modules/tickets.md, sección 2.3). Con el pegado sin formato del editor, a lo que
-    // llega aquí se le quita el formato de lo que se había pegado.
+    // The backend sanitiser only accepts the tags and attributes of its whitelist, and whatever is
+    // not there **is not saved**: it is said, because a text saved halfway is worse than one that is
+    // refused (docs/modules/tickets.md, section 2.3). With the editor pasting without formatting, whatever
+    // arrives here has the formatting of what had been pasted removed.
     'tickets.body.notAllowed':
       'El texto lleva algo que no se admite. Quita el formato de lo que has pegado y vuelve a intentarlo.',
     'tickets.reason.required':
@@ -1358,7 +1371,7 @@ export const ES = {
       'El escáner de adjuntos no está disponible. Inténtalo más tarde.',
     'tickets.attachment.notFound': 'Ese adjunto no existe.',
 
-    // Las claves de la categoría y de la etiqueta (docs/modules/tickets.md, sección 2.3.2).
+    // The category and tag keys (docs/modules/tickets.md, section 2.3.2).
     'tickets.category.required': 'Hace falta elegir una categoría: no hay ticket sin clasificar.',
     'tickets.system.required': 'Hace falta elegir un sistema para el ticket de Desarrollo.',
     'tickets.system.inactive': 'Ese sistema está retirado: elige otro.',
@@ -1394,11 +1407,11 @@ export const ES = {
     'tickets.subcategory.forbidden':
       'Sólo el Administrador puede crear, renombrar o retirar subcategorías.',
     'tickets.tag.required': 'Escribe algo para la etiqueta: no puede quedar vacía.',
-    // El tope lo impide el propio campo, pero si algo llega de otra puerta se dice igual.
+    // The field itself enforces the limit, but if something arrives from another door it is reported too.
     'tickets.tag.tooLong': 'La etiqueta no puede pasar de 32 caracteres.',
 
     'mail.template.notFound': 'Esa plantilla no existe.',
-    'mail.template.unknownKey': 'Ese correo no es ninguno de los catorce.',
+    'mail.template.unknownKey': 'Ese correo no es ninguno de los diecisiete.',
     'mail.language.unknown': 'Ese idioma no existe.',
     'mail.subject.required': 'El asunto no puede estar vacío.',
     'mail.body.required': 'El cuerpo no puede estar vacío.',
@@ -1424,11 +1437,11 @@ export const ES = {
   },
 } as const;
 
-/** Las claves de error que el backend puede mandar. Se sacan de la lista de arriba, no se copian. */
+/** The error keys the backend may send. They are derived from the list above, not copied. */
 export type ClaveError = keyof typeof ES.errores;
 
-/** Todos los textos de la interfaz. El inglés está obligado a tener estas mismas claves. */
-export type Textos = {
+/** All interface texts. English is required to have these same keys. */
+export type Texts = {
   readonly [seccion in keyof typeof ES]: {
     readonly [clave in keyof (typeof ES)[seccion]]: string;
   };

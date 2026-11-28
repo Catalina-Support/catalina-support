@@ -99,7 +99,7 @@ Conversación (de lo más antiguo a lo más reciente):
 
 ## 4. The table: `ai_insights`
 
-One table, in `v1.0.0.sql` with its **catch-up** (1.0.0 is not closed, so a new version is not opened
+One table, in `v1.0.sql` with its **catch-up** (1.0.0 is not closed, so a new version is not opened
 for this):
 
 | Column | What for |
@@ -125,8 +125,8 @@ for this):
   `attempts` cannot be negative. What the application must not write, the database does not accept
   either.
 
-**The development seeders insert `listo` rows for their example data** (`v1.0.0_dev_es.sql` and
-`v1.0.0_dev_en.sql`), with the text in the file language and `provider='demo'`. They are demonstration
+**The development seeders insert `listo` rows for their example data** (`v1.0_dev_es.sql` and
+`v1.0_dev_en.sql`), with the text in the file language and `provider='demo'`. They are demonstration
 data, not an engine generation: `model` is `demo-seed` so they are not confused with a real response.
 They are deleted and recreated with the tickets, and the seeder runner checks that all 114 fields are
 present. A freshly seeded installation therefore does not depend on a downloaded model or hours of CPU
@@ -907,7 +907,7 @@ The tests cover principal and internal, correct status of the target, context of
 and without comment, comment as the last fact, human actor and system, equivalence with the reason, retry,
 fallback, language, context limit, provider with acceptance and resumable regeneration of all the last
 actions. The browser verifies the reproduced case and another where the closing comment explains the
-result. They do not change permissions, catalogue, active model, interface, production or the tag `v1.0.0`.
+result. They do not change permissions, catalogue, active model, interface, production or the tag `v1.0`.
 
 The migration was applied only to the development environment. The new tests of `ai/services`,
 `ai/repositories` and ticket context pass, as do `go vet`, the 232 frontend tests and their build. The
@@ -1011,7 +1011,7 @@ does not block startup. It includes Summary and Last action of principal and int
 configured AI mode.
 
 If that revision also exhausts the deferred recovery it stays in terminal error under the new rule.
-Production, domain and tag `v1.0.0` are not touched; the sweep is verified only in the authorized
+Production, domain and tag `v1.0` are not touched; the sweep is verified only in the authorized
 development environment and in a disposable installation.
 
 ### 22.5 Tests and out of scope

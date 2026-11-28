@@ -149,7 +149,7 @@ Before the visibility change, the following will be prepared and verified:
 7. source and license links on the entry screen and the menu;
 8. a final comparison between the local repository and what will become public.
 
-Publication will be of a **development version, prior to 1.0**. No candidate tag or `v1.0.0` is created now.
+Publication will be of a **development version, prior to 1.0**. No candidate tag or `v1.0` is created now.
 The README will state this without presenting stability that does not yet exist.
 
 The visibility change was planned as the last step and required explicit approval of the
@@ -641,7 +641,7 @@ settings when changing the set. The resolved Compose configuration contains only
 > **Open publication closed on 2026-10-12.** The accessible history of `main`, `dev` and
 > `cla-signatures` expresses AGPL-3.0-only; PR `#2` published the current tree on `main` through
 > squash; and the presentation, the community channels, the private reports and the branch rules
-> were applied and read again from GitHub. Production, the domain and the `v1.0.0` tag
+> were applied and read again from GitHub. Production, the domain and the `v1.0` tag
 > remain deferred.
 >
 > **Sixth amendment approved on 2026-10-11.** The repository was made public before the planned

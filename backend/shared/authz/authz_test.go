@@ -9,92 +9,92 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-func claveDe(t *testing.T, cuerpo *httptest.ResponseRecorder) string {
+func keyOf(t *testing.T, body *httptest.ResponseRecorder) string {
 	t.Helper()
 
-	var respuesta struct {
+	var response struct {
 		Error string `json:"error"`
 	}
-	if err := json.Unmarshal(cuerpo.Body.Bytes(), &respuesta); err != nil {
-		t.Fatalf("la respuesta no es JSON: %v (%s)", err, cuerpo.Body.String())
+	if err := json.Unmarshal(body.Body.Bytes(), &response); err != nil {
+		t.Fatalf("la respuesta no es JSON: %v (%s)", err, body.Body.String())
 	}
-	return respuesta.Error
+	return response.Error
 }
 
-// conIdentidad monta la petición como la dejaría el middleware de autenticación.
-func conIdentidad(identidad auth.Identity) *http.Request {
+// withIdentidad builds the request as the authentication middleware would leave it.
+func withIdentidad(identidad auth.Identity) *http.Request {
 	peticion := httptest.NewRequest(http.MethodGet, "/api/users", nil)
 	return peticion.WithContext(auth.WithIdentity(peticion.Context(), identidad))
 }
 
-func TestRequireRoleDejaPasarAlPapelCorrecto(t *testing.T) {
+func TestRequireRoleLetsCorrectRoleThrough(t *testing.T) {
 	llamado := false
-	handler := RequireRole(auth.RoleAdministrador)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	handler := RequireRole(auth.RoleAdministrator)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		llamado = true
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	respuesta := httptest.NewRecorder()
-	handler.ServeHTTP(respuesta, conIdentidad(auth.Identity{Role: auth.RoleAdministrador}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, withIdentidad(auth.Identity{Role: auth.RoleAdministrator}))
 
-	if !llamado || respuesta.Code != http.StatusOK {
-		t.Fatalf("el administrador debería pasar; código %d", respuesta.Code)
+	if !llamado || response.Code != http.StatusOK {
+		t.Fatalf("el administrador debería pasar; código %d", response.Code)
 	}
 }
 
-func TestRequireRoleCortaAlPapelQueNoLlega(t *testing.T) {
-	handler := RequireRole(auth.RoleAdministrador)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+func TestRequireRoleRejectsUnmatchedRole(t *testing.T) {
+	handler := RequireRole(auth.RoleAdministrator)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("no debería haber pasado")
 	}))
 
-	respuesta := httptest.NewRecorder()
-	handler.ServeHTTP(respuesta, conIdentidad(auth.Identity{Role: auth.RoleUsuario}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, withIdentidad(auth.Identity{Role: auth.RoleUser}))
 
-	if respuesta.Code != http.StatusForbidden {
-		t.Fatalf("el código es %d y se esperaba 403", respuesta.Code)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("el código es %d y se esperaba 403", response.Code)
 	}
-	if clave := claveDe(t, respuesta); clave != KeyForbidden {
-		t.Fatalf("la clave es %q y se esperaba %q", clave, KeyForbidden)
+	if key := keyOf(t, response); key != KeyForbidden {
+		t.Fatalf("la clave es %q y se esperaba %q", key, KeyForbidden)
 	}
 }
 
-// Varios papeles: basta con uno.
-func TestRequireRoleAceptaVariosPapeles(t *testing.T) {
-	handler := RequireRole(auth.RoleAdministrador, auth.RoleSoporte)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+// Several roles: one is enough.
+func TestRequireRoleAcceptsSeveralRoles(t *testing.T) {
+	handler := RequireRole(auth.RoleAdministrator, auth.RoleSupport)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	respuesta := httptest.NewRecorder()
-	handler.ServeHTTP(respuesta, conIdentidad(auth.Identity{Role: auth.RoleSoporte}))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, withIdentidad(auth.Identity{Role: auth.RoleSupport}))
 
-	if respuesta.Code != http.StatusOK {
-		t.Fatalf("soporte debería pasar; código %d", respuesta.Code)
+	if response.Code != http.StatusOK {
+		t.Fatalf("soporte debería pasar; código %d", response.Code)
 	}
 }
 
-// Sin identidad en el contexto —la ruta se montó sin el middleware de autenticación— no se deja
-// pasar. Se falla del lado seguro.
-func TestRequireRoleSinIdentidadNoDejaPasar(t *testing.T) {
-	handler := RequireRole(auth.RoleUsuario)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+// Without an identity in the context —the route was wired without the authentication middleware— it
+// does not let the request through. It fails on the safe side.
+func TestRequireRoleWithoutIdentityDoesNotPass(t *testing.T) {
+	handler := RequireRole(auth.RoleUser)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("no debería haber pasado")
 	}))
 
-	respuesta := httptest.NewRecorder()
-	handler.ServeHTTP(respuesta, httptest.NewRequest(http.MethodGet, "/api/users", nil))
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/users", nil))
 
-	if respuesta.Code != http.StatusForbidden {
-		t.Fatalf("el código es %d y se esperaba 403", respuesta.Code)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("el código es %d y se esperaba 403", response.Code)
 	}
 }
 
-// La cuenta de fábrica es `administrador`, así que pasa las comprobaciones de administrador.
-func TestLaCuentaDeFabricaPasaComoAdministrador(t *testing.T) {
-	fabrica := auth.Identity{Factory: true, Subject: auth.FactorySubject, Role: auth.RoleAdministrador}
+// The factory account is `administrator`, so it passes the administrator checks.
+func TestFactoryAccountPassesAsAdministrator(t *testing.T) {
+	fabrica := auth.Identity{Factory: true, Subject: auth.FactorySubject, Role: auth.RoleAdministrator}
 
-	if !Allowed(fabrica, auth.RoleAdministrador) {
+	if !Allowed(fabrica, auth.RoleAdministrator) {
 		t.Fatal("la cuenta de fábrica debería poder lo del administrador")
 	}
-	if Allowed(auth.Identity{Role: auth.RoleUsuario}, auth.RoleAdministrador) {
+	if Allowed(auth.Identity{Role: auth.RoleUser}, auth.RoleAdministrator) {
 		t.Fatal("un usuario no debería poder lo del administrador")
 	}
 }

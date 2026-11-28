@@ -422,7 +422,7 @@ The pure Administrator keeps their read-only inbox, Users, Classification and Se
 but does not receive the operating Tickets module. A combined account accumulates both groups and sees, in this
 order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
 
-## Systems and the global list (1.1.0)
+## Systems and the global list (1.0)
 
 - `/tickets` shows all principals (Incident and Development) to Support, the Administrator and
   Development. It is not scoped by assignment and no longer has a Principal/Internal switch.
@@ -439,12 +439,12 @@ order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
 
 ## Document control
 
-> **Version 1.1.0.** Development tickets are not visible to Support; the Administrator reclassifies.
+> **Version 1.0.** Development tickets are not visible to Support; the Administrator reclassifies.
 >
 > **State:** as-built
 > **Last updated:** 2026-11-24
 >
-> **Version 1.0.4, implemented and verified on 2026-11-24.** The internal ticket is not closed: it ends in `resuelto` and its close is shared. Support can only return it (`devuelto`); Development resolves `trabajo` or `devuelto` and reopens `resuelto → en progreso`.
+> **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket is not closed: it ends in `resuelto` and its close is shared. Support can only return it (`devuelto`); Development resolves `trabajo` or `devuelto` and reopens `resuelto → en progreso`.
 >
 > **Amendment approved, implemented and verified on 2026-10-20.** Section 18 reserves Users
 > and Classification to the Administrator capability, without taking from the teams the catalogs

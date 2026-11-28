@@ -10,143 +10,143 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// UpdateInput es lo que se puede cambiar de un ticket: el asunto, la descripción, la categoría y las
-// etiquetas. El motivo del escalado **no se edita**, y el estado va por sus propias acciones
-// (docs/modules/tickets.md, sección 2.1).
+// UpdateInput is what can be changed in a ticket: the subject, the description, the category, and the
+// tags. The escalation reason **is not edited**, and the state goes through its own actions
+// (docs/modules/tickets.md, section 2.1).
 //
-// La categoría y las etiquetas van con puntero porque este es el `PATCH` que ya existía: nulo es «no
-// lo toques», y eso distingue corregir la categoría de dejarla como estaba.
+// The category and tags use pointers because this is the `PATCH` that already existed: nil is “do not
+// touch it”, and that distinguishes correcting the category from leaving it as it was.
 type UpdateInput struct {
 	Subject     string
 	Description string
 	CategoryID  *int64
-	// SubcategoryID nil es «no lo toques»; cuando la categoría cambia, el servicio la revalida igual.
+	// A nil SubcategoryID is “do not touch it”; when the category changes, the service revalidates it anyway.
 	SubcategoryID *int64
 	Tags          *[]string
 }
 
-// Update cambia el asunto o la descripción, y deja la marca del campo que se tocó.
+// Update changes the subject or the description, and leaves the mark of the field that was touched.
 //
-// **Un ticket cerrado no se edita**: primero se reabre (decisión 31). Es la misma regla que ya estaba
-// decidida para los comentarios, y no deja dos maneras de decir lo mismo.
-func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity) (Ticket, error) {
+// **A closed ticket is not edited**: it is reopened first (decision 31). It is the same rule that was already
+// decided for comments, and it does not leave two ways of saying the same thing.
+func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) (Ticket, error) {
 	ticket, err := s.tickets.ByNumber(number)
 	if err != nil {
-		return Ticket{}, traducirTicket(err)
+		return Ticket{}, translateTicket(err)
 	}
 
-	detalle, err := s.detalleDePrincipal(ticket, actor)
+	detail, err := s.detailOfMain(ticket, actor)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	if !puedeEditar(actor, detalle.Ticket) {
+	if !canEdit(actor, detail.Ticket) {
 		return Ticket{}, ErrForbidden
 	}
-	if ticket.State == repositories.StateCerrado {
+	if ticket.State == repositories.StateClosed {
 		return Ticket{}, ErrClosed
 	}
 
-	// El asunto es texto plano y la descripción es **texto con formato**: el saneado va sólo en la
-	// descripción, y si no pasa no se guarda nada (docs/modules/tickets.md, sección 2.3).
-	asunto := strings.TrimSpace(entrada.Subject)
-	descripcion := strings.TrimSpace(entrada.Description)
-	if asunto == "" {
+	// The subject is plain text and the description is **formatted text**: sanitization applies only to the
+	// description, and if it does not pass, nothing is stored (docs/modules/tickets.md, section 2.3).
+	subject := strings.TrimSpace(input.Subject)
+	description := strings.TrimSpace(input.Description)
+	if subject == "" {
 		return Ticket{}, ErrSubjectRequired
 	}
-	if descripcion == "" {
+	if description == "" {
 		return Ticket{}, ErrBodyRequired
 	}
-	if descripcion, err = SanearCuerpo(descripcion); err != nil {
+	if description, err = SanitizeBody(description); err != nil {
 		return Ticket{}, err
 	}
 
-	// **La mención vale también en la descripción** (docs/modules/tickets.md, decisión 58), al crearla
-	// y al editarla. Sólo se valida lo que de verdad se está escribiendo: si el `PATCH` cambia el
-	// asunto y deja la descripción como estaba, no se le pide cuentas a un texto que no se toca.
-	anteriores := MencionesDelCuerpo(ticket.Description)
-	menciones := MencionesDelCuerpo(descripcion)
-	descripcionCambia := ticket.Description != descripcion
+	// **The mention is also valid in the description** (docs/modules/tickets.md, decision 58), when creating it
+	// and when editing it. Only what is really being written is validated: if the `PATCH` changes the
+	// subject and leaves the description as it was, no account is demanded of a text that is not touched.
+	previouss := MencionesOfBody(ticket.Description)
+	menciones := MencionesOfBody(description)
+	descriptionChanged := ticket.Description != description
 
-	if descripcionCambia {
-		if err := s.validarMenciones(menciones, anteriores, actor); err != nil {
+	if descriptionChanged {
+		if err := s.validateMenciones(menciones, previouss, actor); err != nil {
 			return Ticket{}, err
 		}
 	}
 
-	// **La categoría y la subcategoría se cambian con las mismas reglas que al crear**, y las cambia
-	// quien puede editar el ticket: el solicitante en el suyo y Soporte. Desarrollo no escribe en el
-	// principal (docs/usuarios-y-permisos.md, regla 2 de la sección 3).
-	categoria := detalle.Ticket.Category
-	categoriaCambia := false
-	var categoriaElegida *repositories.TicketCategory
+	// **The category and subcategory are changed with the same rules as at creation**, and they are changed by
+	// whoever can edit the ticket: the requester on their own and Support. Development does not write on the
+	// main ticket (docs/usuarios-y-permisos.md, rule 2 of section 3).
+	category := detail.Ticket.Category
+	categoryCambia := false
+	var categoryElegida *repositories.TicketCategory
 
-	if entrada.CategoryID != nil {
-		cambiada, err := s.categoriaParaTicket(*entrada.CategoryID)
+	if input.CategoryID != nil {
+		cambiada, err := s.categoryToTicket(*input.CategoryID)
 		if err != nil {
 			return Ticket{}, err
 		}
 
-		categoriaElegida = &cambiada
-		categoria = aCategoria(cambiada)
-		categoriaCambia = ticket.CategoryID == nil || *ticket.CategoryID != cambiada.ID
+		categoryElegida = &cambiada
+		category = toCategory(cambiada)
+		categoryCambia = ticket.CategoryID == nil || *ticket.CategoryID != cambiada.ID
 	}
 
-	// La subcategoría se resuelve junto a la categoría efectiva. Si el `PATCH` no la trae y la
-	// categoría no cambia, se queda como estaba; si la categoría cambia, se revalida: una categoría
-	// con subcategorías activas la exige, y una sin ellas limpia la que hubiera.
-	subcategoriaID := ticket.SubcategoryID
-	subcategoriaCambia := false
+	// The subcategory is resolved together with the effective category. If the `PATCH` does not bring it and the
+	// category does not change, it stays as it was; if the category changes, it is revalidated: a category
+	// with active subcategories requires it, and one without them clears whatever there was.
+	subcategoryID := ticket.SubcategoryID
+	subcategoryCambia := false
 
-	if entrada.SubcategoryID != nil || categoriaCambia {
-		base := categoriaElegida
+	if input.SubcategoryID != nil || categoryCambia {
+		base := categoryElegida
 		if base == nil {
-			actual, err := s.categoriaParaTicket(*ticket.CategoryID)
+			current, err := s.categoryToTicket(*ticket.CategoryID)
 			if err != nil {
 				return Ticket{}, err
 			}
-			base = &actual
+			base = &current
 		}
 
-		elegida, err := s.subcategoriaParaTicket(*base, entrada.SubcategoryID)
+		elegida, err := s.subcategoryToTicket(*base, input.SubcategoryID)
 		if err != nil {
 			return Ticket{}, err
 		}
 
-		subcategoriaID = idDeSubcategoria(elegida)
-		subcategoriaCambia = !mismoID(ticket.SubcategoryID, subcategoriaID)
+		subcategoryID = idOfSubcategory(elegida)
+		subcategoryCambia = !sameID(ticket.SubcategoryID, subcategoryID)
 	}
 
-	etiquetas := detalle.Ticket.Tags
-	etiquetasCambian := entrada.Tags != nil
+	tags := detail.Ticket.Tags
+	tagsCambian := input.Tags != nil
 
-	if etiquetasCambian {
-		etiquetas, err = s.etiquetasDelCatalogo(*entrada.Tags, actor, ticket.SystemID)
+	if tagsCambian {
+		tags, err = s.tagsOfCatalog(*input.Tags, actor, ticket.SystemID, ticket.RequestType)
 		if err != nil {
 			return Ticket{}, err
 		}
 	}
 
-	ahora := s.now()
-	asuntoCambia := ticket.Subject != asunto
-	cambio := asuntoCambia || descripcionCambia || categoriaCambia || subcategoriaCambia || etiquetasCambian
+	now := s.now()
+	subjectCambia := ticket.Subject != subject
+	cambio := subjectCambia || descriptionChanged || categoryCambia || subcategoryCambia || tagsCambian
 	if !cambio {
-		return detalle.Ticket, nil
+		return detail.Ticket, nil
 	}
 
-	if ticket.Subject != asunto {
-		ticket.Subject = asunto
-		ticket.SubjectEditedAt = &ahora
+	if ticket.Subject != subject {
+		ticket.Subject = subject
+		ticket.SubjectEditedAt = &now
 	}
-	if ticket.Description != descripcion {
-		ticket.Description = descripcion
-		ticket.DescriptionEditedAt = &ahora
+	if ticket.Description != description {
+		ticket.Description = description
+		ticket.DescriptionEditedAt = &now
 	}
-	if categoriaCambia {
-		ticket.CategoryID = &categoria.ID
+	if categoryCambia {
+		ticket.CategoryID = &category.ID
 	}
-	if subcategoriaCambia {
-		ticket.SubcategoryID = subcategoriaID
+	if subcategoryCambia {
+		ticket.SubcategoryID = subcategoryID
 	}
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
@@ -154,17 +154,17 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 			return err
 		}
 
-		// Las etiquetas se reemplazan enteras, como el texto: quitar una es quitarla de la lista.
-		if etiquetasCambian {
-			if err := s.categories.ReplaceTags(tx, ticket.ID, etiquetas, actor.ID); err != nil {
+		// Tags are fully replaced, like the text: removing one is removing it from the list.
+		if tagsCambian {
+			if err := s.categories.ReplaceTags(tx, ticket.ID, tags, actor.ID); err != nil {
 				return err
 			}
 		}
 
 		if err := s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDePrincipal(ticket.ID),
+			repositories.DestinationOfMain(ticket.ID),
 			&actor.ID,
-			"editado",
+			"edited",
 			"",
 			"",
 			"",
@@ -172,13 +172,13 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 			return err
 		}
 
-		// Editar la descripción reajusta los observadores igual que un comentario: se añaden las
-		// menciones nuevas y se quitan los que ya no menciona ningún cuerpo del hilo (decisión 63).
-		return s.sincronizarObservadores(
+		// Editing the description readjusts observers like a comment: new mentions are
+		// added and those no body of the thread mentions anymore are removed (decision 63).
+		return s.synchronizeObservers(
 			tx,
-			repositories.DestinoDePrincipal(ticket.ID),
+			repositories.DestinationOfMain(ticket.ID),
 			ticket.Description,
-			anteriores,
+			previouss,
 			menciones,
 			actor.ID,
 		)
@@ -187,50 +187,55 @@ func (s *Service) Update(number string, entrada UpdateInput, actor auth.Identity
 		return Ticket{}, err
 	}
 
-	// El aviso de etiquetado va sólo a quien se menciona **de nuevo**, y después de guardar: el
-	// correo es un aviso, no la acción.
-	s.avisarEtiquetado(number, ticket.Subject, diferencia(menciones, anteriores))
+	// The tagging notice goes only to whoever is mentioned **again**, and after saving: the
+	// email is a notice, not the action.
+	s.notifyTagged(number, ticket.Subject, diferencia(menciones, previouss))
 
-	// La edición siempre cuenta como último movimiento, pero **Summary sólo se recalcula cuando cambia
-	// el texto que lo alimenta**: el asunto o la descripción (docs/modules/tickets.md, sección 22).
-	tipos := []string{TipoUltimaAccion}
-	if asuntoCambia || descripcionCambia {
-		tipos = append([]string{TipoSummary}, tipos...)
+	// The edition always counts as the last movement, but **Summary is only recalculated when the
+	// text that feeds it changes**: the subject or the description (docs/modules/tickets.md, section 22).
+	kinds := []string{KindLastAction}
+	if subjectCambia || descriptionChanged {
+		kinds = append([]string{KindSummary}, kinds...)
 	}
-	s.pedirAlMotor(number, tipos...)
+	s.requestToEngine(number, kinds...)
 
-	actualizado, err := s.detalleDePrincipal(ticket, actor)
+	updated, err := s.detailOfMain(ticket, actor)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	return actualizado.Ticket, nil
+	return updated.Ticket, nil
 }
 
-// etiquetasDelCatalogo normaliza la lista que llega y comprueba que existe.
+// tagsOfCatalog normalizes the arriving list and checks that it exists.
 //
-// **El catálogo se cura** (decisión 84): **sólo el Administrador introduce nombres de etiqueta**. Quien
-// no lo es **elige de las que hay**, así que una etiqueta que no está en el catálogo se rechaza en vez
-// de nacer sola al escribirla. Es lo que pidió el responsable: etiquetar es de Soporte y Desarrollo,
-// pero el catálogo lo mantiene el Administrador. Vive aquí porque lo usan las dos puertas que cambian
-// etiquetas —la edición entera y el `PATCH` de sólo etiquetas—, y las dos tienen que aplicar la misma
-// regla.
-func (s *Service) etiquetasDelCatalogo(tags []string, actor auth.Identity, systemID *int64) ([]string, error) {
-	normalizadas, err := NormalizarEtiquetas(tags)
+// **The catalog is curated** (decision 84): **only the Administrator introduces tag names**. Whoever
+// is not **chooses from the ones that exist**, so a tag that is not in the catalog is rejected instead
+// of being born on its own when written. It is what the person in charge asked for: tagging is Support's and Development's job,
+// but the catalog is maintained by the Administrator. It lives here because the two doors that change
+// tags use it —the full edition and the tags-only `PATCH`—, and both must apply the same
+// rule.
+func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, systemID *int64, requestType string) ([]string, error) {
+	normalizadas, err := NormalizeTags(tags)
 	if err != nil {
 		return nil, err
 	}
 
-	if actor.Role == auth.RoleAdministrador {
+	if actor.Role == auth.RoleAdministrator {
 		return normalizadas, nil
 	}
 
-	for _, etiqueta := range normalizadas {
+	for _, tag := range normalizadas {
 		var err error
-		if systemID != nil {
-			_, err = s.categories.TagNameBySystemNormalized(*systemID, etiqueta)
+		if requestType == "development" {
+			if systemID != nil {
+				if _, e := s.categories.TagNameBySystemNormalized(*systemID, tag); e == nil {
+					continue
+				}
+			}
+			_, err = s.categories.TagNameByGlobalDevelopmentNormalized(tag)
 		} else {
-			_, err = s.categories.TagNameByNormalized(etiqueta)
+			_, err = s.categories.TagNameByNormalized(tag)
 		}
 		if err != nil {
 			if errors.Is(err, repositories.ErrTagNotFound) {
@@ -244,20 +249,20 @@ func (s *Service) etiquetasDelCatalogo(tags []string, actor auth.Identity, syste
 	return normalizadas, nil
 }
 
-// etiquetasIguales compara dos listas de etiquetas **sin importar el orden**: `TagsByTicket` las
-// devuelve por nombre, y lo que importa es el conjunto, no cómo venga.
-func etiquetasIguales(una, otra []string) bool {
-	if len(una) != len(otra) {
+// tagsEqual compares two tag lists **regardless of order**: `TagsByTicket` returns them
+// by name, and what matters is the set, not how it comes.
+func tagsEqual(a, other []string) bool {
+	if len(a) != len(other) {
 		return false
 	}
 
-	vistas := make(map[string]int, len(una))
-	for _, etiqueta := range una {
-		vistas[etiqueta]++
+	views := make(map[string]int, len(a))
+	for _, tag := range a {
+		views[tag]++
 	}
-	for _, etiqueta := range otra {
-		vistas[etiqueta]--
-		if vistas[etiqueta] < 0 {
+	for _, tag := range other {
+		views[tag]--
+		if views[tag] < 0 {
 			return false
 		}
 	}
@@ -265,79 +270,79 @@ func etiquetasIguales(una, otra []string) bool {
 	return true
 }
 
-// UpdateTags cambia **sólo las etiquetas** de un ticket, y es lo que permite que Desarrollo etiquete
-// desde el interno (decisión 85): las etiquetas son **del principal** y el interno las hereda
-// (decisión 67), así que se aplican al principal aunque el número que llegue sea el del interno.
+// UpdateTags changes **only the tags** of a ticket, and it is what allows Development to tag
+// from the internal ticket (decision 85): tags are **the main ticket's** and the internal ticket inherits them
+// (decision 67), so they are applied to the main ticket even if the number that arrives is the internal ticket's.
 //
-// La puerta es la misma que la del resto de la clasificación: quien puede editar el ticket. Desarrollo
-// no escribe en el principal —con el número del principal recibe `403`, como con el asunto—, pero **en
-// el interno sí puede etiquetar**, que es lo que la 85 le reconoce. El número del interno se resuelve
-// con `porNumero`, el mismo mecanismo que usan asignar y mover, y no con uno nuevo.
+// The door is the same as the rest of the classification: whoever can edit the ticket. Development
+// does not write on the main ticket —with the main ticket's number it receives `403`, as with the subject—, but **on
+// the internal ticket it can tag**, which is what 85 recognizes. The internal ticket's number is resolved
+// with `byNumber`, the same mechanism that assign and move use, and not with a new one.
 //
-// El catálogo se cura igual que en `Update`: quien no es el Administrador elige de las que hay, y una
-// etiqueta que no existe responde `422` (`tickets.etiqueta.desconocida`).
+// The catalog is curated as in `Update`: whoever is not the Administrator chooses from the ones that exist, and a
+// tag that does not exist responds `422` (`tickets.etiqueta.desconocida`).
 func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) (Ticket, error) {
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	if esInterno {
-		// **Desde el interno etiqueta Desarrollo**, que es quien trabaja ahí; Soporte etiqueta el
-		// principal, que es su sitio (decisión 85). Ni el usuario ni el Administrador tocan etiquetas.
-		if actor.Role != auth.RoleDesarrollo {
+	if isInternal {
+		// **From the internal ticket Development tags**, which is who works there; Support tags the
+		// main ticket, which is their place (decision 85). Neither the user nor the Administrator touch tags.
+		if actor.Role != auth.RoleDevelopment {
 			return Ticket{}, ErrForbidden
 		}
 
-		interno, _, err := s.tickets.InternalByTicket(principal.ID)
+		internal, _, err := s.tickets.InternalByTicket(main.ID)
 		if err != nil {
 			return Ticket{}, err
 		}
-		if interno.State == repositories.StateCerrado {
+		if internal.State == repositories.StateClosed {
 			return Ticket{}, ErrClosed
 		}
 	} else {
-		detalle, err := s.detalleDePrincipal(principal, actor)
+		detail, err := s.detailOfMain(main, actor)
 		if err != nil {
 			return Ticket{}, err
 		}
 
-		// En el principal manda la regla de siempre: editan el solicitante y Soporte. Desarrollo —y el
-		// Administrador— reciben `403`.
-		if !puedeEditar(actor, detalle.Ticket) {
+		// On the main ticket the usual rule rules: the requester and Support edit. Development —and the
+		// Administrator— receive `403`.
+		if !canEdit(actor, detail.Ticket) {
 			return Ticket{}, ErrForbidden
 		}
-		if principal.State == repositories.StateCerrado {
+		if main.State == repositories.StateClosed {
 			return Ticket{}, ErrClosed
 		}
 	}
 
-	etiquetas, err := s.etiquetasDelCatalogo(tags, actor, principal.SystemID)
+	tags, err = s.tagsOfCatalog(tags, actor, main.SystemID, main.RequestType)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	// Si la lista es la misma, no hay nada que guardar: no se apunta un «editado» que no ocurrió ni se
-	// vuelve a pedir el resumen al motor.
-	actuales, err := s.categories.TagsByTicket(principal.ID)
+	// If the list is the same, there is nothing to save: an “edited” that did not happen is not recorded, nor is the
+	// summary requested from the engine again.
+	currents, err := s.categories.TagsByTicket(main.ID)
 	if err != nil {
 		return Ticket{}, err
 	}
-	if etiquetasIguales(actuales, etiquetas) {
-		return s.ticketDe(number, actor)
+	if tagsEqual(currents, tags) {
+		return s.ticketOf(number, actor)
 	}
 
-	// **Las etiquetas viven en el principal** (decisión 67): se reemplazan por su identificador, que es
-	// el que resuelve `porNumero` tanto si el número era el del principal como el del interno.
+	// **Tags live on the main ticket** (decision 67): they are replaced by its identifier, which is
+	// what `byNumber` resolves whether the number was the main ticket's or the internal ticket's.
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		if err := s.categories.ReplaceTags(tx, principal.ID, etiquetas, actor.ID); err != nil {
+		if err := s.categories.ReplaceTags(tx, main.ID, tags, actor.ID); err != nil {
 			return err
 		}
 
 		return s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDePrincipal(principal.ID),
+			repositories.DestinationOfMain(main.ID),
 			&actor.ID,
-			"editado",
+			"edited",
 			"",
 			"",
 			"",
@@ -347,45 +352,45 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 		return Ticket{}, err
 	}
 
-	// Etiquetar es un movimiento más, y el motor lo cuenta en la última acción (docs/modules/ai.md,
-	// decisión 4).
-	s.pedirAlMotor(number, TipoUltimaAccion)
+	// Tagging is one more movement, and the engine counts it in the last action (docs/modules/ai.md,
+	// decision 4).
+	s.requestToEngine(number, KindLastAction)
 
-	return s.ticketDe(number, actor)
+	return s.ticketOf(number, actor)
 }
 
-// Assign pone responsable. El reparto decide el punto de partida, no el destino: reasignar siempre se
-// puede (docs/modules/tickets.md, sección 3.3).
+// Assign sets the assignee. Distribution decides the starting point, not the destination: reassigning is always
+// possible (docs/modules/tickets.md, section 3.3).
 func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (Ticket, error) {
-	ticket, interno, _, err := s.porNumero(number)
+	ticket, internal, _, err := s.byNumber(number)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	if !interno && ticket.RequestType == "desarrollo" {
-		if actor.Role != auth.RoleDesarrollo {
+	if !internal && ticket.RequestType == "development" {
+		if actor.Role != auth.RoleDevelopment {
 			return Ticket{}, ErrForbidden
 		}
-	} else if !s.puedeAsignar(actor, interno) {
+	} else if !s.canAssign(actor, internal) {
 		return Ticket{}, ErrForbidden
 	}
 
-	// Quien puede ser responsable: en el principal, un técnico de Soporte; en el interno, alguien de
-	// Desarrollo (decisión 33).
-	papel := auth.RoleSoporte
-	if interno || ticket.RequestType == "desarrollo" {
-		papel = auth.RoleDesarrollo
+	// Who can be the assignee: on the main ticket, a Support technician; on the internal ticket, someone from
+	// Development (decision 33).
+	role := auth.RoleSupport
+	if internal || ticket.RequestType == "development" {
+		role = auth.RoleDevelopment
 	}
 
-	candidatos, err := s.accounts.ActiveByRole(papel)
+	candidates, err := s.accounts.ActiveByRole(role)
 	if err != nil {
 		return Ticket{}, err
 	}
 
 	var elegido *auth.Account
-	for i := range candidatos {
-		if candidatos[i].ID == assigneeID {
-			elegido = &candidatos[i]
+	for i := range candidates {
+		if candidates[i].ID == assigneeID {
+			elegido = &candidates[i]
 			break
 		}
 	}
@@ -394,21 +399,21 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 	}
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		if interno {
-			ticketInterno, _, err := s.tickets.InternalByTicket(ticket.ID)
+		if internal {
+			ticketInternal, _, err := s.tickets.InternalByTicket(ticket.ID)
 			if err != nil {
 				return err
 			}
 
-			ticketInterno.AssigneeID = &elegido.ID
-			if err := s.tickets.UpdateInternal(tx, ticketInterno); err != nil {
+			ticketInternal.AssigneeID = &elegido.ID
+			if err := s.tickets.UpdateInternal(tx, ticketInternal); err != nil {
 				return err
 			}
 
 			return s.conversation.AddHistory(tx, repositories.Anotar(
-				repositories.DestinoDeInterno(ticketInterno.ID),
+				repositories.DestinationOfInternal(ticketInternal.ID),
 				&actor.ID,
-				"asignado",
+				"assigned",
 				"",
 				"",
 				elegido.FullName(),
@@ -421,9 +426,9 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 		}
 
 		return s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDePrincipal(ticket.ID),
+			repositories.DestinationOfMain(ticket.ID),
 			&actor.ID,
-			"asignado",
+			"assigned",
 			"",
 			"",
 			elegido.FullName(),
@@ -433,366 +438,366 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 		return Ticket{}, err
 	}
 
-	// Asignar es un movimiento más, y el motor lo cuenta en la última acción (decisión 4).
-	s.pedirAlMotor(number, TipoUltimaAccion)
+	// Assigning is one more movement, and the engine counts it in the last action (decision 4).
+	s.requestToEngine(number, KindLastAction)
 
-	return s.ticketDe(number, actor)
+	return s.ticketOf(number, actor)
 }
 
-// Move lleva un ticket a otro estado, con lo que ese movimiento arrastra: el historial, lo que se
-// sincronice con el principal y, si viene, **un comentario**.
+// Move takes a ticket to another state, with what that movement drags: the history, what is
+// synchronized with the main ticket, and, if it comes, **a comment**.
 //
-// La tabla de transiciones de `docs/modules/tickets.md`, sección 3, es la que manda: lo que no esté
-// ahí no se puede hacer, y quien no sea de los que aparecen en la fila, tampoco.
+// The transition table in `docs/modules/tickets.md`, section 3, is the one that rules: what is not
+// there cannot be done, and neither can it be done by whoever is not in the row.
 //
-// **Un ticket no se cierra sin decir por qué** (decisión 81): al cerrar, `comment` es obligatorio —lo
-// mueve Soporte, Desarrollo en el interno o el propio solicitante, y los tres por el mismo camino— y
-// queda **como un comentario de la conversación** escrito por quien cierra. Sin él se responde
-// `tickets.cierre.sinComentario`. En los demás estados el comentario es opcional, y si viene se guarda
-// igual; si no viene, nada cambia respecto a antes.
+// **A ticket is not closed without saying why** (decision 81): when closing, `comment` is mandatory —it is
+// moved by Support, Development on the internal ticket, or the requester, and all three through the same path— and
+// it stays **as a conversation comment** written by whoever closes. Without it, the response is
+// `tickets.cierre.sinComentario`. In the other states the comment is optional, and if it comes it is stored
+// anyway; if it does not come, nothing changes compared to before.
 func (s *Service) Move(number, to, comment string, actor auth.Identity) (Ticket, error) {
 	return s.MoveWithResolution(number, to, comment, "", actor)
 }
 
-// MoveWithResolution es Move con el resultado de una resolución de interno. El resultado sólo se admite
-// al resolver un interno: `trabajo` para el trabajo terminado y `devuelto` para «no es un cambio de
-// código». El principal no lleva resultado.
+// MoveWithResolution is Move with the result of an internal resolution. The result is only accepted
+// when resolving an internal ticket: `work` for finished work and `returned` for “this is not a code
+// change”. The main ticket carries no result.
 func (s *Service) MoveWithResolution(number, to, comment, resolutionKind string, actor auth.Identity) (Ticket, error) {
-	ticket, interno, _, err := s.porNumero(number)
+	ticket, internal, _, err := s.byNumber(number)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	if !estadoValido(to, interno) {
+	if !stateValid(to, internal) {
 		return Ticket{}, ErrStateUnknown
 	}
 
-	// El estado del que se parte es **el del ticket que se mueve**: en un interno, el suyo, que no
-	// tiene por qué ser el del principal.
-	internoActual, hayInterno, err := s.tickets.InternalByTicket(ticket.ID)
+	// The state one starts from is **the moved ticket's**: on an internal ticket, its own, which does not
+	// have to be the main ticket's.
+	internalCurrent, there_isInternal, err := s.tickets.InternalByTicket(ticket.ID)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	desde := ticket.State
-	if interno {
-		// El cierre del interno es compartido: mientras el principal esté cerrado, el interno no se
-		// mueve aunque en la tabla siga `resuelto`.
-		if internoActual.ClosedAt != nil || ticket.State == repositories.StateCerrado {
+	from := ticket.State
+	if internal {
+		// The internal ticket's closure is shared: while the main ticket is closed, the internal ticket does not
+		// move even if the table still says `resolved`.
+		if internalCurrent.ClosedAt != nil || ticket.State == repositories.StateClosed {
 			return Ticket{}, ErrClosed
 		}
-		desde = internoActual.State
+		from = internalCurrent.State
 	}
 
-	// El resultado sólo existe en la resolución de un interno.
-	if to == repositories.StateResuelto && interno {
+	// The result only exists in the resolution of an internal ticket.
+	if to == repositories.StateResolved && internal {
 		if resolutionKind == "" {
 			resolutionKind = ResolutionTrabajo
 		}
-		if resolutionKind != ResolutionTrabajo && resolutionKind != ResolutionDevuelto {
+		if resolutionKind != ResolutionTrabajo && resolutionKind != ResolutionReturned {
 			return Ticket{}, ErrResolutionUnknown
 		}
-		if resolutionKind == ResolutionDevuelto && strings.TrimSpace(comment) == "" {
-			return Ticket{}, ErrDevolucionSinComentario
+		if resolutionKind == ResolutionReturned && strings.TrimSpace(comment) == "" {
+			return Ticket{}, ErrDevolucionWithoutComment
 		}
 	} else if resolutionKind != "" {
 		return Ticket{}, ErrResolutionUnknown
 	}
 
-	// Primero, si ese movimiento existe: lo que no está en la tabla no se hace, y da igual quién lo
-	// pida. Después, si es de quien lo pide: eso ya es un permiso, y se contesta distinto. El comentario
-	// se pide **después del permiso**: a quien no puede cerrar el ticket no se le corrige el texto.
-	if !transicionExiste(interno, desde, to) {
+	// First, whether that movement exists: what is not in the table is not done, no matter who
+	// requests it. Then, whether it is for whoever requests it: that is already a permission, and it is answered differently. The comment
+	// is requested **after the permission**: whoever cannot close the ticket is not corrected on the text.
+	if !transitionExists(internal, from, to) {
 		return Ticket{}, ErrTransitionNotAllowed
 	}
-	if !s.puedeMoverConResultado(actor, ticket, interno, desde, to, resolutionKind) {
+	if !s.canRelocateWithResult(actor, ticket, internal, from, to, resolutionKind) {
 		return Ticket{}, ErrForbidden
 	}
 
-	// **El principal no se cierra con el interno sin resolver**: el cierre es compartido y el interno
-	// tiene que haber llegado a `resuelto` antes.
-	if !interno && to == repositories.StateCerrado && hayInterno && internoActual.State != repositories.StateResuelto {
-		return Ticket{}, ErrCierreConInternoPendiente
+	// **The main ticket is not closed with the internal ticket unresolved**: closure is shared and the internal ticket
+	// must have reached `resolved` before.
+	if !internal && to == repositories.StateClosed && there_isInternal && internalCurrent.State != repositories.StateResolved {
+		return Ticket{}, ErrCierreWithInternalPending
 	}
 
-	texto, menciones, err := s.prepararComentarioDelMovimiento(to, comment, actor)
+	text, menciones, err := s.prepararCommentOfMovimiento(to, comment, actor)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	err = s.mover(ticket, internoActual, interno, to, actor, texto, menciones, resolutionKind)
+	err = s.relocate(ticket, internalCurrent, internal, to, actor, text, menciones, resolutionKind)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	s.avisarMovimiento(ticket, internoActual, interno, desde, to)
+	s.avisarMovimiento(ticket, internalCurrent, internal, from, to)
 
-	// Quien se acaba de etiquetar en el comentario del movimiento recibe el mismo aviso que en un
-	// comentario: es un comentario más (decisión 81).
-	s.avisarEtiquetado(number, ticket.Subject, menciones)
+	// Whoever was just tagged in the movement's comment receives the same notice as in a
+	// comment: it is one more comment (decision 81).
+	s.notifyTagged(number, ticket.Subject, menciones)
 
-	// **La última acción** se vuelve a redactar con cada movimiento (docs/modules/ai.md, decisión 4), y
-	// en un interno que devuelve el principal hay **dos** tickets que han cambiado: el interno y su
-	// principal. Se piden los dos.
-	s.pedirAlMotor(number, TipoUltimaAccion)
-	if interno && ticket.State != desde {
-		s.pedirAlMotor(ticket.Number, TipoUltimaAccion)
+	// **The last action** is rewritten with every movement (docs/modules/ai.md, decision 4), and
+	// on an internal ticket that returns the main ticket there are **two** tickets that have changed: the internal ticket and its
+	// main ticket. Both are requested.
+	s.requestToEngine(number, KindLastAction)
+	if internal && ticket.State != from {
+		s.requestToEngine(ticket.Number, KindLastAction)
 	}
 
-	return s.ticketDe(number, actor)
+	return s.ticketOf(number, actor)
 }
 
-// ticketDe vuelve a leer el ticket después de un cambio: se contesta con lo que hay de verdad, no con
-// lo que creíamos que iba a quedar.
-func (s *Service) ticketDe(number string, actor auth.Identity) (Ticket, error) {
-	detalle, err := s.ByNumber(number, actor)
+// ticketOf re-reads the ticket after a change: it answers with what really exists, not with
+// what we believed would be left.
+func (s *Service) ticketOf(number string, actor auth.Identity) (Ticket, error) {
+	detail, err := s.ByNumber(number, actor)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	return detalle.Ticket, nil
+	return detail.Ticket, nil
 }
 
-// prepararComentarioDelMovimiento deja listo el comentario que acompaña a un cambio de estado.
+// prepararCommentOfMovimiento prepares the comment that accompanies a state change.
 //
-// **Cerrar exige decirlo** (decisión 81): sin comentario —ni vacío, ni sólo espacios— se rechaza con
-// `tickets.cierre.sinComentario`, y lo rechaza el servidor, no la pantalla. En los demás estados el
-// comentario es opcional y, sin él, no hay nada que preparar.
+// **Closing requires saying it** (decision 81): without a comment —neither empty, nor only spaces— it is rejected with
+// `tickets.cierre.sinComentario`, and the server rejects it, not the screen. In the other states the
+// comment is optional and, without it, there is nothing to prepare.
 //
-// Cuando viene, pasa por **lo mismo que un comentario normal**: se sanea como el cuerpo de cualquier
-// comentario (la lista blanca de la sección 2.3) y sus menciones se validan como las de cualquier
-// cuerpo (decisión 59). Por eso quien cierra **puede seguir etiquetando** con su aviso si es Soporte o
-// Desarrollo, y el solicitante conserva la misma regla que al comentar: no estrena menciones.
-func (s *Service) prepararComentarioDelMovimiento(to, comment string, actor auth.Identity) (string, []int64, error) {
-	texto := strings.TrimSpace(comment)
+// When it comes, it goes through **the same as a normal comment**: it is sanitized like the body of any
+// comment (the allowlist of section 2.3) and its mentions are validated like those of any
+// body (decision 59). That is why whoever closes **can keep tagging** with their notice if they are Support or
+// Development, and the requester keeps the same rule as when commenting: they do not introduce new mentions.
+func (s *Service) prepararCommentOfMovimiento(to, comment string, actor auth.Identity) (string, []int64, error) {
+	text := strings.TrimSpace(comment)
 
-	if to == repositories.StateCerrado && texto == "" {
-		return "", nil, ErrCierreSinComentario
+	if to == repositories.StateClosed && text == "" {
+		return "", nil, ErrCierreWithoutComment
 	}
-	if texto == "" {
+	if text == "" {
 		return "", nil, nil
 	}
 
-	saneado, err := SanearCuerpo(texto)
+	sanitized, err := SanitizeBody(text)
 	if err != nil {
 		return "", nil, err
 	}
 
-	menciones := MencionesDelCuerpo(saneado)
-	if err := s.validarMenciones(menciones, nil, actor); err != nil {
+	menciones := MencionesOfBody(sanitized)
+	if err := s.validateMenciones(menciones, nil, actor); err != nil {
 		return "", nil, err
 	}
 
-	return saneado, menciones, nil
+	return sanitized, menciones, nil
 }
 
-// comentarioDelMovimiento escribe, dentro de la transacción del movimiento, el comentario que lo
-// acompaña. Sin texto no escribe nada: el comentario de un movimiento sólo existe si viene.
+// commentOfMovimiento writes, inside the movement's transaction, the comment that
+// accompanies it. Without text it writes nothing: a movement's comment only exists if it comes.
 //
-// `anteriores` va vacío porque es un comentario nuevo: todas sus menciones son nuevas y quien se
-// etiqueta pasa a observar el ticket, como en cualquier comentario (decisión 63).
-func (s *Service) comentarioDelMovimiento(tx *gorm.DB, destino repositories.Destino, texto string, actor auth.Identity, descripcion string, menciones []int64) (*int64, error) {
-	if texto == "" {
+// `previouss` is empty because it is a new comment: all its mentions are new and whoever is
+// tagged becomes an observer of the ticket, as in any comment (decision 63).
+func (s *Service) commentOfMovimiento(tx *gorm.DB, destination repositories.Destination, text string, actor auth.Identity, description string, menciones []int64) (*int64, error) {
+	if text == "" {
 		return nil, nil
 	}
 
-	creado, err := s.escribirComentarioEnTx(tx, destino, texto, actor, descripcion, nil, menciones)
+	created, err := s.writeCommentInTx(tx, destination, text, actor, description, nil, menciones)
 	if err != nil {
 		return nil, err
 	}
 
-	return &creado.ID, nil
+	return &created.ID, nil
 }
 
-// mover hace el cambio de estado y sus efectos, todo en una transacción: **el estado, el comentario del
-// cierre y lo que se sincronice con el principal, o nada** (decisión 81).
-func (s *Service) mover(principal repositories.Ticket, internoActual repositories.InternalTicket, esInterno bool, to string, actor auth.Identity, comentario string, menciones []int64, resolutionKind string) error {
+// relocate makes the state change and its effects, all in one transaction: **the state, the closing
+// comment, and what is synchronized with the main ticket, or nothing** (decision 81).
+func (s *Service) relocate(main repositories.Ticket, internalCurrent repositories.InternalTicket, isInternal bool, to string, actor auth.Identity, comment string, menciones []int64, resolutionKind string) error {
 	return s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		ahora := s.now()
+		now := s.now()
 
-		if esInterno {
-			interno, _, err := s.tickets.InternalByTicket(principal.ID)
+		if isInternal {
+			internal, _, err := s.tickets.InternalByTicket(main.ID)
 			if err != nil {
 				return err
 			}
 
-			desde := interno.State
-			interno.State = to
-			if to == repositories.StateResuelto {
-				interno.ResolvedAt = &ahora
+			from := internal.State
+			internal.State = to
+			if to == repositories.StateResolved {
+				internal.ResolvedAt = &now
 				kind := resolutionKind
-				interno.ResolutionKind = &kind
+				internal.ResolutionKind = &kind
 			}
-			if desde == repositories.StateResuelto && to == repositories.StateEnProgreso {
-				interno.ResolvedAt = nil
-				interno.ResolutionKind = nil
+			if from == repositories.StateResolved && to == repositories.StateInProgreso {
+				internal.ResolvedAt = nil
+				internal.ResolutionKind = nil
 			}
-			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
+			if err := s.tickets.UpdateInternal(tx, internal); err != nil {
 				return err
 			}
 
-			// El comentario va antes que la entrada del historial para que en la línea de tiempo se lea
-			// primero el porqué y después el cierre.
-			comentarioID, err := s.comentarioDelMovimiento(tx, repositories.DestinoDeInterno(interno.ID), comentario, actor, "", menciones)
+			// The comment goes before the history entry so that on the timeline the why is read
+			// first and the closure after.
+			commentID, err := s.commentOfMovimiento(tx, repositories.DestinationOfInternal(internal.ID), comment, actor, "", menciones)
 			if err != nil {
 				return err
 			}
 
 			evento := ""
-			detalle := ""
-			if to == repositories.StateResuelto && resolutionKind == ResolutionDevuelto {
-				evento = "devuelto"
-				detalle = "devuelto a Soporte"
+			detail := ""
+			if to == repositories.StateResolved && resolutionKind == ResolutionReturned {
+				evento = "returned"
+				detail = "devuelto a Soporte"
 			}
-			if err := s.historialDeEstadoConEvento(tx, repositories.DestinoDeInterno(interno.ID), &actor.ID, desde, to, evento, detalle, comentarioID); err != nil {
+			if err := s.historyOfStateWithEvento(tx, repositories.DestinationOfInternal(internal.ID), &actor.ID, from, to, evento, detail, commentID); err != nil {
 				return err
 			}
 
-			return s.sincronizarConElPrincipal(tx, principal, interno, desde, to)
+			return s.synchronizeWithTheMain(tx, main, internal, from, to)
 		}
 
-		desde := principal.State
-		principal.State = to
-		if to == repositories.StateResuelto {
-			principal.ResolvedAt = &ahora
-			// Resolver limpia el cierre anterior: un ticket reabierto no puede seguir diciendo que se
-			// cerró, y el historial ya cuenta cuándo pasó cada cosa.
-			principal.ClosedAt = nil
+		from := main.State
+		main.State = to
+		if to == repositories.StateResolved {
+			main.ResolvedAt = &now
+			// Resolving clears the previous closure: a reopened ticket cannot keep saying that it was
+			// closed, and the history already records when each thing happened.
+			main.ClosedAt = nil
 		}
-		if to == repositories.StateCerrado {
-			principal.ClosedAt = &ahora
+		if to == repositories.StateClosed {
+			main.ClosedAt = &now
 		}
-		if to == repositories.StateEnProgreso && desde == repositories.StateResuelto {
-			principal.ResolvedAt = nil
+		if to == repositories.StateInProgreso && from == repositories.StateResolved {
+			main.ResolvedAt = nil
 		}
 
-		if err := s.tickets.UpdateTicket(tx, principal); err != nil {
+		if err := s.tickets.UpdateTicket(tx, main); err != nil {
 			return err
 		}
 
-		// **Resolver el principal resuelve el interno abierto**: el cierre ya no es cosa independiente
-		// del interno, y así no queda un interno en marcha con el principal esperando a cerrarse.
-		if to == repositories.StateResuelto && internoActual.ID != 0 && internoActual.State != repositories.StateResuelto {
-			anterior := internoActual.State
-			kind := ResolutionCierrePrincipal
-			internoActual.State = repositories.StateResuelto
-			internoActual.ResolvedAt = &ahora
-			internoActual.ResolutionKind = &kind
-			internoActual.ClosedAt = nil
-			if err := s.tickets.UpdateInternal(tx, internoActual); err != nil {
+		// **Resolving the main ticket resolves the open internal ticket**: closure is no longer an independent
+		// matter of the internal ticket, and thus no internal ticket is left in progress with the main ticket waiting to be closed.
+		if to == repositories.StateResolved && internalCurrent.ID != 0 && internalCurrent.State != repositories.StateResolved {
+			previous := internalCurrent.State
+			kind := ResolutionCierreMain
+			internalCurrent.State = repositories.StateResolved
+			internalCurrent.ResolvedAt = &now
+			internalCurrent.ResolutionKind = &kind
+			internalCurrent.ClosedAt = nil
+			if err := s.tickets.UpdateInternal(tx, internalCurrent); err != nil {
 				return err
 			}
 			if err := s.conversation.AddHistory(tx, repositories.Anotar(
-				repositories.DestinoDeInterno(internoActual.ID),
+				repositories.DestinationOfInternal(internalCurrent.ID),
 				nil,
-				"resuelto",
-				anterior,
-				repositories.StateResuelto,
-				"lo provocó la resolución del principal "+principal.Number,
+				"resolved",
+				previous,
+				repositories.StateResolved,
+				"lo provocó la resolución del principal "+main.Number,
 			)); err != nil {
 				return err
 			}
 		}
 
-		// **Cerrar el principal cierra el interno resuelto**: el estado del interno sigue siendo
-		// resuelto y `closed_at` es el cierre compartido.
-		if to == repositories.StateCerrado && internoActual.ID != 0 && internoActual.ClosedAt == nil {
-			internoActual.ClosedAt = &ahora
-			if err := s.tickets.UpdateInternal(tx, internoActual); err != nil {
+		// **Closing the main ticket closes the resolved internal ticket**: the internal ticket's state remains
+		// resolved and `closed_at` is the shared closure.
+		if to == repositories.StateClosed && internalCurrent.ID != 0 && internalCurrent.ClosedAt == nil {
+			internalCurrent.ClosedAt = &now
+			if err := s.tickets.UpdateInternal(tx, internalCurrent); err != nil {
 				return err
 			}
 			if err := s.conversation.AddHistory(tx, repositories.Anotar(
-				repositories.DestinoDeInterno(internoActual.ID),
+				repositories.DestinationOfInternal(internalCurrent.ID),
 				nil,
-				"cerrado",
-				repositories.StateResuelto,
-				repositories.StateCerrado,
-				"cierre compartido con el principal "+principal.Number,
+				"closed",
+				repositories.StateResolved,
+				repositories.StateClosed,
+				"cierre compartido con el principal "+main.Number,
 			)); err != nil {
 				return err
 			}
 		}
 
-		// La descripción del principal cuenta como un cuerpo de su hilo, como en un comentario normal:
-		// el reajuste de observadores la necesita (decisión 63).
-		comentarioID, err := s.comentarioDelMovimiento(tx, repositories.DestinoDePrincipal(principal.ID), comentario, actor, principal.Description, menciones)
+		// The main ticket's description counts as a body of its thread, as in a normal comment:
+		// the observer readjustment needs it (decision 63).
+		commentID, err := s.commentOfMovimiento(tx, repositories.DestinationOfMain(main.ID), comment, actor, main.Description, menciones)
 		if err != nil {
 			return err
 		}
 
-		return s.historialDeEstado(tx, repositories.DestinoDePrincipal(principal.ID), &actor.ID, desde, to, comentarioID)
+		return s.historyOfState(tx, repositories.DestinationOfMain(main.ID), &actor.ID, from, to, commentID)
 	})
 }
 
-// sincronizarConElPrincipal aplica las reglas 2 y 5: el principal deja de decir «lo tiene Desarrollo»
-// cuando el interno vuelve a Soporte. **Sólo actúa desde `escalado`**: un principal `resuelto` o
-// `cerrado` nunca se mueve por un cambio del interno.
-func (s *Service) sincronizarConElPrincipal(tx *gorm.DB, principal repositories.Ticket, interno repositories.InternalTicket, desde, to string) error {
+// synchronizeWithTheMain applies rules 2 and 5: the main ticket stops saying “Development has it”
+// when the internal ticket returns to Support. **It only acts from `escalated`**: a main ticket `resolved` or
+// `closed` is never moved by a change in the internal ticket.
+func (s *Service) synchronizeWithTheMain(tx *gorm.DB, main repositories.Ticket, internal repositories.InternalTicket, from, to string) error {
 	devuelve := false
 
 	switch {
-	// Regla 2: si el interno espera a Soporte, el principal pasa a `en progreso`.
-	case to == repositories.StateEnEspera:
+	// Rule 2: if the internal ticket waits for Support, the main ticket moves to `in_progress`.
+	case to == repositories.StateWaiting:
 		devuelve = true
 
-	// Regla 5: cuando el interno se resuelve, el principal vuelve a Soporte, que es quien le explica
-	// al usuario qué se hizo.
-	case to == repositories.StateResuelto && desde != repositories.StateResuelto:
+	// Rule 5: when the internal ticket is resolved, the main ticket returns to Support, which is who explains
+	// to the user what was done.
+	case to == repositories.StateResolved && from != repositories.StateResolved:
 		devuelve = true
 	}
 
-	if !devuelve || principal.State != repositories.StateEscalado {
+	if !devuelve || main.State != repositories.StateEscalated {
 		return nil
 	}
 
-	anterior := principal.State
-	principal.State = repositories.StateEnProgreso
+	previous := main.State
+	main.State = repositories.StateInProgreso
 
-	if err := s.tickets.UpdateTicket(tx, principal); err != nil {
+	if err := s.tickets.UpdateTicket(tx, main); err != nil {
 		return err
 	}
 
-	// **El actor va nulo**: ese movimiento no lo pidió nadie, lo provoca el interno. En la tabla de
-	// transiciones es «Sistema», y en el historial se lee como «el sistema».
-	detalle := "lo provocó el ticket interno " + interno.Number
+	// **The actor is nil**: nobody requested that movement, the internal ticket causes it. In the transition
+	// table it is “System”, and in the history it is read as “the system”.
+	detail := "lo provocó el ticket interno " + internal.Number
 
 	return s.conversation.AddHistory(tx, repositories.Anotar(
-		repositories.DestinoDePrincipal(principal.ID),
+		repositories.DestinationOfMain(main.ID),
 		nil,
-		"estado",
-		anterior,
-		repositories.StateEnProgreso,
-		detalle,
+		"state",
+		previous,
+		repositories.StateInProgreso,
+		detail,
 	))
 }
 
-// Escalate escala un principal: crea el interno o lo reabre, y deja el principal en `escalado`.
-func (s *Service) Escalate(number, motivo string, actor auth.Identity) (Ticket, error) {
-	// Escalar es de Soporte (docs/usuarios-y-permisos.md, sección 3): Desarrollo recibe lo escalado y
-	// el Administrador mira.
-	if actor.Role != auth.RoleSoporte {
+// Escalate escalates a main ticket: it creates the internal ticket or reopens it, and leaves the main ticket in `escalated`.
+func (s *Service) Escalate(number, reason string, actor auth.Identity) (Ticket, error) {
+	// Escalating is Support's job (docs/usuarios-y-permisos.md, section 3): Development receives what is escalated and
+	// the Administrator watches.
+	if actor.Role != auth.RoleSupport {
 		return Ticket{}, ErrForbidden
 	}
 
-	razon := strings.TrimSpace(motivo)
+	razon := strings.TrimSpace(reason)
 	if razon == "" {
 		return Ticket{}, ErrEscalationReasonRequired
 	}
 
-	principal, err := s.tickets.ByNumber(number)
+	main, err := s.tickets.ByNumber(number)
 	if err != nil {
-		return Ticket{}, traducirTicket(err)
+		return Ticket{}, translateTicket(err)
 	}
 
-	// Un ticket cerrado no se escala: para volver a escalarlo, primero se reabre.
-	if principal.State == repositories.StateCerrado {
+	// A closed ticket is not escalated: to escalate it again, it is first reopened.
+	if main.State == repositories.StateClosed {
 		return Ticket{}, ErrClosed
 	}
-	if principal.RequestType == "desarrollo" {
+	if main.RequestType == "development" {
 		return Ticket{}, ErrForbidden
 	}
 
-	interno, hay, err := s.tickets.InternalByTicket(principal.ID)
+	internal, there_is, err := s.tickets.InternalByTicket(main.ID)
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -802,53 +807,53 @@ func (s *Service) Escalate(number, motivo string, actor auth.Identity) (Ticket, 
 		return Ticket{}, err
 	}
 
-	// El interno nuevo se reparte **si el Administrador lo ha encendido**: viene apagado.
+	// The new internal ticket is distributed **if the Administrator has turned it on**: it comes off.
 	var responsable *auth.Account
-	if !hay {
-		responsable, err = s.repartir(config.InternalAssignment, auth.RoleDesarrollo, true)
+	if !there_is {
+		responsable, err = s.repartir(config.InternalAssignment, auth.RoleDevelopment, true)
 		if err != nil {
 			return Ticket{}, err
 		}
 	}
 
-	numero := repositories.NumeroDeInterno(principal.Number)
+	number = repositories.NumberOfInternal(main.Number)
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		if hay {
-			// El mismo ticket interno, no uno nuevo: vuelve a `en progreso` aunque estuviera resuelto
-			// o con el cierre compartido del principal.
-			anterior := interno.State
-			interno.State = repositories.StateEnProgreso
-			interno.ResolvedAt = nil
-			interno.ClosedAt = nil
-			interno.ResolutionKind = nil
+		if there_is {
+			// The same internal ticket, not a new one: it returns to `in_progress` even if it was resolved
+			// or had the main ticket's shared closure.
+			previous := internal.State
+			internal.State = repositories.StateInProgreso
+			internal.ResolvedAt = nil
+			internal.ClosedAt = nil
+			internal.ResolutionKind = nil
 
-			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
+			if err := s.tickets.UpdateInternal(tx, internal); err != nil {
 				return err
 			}
 
-			return s.historialDeEstado(tx, repositories.DestinoDeInterno(interno.ID), &actor.ID, anterior, repositories.StateEnProgreso)
+			return s.historyOfState(tx, repositories.DestinationOfInternal(internal.ID), &actor.ID, previous, repositories.StateInProgreso)
 		}
 
-		creado, err := s.tickets.CreateInternal(tx, repositories.CreateInternalInput{
-			TicketID:         principal.ID,
-			Number:           numero,
-			State:            repositories.StateNuevo,
+		created, err := s.tickets.CreateInternal(tx, repositories.CreateInternalInput{
+			TicketID:         main.ID,
+			Number:           number,
+			State:            repositories.StateNew,
 			EscalationReason: razon,
 			CreatedByID:      actor.ID,
-			AssigneeID:       idDe(responsable),
+			AssigneeID:       idOf(responsable),
 		})
 		if err != nil {
 			return err
 		}
-		interno = creado
+		internal = created
 
 		return s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDeInterno(interno.ID),
+			repositories.DestinationOfInternal(internal.ID),
 			&actor.ID,
-			"creado",
+			"created",
 			"",
-			repositories.StateNuevo,
+			repositories.StateNew,
 			"",
 		))
 	})
@@ -856,85 +861,85 @@ func (s *Service) Escalate(number, motivo string, actor auth.Identity) (Ticket, 
 		return Ticket{}, err
 	}
 
-	// El principal queda en `escalado`, y eso se apunta en **los dos** historiales.
-	if principal.State != repositories.StateEscalado {
-		anterior := principal.State
-		principal.State = repositories.StateEscalado
-		// Re-escalar un principal resuelto lo saca de `resuelto`: la fecha deja de aplicar y el
-		// historial conserva el primer resuelto.
-		principal.ResolvedAt = nil
+	// The main ticket remains `escalated`, and that is recorded in **both** histories.
+	if main.State != repositories.StateEscalated {
+		previous := main.State
+		main.State = repositories.StateEscalated
+		// Re-escalating a resolved main ticket takes it out of `resolved`: the date stops applying and the
+		// history keeps the first resolved.
+		main.ResolvedAt = nil
 
 		err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-			if err := s.tickets.UpdateTicket(tx, principal); err != nil {
+			if err := s.tickets.UpdateTicket(tx, main); err != nil {
 				return err
 			}
 
-			return s.historialDeEstado(tx, repositories.DestinoDePrincipal(principal.ID), &actor.ID, anterior, repositories.StateEscalado)
+			return s.historyOfState(tx, repositories.DestinationOfMain(main.ID), &actor.ID, previous, repositories.StateEscalated)
 		})
 		if err != nil {
 			return Ticket{}, err
 		}
 	}
 
-	// **El motivo de un re-escalado va como comentario en el interno** (decisión 30): el motivo
-	// original es la justificación de la primera vez y no se reescribe.
+	// **The reason for a re-escalation goes as a comment on the internal ticket** (decision 30): the original
+	// reason is the justification of the first time and is not rewritten.
 	//
-	// El motivo es texto plano y no se sanea —a Soporte no se le puede rechazar su explicación por
-	// llevar un `<`—, pero el comentario donde cae es HTML: se escapa al escribirlo, que es lo mismo que
-	// hace la migración con los comentarios que ya existían.
-	if hay {
-		if _, err := s.escribirComentario(repositories.DestinoDeInterno(interno.ID), TextoComoHtml(razon), actor, "", nil, nil); err != nil {
+	// The reason is plain text and is not sanitized —Support cannot have their explanation rejected for
+	// carrying a `<`—, but the comment it lands in is HTML: it is escaped when writing it, which is the same thing
+	// the migration does with comments that already existed.
+	if there_is {
+		if _, err := s.writeComment(repositories.DestinationOfInternal(internal.ID), TextLikeHtml(razon), actor, "", nil, nil); err != nil {
 			return Ticket{}, err
 		}
 	}
 
-	s.avisarEscalado(numero, principal, razon, interno)
+	s.avisarEscalated(number, main, razon, internal)
 
-	// Escalar mueve **dos** tickets: Last action se pide para ambos. El Summary estable del interno se
-	// genera únicamente al crearlo a partir de escalationReason; un re-escalado añade un comentario
-	// y no cambia esa fuente original.
-	s.pedirAlMotor(principal.Number, TipoUltimaAccion)
-	if hay {
-		s.pedirAlMotor(interno.Number, TipoUltimaAccion)
+	// Escalating moves **two** tickets: Last action is requested for both. The internal ticket's stable Summary is
+	// generated only when creating it from escalationReason; a re-escalation adds a comment
+	// and does not change that original source.
+	s.requestToEngine(main.Number, KindLastAction)
+	if there_is {
+		s.requestToEngine(internal.Number, KindLastAction)
 	} else {
-		s.pedirAlMotor(interno.Number, TipoSummary, TipoUltimaAccion)
+		s.requestToEngine(internal.Number, KindSummary, KindLastAction)
 	}
 
-	return s.ticketDe(number, actor)
+	return s.ticketOf(number, actor)
 }
 
-// Reopen reabre un principal cerrado y limpia las fechas de resolución y cierre.
+// Reopen reopens a closed main ticket and clears the resolution and closure dates.
 //
-// El historial conserva cuándo pasó cada cosa: lo que se limpia son las fechas que la pantalla enseña
-// como «resuelto el…», que si no dirían una verdad vieja (docs/modules/tickets.md, sección 3.1).
+// The history keeps when each thing happened: what is cleared are the dates the screen shows
+// as “resolved on…”, which otherwise would tell an old truth (docs/modules/tickets.md, section 3.1).
 func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 	ticket, err := s.tickets.ByNumber(number)
 	if err != nil {
-		return Ticket{}, traducirTicket(err)
+		return Ticket{}, translateTicket(err)
 	}
 
-	detalle, err := s.detalleDePrincipal(ticket, actor)
+	detail, err := s.detailOfMain(ticket, actor)
 	if err != nil {
 		return Ticket{}, err
 	}
 
-	// En Incidente reabren Soporte y el solicitante. En Desarrollo, Desarrollo y el solicitante.
-	puede := actor.Role == auth.RoleSoporte || (actor.Role == auth.RoleUsuario && esSuyo(actor, detalle.Ticket))
-	if ticket.RequestType == "desarrollo" {
-		puede = actor.Role == auth.RoleDesarrollo
+	// On Incident, Support and the requester reopen. On Development, Development and the requester.
+	can := actor.Role == auth.RoleSupport || (actor.Role == auth.RoleUser && isSuyo(actor, detail.Ticket))
+	if ticket.RequestType == "development" {
+		can = actor.Role == auth.RoleDevelopment
 	} else {
-		puede = puede || actor.Role == auth.RoleDesarrollo
+		can = can || actor.Role == auth.RoleDevelopment
 	}
-	if !puede {
+	if !can {
 		return Ticket{}, ErrForbidden
 	}
 
-	if ticket.State != repositories.StateCerrado {
+	if ticket.State != repositories.StateClosed {
 		return Ticket{}, ErrTransitionNotAllowed
 	}
 
-	anterior := ticket.State
-	ticket.State = repositories.StateEnProgreso
+	previous := ticket.State
+	ticket.State = repositories.StateInProgreso
 	ticket.ResolvedAt = nil
 	ticket.ClosedAt = nil
 
@@ -942,27 +947,27 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 		if err := s.tickets.UpdateTicket(tx, ticket); err != nil {
 			return err
 		}
-		if err := s.historialDeEstado(tx, repositories.DestinoDePrincipal(ticket.ID), &actor.ID, anterior, repositories.StateEnProgreso); err != nil {
+		if err := s.historyOfState(tx, repositories.DestinationOfMain(ticket.ID), &actor.ID, previous, repositories.StateInProgreso); err != nil {
 			return err
 		}
 
-		// El cierre era compartido: al reabrir el principal, el interno deja de estar cerrado, pero
-		// conserva su estado resuelto.
-		interno, hay, err := s.tickets.InternalByTicket(ticket.ID)
+		// Closure was shared: on reopening the main ticket, the internal ticket stops being closed, but
+		// keeps its resolved state.
+		internal, there_is, err := s.tickets.InternalByTicket(ticket.ID)
 		if err != nil {
 			return err
 		}
-		if hay && interno.ClosedAt != nil {
-			interno.ClosedAt = nil
-			if err := s.tickets.UpdateInternal(tx, interno); err != nil {
+		if there_is && internal.ClosedAt != nil {
+			internal.ClosedAt = nil
+			if err := s.tickets.UpdateInternal(tx, internal); err != nil {
 				return err
 			}
 			if err := s.conversation.AddHistory(tx, repositories.Anotar(
-				repositories.DestinoDeInterno(interno.ID),
+				repositories.DestinationOfInternal(internal.ID),
 				&actor.ID,
-				"reabierto",
-				repositories.StateCerrado,
-				repositories.StateResuelto,
+				"reopened",
+				repositories.StateClosed,
+				repositories.StateResolved,
 				"reabierto con el principal "+ticket.Number,
 			)); err != nil {
 				return err
@@ -975,7 +980,7 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 		return Ticket{}, err
 	}
 
-	s.pedirAlMotor(number, TipoUltimaAccion)
+	s.requestToEngine(number, KindLastAction)
 
 	reabierto, err := s.ByNumber(number, actor)
 	if err != nil {
@@ -985,168 +990,168 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 	return reabierto.Ticket, nil
 }
 
-// puedeAsignar aplica la matriz: en el principal asigna Soporte, y en el interno Soporte y Desarrollo.
-func (s *Service) puedeAsignar(actor auth.Identity, interno bool) bool {
-	if interno {
-		return actor.Role == auth.RoleSoporte || actor.Role == auth.RoleDesarrollo
+// canAssign applies the matrix: on the main ticket Support assigns, and on the internal ticket Support and Development.
+func (s *Service) canAssign(actor auth.Identity, internal bool) bool {
+	if internal {
+		return actor.Role == auth.RoleSupport || actor.Role == auth.RoleDevelopment
 	}
 
-	return actor.Role == auth.RoleSoporte
+	return actor.Role == auth.RoleSupport
 }
 
-// transicionExiste dice si ese movimiento está en la tabla, para cualquiera.
+// transitionExists says whether that movement is in the table, for anyone.
 //
-// Va aparte de los permisos a propósito: un movimiento que no existe es una errata —422—, y uno que
-// existe pero no es de quien lo pide es un permiso —403—. Mezclarlos deja al frontend sin saber si
-// está enseñando un botón de más o si alguien ha pedido algo que no le toca.
-func transicionExiste(esInterno bool, desde, to string) bool {
-	if esInterno {
+// It is separate from permissions on purpose: a movement that does not exist is a typo —422—, and one that
+// exists but is not for whoever requests it is a permission —403—. Mixing them leaves the frontend unable to know whether
+// it is showing an extra button or someone asked for something that is not theirs.
+func transitionExists(isInternal bool, from, to string) bool {
+	if isInternal {
 		switch {
-		case to == repositories.StateEnProgreso:
-			// `resuelto → en progreso` reabre el interno; el principal no cambia.
-			return desde == repositories.StateNuevo || desde == repositories.StateEnEspera ||
-				desde == repositories.StateResuelto
-		case to == repositories.StateEnEspera:
-			return desde == repositories.StateEnProgreso
-		case to == repositories.StateResuelto:
-			// `nuevo → resuelto` sólo es válido con resultado `devuelto`. El permiso lo comprueba
-			// `puedeMoverInternoConResultado`.
-			return desde == repositories.StateNuevo || desde == repositories.StateEnProgreso ||
-				desde == repositories.StateEnEspera
+		case to == repositories.StateInProgreso:
+			// `resolved → in_progress` reopens the internal ticket; the main ticket does not change.
+			return from == repositories.StateNew || from == repositories.StateWaiting ||
+				from == repositories.StateResolved
+		case to == repositories.StateWaiting:
+			return from == repositories.StateInProgreso
+		case to == repositories.StateResolved:
+			// `new → resolved` is only valid with result `returned`. The permission is checked by
+			// `canRelocateInternalWithResult`.
+			return from == repositories.StateNew || from == repositories.StateInProgreso ||
+				from == repositories.StateWaiting
 		}
 
 		return false
 	}
 
 	switch {
-	case to == repositories.StateEnProgreso:
-		// `escalado → en progreso` lo provoca el interno; `cerrado → en progreso` es reabrir, que tiene
-		// su propia acción. `resuelto → en progreso` es la vuelta manual de Soporte.
-		return desde == repositories.StateNuevo || desde == repositories.StateEnEspera ||
-			desde == repositories.StateResuelto
-	case to == repositories.StateEnEspera:
-		return desde == repositories.StateEnProgreso
-	case to == repositories.StateResuelto:
-		return desde == repositories.StateEnProgreso || desde == repositories.StateEnEspera
-	case to == repositories.StateCerrado:
-		return desde == repositories.StateNuevo || desde == repositories.StateEnProgreso ||
-			desde == repositories.StateEnEspera || desde == repositories.StateResuelto
+	case to == repositories.StateInProgreso:
+		// `escalated → in_progress` is caused by the internal ticket; `closed → in_progress` is reopening, which has
+		// its own action. `resolved → in_progress` is Support's manual return.
+		return from == repositories.StateNew || from == repositories.StateWaiting ||
+			from == repositories.StateResolved
+	case to == repositories.StateWaiting:
+		return from == repositories.StateInProgreso
+	case to == repositories.StateResolved:
+		return from == repositories.StateInProgreso || from == repositories.StateWaiting
+	case to == repositories.StateClosed:
+		return from == repositories.StateNew || from == repositories.StateInProgreso ||
+			from == repositories.StateWaiting || from == repositories.StateResolved
 	}
 
-	// `escalado` y `reabierto` no se piden por aquí: tienen su propia acción.
+	// `escalated` and reopening are not requested here: they have their own action.
 	return false
 }
 
-// puedeMover es la tabla de transiciones, con quién puede cada fila.
-func (s *Service) puedeMover(actor auth.Identity, ticket repositories.Ticket, esInterno bool, desde, to string) bool {
-	return s.puedeMoverConResultado(actor, ticket, esInterno, desde, to, "")
+// canRelocate is the transition table, with who can do each row.
+func (s *Service) canRelocate(actor auth.Identity, ticket repositories.Ticket, isInternal bool, from, to string) bool {
+	return s.canRelocateWithResult(actor, ticket, isInternal, from, to, "")
 }
 
-func (s *Service) puedeMoverConResultado(actor auth.Identity, ticket repositories.Ticket, esInterno bool, desde, to, resolutionKind string) bool {
-	if esInterno {
-		return s.puedeMoverInternoConResultado(actor, desde, to, resolutionKind)
+func (s *Service) canRelocateWithResult(actor auth.Identity, ticket repositories.Ticket, isInternal bool, from, to, resolutionKind string) bool {
+	if isInternal {
+		return s.canRelocateInternalWithResult(actor, from, to, resolutionKind)
 	}
 
-	return s.puedeMoverPrincipal(actor, ticket, desde, to)
+	return s.canRelocateMain(actor, ticket, from, to)
 }
 
-func (s *Service) puedeMoverPrincipal(actor auth.Identity, ticket repositories.Ticket, desde, to string) bool {
-	esSoporte := actor.Role == auth.RoleSoporte
-	esDesarrollo := actor.Role == auth.RoleDesarrollo
-	esSolicitante := actor.Role == auth.RoleUsuario && ticket.RequesterID == actor.ID
+func (s *Service) canRelocateMain(actor auth.Identity, ticket repositories.Ticket, from, to string) bool {
+	isSupport := actor.Role == auth.RoleSupport
+	isDevelopment := actor.Role == auth.RoleDevelopment
+	isRequester := actor.Role == auth.RoleUser && ticket.RequesterID == actor.ID
 
-	if ticket.RequestType == "desarrollo" {
+	if ticket.RequestType == "development" {
 		switch to {
-		case repositories.StateEnProgreso, repositories.StateEnEspera, repositories.StateResuelto:
-			return esDesarrollo
-		case repositories.StateCerrado:
-			return esDesarrollo
+		case repositories.StateInProgreso, repositories.StateWaiting, repositories.StateResolved:
+			return isDevelopment
+		case repositories.StateClosed:
+			return isDevelopment
 		}
 		return false
 	}
 
 	switch to {
-	case repositories.StateEnProgreso, repositories.StateEnEspera, repositories.StateResuelto:
-		return esSoporte || esDesarrollo
-	case repositories.StateCerrado:
-		return esSoporte || esDesarrollo || esSolicitante
+	case repositories.StateInProgreso, repositories.StateWaiting, repositories.StateResolved:
+		return isSupport || isDevelopment
+	case repositories.StateClosed:
+		return isSupport || isDevelopment || isRequester
 	}
 
 	return false
 }
 
-func (s *Service) puedeMoverInterno(actor auth.Identity, desde, to string) bool {
-	return s.puedeMoverInternoConResultado(actor, desde, to, "")
+func (s *Service) canRelocateInternal(actor auth.Identity, from, to string) bool {
+	return s.canRelocateInternalWithResult(actor, from, to, "")
 }
 
-func (s *Service) puedeMoverInternoConResultado(actor auth.Identity, desde, to, resolutionKind string) bool {
-	esDesarrollo := actor.Role == auth.RoleDesarrollo
-	esSoporte := actor.Role == auth.RoleSoporte
+func (s *Service) canRelocateInternalWithResult(actor auth.Identity, from, to, resolutionKind string) bool {
+	isDevelopment := actor.Role == auth.RoleDevelopment
+	isSupport := actor.Role == auth.RoleSupport
 
 	switch to {
-	case repositories.StateEnProgreso:
-		// Soporte responde a lo que Desarrollo preguntó: `en espera → en progreso` es de los dos.
-		return esDesarrollo || (esSoporte && desde == repositories.StateEnEspera)
+	case repositories.StateInProgreso:
+		// Support answers what Development asked: `waiting → in_progress` belongs to both.
+		return isDevelopment || (isSupport && from == repositories.StateWaiting)
 
-	case repositories.StateEnEspera:
-		return esDesarrollo
+	case repositories.StateWaiting:
+		return isDevelopment
 
-	case repositories.StateResuelto:
-		if resolutionKind == ResolutionDevuelto {
-			// Devolver no es resolver trabajo: también lo puede decidir Soporte.
-			return esDesarrollo || esSoporte
+	case repositories.StateResolved:
+		if resolutionKind == ResolutionReturned {
+			// Returning is not resolving work: Support can decide it too.
+			return isDevelopment || isSupport
 		}
-		// Resolver el trabajo es de Desarrollo, y no se resuelve desde `nuevo`.
-		return esDesarrollo && desde != repositories.StateNuevo
+		// Resolving the work is Development's job, and it is not resolved from `new`.
+		return isDevelopment && from != repositories.StateNew
 	}
 
 	return false
 }
 
-// historialDeEstado apunta un cambio de estado. Si no cambia nada, no apunta nada.
-func (s *Service) historialDeEstado(tx *gorm.DB, destino repositories.Destino, actorID *int64, desde, to string, comentarioID ...*int64) error {
-	return s.historialDeEstadoConEvento(tx, destino, actorID, desde, to, "", "", comentarioID...)
+// historyOfState records a state change. If nothing changes, it records nothing.
+func (s *Service) historyOfState(tx *gorm.DB, destination repositories.Destination, actorID *int64, from, to string, commentID ...*int64) error {
+	return s.historyOfStateWithEvento(tx, destination, actorID, from, to, "", "", commentID...)
 }
 
-// historialDeEstadoConEvento permite un evento distinto del que toca por el estado: `devuelto` para
-// una resolución de interno devuelta a Soporte, con su detalle. El resto de movimientos usan el evento
-// derivado del estado.
-func (s *Service) historialDeEstadoConEvento(tx *gorm.DB, destino repositories.Destino, actorID *int64, desde, to, eventoForzado, detalle string, comentarioID ...*int64) error {
-	if desde == to {
+// historyOfStateWithEvento allows an event different from the one dictated by the state: `returned` for
+// an internal resolution returned to Support, with its detail. The rest of the movements use the event
+// derived from the state.
+func (s *Service) historyOfStateWithEvento(tx *gorm.DB, destination repositories.Destination, actorID *int64, from, to, eventoForzado, detail string, commentID ...*int64) error {
+	if from == to {
 		return nil
 	}
 
-	evento := "estado"
+	evento := "state"
 	switch to {
-	case repositories.StateResuelto:
-		evento = "resuelto"
-	case repositories.StateCerrado:
-		evento = "cerrado"
-	case repositories.StateEnProgreso:
-		if desde == repositories.StateCerrado {
-			evento = "reabierto"
+	case repositories.StateResolved:
+		evento = "resolved"
+	case repositories.StateClosed:
+		evento = "closed"
+	case repositories.StateInProgreso:
+		if from == repositories.StateClosed {
+			evento = "reopened"
 		}
 	}
 	if eventoForzado != "" {
 		evento = eventoForzado
 	}
 
-	entrada := repositories.Anotar(destino, actorID, evento, desde, to, detalle)
-	if len(comentarioID) > 0 {
-		entrada.CommentID = comentarioID[0]
+	input := repositories.Anotar(destination, actorID, evento, from, to, detail)
+	if len(commentID) > 0 {
+		input.CommentID = commentID[0]
 	}
-	return s.conversation.AddHistory(tx, entrada)
+	return s.conversation.AddHistory(tx, input)
 }
 
-// estadoValido dice si ese estado existe para ese tipo de ticket.
-func estadoValido(estado string, interno bool) bool {
-	estados := repositories.EstadosDelPrincipal
-	if interno {
-		estados = repositories.EstadosDelInterno
+// stateValid says whether that state exists for that ticket type.
+func stateValid(state string, internal bool) bool {
+	states := repositories.StatesOfMain
+	if internal {
+		states = repositories.StatesOfInternal
 	}
 
-	for _, conocido := range estados {
-		if conocido == estado {
+	for _, conocido := range states {
+		if conocido == state {
 			return true
 		}
 	}
@@ -1154,33 +1159,33 @@ func estadoValido(estado string, interno bool) bool {
 	return false
 }
 
-// porNumero trae el ticket y, si el número es de un interno, también su principal.
-func (s *Service) porNumero(number string) (repositories.Ticket, bool, bool, error) {
-	numero := strings.TrimSpace(number)
+// byNumber brings the ticket and, if the number belongs to an internal ticket, also its main ticket.
+func (s *Service) byNumber(number string) (repositories.Ticket, bool, bool, error) {
+	number = strings.TrimSpace(number)
 
-	if strings.HasPrefix(numero, "INT-") {
-		interno, err := s.tickets.InternalByNumber(numero)
+	if strings.HasPrefix(number, "INT-") {
+		internal, err := s.tickets.InternalByNumber(number)
 		if err != nil {
-			return repositories.Ticket{}, true, true, traducirTicket(err)
+			return repositories.Ticket{}, true, true, translateTicket(err)
 		}
 
-		principal, err := s.tickets.ByID(interno.TicketID)
+		main, err := s.tickets.ByID(internal.TicketID)
 		if err != nil {
-			return repositories.Ticket{}, true, true, traducirTicket(err)
+			return repositories.Ticket{}, true, true, translateTicket(err)
 		}
 
-		return principal, true, true, nil
+		return main, true, true, nil
 	}
 
-	principal, err := s.tickets.ByNumber(numero)
+	main, err := s.tickets.ByNumber(number)
 	if err != nil {
-		return repositories.Ticket{}, false, false, traducirTicket(err)
+		return repositories.Ticket{}, false, false, translateTicket(err)
 	}
 
-	_, hay, err := s.tickets.InternalByTicket(principal.ID)
+	_, there_is, err := s.tickets.InternalByTicket(main.ID)
 	if err != nil {
 		return repositories.Ticket{}, false, false, err
 	}
 
-	return principal, false, hay, nil
+	return main, false, there_is, nil
 }

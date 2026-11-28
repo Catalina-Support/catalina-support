@@ -1,132 +1,131 @@
-import type { Textos } from './i18n/es';
+import type { Texts } from './i18n/es';
 
-/** Un papel del producto, tal y como lo llama el backend. */
-export type Papel = 'usuario' | 'soporte' | 'desarrollo' | 'administrador';
+/** A product role, as the backend calls it. */
+export type Role = 'user' | 'support' | 'development' | 'administrator';
 
-/** Las claves de las entradas del menú, que son las del diccionario de textos. */
-export type ClaveDeMenu = keyof Textos['menu'];
+/** The keys of the menu entries, which are the text dictionary keys. */
+export type MenuKey = keyof Texts['menu'];
 
 /**
- * Una entrada del menú lateral.
+ * A side menu entry.
  *
- * `papeles` vacío quiere decir «para todo el mundo que haya entrado».
+ * An empty `roles` list means "for everyone who is signed in".
  */
-export interface EntradaDeMenu {
-  readonly ruta: string;
-  readonly clave: ClaveDeMenu;
+export interface EntryOfMenu {
+  readonly route: string;
+  readonly key: MenuKey;
   /**
-   * Cómo se llama la entrada para un papel, cuando no es lo mismo para todos.
+   * What the entry is called for a role, when it is not the same for everyone.
    *
-   * La bandeja es **una sola pantalla con dos nombres** —«Mis tickets» para el usuario, Soporte y
-   * Desarrollo, y «Bandeja» para el Administrador, que no tiene tickets propios—, que es como la llama
-   * `docs/interfaz-y-experiencia.md`, sección 3.2. Los demás papeles usan el nombre de `clave`.
+   * The inbox is **a single screen for User, Support and Development**, who call it "My tickets".
+   * The pure Administrator has no inbox of their own: they use the general Tickets list.
    */
-  readonly clavePorPapel?: Partial<Record<Papel, ClaveDeMenu>>;
-  /** Qué icono lleva cuando el menú está plegado: los dibuja el propio componente. */
-  readonly icono:
+  readonly keyByRole?: Partial<Record<Role, MenuKey>>;
+  /** Which icon it carries when the menu is collapsed: the component draws them itself. */
+  readonly icon:
     'dashboard' | 'tickets' | 'principales' | 'categorias' | 'usuarios' | 'configuracion';
-  readonly papeles: readonly Papel[];
+  readonly roles: readonly Role[];
 }
 
 /**
- * Las entradas del menú.
+ * The menu entries.
  *
- * **La lista es la que se puede usar hoy**, y es la de `docs/interfaz-y-experiencia.md`, sección 3.2:
- * **Mis tickets**, **Tickets principales**, **Tickets internos**, Usuarios y Configuración.
+ * **The list is what can be used today**, and it is the one in
+ * `docs/interfaz-y-experiencia.md`, section 3.2: **My tickets**, **Main tickets**, **Internal
+ * tickets**, Users and Settings.
  *
- * **«Nuevo ticket» ya no está** (decisión del responsable, 2026-09-26): se confundía con un módulo, y
- * crear un ticket es una acción de la bandeja, no un sitio. El botón vive dentro de ella y la ruta
- * `/tickets/new` sigue existiendo.
+ * **"New ticket" is no longer there** (owner's decision, 2026-09-26): it was confused with a module,
+ * and creating a ticket is an inbox action, not a place. The button lives inside the inbox and the
+ * `/tickets/new` route still exists.
  *
- * **Las dos listas del «todo» son para Soporte y Desarrollo**, que son los dos papeles que pueden
- * verlo todo: la Bandeja pasó a ser «lo mío» —lo asignado, lo abierto por uno y donde ha comentado— y
- * sin estas dos pantallas el trabajo que no es de nadie no tendría dónde verse (decisión 52).
+ * **The general Tickets list is for Support, Development and the Administrator**. For Support and
+ * Development, the Inbox is "mine"; for the pure Administrator, Tickets is their only list, because
+ * they have no tickets of their own and a separate Inbox would show exactly the same thing.
  */
-export const ENTRADAS: readonly EntradaDeMenu[] = [
+export const ENTRIES: readonly EntryOfMenu[] = [
   {
-    ruta: '/dashboard',
-    clave: 'dashboard',
-    icono: 'dashboard',
-    papeles: ['soporte', 'desarrollo', 'administrador'],
+    route: '/dashboard',
+    key: 'dashboard',
+    icon: 'dashboard',
+    roles: ['support', 'development', 'administrator'],
   },
   {
-    ruta: '/my-tickets',
-    clave: 'misTickets',
-    clavePorPapel: { administrador: 'bandeja' },
-    icono: 'tickets',
-    papeles: ['usuario', 'soporte', 'desarrollo', 'administrador'],
+    route: '/my-tickets',
+    key: 'misTickets',
+    icon: 'tickets',
+    roles: ['user', 'support', 'development'],
   },
   {
-    ruta: '/tickets',
-    clave: 'tickets',
-    icono: 'principales',
-    papeles: ['soporte', 'desarrollo', 'administrador'],
+    route: '/tickets',
+    key: 'tickets',
+    icon: 'principales',
+    roles: ['support', 'development', 'administrator'],
   },
   {
-    ruta: '/systems',
-    clave: 'sistemas',
-    icono: 'categorias',
-    papeles: ['administrador', 'desarrollo'],
+    route: '/systems',
+    key: 'sistemas',
+    icon: 'categorias',
+    roles: ['administrator', 'development'],
   },
   {
-    // **«Categorías y etiquetas» es una pantalla de `tickets`** (decisión 64): el catálogo son datos
-    // de los tickets y su sitio es este módulo, no Configuración. La mantiene Soporte, que crea y
-    // renombra, y **retirar es sólo del Administrador** —que también la ve— porque dejar el catálogo
-    // sin ninguna activa rompería «no hay ticket sin categoría».
-    ruta: '/tickets/categories',
-    clave: 'categorias',
-    icono: 'categorias',
-    papeles: ['administrador'],
+    // **"Categories and tags" is a `tickets` screen** (decision 64): the catalogue is ticket
+    // data and its place is this module, not Settings. It is maintained by Support, who create and
+    // rename entries, and **retiring one is Administrator-only** —they also see it— because leaving the
+    // catalogue with no active entry would break "there is no ticket without a category".
+    route: '/tickets/categories',
+    key: 'categorias',
+    icon: 'categorias',
+    roles: ['administrator'],
   },
-  { ruta: '/users', clave: 'usuarios', icono: 'usuarios', papeles: ['administrador'] },
-  { ruta: '/settings', clave: 'configuracion', icono: 'configuracion', papeles: ['administrador'] },
+  { route: '/users', key: 'usuarios', icon: 'usuarios', roles: ['administrator'] },
+  { route: '/settings', key: 'configuracion', icon: 'configuracion', roles: ['administrator'] },
 ];
 
-/** Cómo se llama una entrada para ese papel: unas se llaman distinto según quién mire. */
-export function claveDeEntrada(entrada: EntradaDeMenu, papel: string): ClaveDeMenu {
-  return entrada.clavePorPapel?.[papel as Papel] ?? entrada.clave;
+/** What an entry is called for that role: some have different names depending on the viewer. */
+export function keyOfEntry(entry: EntryOfMenu, role: string): MenuKey {
+  return entry.keyByRole?.[role as Role] ?? entry.key;
 }
 
 /**
- * Qué entrada única representa la pantalla actual.
+ * Which single entry represents the current screen.
  *
- * Las rutas visibles coinciden exactamente: `/tickets` no es el padre visual de las otras listas.
- * Las pantallas auxiliares que no tienen entrada propia conservan la pertenencia acordada en
- * `docs/interfaz-y-experiencia.md`, sección 45.
+ * The visible routes match exactly: `/tickets` is not the visual parent of the other lists. Auxiliary
+ * screens without an entry of their own keep the membership agreed in
+ * `docs/interfaz-y-experiencia.md`, section 45.
  */
-export function rutaDeMenuActiva(rutaActual: string): string | null {
-  const ruta = rutaActual.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
+export function routeOfMenuActive(routeCurrent: string): string | null {
+  const route = routeCurrent.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
 
-  if (ENTRADAS.some((entrada) => entrada.ruta === ruta)) {
-    return ruta;
+  if (ENTRIES.some((entry) => entry.route === route)) {
+    return route;
   }
 
-  if (ruta === '/tickets/new' || /^\/tickets\/[^/]+$/.test(ruta)) {
+  if (route === '/tickets/new' || /^\/tickets\/[^/]+$/.test(route)) {
     return '/my-tickets';
   }
 
-  if (/^\/users\/[^/]+$/.test(ruta)) {
+  if (/^\/users\/[^/]+$/.test(route)) {
     return '/users';
   }
 
-  if (ruta === '/mail') {
+  if (route === '/mail') {
     return '/settings';
   }
 
   return null;
 }
 
-/** Las entradas que le tocan a ese papel. */
-export function entradasPara(
-  papel: string,
-  isAdmin = papel === 'administrador',
-): readonly EntradaDeMenu[] {
-  const administracionValida =
-    papel === 'administrador' || (isAdmin && (papel === 'soporte' || papel === 'desarrollo'));
-  return ENTRADAS.filter(
-    (entrada) =>
-      entrada.papeles.length === 0 ||
-      entrada.papeles.includes(papel as Papel) ||
-      (administracionValida && entrada.papeles.includes('administrador')),
+/** The entries that belong to that role. */
+export function entriesFor(
+  role: string,
+  isAdmin = role === 'administrator',
+): readonly EntryOfMenu[] {
+  const administrationValidate =
+    role === 'administrator' || (isAdmin && (role === 'support' || role === 'development'));
+  return ENTRIES.filter(
+    (entry) =>
+      entry.roles.length === 0 ||
+      entry.roles.includes(role as Role) ||
+      (administrationValidate && entry.roles.includes('administrator')),
   );
 }

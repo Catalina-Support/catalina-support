@@ -6,23 +6,23 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// TestCambiarVisibilidadDeComentarioDejaHistorial reproduce el fallo de la 1.0.2: el evento
-// comment_visibility_changed no estaba admitido por la restricción de ticket_history y PostgreSQL
-// abortaba la transacción. Con la migración v1.0.3 el cambio de público a privado se guarda, deja
-// su entrada de auditoría y no copia el texto.
-func TestCambiarVisibilidadDeComentarioDejaHistorial(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
-	numero, _, _ := crearPrincipalDeUsuario(t, tx)
-	soporte := crearCuentaParaComentario(t, tx, auth.RoleSoporte)
-	servicio.SetAccounts(cuentasStub{soporte.ID: soporte})
-	actor := auth.Identity{ID: soporte.ID, Role: soporte.Role}
+// TestChangeVisibilityOfCommentLeavesHistory reproduces the 1.0.2 bug: the event
+// comment_visibility_changed was not accepted by the ticket_history constraint and PostgreSQL
+// aborted the transaction. With the v1.0 migration, the change from public to private is saved, leaves
+// its audit entry, and does not copy the text.
+func TestChangeVisibilityOfCommentLeavesHistory(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
+	number, _, _ := createMainOfUser(t, tx)
+	support := createAccountToComment(t, tx, auth.RoleSupport)
+	servicio.SetAccounts(accountsStub{support.ID: support})
+	actor := auth.Identity{ID: support.ID, Role: support.Role}
 
-	comentario, err := servicio.CommentWithVisibility(numero, "Nota que pasa a privada", VisibilityPublic, actor)
+	comment, err := servicio.CommentWithVisibility(number, "Nota que pasa a privada", VisibilityPublic, actor)
 	if err != nil {
 		t.Fatalf("no se pudo crear el comentario público: %v", err)
 	}
 
-	editado, err := servicio.EditCommentWithVisibility(numero, comentario.ID, "Nota que pasa a privada", VisibilityPrivate, actor)
+	editado, err := servicio.EditCommentWithVisibility(number, comment.ID, "Nota que pasa a privada", VisibilityPrivate, actor)
 	if err != nil {
 		t.Fatalf("cambiar de público a privado falló: %v", err)
 	}
@@ -30,21 +30,21 @@ func TestCambiarVisibilidadDeComentarioDejaHistorial(t *testing.T) {
 		t.Fatalf("la visibilidad quedó en %q; se esperaba %q", editado.Visibility, VisibilityPrivate)
 	}
 
-	var detalle string
+	var detail string
 	if err := tx.Raw(`SELECT detail FROM ticket_history
 		WHERE comment_id = ? AND event = 'comment_visibility_changed'
-		ORDER BY id DESC LIMIT 1`, comentario.ID).Scan(&detalle).Error; err != nil {
+		ORDER BY id DESC LIMIT 1`, comment.ID).Scan(&detail).Error; err != nil {
 		t.Fatalf("no se pudo leer el historial de visibilidad: %v", err)
 	}
-	if detalle != "public -> private" {
-		t.Fatalf("el detalle del historial es %q", detalle)
+	if detail != "public -> private" {
+		t.Fatalf("el detalle del historial es %q", detail)
 	}
 
-	var texto string
-	if err := tx.Raw(`SELECT body FROM ticket_comments WHERE id = ?`, comentario.ID).Scan(&texto).Error; err != nil {
+	var text string
+	if err := tx.Raw(`SELECT body FROM ticket_comments WHERE id = ?`, comment.ID).Scan(&text).Error; err != nil {
 		t.Fatalf("no se pudo leer el comentario: %v", err)
 	}
-	if texto != "Nota que pasa a privada" {
-		t.Fatalf("el texto del comentario cambió a %q", texto)
+	if text != "Nota que pasa a privada" {
+		t.Fatalf("el texto del comentario cambió a %q", text)
 	}
 }

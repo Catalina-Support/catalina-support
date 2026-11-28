@@ -1,15 +1,8 @@
-# Compila el backend a un binario estático. No se ejecuta: deja el binario en /build
-# y el servicio builder_backend de prod.yml lo publica como artefacto.
+# Builds the Go backend. The binaries are published to /build for the production runtime.
 FROM golang:1.27-alpine AS build
-
-RUN apk add --no-cache git
-
 WORKDIR /src
-
-COPY backend/go.mod backend/go.sum ./
-RUN go mod download
-
 COPY backend/ ./
-
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /build/catalina-support . && \
-    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags "-s -w" -o /build/catalina-migrate ./cmd/migrate
+RUN CGO_ENABLED=0 go build -trimpath -o /build/catalina-support . && \
+    CGO_ENABLED=0 go build -trimpath -o /build/catalina-migrate ./cmd/migrate
+COPY config/dockerfiles/catalina-seed.sh /build/catalina-seed
+RUN chmod 755 /build/catalina-seed

@@ -10,17 +10,17 @@ import (
 	"testing"
 )
 
-// servidorSMTPDePrueba es un servidor de correo mínimo, **en memoria y en la propia máquina**: existe
-// para comprobar que la prueba de la conexión habla el protocolo y no manda nada. No sale a la red.
-type servidorSMTPDePrueba struct {
+// serverSMTPOfTest is a minimal mail server, **in memory and on this machine**: it exists
+// to check that the connection test speaks the protocol and sends nothing. It does not go out to the network.
+type serverSMTPOfTest struct {
 	ln          net.Listener
-	rechazaAuth bool
+	rejectsAuth bool
 
 	mu       sync.Mutex
 	comandos []string
 }
 
-func nuevoServidorSMTPDePrueba(t *testing.T, rechazaAuth bool) *servidorSMTPDePrueba {
+func newServerSMTPOfTest(t *testing.T, rejectsAuth bool) *serverSMTPOfTest {
 	t.Helper()
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -28,33 +28,33 @@ func nuevoServidorSMTPDePrueba(t *testing.T, rechazaAuth bool) *servidorSMTPDePr
 		t.Fatalf("no se pudo abrir el servidor de prueba: %v", err)
 	}
 
-	servidor := &servidorSMTPDePrueba{ln: ln, rechazaAuth: rechazaAuth}
-	go servidor.atender()
+	server := &serverSMTPOfTest{ln: ln, rejectsAuth: rejectsAuth}
+	go server.atender()
 
 	t.Cleanup(func() { ln.Close() })
 
-	return servidor
+	return server
 }
 
-func (s *servidorSMTPDePrueba) puerto() string {
+func (s *serverSMTPOfTest) puerto() string {
 	_, puerto, _ := net.SplitHostPort(s.ln.Addr().String())
 	return puerto
 }
 
-func (s *servidorSMTPDePrueba) apuntar(linea string) {
+func (s *serverSMTPOfTest) apuntar(line string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.comandos = append(s.comandos, linea)
+	s.comandos = append(s.comandos, line)
 }
 
-// apuntado devuelve todo lo que el cliente ha dicho, para poder afirmar qué hizo y qué no.
-func (s *servidorSMTPDePrueba) apuntado() string {
+// apuntado returns everything the client has said, so it can be asserted what it did and what it did not.
+func (s *serverSMTPOfTest) apuntado() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return strings.Join(s.comandos, "\n")
 }
 
-func (s *servidorSMTPDePrueba) atender() {
+func (s *serverSMTPOfTest) atender() {
 	for {
 		conexion, err := s.ln.Accept()
 		if err != nil {
@@ -65,52 +65,52 @@ func (s *servidorSMTPDePrueba) atender() {
 	}
 }
 
-func (s *servidorSMTPDePrueba) atenderConexion(conexion net.Conn) {
+func (s *serverSMTPOfTest) atenderConexion(conexion net.Conn) {
 	defer conexion.Close()
 
 	lector := bufio.NewReader(conexion)
 	fmt.Fprint(conexion, "220 prueba\r\n")
 
-	esperaContrasena := false
-	enDatos := false
+	esperaPassword := false
+	inData := false
 	for {
-		linea, err := lector.ReadString('\n')
+		line, err := lector.ReadString('\n')
 		if err != nil {
 			return
 		}
 
-		comando := strings.TrimRight(linea, "\r\n")
+		comando := strings.TrimRight(line, "\r\n")
 		s.apuntar(comando)
-		if enDatos {
+		if inData {
 			if comando == "." {
-				enDatos = false
+				inData = false
 				fmt.Fprint(conexion, "250 2.0.0 queued\r\n")
 			}
 			continue
 		}
-		if esperaContrasena {
-			if s.rechazaAuth {
+		if esperaPassword {
+			if s.rejectsAuth {
 				fmt.Fprint(conexion, "535 5.7.8 Authentication credentials invalid\r\n")
 			} else {
 				fmt.Fprint(conexion, "235 2.7.0 Authentication successful\r\n")
 			}
-			esperaContrasena = false
+			esperaPassword = false
 			continue
 		}
 
 		switch {
 		case strings.HasPrefix(strings.ToUpper(comando), "EHLO"):
-			// **Sin STARTTLS**: la prueba va en claro contra la propia máquina y con AUTH anunciado.
+			// **No STARTTLS**: the test runs in cleartext against this machine and with AUTH advertised.
 			fmt.Fprint(conexion, "250-prueba\r\n250-AUTH LOGIN PLAIN\r\n250 OK\r\n")
 		case strings.HasPrefix(strings.ToUpper(comando), "HELO"):
 			fmt.Fprint(conexion, "250 prueba\r\n")
 		case strings.HasPrefix(strings.ToUpper(comando), "AUTH"):
 			if strings.HasPrefix(strings.ToUpper(comando), "AUTH LOGIN") {
-				esperaContrasena = true
+				esperaPassword = true
 				fmt.Fprint(conexion, "334 UGFzc3dvcmQ6\r\n")
 				continue
 			}
-			if s.rechazaAuth {
+			if s.rejectsAuth {
 				fmt.Fprint(conexion, "535 5.7.8 Authentication credentials invalid\r\n")
 				continue
 			}
@@ -119,7 +119,7 @@ func (s *servidorSMTPDePrueba) atenderConexion(conexion net.Conn) {
 			fmt.Fprint(conexion, "221 Bye\r\n")
 			return
 		case strings.EqualFold(comando, "DATA"):
-			enDatos = true
+			inData = true
 			fmt.Fprint(conexion, "354 End data with <CR><LF>.<CR><LF>\r\n")
 		default:
 			fmt.Fprint(conexion, "250 OK\r\n")
@@ -127,42 +127,42 @@ func (s *servidorSMTPDePrueba) atenderConexion(conexion net.Conn) {
 	}
 }
 
-func TestProbarEnvioEntregaRemitenteDestinatarioYCuerpo(t *testing.T) {
-	servidor := nuevoServidorSMTPDePrueba(t, false)
+func TestSendDeliversSenderRecipientAndBody(t *testing.T) {
+	server := newServerSMTPOfTest(t, false)
 	servicio := NewService(nil, NewSender(), "")
-	err := servicio.ProbarEnvio(CorreoSaliente{
-		Host: "127.0.0.1", Port: servidor.puerto(), SecurityMode: "plain", InsecureAccepted: true,
+	err := servicio.ProbarEnvio(EmailSaliente{
+		Host: "127.0.0.1", Port: server.puerto(), SecurityMode: "plain", InsecureAccepted: true,
 		FromName: "AMC Soporte", FromEmail: "soporte@empresa.com",
 	}, "destino@empresa.com", "es", "Catalina AMC")
 	if err != nil {
 		t.Fatalf("el envío de prueba no debería fallar: %v", err)
 	}
-	dicho := servidor.apuntado()
-	for _, esperado := range []string{"MAIL FROM:<soporte@empresa.com>", "RCPT TO:<destino@empresa.com>", "DATA", "Subject: [prueba] Correo de prueba de Catalina AMC", "No es necesario responder"} {
-		if !strings.Contains(dicho, esperado) {
-			t.Fatalf("falta %q en:\n%s", esperado, dicho)
+	dicho := server.apuntado()
+	for _, expected := range []string{"MAIL FROM:<soporte@empresa.com>", "RCPT TO:<destino@empresa.com>", "DATA", "Subject: [prueba] Correo de prueba de Catalina AMC", "No es necesario responder"} {
+		if !strings.Contains(dicho, expected) {
+			t.Fatalf("falta %q en:\n%s", expected, dicho)
 		}
 	}
 }
 
-// Sin servidor no hay nada que probar.
-func TestProbarSinConfiguracion(t *testing.T) {
-	remitente := NewSender()
+// Without a server there is nothing to test.
+func TestProbeWithoutSettings(t *testing.T) {
+	sender := NewSender()
 
-	if err := remitente.Probar(CorreoSaliente{}); !errors.Is(err, ErrNotConfigured) {
+	if err := sender.Probar(EmailSaliente{}); !errors.Is(err, ErrNotConfigured) {
 		t.Fatalf("se esperaba %v y llegó %v", ErrNotConfigured, err)
 	}
 }
 
-// La prueba **conecta y autentica, pero no manda ningún correo**: no hay MAIL FROM, ni RCPT TO, ni
-// DATA (docs/primer-arranque.md, sección 3).
-func TestProbarConectaYAutenticaSinEnviar(t *testing.T) {
-	servidor := nuevoServidorSMTPDePrueba(t, false)
-	remitente := NewSender()
+// The test **connects and authenticates, but sends no email**: there is no MAIL FROM, nor RCPT TO, nor
+// DATA (docs/primer-arranque.md, section 3).
+func TestProbeConnectsAndAuthenticatesWithoutSending(t *testing.T) {
+	server := newServerSMTPOfTest(t, false)
+	sender := NewSender()
 
-	err := remitente.Probar(CorreoSaliente{
+	err := sender.Probar(EmailSaliente{
 		Host:             "127.0.0.1",
-		Port:             servidor.puerto(),
+		Port:             server.puerto(),
 		SecurityMode:     "plain",
 		InsecureAccepted: true,
 		User:             "mesa",
@@ -172,45 +172,45 @@ func TestProbarConectaYAutenticaSinEnviar(t *testing.T) {
 		t.Fatalf("la prueba no debería fallar: %v", err)
 	}
 
-	dicho := servidor.apuntado()
-	for _, esperado := range []string{"EHLO", "AUTH"} {
-		if !strings.Contains(dicho, esperado) {
-			t.Fatalf("la prueba debería haber dicho %s:\n%s", esperado, dicho)
+	dicho := server.apuntado()
+	for _, expected := range []string{"EHLO", "AUTH"} {
+		if !strings.Contains(dicho, expected) {
+			t.Fatalf("la prueba debería haber dicho %s:\n%s", expected, dicho)
 		}
 	}
-	for _, prohibido := range []string{"MAIL FROM", "RCPT TO", "DATA"} {
-		if strings.Contains(dicho, prohibido) {
-			t.Fatalf("la prueba no puede mandar %s:\n%s", prohibido, dicho)
+	for _, forbidden := range []string{"MAIL FROM", "RCPT TO", "DATA"} {
+		if strings.Contains(dicho, forbidden) {
+			t.Fatalf("la prueba no puede mandar %s:\n%s", forbidden, dicho)
 		}
 	}
-	// Y la contraseña no viaja en claro por el protocolo.
+	// And the password does not travel in cleartext over the protocol.
 	if strings.Contains(dicho, "secreta") {
 		t.Fatal("la contraseña no puede salir en claro")
 	}
 }
 
-// Sin usuario no se autentica: se comprueba sólo que el servidor contesta.
-func TestProbarSinCredenciales(t *testing.T) {
-	servidor := nuevoServidorSMTPDePrueba(t, false)
-	remitente := NewSender()
+// Without a user there is no authentication: it is only checked that the server answers.
+func TestProbeWithoutCredentials(t *testing.T) {
+	server := newServerSMTPOfTest(t, false)
+	sender := NewSender()
 
-	if err := remitente.Probar(CorreoSaliente{Host: "127.0.0.1", Port: servidor.puerto(), SecurityMode: "plain", InsecureAccepted: true}); err != nil {
+	if err := sender.Probar(EmailSaliente{Host: "127.0.0.1", Port: server.puerto(), SecurityMode: "plain", InsecureAccepted: true}); err != nil {
 		t.Fatalf("la prueba no debería fallar: %v", err)
 	}
 
-	if strings.Contains(servidor.apuntado(), "AUTH") {
+	if strings.Contains(server.apuntado(), "AUTH") {
 		t.Fatal("sin usuario no hay nada que autenticar")
 	}
 }
 
-// Si el servidor rechaza las credenciales, la prueba falla con la clave de autenticación.
-func TestProbarConCredencialesRechazadas(t *testing.T) {
-	servidor := nuevoServidorSMTPDePrueba(t, true)
-	remitente := NewSender()
+// If the server rejects the credentials, the test fails with the authentication key.
+func TestProbeWithRejectedCredentials(t *testing.T) {
+	server := newServerSMTPOfTest(t, true)
+	sender := NewSender()
 
-	err := remitente.Probar(CorreoSaliente{
+	err := sender.Probar(EmailSaliente{
 		Host:             "127.0.0.1",
-		Port:             servidor.puerto(),
+		Port:             server.puerto(),
 		SecurityMode:     "plain",
 		InsecureAccepted: true,
 		User:             "mesa",
@@ -224,38 +224,38 @@ func TestProbarConCredencialesRechazadas(t *testing.T) {
 	}
 }
 
-func TestPlainExigeAceptacion(t *testing.T) {
-	servidor := nuevoServidorSMTPDePrueba(t, false)
-	err := NewSender().Probar(CorreoSaliente{Host: "127.0.0.1", Port: servidor.puerto(), SecurityMode: "plain"})
+func TestPlainRequiresAcceptance(t *testing.T) {
+	server := newServerSMTPOfTest(t, false)
+	err := NewSender().Probar(EmailSaliente{Host: "127.0.0.1", Port: server.puerto(), SecurityMode: "plain"})
 	if err == nil || !strings.Contains(err.Error(), "not accepted") {
 		t.Fatalf("se esperaba rechazo sin aceptación y llegó %v", err)
 	}
 }
 
-func TestStartTLSNoCaeATextoPlano(t *testing.T) {
-	servidor := nuevoServidorSMTPDePrueba(t, false)
-	err := NewSender().Probar(CorreoSaliente{Host: "127.0.0.1", Port: servidor.puerto(), SecurityMode: "starttls"})
+func TestStartTLSDoesNotFallBackToPlaintext(t *testing.T) {
+	server := newServerSMTPOfTest(t, false)
+	err := NewSender().Probar(EmailSaliente{Host: "127.0.0.1", Port: server.puerto(), SecurityMode: "starttls"})
 	if err == nil || !strings.Contains(err.Error(), "STARTTLS not supported") {
 		t.Fatalf("se esperaba rechazo sin STARTTLS y llegó %v", err)
 	}
-	if strings.Contains(servidor.apuntado(), "AUTH") {
+	if strings.Contains(server.apuntado(), "AUTH") {
 		t.Fatal("STARTTLS ausente no puede degradarse ni autenticar")
 	}
 }
 
-func TestPlainRechazaResolucionMixta(t *testing.T) {
-	remitente := NewSender()
-	remitente.lookupIP = func(string) ([]net.IP, error) {
+func TestPlainRejectsMixedResolution(t *testing.T) {
+	sender := NewSender()
+	sender.lookupIP = func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("172.20.0.10"), net.ParseIP("203.0.113.10")}, nil
 	}
-	err := remitente.Probar(CorreoSaliente{Host: "relay.example", Port: "587", SecurityMode: "plain", InsecureAccepted: true})
+	err := sender.Probar(EmailSaliente{Host: "relay.example", Port: "587", SecurityMode: "plain", InsecureAccepted: true})
 	if err == nil || !strings.Contains(err.Error(), "private IPv4") {
 		t.Fatalf("se esperaba rechazo de DNS mixto y llegó %v", err)
 	}
 }
 
-func TestPlainRechazaIPv6(t *testing.T) {
-	_, err := direccionPrivada("relay.example", "587", func(string) ([]net.IP, error) {
+func TestPlainRejectsIPv6(t *testing.T) {
+	_, err := addressPrivate("relay.example", "587", func(string) ([]net.IP, error) {
 		return []net.IP{net.ParseIP("fd00::1")}, nil
 	})
 	if err == nil || !strings.Contains(err.Error(), "private IPv4") {

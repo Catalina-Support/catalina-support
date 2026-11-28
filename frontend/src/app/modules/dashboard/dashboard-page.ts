@@ -5,11 +5,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { DashboardService, type DashboardSummary, type Point } from './dashboard.service';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
-import { Icono } from '../../shared/components/icono';
+import { Icon } from '../../shared/components/icon';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [FormsModule, Icono],
+  imports: [FormsModule, Icon],
   templateUrl: './dashboard-page.html',
   host: { class: 'block h-full min-h-0' },
 })
@@ -18,8 +18,8 @@ export class DashboardPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
-  protected readonly esAdministrador = this.sesion.esAdministrador;
+  private readonly session = inject(SessionService);
+  protected readonly isAdministrator = this.session.isAdministrator;
   protected readonly summary = signal<DashboardSummary | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
@@ -44,7 +44,7 @@ export class DashboardPage {
     void this.refresh(false);
   }
   protected t() {
-    return this.i18n.textos().dashboard;
+    return this.i18n.texts().dashboard;
   }
   private params() {
     let p = new HttpParams().set('from', this.from).set('to', this.to);
@@ -109,8 +109,9 @@ export class DashboardPage {
   protected max(points: readonly Point[]) {
     return Math.max(1, ...points.map((p) => Math.max(p.value, p.secondary ?? 0)));
   }
-  protected hasClosedTickets(points: readonly Point[]) {
-    return points.some((p) => (p.secondary ?? 0) > 0);
+  protected hasClosedTickets(points: readonly Point[] | null | undefined) {
+    // The API returns `null` when the period has no rows; an empty chart is not an error.
+    return (points ?? []).some((p) => (p.secondary ?? 0) > 0);
   }
   protected showTimelineLabel(index: number, total: number, maximumLabels: number) {
     if (total <= maximumLabels || index === 0 || index === total - 1) return true;
@@ -123,8 +124,8 @@ export class DashboardPage {
         (
           {
             nuevo: this.t().new,
-            'en progreso': this.t().inProgress,
-            'en espera': this.t().waiting,
+            'in_progress': this.t().inProgress,
+            'waiting': this.t().waiting,
             escalado: this.t().escalated,
             resuelto: this.t().resolved,
             cerrado: this.t().closed,

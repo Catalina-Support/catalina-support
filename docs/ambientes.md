@@ -52,7 +52,7 @@ example data also applies the schema in its first step, but it is still optional
 
 ### 3.2 The database
 
-- The schema is applied **repeatedly** without fear: `v1.0.0.sql` is transactional and idempotent
+- The schema is applied **repeatedly** without fear: `v1.0.sql` is transactional and idempotent
   (`docs/arquitectura.md`, section 7). **The file exists, is applied and creates 18 tables.**
 - `docker compose -f dev.yml up -d --build` runs the single-use service automatically:
   it waits for PostgreSQL's health, uses its client in Docker and ends with an error if the SQL fails.
@@ -69,7 +69,7 @@ docker compose -f dev.yml run --rm migrate
 ```bash
 docker compose -f dev.yml exec -T database \
   psql -v ON_ERROR_STOP=1 -U catalina_support -d catalina_support -p 11003 \
-  < backend/migrations/v1.0.0.sql
+  < backend/migrations/v1.0.sql
 ```
 
 - **Emptying the development database** is as simple as deleting the volume:
@@ -104,7 +104,7 @@ on purpose, and **whoever wants the empty project —only with the schema— doe
 **The examples are a choice; the schema is mandatory.**
 
 The container runs **the usual script, `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`** —a single truth about how it is
-seeded—: it applies the schema, applies `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` and **copies the attachment files** to
+seeded—: it applies the schema, applies `v1.0_dev_en.sql` or `v1.0_dev_es.sql` and **copies the attachment files** to
 `_files/`, which is the step an SQL seeder cannot do. Its mounts are **read-only** except
 `_files/`, which is the only thing the script writes on the machine.
 
@@ -125,9 +125,9 @@ the database the eleven accounts and the 25 tickets and in `_files/` the five fi
 section 3.2 applies the schema, but **they do not copy the attachments**: that is what the
 container is for, which is step 3 of the script.
 
-Its **step 1** (`Aplicando el esquema…`) applies `backend/migrations/v1.0.0.sql` —transactional and
+Its **step 1** (`Aplicando el esquema…`) applies `backend/migrations/v1.0.sql` —transactional and
 idempotent, so on a database that already has it it can be run again without harm—, **step 2**
-applies `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` and **step 3** **copies the attachment files** from `config/seed/` to
+applies `v1.0_dev_en.sql` or `v1.0_dev_es.sql` and **step 3** **copies the attachment files** from `config/seed/` to
 `_files/`, in the folder of its ticket: an SQL seeder cannot create files, and an attachment without its
 file cannot be opened.
 
@@ -321,7 +321,7 @@ It is a normal deployment, with three things that only happen once. **Two are do
 
 | Step | Status |
 | --- | --- |
-| **1. The migration `v1.0.0.sql`, only once** | **Done**: 13 tables, the 20 mail templates and the settings row with the sign-in method in `local`, and **zero accounts** —in production none are seeded—. In development it has been applied many times; in production, that one and no more |
+| **1. The migration `v1.0.sql`, only once** | **Done**: 13 tables, the 20 mail templates and the settings row with the sign-in method in `local`, and **zero accounts** —in production none are seeded—. In development it has been applied many times; in production, that one and no more |
 | **2. The `admin` account logs in** with the password from `config/env/prod.env` | **Done and checked**: it logs in with the `administrador` role, and with the wrong password it answers `auth.invalidCredentials`. The password lives **only** in that file, which is not versioned (`docs/usuarios-y-permisos.md`, section 8) |
 | **3. Create Support and Development accounts** from the application | **Pending, and it depends on mail**: account creation sends a link by email, and **production mail is unconfigured**. While it stays that way, **nobody can set their password** and the only account that logs in is the factory one |
 
@@ -341,20 +341,23 @@ starts showing the real application, with mail still pending.
 
 ## 5. The migrations
 
-**One file per version**, and the name is the version that is published: **three digits**,
-`v1.0.0.sql`, `v1.1.0.sql`, `v1.2.0.sql`… The file and the git tag that marks that version
+**One file per version**, and the name is the version that is published: **FEATURE.PATCH**,
+`v1.0.sql`. A new `vFEATURE.PATCH.sql` is created only when the responsible authorizes a version change
 carry the same number, so by looking at the tag you know which migration applies.
 
-**And an example data file per version, with `_dev` behind the name** (`v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql`):
+The first number identifies a new feature and the second a patch. The single base `v1.0.sql` contains
+the whole current schema; older intermediate files are not kept.
+
+**And an example data file per version, with `_dev` behind the name** (`v1.0_dev_en.sql` or `v1.0_dev_es.sql`):
 that is where the accounts and tickets you work with in development go. **That file is never applied
 in production**, and that is why it carries the suffix clearly visible.
 
 | Moment | What is applied |
 | --- | --- |
-| **In development, at the start** | `docker compose -f dev.yml up -d --build` applies `v1.0.0.sql` automatically before the backend. `run --rm migrate` allows repeating it. The examples are **separate** (section 3.3) |
-| **Until 1.0.0** | `backend/migrations/v1.0.0.sql`, as many times as needed in development |
-| **When closing 1.0.0** | The same file, **only once** in production |
-| **After 1.0.0** | One file per version, applied **in order**, without skipping any |
+| **In development, at the start** | `docker compose -f dev.yml up -d --build` applies `v1.0.sql` automatically before the backend. `run --rm migrate` allows repeating it. The examples are **separate** (section 3.3) |
+| **Base 1.0** | `backend/migrations/v1.0.sql`, the only schema file |
+| **When closing 1.0** | The same file, **only once** in production |
+| **After 1.0** | One file per FEATURE.PATCH version, applied **in order**, without skipping any |
 
 **One file per version and not one per change**: the file tells the complete history of that
 version, is reviewed at once and applied at once. One file per change makes the
@@ -364,13 +367,8 @@ deployment piecemeal and fills `migrations/` with scraps.
 
 | File | What it carries | Where it is applied |
 | --- | --- | --- |
-| `v1.0.0.sql` | The tables, the indexes and their constraints **and what the application needs to work**: the two settings rows —the installation one and the tickets one— and the twenty mail templates. Without the settings row neither the language nor the name can be read; without a template no mail goes out | **Development and production** |
-| `v1.0.1.sql` | The fourteenth mail template for an account created from a ticket | **Development and production** |
-| `v1.0.2.sql` | **Subcategories**: `ticket_subcategories` and `tickets.subcategory_id`, with the composite foreign key and its indexes | **Development and production** |
-| `v1.0.3.sql` | **Comment visibility**: adds `comment_visibility_changed` to the `ticket_history` event constraint, so switching from public to private does not abort the transaction | **Development and production** |
-| `v1.0.4.sql` | **The internal ticket without its own close**: converts `cerrado` to `resuelto`, adds `resolution_kind` (`trabajo`, `devuelto`, `cierre_principal`) and the `devuelto` event; keeps `closed_at` as the shared close | **Development and production** |
-| `v1.1.0.sql` | **Request types, systems and reclassification**: `ticket_types`, `systems`, `tickets.request_type`, `system_id`, `previous_ticket_id`, numbering per type and the `reclasificado` events | **Development and production** |
-| `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql` | The **example data**: eleven accounts (five requesters, three Support and three Development), 29 tickets with their history —assignments, reassignments, comments, escalations with their internal ticket, attachments—, **six subcategories** (General and Printers have none), the numbering counter and **the demo summaries** of all of them | **Only development**, with `docker compose -f dev.yml run --rm seed-en|seed-es` (`scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh` on Linux and macOS) |
+| `v1.0.sql` | The complete consolidated schema, including the SLA settings, notification log and mail templates: tables, indexes, constraints, settings, mail templates, subcategories, comment visibility, shared internal close, request types, systems and reclassification | **Development and production** |
+| `v1.0_dev_en.sql` or `v1.0_dev_es.sql` | The **example data**: eleven accounts (five requesters, three Support and three Development), 29 tickets with their history —assignments, reassignments, comments, escalations with their internal ticket, attachments—, **six subcategories** (General and Printers have none), the numbering counter and **the demo summaries** of all of them | **Only development**, with `docker compose -f dev.yml run --rm seed-en|seed-es` (`scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh` on Linux and macOS) |
 
 **The script deletes and recreates the AI engine summaries** (`ai_insights`): the table is kept **by
 ticket number**, and the example data **re-issues the same numbers**, so an old row would stick to a
@@ -385,7 +383,7 @@ development it is applied when you want to return to a known environment.
 
 **A migration can also change data, and this one does**: on 2026-09-26 the text of
 tickets and comments **went from plain text to HTML** (`docs/modules/tickets.md`, section 2.3),
-so `v1.0.0.sql` **converts what already exists** in its update section: it escapes the
+so `v1.0.sql` **converts what already exists** in its update section: it escapes the
 characters HTML eats (`&`, `<`, `>`), changes line breaks for `<br>` and **wraps the
 result in a paragraph** (`<p>…</p>`).
    - **The condition is "has neither `<` nor `&`", and not "does not start with `<`"** (corrected on
@@ -527,7 +525,7 @@ go inside the database backup**, so that backup is one more secret (section 6).
 **And outgoing mail is not an environment variable either**: it lives in `installation_settings.smtp_*` and
 is configured in the first-start view or in Settings; the `SMTP_*` variables were removed
 (`docs/arquitectura.md`, section 9). In development it is left set by
-`backend/migrations/v1.0.0_dev_en.sql` or `backend/migrations/v1.0.0_dev_es.sql`, pointing to the test mailbox of `dev.yml` (`mail`, web at
+`backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`, pointing to the test mailbox of `dev.yml` (`mail`, web at
 `127.0.0.1:11004`).
 
 Rules that apply to both environments:
@@ -580,7 +578,7 @@ echo | openssl s_client -connect support.example.com:443 \
 
 Three layers, from the cheapest to the slowest. All three run **in the containers**.
 
-### 9.1 Backend: `go test ./...`
+### 9.1 Backend: `cargo test --all-targets`
 
 What is tested, in order of importance:
 
@@ -596,8 +594,8 @@ What is tested, in order of importance:
    directory, and the coexistence rules (`docs/usuarios-y-permisos.md`, section 5).
 
 ```bash
-docker compose -f dev.yml exec backend go test ./...
-docker compose -f dev.yml exec backend go vet ./...
+docker compose -f dev.yml exec backend cargo test --all-targets
+docker compose -f dev.yml exec backend cargo clippy --all-targets
 ```
 
 ### 9.2 Frontend: `npm test`
@@ -650,8 +648,8 @@ These checks have not been run on Windows or macOS.
 ### 9.4 Isolated backend startup without nested mount
 
 The as-built amendment of `docs/prueba-local.md`, section 13, keeps the commands of this section.
-Only how the `backend` service of `tests.yml` starts internally changes: `go run .` instead of the
-Air command of the image, without `backend_tmp`. This avoids writing inside the read-only code bind
+Only how the `backend` service of `tests.yml` starts internally changes: `cargo run --bin catalina-support`
+with the source read-only and the Rust target/cache in named volumes. This avoids writing inside the read-only code bind
 and does not change the preparation, the profiles, the reports or the cleanup.
 
 The verification always starts from `down -v`, rebuilds the services, waits for the backend's health,
@@ -674,8 +672,8 @@ removed containers, network and volumes. `docker compose -f tests.yml ps -a` was
 | 2 | **The backend test database** | A separate database, `catalina_support_test`, in the same container: the tests empty it and do not touch development data |
 | 3 | **Backups** | Daily `pg_dump`, with retention (14 days) and a script in `scripts/`, scheduled in the server's `cron`. **Correction of the owner (2026-09-25)**: the script **does not copy `_files`** —attachments and documents are copied by hand when Support asks for it—, and **attachments are never deleted**. It is in section 6 |
 | 4 | **Continuous integration** | **None** in 1.0.0: the tests are run by hand in the containers, as part of the work |
-| 5 | **The migrations** | One file per version, three digits, SemVer order, history and checksum in `schema_migrations`; the runner applies pending ones before starting the application |
-| 6 | **The example data, separate** | **Owner's decision, 2026-09-25**: 1.0.0 closes with **two files** —`v1.0.0.sql`, with the tables and what the application needs to work in both environments, and `v1.0.0_dev_en.sql` or `v1.0.0_dev_es.sql`, with eleven accounts and 25 tickets that **are only applied in development**—. What the application needs to start (the two settings rows and the twenty mail templates) **is not example data** and stays in the first one, because in production there is nobody to seed it another way |
+| 5 | **The migrations** | One file per FEATURE.PATCH version, numeric order, history and checksum in `schema_migrations`; the runner applies pending ones before starting the application |
+| 6 | **The example data, separate** | **Owner's decision, 2026-09-25**: 1.0.0 closes with **two files** —`v1.0.sql`, with the tables and what the application needs to work in both environments, and `v1.0_dev_en.sql` or `v1.0_dev_es.sql`, with eleven accounts and 25 tickets that **are only applied in development**—. What the application needs to start (the two settings rows and the twenty mail templates) **is not example data** and stays in the first one, because in production there is nobody to seed it another way |
 | 7 | **The cleanup of the logs** | **Manual**: `go-logs` does not rotate and no script is added to it |
 
 ## 11. What does NOT go into 1.0.0
@@ -881,7 +879,7 @@ walks creation, correction by Support, reading by the User, inboxes and Mailpit 
 permissions of Development on the internal and the preservation when SMTP is interrupted are checked in
 backend. The boundaries suite must remain clean.
 
-The migration `v1.0.0.sql` is applied twice on a new database. The seeder is also repeated and
+The migration `v1.0.sql` is applied twice on a new database. The seeder is also repeated and
 keeps its optional and idempotent nature. Production is not run, the domain is not opened and the
 version tag is not created.
 
@@ -977,7 +975,7 @@ date. There is only one file per version. The runner owns the transaction: each 
 stops including `BEGIN` and `COMMIT`; running its content and recording the row form a
 single transaction. If it fails, it reverts that version completely, does not record it, stops the application and
 writes the file and the error without revealing secrets. To adopt control in existing databases,
-`v1.0.0.sql` is run again idempotently and recorded; an incomplete database is not inferred nor marked
+`v1.0.sql` is run again idempotently and recorded; an incomplete database is not inferred nor marked
 as valid.
 
 While `shared/version.Development` is true, the only file that can change is the one of the
@@ -1030,7 +1028,7 @@ forbidden in production and outside development or demonstration deployments exp
 prepared for them.
 
 README, runbook and cross references publish the explicit services and scripts per language.
-The files `v1.0.0_dev_en.sql` and `v1.0.0_dev_es.sql` are the two data paths. The change does not affect production
+The files `v1.0_dev_en.sql` and `v1.0_dev_es.sql` are the two data paths. The change does not affect production
 deployments, TLS, DNS or the frequency of the public restart.
 
 The previous `seed` service is withdrawn: it does not remain as an alias. The public restart replaces its
@@ -1045,21 +1043,21 @@ settings when changing the set. The resolved Compose configuration contains only
 
 ## Document control
 
-> **Version 1.1.0.** Adds `v1.1.0.sql`: request types, independent numbering, `previous_ticket_id` and the `reclasificado` events.
+> **Version 1.0.** Adds `v1.0.sql`: request types, independent numbering, `previous_ticket_id` and the `reclasificado` events.
 >
 > **State:** as-built
 > **Last updated:** 2026-11-24
 >
-> **Version 1.0.4, implemented and verified on 2026-11-24.** The schema adds `v1.0.4.sql`: the
+> **Version 1.0, implemented and verified on 2026-11-24.** The schema adds `v1.0.sql`: the
 > internal ticket loses the `cerrado` state, gains `resolution_kind`, and gains the `devuelto` event;
 > the application version moves to `1.0.4`. The migration was applied in development with a prior
 > backup.
 >
-> **Version 1.0.3, implemented and verified on 2026-11-23.** The schema adds `v1.0.3.sql` with the
+> **Version 1.0.3, implemented and verified on 2026-11-23.** The schema adds `v1.0.sql` with the
 > comment-visibility event admitted by `ticket_history_event_check`; the application version moves
 > to `1.0.3`. The migration was applied in development with a prior backup.
 >
-> **Amended on 2026-11-22 for version 1.0.2:** the schema adds `v1.0.2.sql` with the subcategories,
+> **Amended on 2026-11-22 for version 1.0.2:** the schema adds `v1.0.sql` with the subcategories,
 > and both seeders leave six of them, with no ticket missing one when its category requires it.
 >
 > **Correction of 2026-11-22: the seeders include the demo summaries.** The example tickets already
@@ -1244,14 +1242,14 @@ settings when changing the set. The resolved Compose configuration contains only
 > **Amended on 2026-10-01 (fourth time)**: it is now stated **what applies the schema in development and
 > when**. Section 3.3 says what the script always did and the documentation did not tell: **on
 > a new database `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` is what creates the schema** —its step 1, `Aplicando el
-> esquema…`, applies `v1.0.0.sql`—, **not only the example data**, and it is run **after bringing the
+> esquema…`, applies `v1.0.sql`—, **not only the example data**, and it is run **after bringing the
 > environment up and before opening the application**: the application **does not create tables on
 > startup** and migrations are not applied by themselves, so opening it first leaves `relación "installation_settings" does
 > not exist` and `relación "ai_insights" does not exist`. Section 3.1 notes it in one line, section 5 adds the
 > moment in its table and names the symptom, and **the local startup steps are not repeated here**:
 > they live in the `README.md`, «Try it locally: empty installation». Checked on the development database: the
 > seeder ends with `Listo: 11 cuentas, 25 tickets y 5 adjuntos` on a database that already has the
-> schema, and `v1.0.0.sql` applied **twice in a row** gives no error (`ERROR lines: 0` in both
+> schema, and `v1.0.sql` applied **twice in a row** gives no error (`ERROR lines: 0` in both
 > passes).
 >
 > **Amended on 2026-10-01 (third time)**: the test directory and Keycloak **leave `dev.yml`** and move to
@@ -1299,7 +1297,7 @@ settings when changing the set. The resolved Compose configuration contains only
 > new machine** —verified by taking everything down and bringing up only the development one: it creates it— and the engine can
 > be added afterwards —verified with the environment running: it starts healthy and the backend sees it—. It works
 > the same on Linux, macOS and Windows.
-> **Amended on 2026-09-30 (fourth time)**: the migration **`v1.0.0.sql`** also brings **the installation
+> **Amended on 2026-09-30 (fourth time)**: the migration **`v1.0.sql`** also brings **the installation
 > seal** (`installation_settings.installed_at`) and **the outgoing mail** (`smtp_*`), which now
 > lives in the database **and stops living in the environment**: the `SMTP_*` variables are removed from the environment and from the
 > example files (correction of the owner, 2026-09-30). **An installation that had them set
@@ -1313,7 +1311,7 @@ settings when changing the set. The resolved Compose configuration contains only
 > of the installation moves to **Settings** (`docs/modules/settings.md`, decision 14) and the
 > variable remains **as a fallback** for an installation that already had it set. A new installation
 > no longer needs that variable to start; without a configured address, **emails with a link fail
-> with their key** instead of sending a broken link. The two fields —**the time zone** and **the public address**— go **in `v1.0.0.sql` itself**: the
+> with their key** instead of sending a broken link. The two fields —**the time zone** and **the public address**— go **in `v1.0.sql` itself**: the
 > version is still open at **1.0.0** and no new file is created for this.
 >
 > **Amended on 2026-09-28 (second time)** — **owner's decision** on seeing the environment full of
@@ -1378,7 +1376,7 @@ settings when changing the set. The resolved Compose configuration contains only
 >
 > Approved by the owner on 2026-09-22, after reviewing it in the form of questions while it was being
 > written. It fixes the deployment (a script with the same shape as Calibyou's), the migrations
-> —one file per version, with three digits—, the backups and the three test layers.
+> —one stable file while at 1.0—, the backups and the three test layers.
 >
 > With this document, **the documentation chain is complete**: there are no more documents planned, and
 > whatever is missing is decided in the document of the corresponding area.

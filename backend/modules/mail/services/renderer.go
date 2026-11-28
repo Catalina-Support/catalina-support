@@ -6,13 +6,13 @@ import (
 	"regexp"
 )
 
-// markerPattern encuentra un marcador en un texto: {{numero}}, {{ numero }}.
+// markerPattern finds a marker in a text: {{number}}, {{ numero }}.
 var markerPattern = regexp.MustCompile(`\{\{\s*([a-z0-9_]+)\s*\}\}`)
 
-// ErrMissingMarker se devuelve cuando la plantilla usa un marcador que quien envía no ha dado.
+// ErrMissingMarker is returned when the template uses a marker that the sender has not provided.
 //
-// Es preferible fallar a mandar un correo con un hueco: un enlace vacío no se nota hasta que
-// alguien pincha.
+// It is better to fail than to send an email with a hole: an empty link is not noticed until
+// someone clicks it.
 type ErrMissingMarker struct {
 	Key    string
 	Marker string
@@ -22,10 +22,10 @@ func (e ErrMissingMarker) Error() string {
 	return fmt.Sprintf("mail.marker.missing: %s usa %s y no se ha dado su valor", e.Key, e.Marker)
 }
 
-// Validate comprueba que un texto sólo use marcadores que ese correo admite.
+// Validate checks that a text only uses markers that email accepts.
 //
-// Se llama al guardar, que es cuando se puede avisar a quien lo está escribiendo. No exige que
-// estén todos: eso es sólo un aviso del editor (docs/modules/mail.md, sección 4).
+// It is called on save, which is when whoever is writing it can be warned. It does not require that
+// all of them are present: that is only an editor notice (docs/modules/mail.md, section 4).
 func Validate(key, subject, body string) error {
 	if _, ok := Markers(key); !ok {
 		return fmt.Errorf("mail.template.unknownKey: %s", key)
@@ -47,11 +47,11 @@ func Validate(key, subject, body string) error {
 	return nil
 }
 
-// MissingEssential dice qué marcadores imprescindibles no aparecen en el texto. No es un error: es
-// el aviso que el editor enseña al guardar.
+// MissingEssential says which essential markers do not appear in the text. It is not an error: it is
+// the notice the editor shows on save.
 func MissingEssential(key, subject, body string) []string {
-	// Se buscan los marcadores **con sus llaves**, no la palabra suelta: un texto que dice «Sin
-	// enlace» no lleva el enlace, y comprobarlo buscando la palabra lo daría por bueno.
+	// Markers are searched **with their braces**, not as a bare word: a text that says "No
+	// link" does not carry the link, and checking by searching for the word would pass it.
 	present := make(map[string]bool)
 	for _, text := range []string{subject, body} {
 		for _, match := range markerPattern.FindAllStringSubmatch(text, -1) {
@@ -69,19 +69,19 @@ func MissingEssential(key, subject, body string) []string {
 	return missing
 }
 
-// RenderSubject rellena el asunto.
+// RenderSubject fills in the subject.
 //
-// Los valores **no** se escapan como HTML: el asunto no es HTML, y escapar ahí convertiría una
-// comilla en `&quot;` a la vista de quien lee. De la codificación de la cabecera se encarga quien
-// construye el mensaje.
+// Values are **not** HTML-escaped: the subject is not HTML, and escaping there would turn a
+// quote into `&quot;` in the reader's view. Header encoding is handled by whoever
+// builds the message.
 func RenderSubject(key, subject string, data map[string]string) (string, error) {
 	return render(key, subject, data, false)
 }
 
-// RenderBody rellena el cuerpo.
+// RenderBody fills in the body.
 //
-// Aquí los valores **sí** se escapan: el asunto de un ticket lo escribe una persona y puede llevar
-// `<`, `>` o `&`, y el cuerpo es HTML. El escapado es del código, no del texto de la plantilla.
+// Here values **are** escaped: a ticket subject is written by a person and may carry
+// `<`, `>` or `&`, and the body is HTML. Escaping belongs to the code, not to the template text.
 func RenderBody(key, body string, data map[string]string) (string, error) {
 	return render(key, body, data, true)
 }

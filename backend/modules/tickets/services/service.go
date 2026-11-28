@@ -1,5 +1,5 @@
-// Package services es la lógica del módulo tickets: la numeración, el reparto, las transiciones de
-// los dos ciclos de vida y los avisos por correo (docs/modules/tickets.md).
+// Package services is the tickets module's logic: numbering, distribution, the transitions of
+// the two lifecycles, and email notices (docs/modules/tickets.md).
 package services
 
 import (
@@ -12,30 +12,30 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Las claves de error del módulo, con el código que les toca en el controlador
-// (docs/interfaz-y-experiencia.md, sección 8: los errores viajan como claves).
+// The module's error keys, with the code they get in the controller
+// (docs/interfaz-y-experiencia.md, section 8: errors travel as keys).
 var (
 	ErrTicketNotFound           = errors.New("tickets.notFound")
 	ErrSubjectRequired          = errors.New("tickets.subject.required")
 	ErrBodyRequired             = errors.New("tickets.description.required")
 	ErrEscalationReasonRequired = errors.New("tickets.escalationReason.required")
-	// ErrCommentRequired: un comentario **editado** se queda sin texto. Al escribir uno nuevo el texto
-	// puede ir vacío —un comentario puede ser sólo un adjunto—, pero dejar en blanco uno que ya se
-	// escribió no es lo mismo, y para eso está borrarlo (docs/modules/tickets.md, decisión 42).
+	// ErrCommentRequired: an **edited** comment is left without text. When writing a new one, the text
+	// can be empty —a comment can be only an attachment—, but leaving blank one that was already
+	// written is not the same, and that is what deletion is for (docs/modules/tickets.md, decision 42).
 	ErrCommentRequired = errors.New("tickets.comment.required")
 	ErrStateUnknown    = errors.New("tickets.state.unknown")
 	ErrPriorityUnknown = errors.New("tickets.priority.unknown")
-	// ErrCierreSinComentario: **un ticket no se cierra sin decir por qué** (decisión 81). Cerrar —lo
-	// haga Soporte, Desarrollo o el propio solicitante— exige un comentario, y lo exige el servidor, no
-	// la pantalla: lo que no puede faltar lo garantiza el backend, como la categoría obligatoria.
-	ErrCierreSinComentario = errors.New("tickets.cierre.sinComentario")
-	// ErrCierreConInternoPendiente: el principal no se cierra mientras su interno no esté resuelto.
-	ErrCierreConInternoPendiente = errors.New("tickets.close.internalPending")
-	// ErrDevolucionSinComentario: devolver el interno a Soporte exige explicar por qué.
-	ErrDevolucionSinComentario = errors.New("tickets.devolution.commentRequired")
-	// ErrResolutionUnknown: el resultado de resolución del interno no es válido.
+	// ErrCierreWithoutComment: **a ticket is not closed without saying why** (decision 81). Closing —whether
+	// Support, Development, or the requester does it— requires a comment, and the server requires it, not
+	// the screen: what cannot be missing is guaranteed by the backend, like the mandatory category.
+	ErrCierreWithoutComment = errors.New("tickets.cierre.sinComentario")
+	// ErrCierreWithInternalPending: the main ticket is not closed while its internal ticket is not resolved.
+	ErrCierreWithInternalPending = errors.New("tickets.close.internalPending")
+	// ErrDevolucionWithoutComment: returning the internal ticket to Support requires explaining why.
+	ErrDevolucionWithoutComment = errors.New("tickets.devolution.commentRequired")
+	// ErrResolutionUnknown: the internal ticket's resolution result is not valid.
 	ErrResolutionUnknown = errors.New("tickets.resolution.unknown")
-	// Errores de los tipos de solicitud.
+	// Request type errors.
 	ErrTicketTypeInactive  = errors.New("tickets.type.inactive")
 	ErrTicketTypeInvalid   = errors.New("tickets.type.invalid")
 	ErrTicketTypeNotFound  = errors.New("tickets.type.notFound")
@@ -49,34 +49,34 @@ var (
 	ErrSystemInactive      = errors.New("tickets.system.inactive")
 	ErrTicketTypeDefault   = errors.New("settings.ticketTypes.defaultRequired")
 	ErrTicketPrefixDup     = errors.New("settings.ticketTypes.prefixDuplicate")
-	// ErrTransitionNotAllowed: el movimiento no existe en la tabla de transiciones.
+	// ErrTransitionNotAllowed: the movement does not exist in the transition table.
 	ErrTransitionNotAllowed = errors.New("tickets.transition.notAllowed")
-	// ErrForbidden: el movimiento existe, pero no es de quien lo pide. Es un permiso y no una errata.
+	// ErrForbidden: the movement exists, but it is not for whoever requests it. It is a permission and not a typo.
 	ErrForbidden = errors.New("tickets.forbidden")
-	// ErrClosed: el ticket está cerrado. Para escribir, primero se reabre (decisión 19 y 31).
+	// ErrClosed: the ticket is closed. To write, it must first be reopened (decisions 19 and 31).
 	ErrClosed = errors.New("tickets.closed")
-	// ErrBodyNotAllowed: el texto de un ticket o de un comentario trae HTML que no está en la lista
-	// blanca. **No se limpia en silencio**: se dice, porque un texto guardado a medias es peor que uno
-	// que se rechaza (docs/modules/tickets.md, sección 2.3).
+	// ErrBodyNotAllowed: a ticket's or comment's text brings HTML that is not in the
+	// allowlist. **It is not cleaned silently**: it is reported, because a text stored halfway is worse than one
+	// that is rejected (docs/modules/tickets.md, section 2.3).
 	ErrBodyNotAllowed    = errors.New("tickets.body.notAllowed")
 	ErrCommentNotYours   = errors.New("tickets.comment.notYours")
 	ErrCommentNotFound   = errors.New("tickets.comment.notFound")
 	ErrAssigneeUnknown   = errors.New("tickets.assignee.unknown")
 	ErrRequesterUnknown  = errors.New("tickets.requester.unknown")
 	ErrRequesterNotYours = errors.New("tickets.requester.notAllowed")
-	// Los errores del alta para un solicitante sin cuenta (docs/modules/tickets.md, sección 35).
+	// Creation errors for a requester without an account (docs/modules/tickets.md, section 35).
 	ErrRequesterEmailInvalid   = errors.New("tickets.requester.emailInvalid")
 	ErrRequesterNameRequired   = errors.New("tickets.requester.nameRequired")
 	ErrRequesterInactive       = errors.New("tickets.requester.inactive")
 	ErrRequesterNotInDirectory = errors.New("tickets.requester.notInDirectory")
 	ErrRequesterAccountExists  = errors.New("tickets.requester.accountRequired")
 	ErrRequesterDirectoryDown  = errors.New("tickets.requester.directoryUnavailable")
-	// ErrMentionNotAllowed: el cuerpo etiqueta a alguien que no vale —no es Soporte ni Desarrollo
-	// quien escribe, o el identificador no es una cuenta activa de esos dos papeles—. **Se rechaza el
-	// cuerpo entero**, como el saneador: un texto guardado a medias es peor que uno que se rechaza
-	// (docs/modules/tickets.md, decisión 59).
+	// ErrMentionNotAllowed: the body tags someone invalid —whoever writes is not Support or Development
+	// , or the identifier is not an active account of those two roles—. **The entire body is
+	// rejected**, like the sanitizer: a text stored halfway is worse than one that is rejected
+	// (docs/modules/tickets.md, decision 59).
 	ErrMentionNotAllowed = errors.New("tickets.mention.notAllowed")
-	// ErrObserverNotFound: se intenta quitar a alguien que no observa ese hilo.
+	// ErrObserverNotFound: someone who does not observe that thread is being removed.
 	ErrObserverNotFound          = errors.New("tickets.observer.notFound")
 	ErrAttachmentFormat          = errors.New("tickets.attachment.extension")
 	ErrAttachmentTooBig          = errors.New("tickets.attachment.tooBig")
@@ -88,10 +88,10 @@ var (
 	ErrWritingUnavailable        = errors.New("tickets.writing.unavailable")
 	ErrWritingInvalid            = errors.New("tickets.writing.invalid")
 	ErrAttachmentMissing         = errors.New("tickets.attachment.notFound")
-	// Las categorías y las etiquetas (docs/modules/tickets.md, sección 2.3.2, decisiones 64 a 68).
-	// `required` es un ticket que llega sin categoría —no puede existir—, `notFound` una categoría que
-	// no está en el catálogo y `inactive` una retirada, que los tickets ya creados conservan pero el
-	// alta no puede volver a elegir.
+	// Categories and tags (docs/modules/tickets.md, section 2.3.2, decisions 64 to 68).
+	// `required` is a ticket that arrives without a category —it cannot exist—, `notFound` a category that
+	// is not in the catalog, and `inactive` a retired one, which already-created tickets keep but
+	// creation cannot choose again.
 	ErrCategoryRequired     = errors.New("tickets.category.required")
 	ErrCategoryNotFound     = errors.New("tickets.category.notFound")
 	ErrCategoryInactive     = errors.New("tickets.category.inactive")
@@ -99,9 +99,9 @@ var (
 	ErrCategoryDuplicate    = errors.New("tickets.category.duplicate")
 	ErrCategoryLastActive   = errors.New("tickets.category.lastActive")
 	ErrCategoryForbidden    = errors.New("tickets.category.forbidden")
-	// Las subcategorías (docs/modules/tickets.md, sección 2.3.2): `required` es un ticket cuya
-	// categoría tiene subcategorías activas y no trae ninguna; `notAvailable`, una subcategoría que se
-	// manda cuando la categoría no tiene ninguna activa; `mismatch`, una que es de otra categoría.
+	// Subcategories (docs/modules/tickets.md, section 2.3.2): `required` is a ticket whose
+	// category has active subcategories and brings none; `notAvailable`, a subcategory that is
+	// sent when the category has none active; `mismatch`, one that belongs to another category.
 	ErrSubcategoryRequired     = errors.New("tickets.subcategory.required")
 	ErrSubcategoryNotFound     = errors.New("tickets.subcategory.notFound")
 	ErrSubcategoryInactive     = errors.New("tickets.subcategory.inactive")
@@ -110,57 +110,57 @@ var (
 	ErrSubcategoryNameRequired = errors.New("tickets.subcategory.name.required")
 	ErrSubcategoryDuplicate    = errors.New("tickets.subcategory.duplicate")
 	ErrSubcategoryForbidden    = errors.New("tickets.subcategory.forbidden")
-	// ErrTagRequired: una etiqueta que se queda vacía al normalizarla —sólo signos, o espacios— no es
-	// una etiqueta. Se rechaza en vez de guardar la cadena vacía, que no diría nada.
+	// ErrTagRequired: a tag that becomes empty on normalization —only signs, or spaces— is not
+	// a tag. It is rejected instead of storing the empty string, which would say nothing.
 	ErrTagRequired = errors.New("tickets.tag.required")
 	ErrTagTooLong  = errors.New("tickets.tag.tooLong")
-	// Las etiquetas del catálogo (docs/modules/tickets.md, decisión 72): `notFound` es una etiqueta
-	// que no está en el catálogo, `duplicate` un nombre nuevo que ya existe y `forbidden` quien no
-	// mantiene el catálogo. Retirar es **sólo del Administrador** (decisión 73).
+	// Catalog tags (docs/modules/tickets.md, decision 72): `notFound` is a tag
+	// that is not in the catalog, `duplicate` a new name that already exists, and `forbidden` whoever does not
+	// maintain the catalog. Retiring is **Administrator-only** (decision 73).
 	ErrTagNotFound = errors.New("tickets.tag.notFound")
-	// ErrTagDesconocida: se ha intentado poner en un ticket una etiqueta **que no está en el catálogo**
-	// y quien lo intenta no es el Administrador (decisión 84): el catálogo se cura, y quien etiqueta
-	// elige de las que hay.
+	// ErrTagDesconocida: someone tried to put a tag **that is not in the catalog** on a ticket
+	// and whoever tries is not the Administrator (decision 84): the catalog is curated, and whoever tags
+	// chooses from the ones that exist.
 	ErrTagDesconocida = errors.New("tickets.etiqueta.desconocida")
 	ErrTagDuplicate   = errors.New("tickets.tag.duplicate")
 	ErrTagForbidden   = errors.New("tickets.tag.forbidden")
 )
 
-// Las plantillas de los avisos. Son las claves de `mail_templates` y no se escriben en dos
-// sitios: si una cambia de nombre, se cambia aquí (docs/modules/mail.md).
+// The notice templates. They are the `mail_templates` keys and are not written in two
+// places: if one changes its name, it is changed here (docs/modules/mail.md).
 const (
-	CorreoTicketCreado         = "ticket.created"
-	CorreoTicketEscalado       = "ticket.escalated"
-	CorreoTicketEsperaUsuario  = "ticket.waitingUser"
-	CorreoTicketEsperaSoporte  = "ticket.waitingSupport"
-	CorreoTicketVuelveASoporte = "ticket.backToSupport"
-	CorreoTicketResuelto       = "ticket.resolved"
-	CorreoTicketCerrado        = "ticket.closed"
-	// CorreoTicketEtiquetado es el aviso de que te han etiquetado: la plantilla número once
-	// (docs/modules/tickets.md, sección 5).
-	CorreoTicketEtiquetado       = "ticket.mentioned"
-	CorreoTicketPrioridadCritica = "ticket.priorityCritical"
-	CorreoComentarioPrivado      = "ticket.privateComment"
+	EmailTicketCreated         = "ticket.created"
+	EmailTicketEscalated       = "ticket.escalated"
+	EmailTicketEsperaUser      = "ticket.waitingUser"
+	EmailTicketEsperaSupport   = "ticket.waitingSupport"
+	EmailTicketVuelveTOSupport = "ticket.backToSupport"
+	EmailTicketResolved        = "ticket.resolved"
+	EmailTicketClosed          = "ticket.closed"
+	// EmailTicketEtiquetado is the notice that you have been tagged: template number eleven
+	// (docs/modules/tickets.md, section 5).
+	EmailTicketEtiquetado      = "ticket.mentioned"
+	EmailTicketPriorityCritica = "ticket.priorityCritical"
+	EmailCommentPrivate        = "ticket.privateComment"
 )
 
-// Máximo de adjuntos y extensiones admitidas. La lista cerrada está en
-// docs/modules/tickets.md, sección 2.3: lo que no esté, se rechaza **antes** de guardarlo.
+// Maximum attachments and allowed extensions. The closed list is in
+// docs/modules/tickets.md, section 2.3: what is not there is rejected **before** storing it.
 const MaxAttachmentBytes = 25 << 20
 
 var extensionesAdmitidas = map[string]bool{
 	"pdf": true,
 	"png": true, "jpg": true, "jpeg": true, "gif": true, "webp": true,
-	// Los cuatro de vídeo, añadidos el 2026-09-26 (decisión 47). `mov` y `avi` son formatos de cámara y
-	// muchos navegadores **no saben reproducirlos**: se admiten igual, y si el navegador no puede, el
-	// reproductor no arranca y queda el botón de descargar.
+	// The four video ones, added on 2026-09-26 (decision 47). `mov` and `avi` are camera formats and
+	// many browsers **cannot play them**: they are accepted anyway, and if the browser cannot, the
+	// player does not start and the download button remains.
 	"mp4": true, "webm": true, "mov": true, "avi": true,
 	"doc": true, "docx": true, "xls": true, "xlsx": true, "ppt": true, "pptx": true,
 	"odt": true, "ods": true, "odp": true,
 	"txt": true, "csv": true, "log": true, "md": true, "css": true,
-	// **Texto y código**, añadidos el 2026-09-26 (decisión 54): es lo que se adjunta cuando el caso es
-	// una consulta que falla o un despliegue que no arranca, y sin esto no había forma de mandarlo.
-	// **No se pintan nunca en línea** —sólo la imagen, el vídeo y el PDF se previsualizan—, así que da
-	// igual lo que lleven dentro: se descargan.
+	// **Text and code**, added on 2026-09-26 (decision 54): it is what is attached when the case is
+	// a query that fails or a deployment that does not start, and without this there was no way to send it.
+	// **They are never rendered inline** —only image, video, and PDF are previewed—, so it does not matter
+	// what they carry inside: they are downloaded.
 	"sql": true, "json": true, "xml": true, "yml": true, "yaml": true,
 	"ini": true, "conf": true, "cnf": true, "sh": true, "bash": true, "bat": true, "ps1": true,
 	"py": true, "js": true, "ts": true, "java": true, "php": true, "go": true, "cs": true,
@@ -169,41 +169,41 @@ var extensionesAdmitidas = map[string]bool{
 	"htaccess": true, "env": true, "properties": true, "diff": true, "patch": true,
 	"bak": true, "old": true,
 	"zip": true, "rar": true, "tar": true, "gz": true, "tgz": true, "7z": true,
-	// `svg` **no** está: puede llevar código dentro y el navegador lo ejecuta al abrirlo en línea.
+	// `svg` is **not** there: it can carry code inside and the browser executes it when opening it inline.
 }
 
-// Accounts es lo que este módulo necesita de `users`: las cuentas que aparecen en un ticket.
+// Accounts is what this module needs from `users`: the accounts that appear in a ticket.
 //
-// Se declara aquí, en quien lo usa, y `users` lo cumple sin saber que existe: así ninguno de los dos
-// importa al otro y no hay círculo que no compile. Quien los une es `main.go`
-// (docs/arquitectura.md, sección 4).
+// It is declared here, where it is used, and `users` fulfills it without knowing it exists: thus neither of the two
+// imports the other and there is no cycle that does not compile. `main.go` joins them
+// (docs/arquitectura.md, section 4).
 type Accounts interface {
 	ByID(id int64) (auth.Account, error)
-	// ByEmail es como se identifica a quien Soporte pone como solicitante: el correo es el
-	// identificador de las personas en este producto.
+	// ByEmail is how whoever Support sets as requester is identified: email is the
+	// identifier of people in this product.
 	ByEmail(email string) (auth.Account, error)
-	// ByIDs trae varias de una vez: es lo que evita preguntar una a una al pintar una lista.
+	// ByIDs brings several at once: it is what avoids asking one by one when rendering a list.
 	ByIDs(ids []int64) (map[int64]auth.Account, error)
-	// ActiveByRole son las cuentas activas con ese papel: los técnicos del turno y los responsables
-	// que se pueden elegir.
+	// ActiveByRole are the active accounts with that role: the shift technicians and the assignees
+	// that can be chosen.
 	ActiveByRole(role string) ([]auth.Account, error)
-	// EnsureRequester es el alta de un solicitante sin cuenta, con su nombre y apellidos. Devuelve si
-	// la cuenta se acaba de crear (docs/modules/tickets.md, sección 35).
+	// EnsureRequester is the creation of a requester without an account, with their name and last names. It returns whether
+	// the account has just been created (docs/modules/tickets.md, section 35).
 	EnsureRequester(email, name, lastName string, actor auth.Identity) (auth.Account, bool, error)
 }
 
-// Mailer es lo que este módulo necesita del correo: mandar un aviso —en segundo plano— y armar la
-// dirección que va dentro, que es la misma base que la de los correos de cuenta.
+// Mailer is what this module needs from mail: send a notice —in the background— and build the
+// address that goes inside, which is the same base as the account emails.
 type Mailer interface {
 	Send(key, language string, to []string, data map[string]string) error
 	SendAsync(key, language string, to []string, data map[string]string)
 	Link(path string) string
 }
 
-// Configuration es lo que este módulo necesita de `settings`: el prefijo y el reparto.
+// Configuration is what this module needs from `settings`: the prefix and the distribution.
 //
-// Se lee **en cada ticket nuevo** y no al arrancar: el Administrador puede cambiar el prefijo o
-// apagar el reparto sin reiniciar nada.
+// It is read **on every new ticket** and not at startup: the Administrator can change the prefix or
+// turn distribution off without restarting anything.
 type Configuration interface {
 	TicketSettings() (TicketSettings, error)
 }
@@ -212,8 +212,8 @@ type GlobalLanguage interface {
 	Language() (string, error)
 }
 
-// WritingAssistant es el generador del módulo ai visto desde tickets. Tickets conserva el permiso y
-// los datos del caso; el motor sólo recibe el contexto mínimo ya autorizado.
+// WritingAssistant is the ai module's generator as seen from tickets. Tickets keeps the permission and
+// the case data; the engine only receives the minimum context already authorized.
 type WritingAssistant interface {
 	Configured() bool
 	ImproveDraft(draft, previousSuggestion, recipient, ticketType, language string) (WritingSuggestion, error)
@@ -227,39 +227,46 @@ type Capabilities struct {
 	AIWriting bool
 }
 
-// TicketSettings es la configuración de los tickets, tal y como la necesita este módulo.
+// TicketSettings is the tickets configuration, as this module needs it.
+type SLAConfig struct {
+	Hours   int
+	Notice1 int
+	Notice2 int
+}
+
 type TicketSettings struct {
 	NumberPrefix         string
 	MainAssignment       string
 	MainNotification     string
 	InternalAssignment   string
 	InternalNotification string
+	SLA                  map[string]SLAConfig
 }
 
-// Los valores de la configuración, que son los mismos que acepta la base.
+// The configuration values, which are the same ones the database accepts.
 const (
-	AssignmentNone       = "ninguna"
-	AssignmentRoundRobin = "por_turnos"
+	AssignmentNone       = "none"
+	AssignmentRoundRobin = "round_robin"
 
-	NotifyNobody    = "a_nadie"
-	NotifyWholeTeam = "a_todo_el_equipo"
-	NotifyAssigned  = "al_asignado"
+	NotifyNobody    = "nobody"
+	NotifyWholeTeam = "whole_team"
+	NotifyAssigned  = "assignee"
 )
 
-// Ticket es un ticket —principal o interno— con lo que hace falta para pintarlo.
+// Ticket is a ticket —main or internal— with what is needed to render it.
 //
-// Los internos **no repiten nada del principal** (docs/modules/tickets.md, sección 2.1): su asunto y
-// su descripción son los del principal, y aquí viajan ya resueltos para que la pantalla no tenga que
-// cruzar nada.
-func idDeCategoriaPtr(c repositories.TicketCategory, hay bool) *int64 {
-	if !hay {
+// Internal tickets **do not repeat anything from the main ticket** (docs/modules/tickets.md, section 2.1): their subject and
+// description are the main ticket's, and here they travel already resolved so the screen does not have to
+// cross anything.
+func idOfCategoryPtr(c repositories.TicketCategory, there_is bool) *int64 {
+	if !there_is {
 		return nil
 	}
 	id := c.ID
 	return &id
 }
 
-func idDeSistema(s *repositories.System) *int64 {
+func idOfSystem(s *repositories.System) *int64 {
 	if s == nil {
 		return nil
 	}
@@ -267,7 +274,7 @@ func idDeSistema(s *repositories.System) *int64 {
 	return &id
 }
 
-func aSistema(s *repositories.System) *System {
+func toSystem(s *repositories.System) *System {
 	if s == nil {
 		return nil
 	}
@@ -284,9 +291,9 @@ type Ticket struct {
 	Number   string
 	Internal bool
 
-	// RequestType es incidente o desarrollo. En un interno se lee del principal.
+	// RequestType is incident or development. On an internal ticket it is read from the main ticket.
 	RequestType string
-	// PreviousTicket y ReclassifiedTo enlazan la cadena de reclasificaciones.
+	// PreviousTicket and ReclassifiedTo link the reclassification chain.
 	PreviousTicket *TicketLink
 	ReclassifiedTo *TicketLink
 
@@ -295,21 +302,23 @@ type Ticket struct {
 	State       string
 	Priority    string
 
-	// **La categoría y las etiquetas son del caso** (docs/modules/tickets.md, decisión 67): se guardan
-	// en el principal y **el interno las hereda al leerse**, como hereda el asunto.
+	// **The category and tags are the case's** (docs/modules/tickets.md, decision 67): they are stored
+	// on the main ticket and **the internal ticket inherits them when read**, as it inherits the subject.
 	Category *Category
-	// System es el sistema del ticket de Desarrollo; nulo en Incidente.
+	// System is the Development ticket's system; nil on Incident.
 	System *System
-	// Subcategory es el segundo nivel de la clasificación. Nula cuando la categoría no tiene
-	// subcategorías; el interno hereda la del principal.
+	// SLA contains the countdown of an Incident main ticket.
+	SLA *SLAStatus
+	// Subcategory is the second level of the classification. Nil when the category has no
+	// subcategories; the internal ticket inherits the main ticket's.
 	Subcategory *Subcategory
 	Tags        []string
 
-	// EscalationReason es el motivo del escalado. Sólo en los internos.
+	// EscalationReason is the escalation reason. Only on internal tickets.
 	EscalationReason string
-	// Parent es el número del principal, en los internos.
+	// Parent is the main ticket's number, on internal tickets.
 	Parent string
-	// Child es el número del interno, en los principales que lo tienen.
+	// Child is the internal ticket's number, on main tickets that have one.
 	Child string
 
 	Requester *auth.Account
@@ -320,30 +329,30 @@ type Ticket struct {
 	DescriptionEditedAt *time.Time
 	ResolvedAt          *time.Time
 	ClosedAt            *time.Time
-	// ResolutionKind es el resultado del interno resuelto: trabajo, devuelto o cierre_principal.
+	// ResolutionKind is the resolved internal ticket's result: work, returned, or main_closure.
 	ResolutionKind string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 
-	// Resumen son los dos campos que redacta el motor de IA: el **motivo** y la **última acción**
-	// (docs/modules/ai.md). Si el motor no está, van vacíos y con su estado.
-	Resumen Resumenes
+	// Summary are the two fields written by the AI engine: the **reason** and the **last action**
+	// (docs/modules/ai.md). If the engine is not there, they are empty and carry their state.
+	Summary Summaries
 }
 
-// Los resultados de la resolución de un ticket interno.
+// The resolution results of an internal ticket.
 const (
-	ResolutionTrabajo         = "trabajo"
-	ResolutionDevuelto        = "devuelto"
-	ResolutionCierrePrincipal = "cierre_principal"
+	ResolutionTrabajo    = "work"
+	ResolutionReturned   = "returned"
+	ResolutionCierreMain = "main_closure"
 )
 
-// TicketLink es la referencia mínima a otro ticket enlazado.
+// TicketLink is the minimal reference to another linked ticket.
 type TicketLink struct {
 	ID     int64
 	Number string
 }
 
-// Comment es un comentario de la conversación.
+// Comment is a conversation comment.
 type Comment struct {
 	ID         int64
 	Author     *auth.Account
@@ -354,34 +363,34 @@ type Comment struct {
 	CreatedAt  time.Time
 }
 
-// Attachment es un adjunto. El archivo no viaja aquí: esto es lo que la pantalla enseña.
+// Attachment is an attachment. The file does not travel here: this is what the screen shows.
 type Attachment struct {
 	ID          int64
 	Filename    string
 	ContentType string
 	Size        int64
-	// CommentID dice si va con un comentario o con la descripción inicial.
+	// CommentID says whether it goes with a comment or with the initial description.
 	CommentID  *int64
 	UploadedBy *auth.Account
 	CreatedAt  time.Time
 }
 
-// HistoryEntry es lo que hizo el sistema, para la línea de tiempo.
+// HistoryEntry is what the system did, for the timeline.
 type HistoryEntry struct {
 	ID        int64
 	Event     string
 	FromState string
 	ToState   string
 	Detail    string
-	// Actor nulo es «lo hizo el sistema».
+	// A nil Actor is “the system did it”.
 	Actor     *auth.Account
 	CreatedAt time.Time
 }
 
-// Observer es un observador del ticket: la persona y quién la añadió.
+// Observer is a ticket observer: the person and who added them.
 //
-// **Ser observador no da permisos** (docs/modules/tickets.md, decisión 60): sólo hace que el ticket
-// esté en su bandeja. Por eso aquí no hay nada del ticket, sólo quién sigue y desde cuándo.
+// **Being an observer grants no permissions** (docs/modules/tickets.md, decision 60): it only makes the ticket
+// be in their inbox. That is why there is nothing about the ticket here, only who follows it and since when.
 type Observer struct {
 	ID        int64
 	Account   *auth.Account
@@ -389,19 +398,19 @@ type Observer struct {
 	CreatedAt time.Time
 }
 
-// Detail es un ticket con todo lo que cuelga de él.
+// Detail is a ticket with everything hanging from it.
 type Detail struct {
 	Ticket      Ticket
 	Comments    []Comment
 	Attachments []Attachment
 	History     []HistoryEntry
-	// Observers sólo viaja en la ficha: en las listas paginadas sería una consulta por página para un
-	// dato que ahí no se usa (docs/modules/tickets.md, sección 5).
+	// Observers only travels in the view: in paginated lists it would be one query per page for a
+	// datum not used there (docs/modules/tickets.md, section 5).
 	Observers    []Observer
 	Capabilities Capabilities
 }
 
-// Page es una página de la bandeja.
+// Page is an inbox page.
 type Page struct {
 	Tickets []Ticket
 	Total   int64
@@ -409,19 +418,19 @@ type Page struct {
 	PerPage int
 }
 
-// Service es el módulo.
+// Service is the module.
 type Service struct {
 	tickets      *repositories.TicketRepository
 	conversation *repositories.ConversationRepository
-	// categories es el catálogo de categorías y las etiquetas: se declara por interfaz para que las
-	// pruebas del servicio puedan doblarlo sin base de datos, como `Accounts`.
-	categories Catalogo
+	// categories is the category catalog and the tags: it is declared through an interface so that the
+	// service tests can fake it without a database, like `Accounts`.
+	categories Catalog
 	accounts   Accounts
 	mailer     Mailer
 	config     Configuration
 	language   GlobalLanguage
-	// insights es el motor de IA, y **puede ser nulo**: sin él los dos resúmenes se quedan sin texto
-	// y todo lo demás funciona igual (docs/modules/ai.md, decisión 2).
+	// insights is the AI engine, and **it can be nil**: without it the two summaries remain without text
+	// and everything else works the same (docs/modules/ai.md, decision 2).
 	insights          Insights
 	writing           WritingAssistant
 	filesPath         string
@@ -433,11 +442,11 @@ type AttachmentScanner interface{ Scan(io.Reader) error }
 
 func (s *Service) SetAttachmentScanner(scanner AttachmentScanner) { s.attachmentScanner = scanner }
 
-// NewService construye el servicio.
+// NewService builds the service.
 func NewService(
 	tickets *repositories.TicketRepository,
 	conversation *repositories.ConversationRepository,
-	categories Catalogo,
+	categories Catalog,
 	filesPath string,
 ) *Service {
 	return &Service{
@@ -449,139 +458,139 @@ func NewService(
 	}
 }
 
-// SetAccounts conecta el módulo de cuentas, de donde salen los técnicos del turno y los nombres.
+// SetAccounts connects the accounts module, from which the shift technicians and names come.
 func (s *Service) SetAccounts(accounts Accounts) { s.accounts = accounts }
 
-// SetMailer conecta el correo: los siete avisos salen por aquí.
+// SetMailer connects mail: the seven notices go out through here.
 func (s *Service) SetMailer(mailer Mailer) { s.mailer = mailer }
 
-// SetConfiguration conecta la configuración de la instalación: el prefijo y el reparto.
+// SetConfiguration connects the installation configuration: the prefix and the distribution.
 func (s *Service) SetConfiguration(config Configuration) { s.config = config }
 
 func (s *Service) SetGlobalLanguage(language GlobalLanguage) { s.language = language }
 
 func (s *Service) SetWritingAssistant(writing WritingAssistant) { s.writing = writing }
 
-// esSuyo dice si el ticket es de esa persona: es lo que hace que un usuario vea «los suyos».
-func esSuyo(actor auth.Identity, ticket Ticket) bool {
+// isSuyo says whether the ticket belongs to that person: it is what makes a user see “their own”.
+func isSuyo(actor auth.Identity, ticket Ticket) bool {
 	return ticket.Requester != nil && ticket.Requester.ID == actor.ID
 }
 
-// puedeVer aplica la matriz (docs/usuarios-y-permisos.md, sección 3).
+// canView applies the matrix (docs/usuarios-y-permisos.md, section 3).
 //
-// **El usuario sólo ve lo suyo y nunca un interno**: esa es la regla de lectura, y por eso vive aquí
-// y no en la ruta, que no sabe de quién es cada ticket.
-func puedeVer(actor auth.Identity, ticket Ticket) bool {
+// **The user only sees their own and never an internal ticket**: that is the read rule, and that is why it lives here
+// and not in the route, which does not know whose each ticket is.
+func canView(actor auth.Identity, ticket Ticket) bool {
 	if actor.IsAdministrator() {
 		return true
 	}
-	if ticket.RequestType == "desarrollo" && !ticket.Internal {
+	if ticket.RequestType == "development" && !ticket.Internal {
 		switch actor.Role {
-		case auth.RoleAdministrador, auth.RoleSoporte, auth.RoleDesarrollo:
+		case auth.RoleAdministrator, auth.RoleSupport, auth.RoleDevelopment:
 			return true
-		case auth.RoleUsuario:
-			return esSuyo(actor, ticket)
+		case auth.RoleUser:
+			return isSuyo(actor, ticket)
 		default:
 			return false
 		}
 	}
 	switch actor.Role {
-	case auth.RoleAdministrador, auth.RoleSoporte, auth.RoleDesarrollo:
+	case auth.RoleAdministrator, auth.RoleSupport, auth.RoleDevelopment:
 		return true
 	default:
-		return !ticket.Internal && esSuyo(actor, ticket)
+		return !ticket.Internal && isSuyo(actor, ticket)
 	}
 }
 
-// puedeComentar: «si puedes comentar en un ticket, puedes adjuntar en él».
-func puedeComentar(actor auth.Identity, ticket Ticket) bool {
+// canComment: “if you can comment on a ticket, you can attach to it”.
+func canComment(actor auth.Identity, ticket Ticket) bool {
 	if ticket.Internal {
-		return actor.Role == auth.RoleSoporte || actor.Role == auth.RoleDesarrollo
+		return actor.Role == auth.RoleSupport || actor.Role == auth.RoleDevelopment
 	}
-	if ticket.RequestType == "desarrollo" {
+	if ticket.RequestType == "development" {
 		switch actor.Role {
-		case auth.RoleDesarrollo:
+		case auth.RoleDevelopment:
 			return true
-		case auth.RoleUsuario:
-			return esSuyo(actor, ticket)
+		case auth.RoleUser:
+			return isSuyo(actor, ticket)
 		default:
 			return false
 		}
 	}
 
 	switch actor.Role {
-	case auth.RoleSoporte, auth.RoleDesarrollo:
+	case auth.RoleSupport, auth.RoleDevelopment:
 		return true
-	case auth.RoleUsuario:
-		return esSuyo(actor, ticket)
+	case auth.RoleUser:
+		return isSuyo(actor, ticket)
 	default:
 		return false
 	}
 }
 
-// puedeEditar: el asunto y la descripción los cambian el solicitante y Soporte.
-func puedeEditar(actor auth.Identity, ticket Ticket) bool {
+// canEdit: the subject and description are changed by the requester and Support.
+func canEdit(actor auth.Identity, ticket Ticket) bool {
 	if ticket.Internal {
 		return false
 	}
-	if ticket.RequestType == "desarrollo" {
-		return actor.Role == auth.RoleDesarrollo || (actor.Role == auth.RoleUsuario && esSuyo(actor, ticket))
+	if ticket.RequestType == "development" {
+		return actor.Role == auth.RoleDevelopment || (actor.Role == auth.RoleUser && isSuyo(actor, ticket))
 	}
 
 	switch actor.Role {
-	case auth.RoleSoporte:
+	case auth.RoleSupport:
 		return true
-	case auth.RoleUsuario:
-		return esSuyo(actor, ticket)
+	case auth.RoleUser:
+		return isSuyo(actor, ticket)
 	default:
 		return false
 	}
 }
 
-func puedeMejorarRedaccion(actor auth.Identity, ticket Ticket) bool {
-	if ticket.State == "cerrado" || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
+func canImproveWriting(actor auth.Identity, ticket Ticket) bool {
+	if ticket.State == "closed" || !actor.Can(auth.RoleSupport, auth.RoleDevelopment) {
 		return false
 	}
-	return puedeEditar(actor, ticket) || puedeComentar(actor, ticket)
+	return canEdit(actor, ticket) || canComment(actor, ticket)
 }
 
-func (s *Service) capacidadDeRedaccion(actor auth.Identity, ticket Ticket) bool {
-	return s.writing != nil && s.writing.Configured() && puedeMejorarRedaccion(actor, ticket)
+func (s *Service) capacidadOfWriting(actor auth.Identity, ticket Ticket) bool {
+	return s.writing != nil && s.writing.Configured() && canImproveWriting(actor, ticket)
 }
 
-// NormalizarFiltros deja los filtros en algo que la base entiende: página desde 1 y un tope de
-// página, para que una petición con `perPage=100000` no se lleve la tabla entera.
-func NormalizarFiltros(filtros repositories.Filtros) repositories.Filtros {
-	if filtros.Page < 1 {
-		filtros.Page = 1
+// NormalizeFilters leaves the filters in something the database understands: page from 1 and a page
+// limit, so that a request with `perPage=100000` does not take the whole table.
+func NormalizeFilters(filters repositories.Filters) repositories.Filters {
+	if filters.Page < 1 {
+		filters.Page = 1
 	}
-	if filtros.PerPage < 1 || filtros.PerPage > 100 {
-		filtros.PerPage = 25
+	if filters.PerPage < 1 || filters.PerPage > 100 {
+		filters.PerPage = 25
 	}
-	validas := make([]string, 0, len(filtros.Priorities))
-	vistas := map[string]bool{}
-	for _, prioridad := range filtros.Priorities {
-		if normalizada, err := normalizarPrioridad(prioridad); err == nil && !vistas[normalizada] {
-			validas = append(validas, normalizada)
-			vistas[normalizada] = true
+	valids := make([]string, 0, len(filters.Priorities))
+	views := map[string]bool{}
+	for _, priority := range filters.Priorities {
+		if normalizada, err := normalizePriority(priority); err == nil && !views[normalizada] {
+			valids = append(valids, normalizada)
+			views[normalizada] = true
 		}
 	}
-	filtros.Priorities = validas
-	if filtros.Order != "updated" {
-		filtros.Order = "priority"
+	filters.Priorities = valids
+	if filters.Order != "updated" {
+		filters.Order = "priority"
 	}
 
-	return filtros
+	return filters
 }
 
-func normalizarPrioridad(valor string) (string, error) {
-	prioridad := strings.ToLower(strings.TrimSpace(valor))
-	if prioridad == "" {
+func normalizePriority(value string) (string, error) {
+	priority := strings.ToLower(strings.TrimSpace(value))
+	if priority == "" {
 		return repositories.PriorityMedium, nil
 	}
-	switch prioridad {
+	switch priority {
 	case repositories.PriorityLow, repositories.PriorityMedium, repositories.PriorityHigh, repositories.PriorityCritical:
-		return prioridad, nil
+		return priority, nil
 	default:
 		return "", ErrPriorityUnknown
 	}
