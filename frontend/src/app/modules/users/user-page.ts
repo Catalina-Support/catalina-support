@@ -4,87 +4,88 @@ import { RouterLink } from '@angular/router';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { BrandService } from '../../core/services/brand.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Icono } from '../../shared/components/icono';
-import { Dialogo } from '../../shared/components/dialogo';
-import { interpolar } from '../../shared/textos';
-import { Campo } from '../../shared/components/campo';
-import { Selector } from '../../shared/components/selector';
-import { Tarjeta } from '../../shared/components/tarjeta';
-import { claveDelError } from '../../shared/errores';
+import { Notice, type ScreenMessage } from '../../shared/components/notice';
+import { ToastService } from '../../shared/components/toast';
+import { Button } from '../../shared/components/button';
+import { Icon } from '../../shared/components/icon';
+import { Dialog } from '../../shared/components/dialog';
+import { interpolate } from '../../shared/texts';
+import { Field } from '../../shared/components/field';
+import { Select } from '../../shared/components/select';
+import { Card } from '../../shared/components/card';
+import { errorKey } from '../../shared/errors';
 import {
-  PAPELES,
-  fechaCorta,
-  opcionesDeOrigen,
-  opcionesDePapel,
-  seReactivaSola,
-  etiquetaDeOrigen,
-  etiquetaDePapel,
-} from './etiquetas';
-import { UsersService, type AdminEvent, type CambiosDeCuenta, type Cuenta } from './users.service';
+  ROLES,
+  dateShort,
+  optionsOfOrigin,
+  optionsOfRole,
+  reactivatesItself,
+  labelOfOrigin,
+  labelOfRole,
+} from './tags';
+import { UsersService, type AdminEvent, type ChangesOfAccount, type Account } from './users.service';
 
 /**
- * La ficha de una cuenta: todo lo que hay que saber de ella y todo lo que se puede hacer con ella.
+ * An account's record: everything there is to know about it and everything that can be done with it.
  *
- * **Sólo la abre un Administrador** (`docs/modules/users.md`, sección 4, decisión 2): Soporte ve la
- * lista, que es lo que necesita para buscar a quien reporta, y edita los nombres desde allí.
+ * **Only an Administrator opens it** (`docs/modules/users.md`, section 4, decision 2): Support sees the
+ * list, which is what they need to find whoever reports, and edits the names from there.
  *
- * Las dos acciones que pueden dejar a alguien sin poder entrar —desactivar y cambiar el origen— **dicen
- * lo que va a pasar antes de hacerlo** (`docs/interfaz-y-experiencia.md`, sección 4.4): desactivar
- * pregunta, y el cambio de origen lleva su explicación al lado.
+ * The two actions that can leave someone unable to sign in —deactivating and changing the origin— **say
+ * what is going to happen before doing it** (`docs/interfaz-y-experiencia.md`, section 4.4): deactivating
+ * asks, and the origin change carries its explanation next to it.
  */
 @Component({
   selector: 'app-user-page',
-  imports: [Dialogo, RouterLink, Aviso, Boton, Campo, Icono, Selector, Tarjeta],
+  imports: [Dialog, RouterLink, Notice, Button, Field, Icon, Select, Card],
   templateUrl: './user-page.html',
 })
 export class UserPage implements OnInit {
-  /** El identificador de la cuenta, que llega de la dirección (`/users/{id}`). */
+  /** The account identifier, which comes from the address (`/users/{id}`). */
   readonly id = input.required<string>();
 
   private readonly users = inject(UsersService);
-  private readonly textos = inject(TranslationService);
-  private readonly marca = inject(BrandService);
-  private readonly sesion = inject(SessionService);
+  private readonly texts = inject(TranslationService);
+  private readonly brand = inject(BrandService);
+  private readonly session = inject(SessionService);
 
-  protected readonly cuenta = signal<Cuenta | null>(null);
-  protected readonly eventosAdministrativos = signal<readonly AdminEvent[]>([]);
-  protected readonly ultimoAdministradorNormal = signal(false);
-  protected readonly cargando = signal(true);
+  protected readonly account = signal<Account | null>(null);
+  protected readonly eventsAdministrative = signal<readonly AdminEvent[]>([]);
+  protected readonly lastAdministratorNormal = signal(false);
+  protected readonly loading = signal(true);
   /**
-   * La confirmación de mandar el enlace: `null` es «no se está preguntando», y un booleano dice si esa
-   * cuenta **ya tenía contraseña** —entonces el enlace es el de recuperación, no el de alta—.
+   * The confirmation for sending the link: `null` means "not asking", and a boolean says whether that
+   * account **already had a password** —then the link is the recovery one, not the invitation one—.
    */
-  protected readonly mandandoElEnlace = signal<boolean | null>(null);
-  protected readonly trabajando = signal(false);
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+  protected readonly sendingTheLink = signal<boolean | null>(null);
+  protected readonly working = signal(false);
+  protected readonly message = signal<ScreenMessage | null>(null);
 
-  // Los campos del formulario: se editan aquí y se guardan de una vez.
-  protected readonly nombre = signal('');
-  protected readonly apellidos = signal('');
-  protected readonly correo = signal('');
-  protected readonly papel = signal('usuario');
-  protected readonly administrador = signal(false);
+  // The form fields: they are edited here and saved all at once.
+  protected readonly name = signal('');
+  protected readonly lastNames = signal('');
+  protected readonly email = signal('');
+  protected readonly role = signal('user');
+  protected readonly administrator = signal(false);
 
-  /** El origen elegido, que se guarda con su propia acción: no es un campo del formulario. */
-  protected readonly origenElegido = signal('local');
+  /** The chosen origin, which is saved with its own action: it is not a form field. */
+  protected readonly originChosen = signal('local');
 
-  /** Si se está preguntando antes de desactivar. */
-  protected readonly preguntandoDesactivar = signal(false);
-  protected readonly preguntandoRetirarAdmin = signal(false);
+  /** Whether it is asking before deactivating. */
+  protected readonly askingDeactivate = signal(false);
+  protected readonly askingRemoveAdmin = signal(false);
 
-  /** Lo que se ha cambiado respecto a lo guardado: es lo único que se manda. */
-  /** Si esa cuenta se reactiva sola al entrar por su camino (Keycloak). */
-  protected readonly seReactivaSola = seReactivaSola;
+  /** What has been changed compared to what is saved: it is the only thing sent. */
+  /** Whether that account reactivates itself when entering through its path (Keycloak). */
+  protected readonly reactivatesItself = reactivatesItself;
 
-  protected readonly cambios = computed<CambiosDeCuenta>(() => {
-    const cuenta = this.cuenta();
-    if (!cuenta) {
+  protected readonly changes = computed<ChangesOfAccount>(() => {
+    const account = this.account();
+    if (!account) {
       return {};
     }
 
-    const cambios: {
+    const changes: {
       name?: string;
       lastName?: string;
       email?: string;
@@ -92,253 +93,255 @@ export class UserPage implements OnInit {
       isAdmin?: boolean;
     } = {};
 
-    if (this.nombre().trim() !== cuenta.name) {
-      cambios.name = this.nombre().trim();
+    if (this.name().trim() !== account.name) {
+      changes.name = this.name().trim();
     }
-    if (this.apellidos().trim() !== cuenta.lastName) {
-      cambios.lastName = this.apellidos().trim();
+    if (this.lastNames().trim() !== account.lastName) {
+      changes.lastName = this.lastNames().trim();
     }
-    if (this.correo().trim().toLowerCase() !== cuenta.email.toLowerCase()) {
-      cambios.email = this.correo().trim();
+    if (this.email().trim().toLowerCase() !== account.email.toLowerCase()) {
+      changes.email = this.email().trim();
     }
-    if (this.papel() !== cuenta.role) {
-      cambios.role = this.papel();
+    if (this.role() !== account.role) {
+      changes.role = this.role();
     }
-    if (this.administrador() !== Boolean(cuenta.isAdmin)) {
-      cambios.isAdmin = this.administrador();
+    if (this.administrator() !== Boolean(account.isAdmin)) {
+      changes.isAdmin = this.administrator();
     }
 
-    return cambios;
+    return changes;
   });
 
-  /** Si hay algo que guardar: sin cambios, el botón está apagado. */
-  protected readonly hayCambios = computed(() => Object.keys(this.cambios()).length > 0);
+  /** Whether there is anything to save: without changes, the button is off. */
+  protected readonly thereAreChanges = computed(() => Object.keys(this.changes()).length > 0);
 
-  /** Si el origen elegido es distinto del que tiene: es lo que enciende su botón. */
-  protected readonly cambiaElOrigen = computed(
-    () => this.origenElegido() !== this.cuenta()?.origin,
+  /** Whether the chosen origin differs from the one it has: it is what turns its button on. */
+  protected readonly changesOrigin = computed(
+    () => this.originChosen() !== this.account()?.origin,
   );
 
   /**
-   * Si esa cuenta es la de quien mira.
+   * Whether that account is the viewer's own.
    *
-   * La ficha **no ofrece desactivar tu propia cuenta**: es quedarse fuera al instante y sin poder
-   * volver, porque hace falta que otro te reactive (`docs/modules/users.md`, sección 7).
+   * The record **does not offer deactivating your own account**: it is being left out instantly and unable to
+   * return, because someone else has to reactivate you (`docs/modules/users.md`, section 7).
    */
-  protected readonly esMiCuenta = computed(() => this.cuenta()?.id === this.sesion.usuario()?.id);
+  protected readonly isMyAccount = computed(() => this.account()?.id === this.session.user()?.id);
 
   ngOnInit(): void {
-    void this.cargar();
+    void this.load();
   }
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected nombreCompleto(cuenta: Cuenta): string {
-    return `${cuenta.name} ${cuenta.lastName}`.trim();
+  protected nameComplete(account: Account): string {
+    return `${account.name} ${account.lastName}`.trim();
   }
 
-  protected etiquetaDePapel(papel: string): string {
-    return etiquetaDePapel(this.t(), papel);
+  protected labelOfRole(role: string): string {
+    return labelOfRole(this.t(), role);
   }
 
-  protected etiquetaDeOrigen(origen: string): string {
-    return etiquetaDeOrigen(this.t(), origen);
+  protected labelOfOrigin(origin: string): string {
+    return labelOfOrigin(this.t(), origin);
   }
 
-  protected ultimaEntrada(cuenta: Cuenta): string {
+  protected lastEntry(account: Account): string {
     return (
-      fechaCorta(cuenta.lastLoginAt, this.textos.idioma(), this.marca.zonaHoraria()) ||
+      dateShort(account.lastLoginAt, this.texts.language(), this.brand.zoneTime()) ||
       this.t().usuarios.nunca
     );
   }
 
-  protected opcionesDePapel() {
-    return opcionesDePapel(this.t(), PAPELES);
+  protected optionsOfRole() {
+    return optionsOfRole(this.t(), ROLES);
   }
 
-  protected opcionesDeOrigen() {
-    return opcionesDeOrigen(this.t());
+  protected optionsOfOrigin() {
+    return optionsOfOrigin(this.t());
   }
 
-  /** Guarda los datos de la cuenta. El estado y el origen **no** van por aquí. */
-  protected async guardar(): Promise<void> {
-    const cuenta = this.cuenta();
-    if (!cuenta || !this.hayCambios()) {
+  /** Saves the account data. Status and origin **do not** go through here. */
+  protected async save(): Promise<void> {
+    const account = this.account();
+    if (!account || !this.thereAreChanges()) {
       return;
     }
-    if (this.cambios().isAdmin === false && this.ultimoAdministradorNormal()) {
-      this.preguntandoRetirarAdmin.set(true);
+    if (this.changes().isAdmin === false && this.lastAdministratorNormal()) {
+      this.askingRemoveAdmin.set(true);
       return;
     }
-    await this.ejecutarGuardado();
+    await this.executeSaved();
   }
 
-  protected async confirmarGuardado(): Promise<void> {
-    this.preguntandoRetirarAdmin.set(false);
-    await this.ejecutarGuardado();
+  protected async confirmSaved(): Promise<void> {
+    this.askingRemoveAdmin.set(false);
+    await this.executeSaved();
   }
 
-  private async ejecutarGuardado(): Promise<void> {
-    const cuenta = this.cuenta();
-    if (!cuenta || !this.hayCambios()) return;
-    await this.actuar(async () => {
-      const respuesta = await this.users.cambiar(cuenta.id, this.cambios());
-      this.poner(respuesta.user);
-      return { forma: 'exito', texto: this.t().usuarios.guardada };
+  private async executeSaved(): Promise<void> {
+    const account = this.account();
+    if (!account || !this.thereAreChanges()) return;
+    await this.act(async () => {
+      const response = await this.users.change(account.id, this.changes());
+      this.put(response.user);
+      return { variant: 'exito', text: this.t().usuarios.guardada };
     });
   }
 
-  /** Desactiva la cuenta, después de preguntar. */
-  protected async desactivar(): Promise<void> {
-    const cuenta = this.cuenta();
-    if (!cuenta) {
+  /** Deactivates the account, after asking. */
+  protected async deactivate(): Promise<void> {
+    const account = this.account();
+    if (!account) {
       return;
     }
 
-    await this.actuar(async () => {
-      const respuesta = await this.users.desactivar(cuenta.id);
-      this.poner(respuesta.user);
-      this.preguntandoDesactivar.set(false);
+    await this.act(async () => {
+      const response = await this.users.deactivate(account.id);
+      this.put(response.user);
+      this.askingDeactivate.set(false);
 
-      if (!respuesta.warnings?.length) {
-        return { forma: 'exito', texto: this.t().usuarios.desactivadaHecha };
+      if (!response.warnings?.length) {
+        return { variant: 'exito', text: this.t().usuarios.desactivadaHecha };
       }
 
-      // El aviso de una cuenta de directorio: se ha desactivado aquí, pero allí sigue activa y
-      // volverá a entrar sola (docs/modules/users.md, sección 7).
-      const avisos = respuesta.warnings.map((clave) => this.textos.error(clave)).join(' ');
-      return { forma: 'atencion', texto: `${this.t().usuarios.desactivadaHecha} ${avisos}` };
+      // The notice for a directory account: it has been deactivated here, but there it is still active and
+      // will sign in again by itself (docs/modules/users.md, section 7).
+      const notices = response.warnings.map((key) => this.texts.error(key)).join(' ');
+      return { variant: 'atencion', text: `${this.t().usuarios.desactivadaHecha} ${notices}` };
     });
   }
 
-  /** Reactiva la cuenta. */
-  protected async reactivar(): Promise<void> {
-    const cuenta = this.cuenta();
-    if (!cuenta) {
+  /** Reactivates the account. */
+  protected async reactivate(): Promise<void> {
+    const account = this.account();
+    if (!account) {
       return;
     }
 
-    await this.actuar(async () => {
-      const respuesta = await this.users.activar(cuenta.id);
-      this.poner(respuesta.user);
-      return { forma: 'exito', texto: this.t().usuarios.reactivadaHecha };
+    await this.act(async () => {
+      const response = await this.users.activate(account.id);
+      this.put(response.user);
+      return { variant: 'exito', text: this.t().usuarios.reactivadaHecha };
     });
   }
 
-  /** Manda otra vez el enlace de contraseña: es la salida para quien no recibió el primero. */
+  /** Sends the password link again: it is the way out for whoever did not receive the first one. */
   /**
-   * **Pregunta antes de mandar el enlace** (decisión del responsable, 2026-09-28): para una cuenta que
-   * ya tiene contraseña, este botón es **restablecerla** —se le manda un enlace de recuperación y la
-   * que tenía deja de valer—, así que no puede salir por accidente. Se usa el diálogo de siempre, no un
-   * `confirm()` del navegador.
+   * **Asks before sending the link** (owner's decision, 2026-09-28): for an account that
+   * already has a password, this button is **resetting it** —a recovery link is sent and the
+   * one it had stops working—, so it cannot go out by accident. The usual dialog is used, not a
+   * browser `confirm()`.
    */
-  protected preguntarPorElEnlace(): void {
-    this.mensaje.set(null);
-    this.mandandoElEnlace.set(this.cuenta()?.hasPassword ?? false);
+  protected askByTheLink(): void {
+    this.message.set(null);
+    this.sendingTheLink.set(this.account()?.hasPassword ?? false);
   }
 
-  /** El aviso de la confirmación: dice **cuál de los dos enlaces** es, que caducan distinto. */
-  protected avisoDelEnlace(): string {
-    const cuenta = this.cuenta();
-    if (!cuenta) {
+  /** The confirmation notice: it says **which of the two links** it is, since they expire differently. */
+  protected noticeOfLink(): string {
+    const account = this.account();
+    if (!account) {
       return '';
     }
 
-    const clave = cuenta.hasPassword
+    const key = account.hasPassword
       ? this.t().usuarios.mandarEnlaceRecuperacion
       : this.t().usuarios.mandarEnlaceAlta;
 
-    return `${interpolar(this.t().usuarios.mandarEnlacePregunta, {
-      nombre: `${cuenta.name} ${cuenta.lastName}`.trim() || cuenta.email,
-    })} ${clave}`;
+    return `${interpolate(this.t().usuarios.mandarEnlacePregunta, {
+      name: `${account.name} ${account.lastName}`.trim() || account.email,
+    })} ${key}`;
   }
 
-  protected cerrarLaConfirmacion(): void {
-    this.mandandoElEnlace.set(null);
+  protected closeTheConfirmation(): void {
+    this.sendingTheLink.set(null);
   }
 
   /**
-   * Si la contraseña de esa cuenta es nuestra (decisión del responsable, 2026-09-29): **sólo en las
-   * locales**. Con Active Directory o Keycloak la comprueba el directorio, así que cambiar la contraseña
-   * desde aquí no serviría de nada.
+   * Whether that account's password is ours (owner's decision, 2026-09-29): **only on the
+   * local ones**. With Active Directory or Keycloak the directory checks it, so changing the password
+   * from here would be useless.
    */
-  protected esLocal(cuenta: Cuenta): boolean {
-    return cuenta.origin === 'local';
+  protected isLocal(account: Account): boolean {
+    return account.origin === 'local';
   }
 
-  protected async mandarEnlace(): Promise<void> {
-    const cuenta = this.cuenta();
-    if (!cuenta) {
+  protected async sendLink(): Promise<void> {
+    const account = this.account();
+    if (!account) {
       return;
     }
 
-    await this.actuar(async () => {
-      const respuesta = await this.users.mandarEnlace(cuenta.id);
-      this.poner(respuesta.user);
-      return { forma: 'exito', texto: this.t().usuarios.enlaceMandado };
+    await this.act(async () => {
+      const response = await this.users.sendLink(account.id);
+      this.put(response.user);
+      return { variant: 'exito', text: this.t().usuarios.enlaceMandado };
     });
   }
 
-  /** Cambia el origen de la cuenta: la otra acción peligrosa del módulo. */
-  protected async guardarOrigen(): Promise<void> {
-    const cuenta = this.cuenta();
-    if (!cuenta || !this.cambiaElOrigen()) {
+  /** Changes the account's origin: the other dangerous action of the module. */
+  protected async saveOrigin(): Promise<void> {
+    const account = this.account();
+    if (!account || !this.changesOrigin()) {
       return;
     }
 
-    await this.actuar(async () => {
-      const respuesta = await this.users.cambiarOrigen(cuenta.id, this.origenElegido());
-      this.poner(respuesta.user);
-      return { forma: 'exito', texto: this.t().usuarios.origenGuardado };
+    await this.act(async () => {
+      const response = await this.users.changeOrigin(account.id, this.originChosen());
+      this.put(response.user);
+      return { variant: 'exito', text: this.t().usuarios.origenGuardado };
     });
   }
 
-  private async cargar(): Promise<void> {
+  private async load(): Promise<void> {
     const id = Number(this.id());
     if (!Number.isInteger(id) || id <= 0) {
-      this.cargando.set(false);
-      this.mensaje.set({ forma: 'error', texto: this.textos.error('users.notFound') });
+      this.loading.set(false);
+      this.message.set({ variant: 'error', text: this.texts.error('users.notFound') });
       return;
     }
 
-    this.cargando.set(true);
+    this.loading.set(true);
 
     try {
-      const respuesta = await this.users.ficha(id);
-      this.poner(respuesta.user);
-      this.eventosAdministrativos.set(respuesta.adminEvents ?? []);
-      this.ultimoAdministradorNormal.set(Boolean(respuesta.lastNormalAdmin));
+      const response = await this.users.record(id);
+      this.put(response.user);
+      this.eventsAdministrative.set(response.adminEvents ?? []);
+      this.lastAdministratorNormal.set(Boolean(response.lastNormalAdmin));
     } catch (error) {
-      this.cuenta.set(null);
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.account.set(null);
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.cargando.set(false);
+      this.loading.set(false);
     }
   }
 
-  /** Deja la ficha con lo que ha contestado el backend: la cuenta y sus campos. */
-  private poner(cuenta: Cuenta): void {
-    this.cuenta.set(cuenta);
-    this.nombre.set(cuenta.name);
-    this.apellidos.set(cuenta.lastName);
-    this.correo.set(cuenta.email);
-    this.papel.set(cuenta.role);
-    this.administrador.set(Boolean(cuenta.isAdmin));
-    this.origenElegido.set(cuenta.origin);
+  /** Leaves the record with what the backend answered: the account and its fields. */
+  private put(account: Account): void {
+    this.account.set(account);
+    this.name.set(account.name);
+    this.lastNames.set(account.lastName);
+    this.email.set(account.email);
+    this.role.set(account.role);
+    this.administrator.set(Boolean(account.isAdmin));
+    this.originChosen.set(account.origin);
   }
 
-  private async actuar(accion: () => Promise<MensajeDePantalla>): Promise<void> {
-    this.trabajando.set(true);
-    this.mensaje.set(null);
+  private readonly toast = inject(ToastService);
+
+  private async act(action: () => Promise<ScreenMessage>): Promise<void> {
+    this.working.set(true);
+    this.toast.close();
 
     try {
-      this.mensaje.set(await accion());
+      this.toast.show(await action());
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 }

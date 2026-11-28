@@ -2,48 +2,48 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-/** Estado de la comprobación de salud del backend. */
-export type EstadoServicio = 'comprobando' | 'ok' | 'error';
+/** Status of the backend health check. */
+export type StateService = 'comprobando' | 'ok' | 'error';
 
 /**
- * Comprueba que el backend responde y que su base de datos contesta.
+ * Checks that the backend responds and that its database answers.
  *
- * No pertenece a ningún módulo: es una comprobación operativa del armazón, y sirve para dos cosas:
- * ver de un vistazo que la cadena navegador → nginx → backend → PostgreSQL está entera, y dar al
- * aviso de «servidor caído» un botón de reintentar que no obliga a recargar la página ni a perder
- * lo que se estuviera escribiendo (`docs/modules/auth.md`, sección 9).
+ * It belongs to no module: it is an operational check of the shell, and it serves two purposes: see
+ * at a glance that the browser → nginx → backend → PostgreSQL chain is intact, and give the "server
+ * down" notice a retry button that does not force a page reload or lose whatever was being written
+ * (`docs/modules/auth.md`, section 9).
  */
 @Injectable({ providedIn: 'root' })
 export class HealthService {
   private readonly http = inject(HttpClient);
 
-  private readonly estadoActual = signal<EstadoServicio>('comprobando');
+  private readonly stateCurrent = signal<StateService>('comprobando');
 
-  /** Lo que dijo la última comprobación. */
-  readonly estado = this.estadoActual.asReadonly();
+  /** What the last check said. */
+  readonly state = this.stateCurrent.asReadonly();
 
-  /** Si hay una comprobación en marcha: es lo que pone el botón en «trabajando». */
-  readonly comprobando = computed(() => this.estadoActual() === 'comprobando');
+  /** Whether a check is in progress: it is what puts the button in the "working" state. */
+  readonly checking = computed(() => this.stateCurrent() === 'comprobando');
 
   /**
-   * Pregunta al backend cómo está y devuelve el resultado.
+   * Asks the backend how it is and returns the result.
    *
-   * Devuelve el estado en lugar de dejarlo sólo en la señal porque quien llama casi siempre tiene
-   * que decidir algo con la respuesta (quitar el aviso, seguir esperando).
+   * It returns the status instead of leaving it only in the signal because the caller almost always
+   * has to decide something with the response (clear the notice, keep waiting).
    */
-  async comprobar(): Promise<EstadoServicio> {
-    this.estadoActual.set('comprobando');
+  async check(): Promise<StateService> {
+    this.stateCurrent.set('comprobando');
 
     try {
-      const respuesta = await firstValueFrom(
+      const response = await firstValueFrom(
         this.http.get<{ status: string; database: string }>('/api/health'),
       );
-      const sano = respuesta.status === 'ok' && respuesta.database === 'ok';
-      this.estadoActual.set(sano ? 'ok' : 'error');
+      const healthy = response.status === 'ok' && response.database === 'ok';
+      this.stateCurrent.set(healthy ? 'ok' : 'error');
     } catch {
-      this.estadoActual.set('error');
+      this.stateCurrent.set('error');
     }
 
-    return this.estadoActual();
+    return this.stateCurrent();
   }
 }

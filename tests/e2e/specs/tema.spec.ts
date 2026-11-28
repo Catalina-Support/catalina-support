@@ -1,19 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * El tema, probado **mirando los colores**: que siga al sistema, que el selector lo cambie de verdad,
- * que lo elegido se recuerde, y —lo que más importa— que **los ocho temas se lean**.
+ * The theme, tested **by looking at the colors**: that it follows the system, that the selector really
+ * changes it, that the choice is remembered, and —most importantly— that **all eight themes read**.
  *
- * La última es la que hace que esto valga: el contraste se mide **sobre lo que el navegador pinta**,
- * no sobre la tabla de colores. Se mide así a propósito: en los temas de fábrica los colores se
- * declaran con `light-dark()`, y leer la variable devuelve el texto `light-dark(…)` **sin resolver**,
- * porque las variables CSS se heredan tal cual. Lo que decide si algo se lee es el color pintado.
+ * The last one is what makes this worth it: contrast is measured **on what the browser paints**, not
+ * on the color table. It is measured that way on purpose: in the factory themes colors are declared
+ * with `light-dark()`, and reading the variable returns the text `light-dark(…)` **unresolved**,
+ * because CSS variables are inherited as is. What decides whether something reads is the painted
+ * color.
  *
- * **«Automático» no se muestra ni se elige** (decisión del responsable, 2026-09-23): seguir al
- * sistema es no haber elegido, y el selector enseña el tema que se está viendo.
+ * **«Automático» is neither shown nor chosen** (owner's decision, 2026-09-23): following the system
+ * is not having chosen, and the selector shows the theme being seen.
  */
-test.describe('El tema', () => {
-  /** Los ocho, tal y como se ven en el selector: agrupados, y los de fábrica primero en su grupo. */
+test.describe('The theme', () => {
+  /** The eight, as seen in the selector: grouped, and the factory ones first in their group. */
   const TEMAS_POR_GRUPO: Record<string, string[]> = {
     Claros: ['Claro', 'Papel', 'Niebla', 'Alto contraste'],
     Oscuros: ['Oscuro', 'Grafito', 'Noche', 'Sepia'],
@@ -22,11 +23,11 @@ test.describe('El tema', () => {
   const TEMAS = Object.values(TEMAS_POR_GRUPO).flat();
 
   /**
-   * Elige un tema y **espera a que los colores dejen de moverse**.
+   * Chooses a theme and **waits for the colors to stop moving**.
    *
-   * Los botones llevan `transition`, así que medir justo después de cambiar de tema da el color **a
-   * mitad de la animación**, que no es el de ninguna paleta. Se espera a que dos medidas seguidas
-   * coincidan, que es cuando el navegador ha terminado.
+   * Buttons have `transition`, so measuring right after changing the theme gives the color **halfway
+   * through the animation**, which is not any palette's. It waits for two consecutive measurements
+   * to match, which is when the browser has finished.
    */
   async function elegirTema(page: Page, nombre: string): Promise<void> {
     await page.getByLabel('Tema').selectOption({ label: nombre });
@@ -45,25 +46,25 @@ test.describe('El tema', () => {
       .toBe(true);
   }
 
-  /** El fondo del botón principal, que es el que lleva la transición. */
+  /** The main button's background, which is the one with the transition. */
   async function colorDelBoton(page: Page): Promise<string> {
     return page.evaluate(
       () => getComputedStyle(document.querySelector('button[type="submit"]')!).backgroundColor,
     );
   }
 
-  /** El color de fondo de la página, tal y como lo pinta el navegador. */
+  /** The page background color, as the browser paints it. */
   async function fondo(page: Page): Promise<string> {
     return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   }
 
-  test('no hay ninguna opción «automático», y están los ocho temas', async ({ page }) => {
+  test('there is no «automático» option, and the eight themes are there', async ({ page }) => {
     await page.goto('/login');
 
     const selector = page.getByLabel('Tema');
     await expect(selector).toBeVisible();
 
-    // Los ocho, agrupados en claros y oscuros, y **los de fábrica primero en cada grupo**.
+    // The eight, grouped into light and dark, and **the factory ones first in each group**.
     const etiquetas = (await selector.locator('option').allTextContents()).map((t) => t.trim());
     expect(etiquetas).toEqual(TEMAS);
 
@@ -77,20 +78,20 @@ test.describe('El tema', () => {
       Object.entries(TEMAS_POR_GRUPO).map(([nombre, opciones]) => ({ nombre, opciones })),
     );
 
-    // Y ninguna opción que ofrezca «automático»: eso es no haber elegido, no una opción.
+    // And no option offering «automático»: that is not having chosen, not an option.
     expect(etiquetas.join(' ')).not.toMatch(/automátic|automatic/i);
   });
 
-  test('de fábrica se ve según el sistema, y el selector enseña lo que se ve', async ({ browser }) => {
+  test('by default it follows the system, and the selector shows what is seen', async ({ browser }) => {
     const claro = await browser.newContext({ colorScheme: 'light' });
     const paginaClara = await claro.newPage();
     await paginaClara.goto('/login');
     const fondoClaro = await fondo(paginaClara);
-    // Sin atributo en `html`: deciden los de fábrica según el sistema.
+    // Without an attribute on `html`: the factory ones decide according to the system.
     expect(await paginaClara.evaluate(() => document.documentElement.hasAttribute('data-theme'))).toBe(
       false,
     );
-    await expect(paginaClara.getByLabel('Tema')).toHaveValue('claro');
+    await expect(paginaClara.getByLabel('Tema')).toHaveValue('light');
     await claro.close();
 
     const oscuro = await browser.newContext({ colorScheme: 'dark' });
@@ -100,7 +101,7 @@ test.describe('El tema', () => {
     expect(await paginaOscura.evaluate(() => document.documentElement.hasAttribute('data-theme'))).toBe(
       false,
     );
-    await expect(paginaOscura.getByLabel('Tema')).toHaveValue('oscuro');
+    await expect(paginaOscura.getByLabel('Tema')).toHaveValue('dark');
     await oscuro.close();
 
     expect(fondoClaro).not.toBe(fondoOscuro);
@@ -108,7 +109,7 @@ test.describe('El tema', () => {
     expect(tono(fondoClaro)).toBeGreaterThan(180);
   });
 
-  test('el selector cambia el tema y lo recuerda al recargar', async ({ page }) => {
+  test('the selector changes the theme and remembers it on reload', async ({ page }) => {
     await page.goto('/login');
 
     await elegirTema(page, 'Sepia');
@@ -116,16 +117,16 @@ test.describe('El tema', () => {
     expect(tono(await fondo(page))).toBeLessThan(80);
 
     await elegirTema(page, 'Niebla');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'niebla');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'fog');
     expect(tono(await fondo(page))).toBeGreaterThan(180);
 
-    // Se recuerda: quien eligió Grafito no vuelve al tema de su sistema al recargar.
+    // It is remembered: whoever chose Grafito does not go back to their system theme on reload.
     await elegirTema(page, 'Grafito');
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'grafito');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   });
 
-  test('cada uno de los ocho temas cambia de verdad el aspecto', async ({ page }) => {
+  test('each of the eight themes really changes the look', async ({ page }) => {
     await page.goto('/login');
 
     const fondos = new Set<string>();
@@ -134,18 +135,18 @@ test.describe('El tema', () => {
       fondos.add(await fondo(page));
     }
 
-    // Ocho temas con el mismo fondo serían ocho nombres y un solo tema.
+    // Eight themes with the same background would be eight names and a single theme.
     expect(fondos.size, `Fondos repetidos entre los ocho temas: ${[...fondos].join(', ')}`).toBe(8);
   });
 
-  test('los ocho temas se leen: el contraste medido sobre lo que se pinta', async ({ page }) => {
+  test('all eight themes read: contrast measured on what is painted', async ({ page }) => {
     await page.goto('/login');
 
     for (const nombre of TEMAS) {
       await elegirTema(page, nombre);
 
-      // Se mide lo que el navegador pinta: el fondo del cuerpo, el texto de verdad, el campo, el
-      // botón y los tres avisos, creados al vuelo con las clases del inventario.
+      // What the browser paints is measured: the body background, the real text, the field, the
+      // button and the three notices, created on the fly with the inventory classes.
       const medidas = await page.evaluate(() => {
         const pintar = (clases: string) => {
           const caja = document.createElement('div');
@@ -159,7 +160,7 @@ test.describe('El tema', () => {
         };
 
         const cuerpo = getComputedStyle(document.body);
-        const tarjeta = document.querySelector('section');
+        const tarjeta = document.querySelector('app-card section');
         const campo = document.querySelector('input[type="email"]');
         const boton = document.querySelector('button[type="submit"]');
 
@@ -200,38 +201,39 @@ test.describe('El tema', () => {
     }
   });
 
-  test('se sigue al sistema hasta que alguien toca, y el sistema cambia la página en vivo', async ({
+  test('it follows the system until someone chooses, and the system changes the page live', async ({
     page,
   }) => {
     await page.goto('/login');
-    await expect(page.getByLabel('Tema')).toHaveValue('claro');
+    await expect(page.getByLabel('Tema')).toHaveValue('light');
 
-    // El sistema pasa a oscuro con la página abierta: la aplicación cambia con él, sin recargar.
+    // The system switches to dark with the page open: the application changes with it, without
+    // reloading.
     await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(page.getByLabel('Tema')).toHaveValue('oscuro');
+    await expect(page.getByLabel('Tema')).toHaveValue('dark');
     expect(tono(await fondo(page))).toBeLessThan(80);
   });
 
-  test('el selector se puede usar con el teclado', async ({ page }) => {
+  test('the selector can be used with the keyboard', async ({ page }) => {
     await page.goto('/login');
 
     await page.getByLabel('Tema').focus();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
 
-    // Con el teclado se cambia igual que con el ratón: no es un adorno con aspecto de control.
+    // The keyboard changes it just like the mouse: it is not an ornament that looks like a control.
     const elegido = await page.getByLabel('Tema').inputValue();
     await expect(page.locator('html')).toHaveAttribute('data-theme', elegido);
   });
 });
 
-/** La claridad de un color `rgb(r, g, b)`, de 0 a 255. */
+/** The lightness of an `rgb(r, g, b)` color, from 0 to 255. */
 function tono(color: string): number {
   const numeros = componentes(color);
   return (numeros[0]! + numeros[1]! + numeros[2]!) / 3;
 }
 
-/** El contraste entre dos colores pintados, como lo define la norma (WCAG 2.1). */
+/** The contrast between two painted colors, as the standard defines it (WCAG 2.1). */
 function contraste(uno: string, otro: string): number {
   const luminancia = (color: string) => {
     const [r, g, b] = componentes(color).map((valor) => {
@@ -248,7 +250,7 @@ function contraste(uno: string, otro: string): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-/** Los tres números de un color pintado: `rgb(...)` o `rgba(...)`. */
+/** The three numbers of a painted color: `rgb(...)` or `rgba(...)`. */
 function componentes(color: string): number[] {
   const numeros = color.match(/[\d.]+/g)?.map(Number) ?? [];
   if (numeros.length < 3) {

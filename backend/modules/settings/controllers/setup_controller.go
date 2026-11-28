@@ -13,39 +13,39 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// SetupController atiende **la vista de primer arranque**: lo que se pide para dejar la instalación en
-// marcha, paso a paso, antes de que exista ninguna cuenta con la que entrar.
+// SetupController handles **the first-run view**: what is requested to get the installation
+// running, step by step, before any account to sign in with exists.
 //
-// **No lleva sesión, y no puede llevarla**: aquí se configura la puerta, así que todavía no hay puerta
-// por la que entrar. Lo que protege estas rutas no es un permiso, es **el sello**: en cuanto la
-// instalación está sellada, todas contestan **409** y no hay forma de reescribirla desde aquí
-// (docs/primer-arranque.md, secciones 2 y 6).
+// **It carries no session, and it cannot**: the door is configured here, so there is still no door
+// to enter through. What protects these routes is not a permission, it is **the seal**: as soon as the
+// installation is sealed, they all answer **409** and there is no way to rewrite it from here
+// (docs/primer-arranque.md, sections 2 and 6).
 type SetupController struct {
 	service *services.Service
 }
 
-// NewSetupController construye el controlador del asistente.
+// NewSetupController builds the wizard controller.
 func NewSetupController(service *services.Service) *SetupController {
 	return &SetupController{service: service}
 }
 
-// Show dice si la instalación está sin instalar y qué hay puesto, para poder seguir donde se dejó.
+// Show says whether the installation is not installed and what is set, so it can continue where it left off.
 func (c *SetupController) Show(w http.ResponseWriter, r *http.Request) {
-	estado, err := c.service.EstadoDeInstalacion()
+	state, err := c.service.StateOfInstallation()
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewSetupResponse(estado))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewSetupResponse(state))
 }
 
 func (c *SetupController) AIModels(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	catalog, err := c.service.AIModels()
@@ -56,11 +56,11 @@ func (c *SetupController) AIModels(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, catalog)
 }
 func (c *SetupController) DownloadAIModel(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	var in struct {
@@ -77,11 +77,11 @@ func (c *SetupController) DownloadAIModel(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusAccepted)
 }
 func (c *SetupController) ActivateAIModel(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.ActivateAIModel(r.PathValue("id")); err != nil {
@@ -91,11 +91,11 @@ func (c *SetupController) ActivateAIModel(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) DeactivateAIModel(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.DeactivateAIModel(r.PathValue("id")); err != nil {
@@ -105,11 +105,11 @@ func (c *SetupController) DeactivateAIModel(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) DeleteAIModel(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.DeleteAIModel(r.PathValue("id")); err != nil {
@@ -119,11 +119,11 @@ func (c *SetupController) DeleteAIModel(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) CancelAIModelDownload(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.CancelAIModelDownload(r.PathValue("id")); err != nil {
@@ -133,11 +133,11 @@ func (c *SetupController) CancelAIModelDownload(w http.ResponseWriter, r *http.R
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) DeleteAIModelPartial(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.DeleteAIModelPartial(r.PathValue("id")); err != nil {
@@ -147,11 +147,11 @@ func (c *SetupController) DeleteAIModelPartial(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) UploadLogo(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, services.MaxLogoBytes+1024)
@@ -173,11 +173,11 @@ func (c *SetupController) UploadLogo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) DeleteLogo(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.RemoveLogo(r.URL.Query().Get("variant"), auth.Identity{Factory: true}); err != nil {
@@ -187,11 +187,11 @@ func (c *SetupController) DeleteLogo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) UploadSiteIcon(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, services.MaxLogoBytes+1024)
@@ -213,11 +213,11 @@ func (c *SetupController) UploadSiteIcon(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) DeleteSiteIcon(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	if err := c.service.RemoveSiteIcon(auth.Identity{Factory: true}); err != nil {
@@ -227,11 +227,11 @@ func (c *SetupController) DeleteSiteIcon(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNoContent)
 }
 func (c *SetupController) TestActiveAIModel(w http.ResponseWriter, r *http.Request) {
-	if installed, err := c.service.EstáInstalada(); err != nil {
+	if installed, err := c.service.IsInstalled(); err != nil {
 		c.fail(w, err)
 		return
 	} else if installed {
-		c.fail(w, services.ErrYaInstalada)
+		c.fail(w, services.ErrAlreadyInstalled)
 		return
 	}
 	out, err := c.service.TestActiveAIModel()
@@ -242,53 +242,53 @@ func (c *SetupController) TestActiveAIModel(w http.ResponseWriter, r *http.Reque
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-// SaveInstallation guarda el primer paso: el nombre y el idioma.
+// SaveInstallation saves the first step: the name and the language.
 func (c *SetupController) SaveInstallation(w http.ResponseWriter, r *http.Request) {
 	c.save(w, r, 1)
 }
 
-// SaveEntry guarda el segundo: el método de entrada y sus datos.
+// SaveEntry saves the second: the entry method and its data.
 func (c *SetupController) SaveEntry(w http.ResponseWriter, r *http.Request) {
 	c.save(w, r, 2)
 }
 
-// SaveLocation guarda el tercero: la región horaria y la dirección pública.
+// SaveLocation saves the third: the time zone and the public address.
 func (c *SetupController) SaveLocation(w http.ResponseWriter, r *http.Request) {
 	c.save(w, r, 3)
 }
 
-// SaveMail guarda el cuarto: el correo saliente.
+// SaveMail saves the fourth: outgoing mail.
 func (c *SetupController) SaveMail(w http.ResponseWriter, r *http.Request) {
 	c.save(w, r, 4)
 }
 
-// SaveAI prueba una generación real y sólo entonces guarda y activa el quinto paso.
+// SaveAI tests a real generation and only then saves and activates the fifth step.
 func (c *SetupController) SaveAI(w http.ResponseWriter, r *http.Request) {
 	c.save(w, r, 5)
 }
 
-// Finish sella la instalación: **es lo que hace que el asistente no vuelva a aparecer**.
+// Finish seals the installation: **it is what makes the wizard never appear again**.
 func (c *SetupController) Finish(w http.ResponseWriter, r *http.Request) {
-	estado, err := c.service.TerminarInstalacion()
+	state, err := c.service.FinishInstallation()
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewSetupResponse(estado))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewSetupResponse(state))
 }
 
-// TestEntry prueba la conexión del paso 2 —el directorio o Keycloak, según el método— **con los datos
-// que llegan**, que son los que hay escritos en pantalla y todavía no están guardados. No toca la
-// base y no guarda nada: contesta lo mismo que las pruebas de Configuración.
+// TestEntry tests the step 2 connection —the directory or Keycloak, depending on the method— **with the data
+// that arrives**, which is what is written on screen and not saved yet. It does not touch the
+// database and saves nothing: it answers the same as the Settings tests.
 func (c *SetupController) TestEntry(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.SetupRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.SetupRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	if err := c.service.ProbarPasoDeLaEntrada(dtos.NewSetupStep(entrada)); err != nil {
+	if err := c.service.ProbarPasoOfTheInput(dtos.NewSetupStep(input)); err != nil {
 		c.fail(w, err)
 		return
 	}
@@ -296,24 +296,24 @@ func (c *SetupController) TestEntry(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// TestMail envía el mensaje técnico del paso 4 con los datos y el destinatario que llegan.
+// TestMail sends the step 4 technical message with the data and recipient that arrive.
 func (c *SetupController) TestMail(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.SetupRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.SetupRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	destinatario, err := c.service.ProbarCorreoDeInstalacion(dtos.NewSetupStep(entrada).Mail, ipDe(r))
+	recipient, err := c.service.ProbarEmailOfInstallation(dtos.NewSetupStep(input).Mail, ipOf(r))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "recipient": destinatario})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "recipient": recipient})
 }
 
-func ipDe(r *http.Request) string {
+func ipOf(r *http.Request) string {
 	if reenviada := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); reenviada != "" {
 		return reenviada
 	}
@@ -324,26 +324,26 @@ func ipDe(r *http.Request) string {
 	return r.RemoteAddr
 }
 
-// save lee un paso y lo guarda. Los cinco pasos comparten el mismo cuerpo porque comparten la misma
-// forma: el paso que llega trae **lo suyo** y lo demás viene vacío a propósito.
+// save reads a step and saves it. The five steps share the same body because they share the same
+// shape: the incoming step carries **its own part** and the rest arrives empty on purpose.
 func (c *SetupController) save(w http.ResponseWriter, r *http.Request, paso int) {
-	var entrada dtos.SetupRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.SetupRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	estado, err := c.service.GuardarPasoDeInstalacion(paso, dtos.NewSetupStep(entrada))
+	state, err := c.service.SavePasoOfInstallation(paso, dtos.NewSetupStep(input))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewSetupResponse(estado))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewSetupResponse(state))
 }
 
-// fail traduce el error del servicio a la clave y el código que le tocan
-// (docs/primer-arranque.md, sección 6).
+// fail translates the service error into the key and status code it belongs to
+// (docs/primer-arranque.md, section 6).
 func (c *SetupController) fail(w http.ResponseWriter, err error) {
 	var memory *services.AIInsufficientMemoryError
 	switch {
@@ -351,16 +351,16 @@ func (c *SetupController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
 			"error": memory.Error(), "requiredBytes": memory.RequiredBytes, "availableBytes": memory.AvailableBytes,
 		})
-	case errors.Is(err, services.ErrYaInstalada):
-		// **La instalación ya está sellada**: no se configura dos veces.
+	case errors.Is(err, services.ErrAlreadyInstalled):
+		// **The installation is already sealed**: it is not configured twice.
 		httpx.WriteError(w, http.StatusConflict, "setup.alreadyInstalled")
 	case errors.Is(err, services.ErrPasoIncompleto):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.step.incomplete")
-	case errors.Is(err, services.ErrCorreoIncompleto):
+	case errors.Is(err, services.ErrEmailIncompleto):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.mail.incomplete")
-	case errors.Is(err, services.ErrCorreoDestinoInvalido):
+	case errors.Is(err, services.ErrEmailDestinationInvalid):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.mail.recipientInvalid")
-	case errors.Is(err, services.ErrCorreoLimite):
+	case errors.Is(err, services.ErrEmailLimit):
 		httpx.WriteError(w, http.StatusTooManyRequests, "setup.mail.rateLimited")
 	case errors.Is(err, services.ErrNameTooLong):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.name.tooLong")
@@ -384,13 +384,13 @@ func (c *SetupController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.directory.incomplete")
 	case errors.Is(err, services.ErrKeycloakIncomplete):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.keycloak.incomplete")
-	// Las dos pruebas de conexión del asistente: el detalle queda en el log y a la pantalla le llega
-	// la misma clave que usa Configuración, para que diga lo mismo en los dos sitios.
+	// The wizard's two connection tests: the detail stays in the log and the screen receives
+	// the same key that Settings uses, so both say the same.
 	case errors.Is(err, services.ErrDirectoryUnreachable):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.directory.unreachable")
 	case errors.Is(err, services.ErrKeycloakUnreachable):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.keycloak.unreachable")
-	case errors.Is(err, services.ErrCorreoInalcanzable):
+	case errors.Is(err, services.ErrEmailInalcanzable):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.mail.unreachable")
 	case errors.Is(err, services.ErrTimeZoneUnknown):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.timeZone.unknown")

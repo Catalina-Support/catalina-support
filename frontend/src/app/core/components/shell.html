@@ -1,0 +1,247 @@
+<!--
+  The shell: the side menu and the content, with no top bar (interfaz-y-experiencia, 3.1).
+-->
+<div class="flex min-h-dvh">
+  @if (noticeAdministrative()) {
+    <div class="fixed right-4 top-4 z-[70] max-w-md">
+      <app-notice
+        variant="informacion"
+        [text]="textOfNoticeAdministrative()"
+        [labelClose]="t().comun.cerrar"
+        (closed)="closeNoticeAdministrative()"
+      />
+    </div>
+  }
+  <!-- On mobile, the minimal strip: without it there would be nowhere to put the menu trigger. -->
+  <header
+    class="fixed inset-x-0 top-0 z-30 flex items-center gap-3 border-b border-borde bg-superficie px-3 py-2 lg:hidden"
+  >
+    <button
+      type="button"
+      class="inline-flex h-10 w-10 items-center justify-center rounded-md border border-borde-fuerte text-texto"
+      [attr.aria-label]="t().menu.abrir"
+      [attr.aria-expanded]="drawerOpen()"
+      (click)="openDrawer()"
+    >
+      <app-icon name="menu" />
+    </button>
+
+    <app-logo size="menu" />
+    <span class="truncate text-sm font-medium text-texto">{{ installationName() }}</span>
+  </header>
+
+  <!-- The drawer's dark backdrop: touching it closes the drawer, like any other. -->
+  @if (drawerOpen()) {
+    <div
+      class="fixed inset-0 z-30 bg-black/40 lg:hidden"
+      (click)="closeDrawer()"
+      aria-hidden="true"
+    ></div>
+  }
+
+  <!--
+    The menu, with its three areas. On desktop it is fixed and can be collapsed; on mobile it opens as
+    a drawer.
+
+    **Its height is that of the visible area (`h-dvh`), not the document**, and **it scrolls inside**
+    when its content does not fit. With `inset-y-0` it measured the document height: on a phone with
+    a browser bar —where the visible area is 839 of 890 px— the sign-out button ended up **below what
+    can be seen**, impossible to tap, and on desktop with a long list the controls sat at the end of
+    the page. Playwright found it: it said another element intercepted the click, and the problem was
+    that the button was not on screen (section 3.1).
+  -->
+  <aside
+    class="fixed left-0 top-0 z-40 flex h-dvh flex-col overflow-y-auto border-r border-borde bg-superficie transition-transform duration-200 lg:sticky lg:translate-x-0"
+    [class]="
+      (drawerOpen() ? 'translate-x-0 ' : '-translate-x-full ') +
+      (collapsedEffective() ? 'w-14 px-1' : 'w-52 px-3')
+    "
+  >
+    <!-- Area 1: the product. It is the only part that never moves. -->
+    <div class="relative flex flex-col items-center gap-2 border-b border-borde py-3">
+      @if (collapsedEffective()) {
+        <button
+          type="button"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-apagado hover:text-texto"
+          [attr.aria-label]="t().menu.desplegar"
+          (click)="toggleCollapsed()"
+        >
+          <app-icon name="plegar" />
+        </button>
+
+        <app-logo size="menu" />
+      } @else {
+        <app-logo size="menu-grande" />
+
+        <span class="w-full break-words text-center text-sm font-semibold text-texto">{{
+          installationName()
+        }}</span>
+
+        @if (isWide()) {
+          <!-- Collapse only where there is room for the icon strip. -->
+          <button
+            type="button"
+            class="absolute right-0 top-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-apagado hover:text-texto"
+            [attr.aria-label]="t().menu.plegar"
+            (click)="toggleCollapsed()"
+          >
+            <app-icon name="plegar" />
+          </button>
+        }
+
+        <!-- And the drawer closes with its own button: on mobile the menu covers the content. -->
+        <button
+          type="button"
+          class="absolute right-0 top-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-apagado hover:text-texto lg:hidden"
+          [attr.aria-label]="t().menu.cerrar"
+          (click)="closeDrawer()"
+        >
+          <app-icon name="cerrar" />
+        </button>
+      }
+    </div>
+
+    <!-- Area 2: the role's options. It is what changes from one person to another. -->
+    <nav class="flex flex-1 flex-col gap-1 py-3" [attr.aria-label]="t().menu.opciones">
+      @for (entry of entries(); track entry.route) {
+        <a
+          [routerLink]="entry.route"
+          class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-apagado hover:bg-superficie-suave hover:text-texto"
+          [class.bg-superficie-suave]="entryActive(entry)"
+          [class.font-medium]="entryActive(entry)"
+          [class.text-texto]="entryActive(entry)"
+          [class.justify-center]="collapsedEffective()"
+          [attr.aria-current]="entryActive(entry) ? 'page' : null"
+          [attr.title]="collapsedEffective() ? labelOf(entry) : null"
+          (click)="closeDrawer()"
+        >
+          <app-icon [name]="entry.icon" />
+          <!-- When collapsed, the text leaves the view but remains available to anyone who cannot see the screen. -->
+          <span [class]="collapsedEffective() ? 'sr-only' : 'truncate'">{{
+            labelOf(entry)
+          }}</span>
+        </a>
+      }
+    </nav>
+
+    <!-- Area 3: the controls, the same for everyone, separated by a line. -->
+    <div class="flex flex-col gap-3 border-t border-borde py-3">
+      @if (!collapsedEffective()) {
+        <!--
+          Your name is the way to your profile: that is what section 3.6 says, and it avoids one more
+          menu entry. The factory account has no profile, so there it is text rather than a link.
+        -->
+        @if (isOfFactory()) {
+          <div class="px-1">
+            <p class="truncate text-sm font-medium text-texto">{{ name() }}</p>
+            <p class="truncate text-xs text-apagado">{{ role() }}</p>
+            @if (user()?.isAdmin && role() !== t().papeles.administrator) {
+              <p class="truncate text-xs font-semibold text-primary">
+                {{ t().papeles.administrator }}
+              </p>
+            }
+          </div>
+        } @else {
+          <a
+            routerLink="/profile"
+            class="block rounded-md px-1 py-1 hover:bg-superficie-suave"
+            [attr.title]="t().perfil.abrir"
+            (click)="closeDrawer()"
+          >
+            <p class="truncate text-sm font-medium text-texto">{{ name() }}</p>
+            <p class="truncate text-xs text-apagado">{{ role() }}</p>
+            @if (user()?.isAdmin && role() !== t().papeles.administrator) {
+              <p class="truncate text-xs font-semibold text-primary">
+                {{ t().papeles.administrator }}
+              </p>
+            }
+            <span class="sr-only">{{ t().perfil.abrir }}</span>
+          </a>
+        }
+
+        <app-controls [vertical]="true" />
+      }
+
+      <!--
+        **The sign-out row carries the system version, aligned to the right** (owner's decision,
+        2026-09-25): it is installation data, not an option, so it is not a button and does not take
+        a row of its own —it goes with the control already there—. **It is not shown when collapsed**:
+        a loose number next to an icon says nothing (docs/interfaz-y-experiencia.md, section 3.1).
+      -->
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-apagado hover:bg-superficie-suave hover:text-texto"
+          [class.w-full]="collapsedEffective()"
+          [class.flex-1]="!collapsedEffective()"
+          [class.justify-center]="collapsedEffective()"
+          [attr.title]="collapsedEffective() ? t().sesion.salir : null"
+          (click)="askByTheExit()"
+        >
+          <app-icon name="salir" />
+          <span [class]="collapsedEffective() ? 'sr-only' : 'truncate'">{{ t().sesion.salir }}</span>
+        </button>
+
+        @if (!collapsedEffective() && versionOfSystem(); as version) {
+          <span class="shrink-0 pr-1 text-xs text-apagado">{{ version }}</span>
+        }
+      </div>
+    </div>
+  </aside>
+
+  <!--
+    **Signing out is confirmed** (owner's decision, 2026-09-29): the session is lost and you have to
+    sign in again, so it asks first. The dialog is the usual one —native, with its focus and Escape—
+    and both buttons say what they do.
+  -->
+  <app-dialog
+    [title]="t().sesion.salirPregunta"
+    [open]="confirmingTheExit()"
+    (closed)="closeTheConfirmation()"
+  >
+    <div class="flex flex-col gap-4">
+      <p class="text-sm text-apagado">{{ t().sesion.salirConsecuencia }}</p>
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().comun.cancelar"
+          (clicked)="closeTheConfirmation()"
+        />
+        <app-button [text]="t().sesion.salir" (clicked)="exit()" />
+      </div>
+    </div>
+  </app-dialog>
+
+  <!-- The content. On mobile it leaves room for the top strip, and **the gap is wider on large
+       screens without taking up everything** (fifth amendment of 2026-09-29): `px-5` by default and
+       `px-10` from tablet/desktop up. -->
+  <main
+    [class]="
+      isDashboard()
+        ? 'min-w-0 flex-1 px-5 pb-10 pt-20 md:pb-4 md:pt-[4.5rem] lg:px-4 lg:pt-4'
+        : isListOperational()
+          ? 'min-w-0 flex-1 px-5 pb-10 pt-20 md:pb-4 md:pt-[4.5rem] lg:px-10 lg:pt-4'
+          : 'min-w-0 flex-1 px-5 pb-10 pt-20 lg:px-10 lg:pt-8'
+    "
+  >
+    @if (showNoticeShared()) {
+      <div
+        class="mb-4 flex items-start gap-3 rounded-lg border border-aviso bg-aviso-suave px-3 py-2 text-sm text-aviso"
+        role="status"
+      >
+        <span class="min-w-0 flex-1">{{ noticeShared() }}</span>
+        <button
+          type="button"
+          class="-m-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-superficie"
+          [attr.aria-label]="t().comun.cerrar"
+          (click)="closeNoticeShared()"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    }
+
+    <router-outlet />
+  </main>
+</div>

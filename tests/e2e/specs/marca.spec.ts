@@ -3,14 +3,14 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { abrirMenuSiEsCajon, entrar, FABRICA } from '../ayudas';
 
 /**
- * La marca de la instalación: el logo.
+ * The installation's brand: the logo.
  *
- * Se prueba **en el navegador y con la API de verdad**: se sube un logo propio, se comprueba que la
- * pantalla de entrada lo enseña de verdad —que la imagen carga, no sólo que hay un `<img>`—, y se
- * vuelve al de fábrica. Dejar la instalación como estaba forma parte de la prueba.
+ * It is tested **in the browser and with the real API**: a custom logo is uploaded, the login screen
+ * is checked to really show it —that the image loads, not only that there is an `<img>`—, and it is
+ * returned to the factory one. Leaving the installation as it was is part of the test.
  */
-test.describe('La marca', () => {
-  /** Sube un logo pequeño por la API, como haría la pantalla de Configuración. */
+test.describe('The brand', () => {
+  /** Uploads a small logo through the API, as the Configuración screen would. */
   async function subirLogo(peticion: APIRequestContext, token: string, svg: string, variante: string) {
     const respuesta = await peticion.post(`/api/settings/brand/logo?variant=${variante}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -22,7 +22,7 @@ test.describe('La marca', () => {
     expect(respuesta.ok(), await respuesta.text()).toBeTruthy();
   }
 
-  /** Quita el logo propio de una variante. */
+  /** Removes a variant's custom logo. */
   async function quitarLogo(peticion: APIRequestContext, token: string, variante: string) {
     const respuesta = await peticion.delete(`/api/settings/brand/logo?variant=${variante}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -41,7 +41,7 @@ test.describe('La marca', () => {
     return token;
   }
 
-  /** Espera a que la imagen del logo esté cargada y devuelve lo que el navegador ve. */
+  /** Waits for the logo image to be loaded and returns what the browser sees. */
   async function logoPintado(page: Page) {
     const imagen = page.locator('app-logo img');
     await expect(imagen).toBeVisible();
@@ -56,8 +56,8 @@ test.describe('La marca', () => {
         src: img.getAttribute('src') ?? '',
         ancho: img.naturalWidth,
         alto: img.naturalHeight,
-        // El recuadro mide 128 px en móvil y 160 de tablet para arriba, y la imagen va dentro con su
-        // relleno (docs/interfaz-y-experiencia.md, sección 6.4).
+        // The box measures 128 px on mobile and 160 from tablet up, and the image goes inside with
+        // its padding (docs/interfaz-y-experiencia.md, section 6.4).
         altoDelRecuadro: marco.getBoundingClientRect().height,
         altoEnPantalla: img.getBoundingClientRect().height,
         marcoConBorde: getComputedStyle(marco).borderTopWidth,
@@ -65,11 +65,11 @@ test.describe('La marca', () => {
     });
   }
 
-  test('el selector de tema no enseña la palabra «Tema», pero la sigue teniendo', async ({ page }) => {
+  test('the theme selector does not show the word «Tema», but still has it', async ({ page }) => {
     await page.goto('/login');
 
-    // La etiqueta **sigue en la página** —es el nombre accesible del control—, pero no se ve: se
-    // comprueba que ocupa lo que ocupa un texto oculto, no que no exista.
+    // The label **is still on the page** —it is the control's accessible name—, but it is not
+    // visible: it is checked that it takes up what hidden text takes up, not that it does not exist.
     const etiqueta = page.locator('label[for="tema"]');
     await expect(etiqueta).toHaveCount(1);
     await expect(etiqueta).toHaveClass(/sr-only/);
@@ -77,19 +77,19 @@ test.describe('La marca', () => {
     const ancho = await etiqueta.evaluate((nodo) => nodo.getBoundingClientRect().width);
     expect(ancho, 'la etiqueta del tema no debería verse').toBeLessThanOrEqual(2);
 
-    // Y el control sigue teniendo nombre: quien usa un lector de pantalla sabe de qué es.
+    // And the control still has a name: someone using a screen reader knows what it belongs to.
     await expect(page.getByLabel('Tema')).toBeVisible();
   });
 
   /**
-   * **La versión del sistema** (decisión del responsable, 2026-09-25): se lee en la fila de salir del
-   * menú lateral, alineada a la derecha, y **también en el pie de la pantalla de entrada**, que es
-   * donde sirve para decir qué versión se está mirando al reportar un fallo.
+   * **The system version** (owner's decision, 2026-09-25): it is read in the sidebar's sign-out row,
+   * right-aligned, and **also in the login screen footer**, which is where it helps to say which
+   * version is being looked at when reporting a bug.
    *
-   * Se comprueba contra lo que dice la API, no contra un número escrito en la prueba: **el día que se
-   * cierre una versión, esto sigue valiendo** sin tocar el caso.
+   * It is checked against what the API says, not against a number written in the test: **the day a
+   * version is closed, this still works** without touching the case.
    */
-  test('la versión del sistema se lee en la entrada y en el menú', async ({ page, request }, info) => {
+  test('the system version is shown on the sign-in screen and in the menu', async ({ page, request }, info) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede entrar al menú');
 
     const marca = (await (await request.get('/api/settings/brand')).json()) as {
@@ -103,29 +103,29 @@ test.describe('La marca', () => {
     expect(marca.sourceUrl).toMatch(/^https:\/\//);
     const esperada = `v${marca.version}${marca.development ? ' · dev' : ''}`;
 
-    // En el pie de la pantalla de entrada, antes de entrar.
+    // In the login screen footer, before signing in.
     await page.goto('/login');
     const enLaEntrada = page.getByText(esperada, { exact: true });
     await expect(enLaEntrada).toBeVisible();
 
-    // La versión es un texto; el enlace separado identifica la fuente y la licencia.
+    // The version is a text; the separate link identifies the source and the license.
     await expect(page.getByRole('link', { name: esperada })).toHaveCount(0);
     const fuenteEnEntrada = page.getByRole('link', { name: /Código fuente y licencia/ });
     await expect(fuenteEnEntrada).toHaveAttribute('href', marca.sourceUrl!);
     await expect(fuenteEnEntrada).toContainText('AGPL-3.0-only');
 
-    // En el menú lateral, en la fila de salir. En móvil el menú es un cajón y hay que abrirlo, que es
-    // como lo haría una persona.
+    // In the sidebar, in the sign-out row. On mobile the menu is a drawer and has to be opened, which
+    // is how a person would do it.
     await entrar(page, FABRICA.email, FABRICA.password);
     await abrirMenuSiEsCajon(page);
 
     const enElMenu = page.getByText(esperada, { exact: true });
     await expect(enElMenu).toBeVisible();
-    // El enlace se conserva en la entrada, pero no se repite en el menú lateral.
+    // The link is kept on the login screen, but is not repeated in the sidebar.
     await expect(page.getByRole('link', { name: /Código fuente y licencia/ })).toHaveCount(0);
 
-    // **Alineada a la derecha**: empieza más a la derecha que el botón de salir, y acaba dentro del
-    // menú. Es lo que la distingue de un control más.
+    // **Right-aligned**: it starts further right than the sign-out button, and ends inside the menu.
+    // That is what distinguishes it from one more control.
     const salir = await page.getByRole('button', { name: 'Salir' }).boundingBox();
     const version = await enElMenu.boundingBox();
     const menu = await page.locator('aside').boundingBox();
@@ -133,13 +133,13 @@ test.describe('La marca', () => {
     expect(version!.x).toBeGreaterThan(salir!.x + salir!.width - 1);
     expect(version!.x + version!.width).toBeLessThanOrEqual(menu!.x + menu!.width);
 
-    // Y se lee: no puede ir con el color apagado tan flojo que no se vea.
+    // And it reads: it cannot use the muted color so faint that it is not seen.
     const color = await enElMenu.evaluate((nodo) => getComputedStyle(nodo).color);
     const fondo = await page.locator('aside').evaluate((nodo) => getComputedStyle(nodo).backgroundColor);
     expect(color).not.toBe(fondo);
 
-    // **Plegado no se enseña**: un número suelto al lado de un icono no dice nada. Sólo en PC, que es
-    // donde el menú se pliega: en móvil es un cajón y no hay nada que plegar.
+    // **Collapsed it is not shown**: a loose number next to an icon says nothing. Only on PC, which
+    // is where the menu collapses: on mobile it is a drawer and there is nothing to collapse.
     if (info.project.name === 'pc') {
       await page.getByRole('button', { name: 'Plegar el menú' }).click();
       await expect(enElMenu).toHaveCount(0);
@@ -147,69 +147,69 @@ test.describe('La marca', () => {
   });
 
   /**
-   * **Los dos logos de fábrica, uno por tema** (decisión del responsable, 2026-09-25): un logo hecho
-   * para un fondo claro no se lee sobre uno oscuro, así que la aplicación trae los dos y enseña el que
-   * toca. Se comprueba **cambiando el tema y mirando qué archivo carga de verdad**: si el de fábrica
-   * del tema oscuro no existiera, `naturalWidth` sería 0.
+   * **The two factory logos, one per theme** (owner's decision, 2026-09-25): a logo made for a light
+   * background does not read on a dark one, so the application brings both and shows the right one.
+   * It is checked **by changing the theme and looking at which file really loads**: if the dark
+   * theme's factory logo did not exist, `naturalWidth` would be 0.
    */
-  test('el logo de fábrica cambia con el tema', async ({ page, request }) => {
-    // Sin logo propio: si la instalación tuviera uno, no se vería ninguno de los dos de fábrica. Se
-    // quita el de los dos huecos y **se deja como estaba** al terminar.
+  test('the factory logo changes with the theme', async ({ page, request }) => {
+    // Without a custom logo: if the installation had one, neither factory logo would be seen. The
+    // one in both slots is removed and **left as it was** at the end.
     if (FABRICA.password) {
       const token = await entrarComoAdmin(request);
-      await quitarLogo(request, token, 'claro');
-      await quitarLogo(request, token, 'oscuro');
+      await quitarLogo(request, token, 'light');
+      await quitarLogo(request, token, 'dark');
     }
 
     await page.goto('/login');
 
-    // Con un tema claro, el de fábrica claro, y cargado de verdad.
+    // With a light theme, the light factory one, really loaded.
     await page.getByLabel('Tema').selectOption({ label: 'Claro' });
     const claro = await logoPintado(page);
     expect(claro.src).toContain('logo-catalina-support-light');
     expect(claro.ancho, 'el logo de fábrica claro tiene que cargar').toBeGreaterThan(0);
 
-    // Y con uno oscuro, el otro.
+    // And with a dark one, the other.
     await page.getByLabel('Tema').selectOption({ label: 'Oscuro' });
     const oscuro = await logoPintado(page);
     expect(oscuro.src).toContain('logo-catalina-support-dark');
     expect(oscuro.ancho, 'el logo de fábrica oscuro tiene que cargar').toBeGreaterThan(0);
 
-    // Son dos archivos distintos, no el mismo con otro nombre.
+    // They are two different files, not the same one under another name.
     expect(oscuro.src).not.toBe(claro.src);
   });
 
-  test('la pantalla de entrada enseña el logo, en un recuadro con su borde', async ({ page }) => {
+  test('the sign-in screen shows the logo large and without a frame', async ({ page }) => {
     await page.goto('/login');
 
     const logo = await logoPintado(page);
 
-    // La imagen cargada de verdad: si el archivo diera 404, `naturalWidth` sería 0.
+    // The image really loaded: if the file returned 404, `naturalWidth` would be 0.
     expect(logo.ancho).toBeGreaterThan(0);
-    // Bastante grande —es la primera cosa que se ve— y sin pasarse del hueco.
+    // Large enough —it is the first thing seen— and without exceeding the space.
     expect(logo.altoDelRecuadro).toBeGreaterThanOrEqual(128);
-    expect(logo.altoDelRecuadro).toBeLessThanOrEqual(160);
+    expect(logo.altoDelRecuadro).toBeLessThanOrEqual(256);
     expect(logo.altoEnPantalla).toBeGreaterThanOrEqual(100);
-    // Y va en el recuadro del tema, no suelto.
-    expect(logo.marcoConBorde).not.toBe('0px');
+    // The login screen shows it without the theme frame.
+    expect(logo.marcoConBorde).toBe('0px');
   });
 
-  test('el logo propio sustituye al de fábrica, y al quitarlo se vuelve', async ({ page, request }) => {
+  test('a custom logo replaces the factory one, and removing it brings it back', async ({ page, request }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede probar la subida');
 
     const token = await entrarComoAdmin(request);
-    // La variante es `claro` o `oscuro`: el nombre del archivo lo pone la aplicación.
-    const propio = 'claro';
+    // The variant is `claro` or `oscuro`: the application sets the file name.
+    const propio = 'light';
 
     try {
       await quitarLogo(request, token, propio);
 
-      // Sin logo propio: el de fábrica, que viene con la aplicación.
+      // Without a custom logo: the factory one, which comes with the application.
       await page.goto('/login');
       const deFabrica = await logoPintado(page);
       expect(deFabrica.src).toContain('logo-catalina-support');
 
-      // Se sube uno propio: la pantalla lo enseña sin recargar la instalación.
+      // A custom one is uploaded: the screen shows it without reloading the installation.
       await subirLogo(
         request,
         token,
@@ -220,14 +220,14 @@ test.describe('La marca', () => {
       await page.reload();
       const subido = await logoPintado(page);
       expect(subido.src).toContain('/api/settings/brand/logo');
-      expect(subido.src).toContain('theme=claro');
-      // Y el sello de la versión: es lo que impide que el navegador siga enseñando el viejo.
+      expect(subido.src).toContain('theme=light');
+      // And the version stamp: it is what keeps the browser from still showing the old one.
       expect(subido.src).toContain('v=');
-      // Las medidas del SVG que se subió.
+      // The measurements of the SVG that was uploaded.
       expect(subido.ancho).toBe(200);
       expect(subido.alto).toBe(80);
     } finally {
-      // La instalación se deja como estaba: la prueba no puede dejar su logo puesto.
+      // The installation is left as it was: the test cannot leave its logo in place.
       await quitarLogo(request, token, propio);
     }
 
@@ -236,7 +236,7 @@ test.describe('La marca', () => {
     expect(devuelta.src).toContain('logo-catalina-support');
   });
 
-  test('el color institucional de la instalación se aplica a los dos temas de fábrica', async ({
+  test('the institutional color of the installation is applied to both factory themes', async ({
     page,
     request,
   }) => {
@@ -249,8 +249,8 @@ test.describe('La marca', () => {
     const original = (await leerConfiguracion.json()) as Record<string, string>;
 
     try {
-      // Un color que no se lee por sí solo sobre blanco: el backend tiene que oscurecerlo para el
-      // tema claro y dejarlo tal cual para el oscuro.
+      // A color that does not read by itself on white: the backend has to darken it for the light
+      // theme and leave it as is for the dark one.
       const cambio = await request.put('/api/settings', {
         headers: { Authorization: `Bearer ${token}` },
         data: { ...original, primaryColor: '#ffff00' },
@@ -268,7 +268,7 @@ test.describe('La marca', () => {
       expect(claro, 'el color del tema claro debería haberse oscurecido').not.toBe('#ffff00');
       expect(oscuro).toBe('#ffff00');
 
-      // Y sigue leyéndose: el texto del botón sobre su color.
+      // And it still reads: the button text over its color.
       const boton = await page.locator('button[type="submit"]').evaluate((nodo) => {
         const estilo = getComputedStyle(nodo);
         return { color: estilo.color, fondo: estilo.backgroundColor };

@@ -1,54 +1,73 @@
-# Entornos compartidos
+# Shared environments
 
-> **Estado:** as-built
-> **Última actualización:** 2026-10-21
+## 1. Scope
 
-## 1. Alcance
+Catalina Support can present and protect a public or shared installation without adding its
+topology or operational values to the public repository. All these capabilities are opt-in via
+environment variables; if they are not configured, the behavior of a normal installation does not
+change.
 
-Catalina Support puede presentar y proteger una instalación pública o compartida sin incorporar al
-repositorio público su topología ni sus valores operativos. Todas estas capacidades son opt-in por
-variables de entorno; si no se configuran, el comportamiento de una instalación normal no cambia.
+This document covers only reusable product mechanisms. Domains, specific accounts, Compose, nginx,
+calendars, slots, secrets, and procedures of an installation belong to its own operational
+repository.
 
-Este documento cubre únicamente mecanismos reutilizables del producto. Dominios, cuentas concretas,
-Compose, nginx, calendarios, ranuras, secretos y procedimientos de una instalación pertenecen a su
-propio repositorio operativo.
+## 2. Public presentation
 
-## 2. Presentación pública
+`SHARED_ENVIRONMENT=true` marks the installation as shared. The public branding delivers the notice
+and the reset reference configured through `SHARED_ENVIRONMENT_NOTICE` and
+`SHARED_ENVIRONMENT_RESET`. The frontend shows the notice before login and, in the authenticated
+shell, as a **compact dismissible block inside the content flow**, below the mobile header. It does
+not float over the header or the content: it uses neither `fixed` nor `sticky` above them. Once
+closed it does not reappear while the tab remains open; on reload the notice returns. The reset
+reference remains available inside the notice. In this mode the password recovery and change forms
+are hidden.
 
-`SHARED_ENVIRONMENT=true` marca la instalación como compartida. La marca pública entrega el aviso y
-la referencia de restauración configurados mediante `SHARED_ENVIRONMENT_NOTICE` y
-`SHARED_ENVIRONMENT_RESET`. El frontend enseña el aviso antes de entrar y de forma persistente en el
-armazón autenticado. En este modo oculta los formularios de recuperación y cambio de contraseña.
+**Implemented in 1.0.3.** This change fixes the notice that covered the header and the
+start of the list on mobile. The browser test checks at 390 px that the notice does not overlap the
+header or the content, that it can be closed with the keyboard, and that the closure persists until
+reload.
 
-## 3. Cuentas compartidas
+The manual check at 390 px confirmed that the notice sits below the header, can be closed with its
+button, and returns on reload. It does not overlap the header or the content.
 
-`PROTECTED_EMAIL_SUFFIX` protege las cuentas cuyo correo termina en ese sufijo. El backend no emite
-recuperaciones para ellas y rechaza restablecer o cambiar su contraseña. La cuenta de fábrica queda
-fuera porque no pertenece a la base. Vacío desactiva la regla.
+## 3. Shared accounts
 
-## 4. Cuotas
+`PROTECTED_EMAIL_SUFFIX` protects accounts whose email ends with that suffix. The backend does not
+issue recoveries for them and rejects resetting or changing their password. The factory account is
+excluded because it does not belong to the database. Empty disables the rule.
 
-Los límites configurables son:
+## 4. Quotas
 
-- `LIMIT_LOGIN_PER_MINUTE`, por IP;
-- `LIMIT_AI_PER_MINUTE` y `LIMIT_AI_PER_DAY`, por cuenta;
-- `LIMIT_COMMENTS_PER_MINUTE`, por cuenta;
-- `LIMIT_ATTACHMENT_BYTES_PER_DAY`, por IP y tamaño declarado;
-- `LIMIT_EXPORTS_PER_HOUR`, por IP.
+The configurable limits are:
 
-Cero o ausencia desactiva cada límite. Los contadores viven en memoria y una denegación responde 429
-con `Retry-After`; este mecanismo está diseñado para una sola réplica. Un proxy público sigue siendo
-responsable de limitar tamaño de petición y de entregar al backend la IP real confiable.
+- `LIMIT_LOGIN_PER_MINUTE`, per IP;
+- `LIMIT_AI_PER_MINUTE` and `LIMIT_AI_PER_DAY`, per account;
+- `LIMIT_COMMENTS_PER_MINUTE`, per account;
+- `LIMIT_ATTACHMENT_BYTES_PER_DAY`, per IP and declared size;
+- `LIMIT_EXPORTS_PER_HOUR`, per IP.
 
-## 5. Análisis de adjuntos
+Zero or absence disables each limit. Counters live in memory and a denial responds 429 with
+`Retry-After`; this mechanism is designed for a single replica. A public proxy remains responsible
+for limiting request size and delivering the real trusted IP to the backend.
 
-`ANTIVIRUS_ADDRESS` conecta el protocolo INSTREAM de clamd. El servicio lee el archivo completo antes
-de escribirlo en el almacén y sólo acepta la respuesta limpia. Un virus, una respuesta desconocida,
-un error de lectura o la caída del analizador rechazan la subida; sin dirección configurada se
-conserva el flujo normal del producto.
+## 5. Attachment scanning
 
-## 6. Verificación
+`ANTIVIRUS_ADDRESS` connects clamd's INSTREAM protocol. The service reads the full file before
+writing it to storage and only accepts the clean response. A virus, an unknown response, a read
+error, or the analyzer going down reject the upload; without a configured address, the product's
+normal flow is preserved.
 
-Las pruebas unitarias cubren cuotas habilitadas y deshabilitadas, coincidencia del sufijo protegido y
-respuestas limpia, infectada e indeterminada de ClamAV. La suite backend, `go vet`, las 253 pruebas del
-frontend y la compilación de producción pasan con estas capacidades.
+## 6. Verification
+
+Unit tests cover quotas enabled and disabled, protected suffix matching, and clean, infected, and
+indeterminate ClamAV responses. The backend suite, `go vet`, the frontend's 253 tests, and the
+production build pass with these capabilities.
+
+## Document control
+
+> **Status:** as-built
+> **Last updated:** 2026-11-23
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** The shared-environment notice no longer
+> covers the header or the content on mobile: it is compact, dismissible, and inside the content
+> flow, and returns on reload.

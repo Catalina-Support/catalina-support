@@ -1,5 +1,13 @@
-@if (sinServidor()) {
-  <app-sin-servidor />
+@if (withoutServer()) {
+  <app-server-down />
 }
 
 <router-outlet />
+
+@if (toast.message(); as message) {
+  <app-toast
+    [message]="message"
+    [labelClose]="t().comun.cerrar"
+    (closed)="toast.close()"
+  />
+}

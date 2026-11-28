@@ -1,4 +1,4 @@
-// Package middleware reúne los middlewares transversales del servidor HTTP.
+// Package middleware gathers the server's cross-cutting HTTP middlewares.
 package middleware
 
 import (
@@ -10,11 +10,11 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// Chain aplica los middlewares en orden, de modo que el primero de la lista es el más
-// externo (el primero en ver la petición).
+// Chain applies the middlewares in order, so the first in the list is the outermost
+// (the first to see the request).
 //
-// net/http no tiene "Use()": la cadena se arma a mano aquí, en un solo sitio, en lugar
-// de envolver handlers sueltos por el código (docs/arquitectura.md, sección 5).
+// net/http has no "Use()": the chain is assembled by hand here, in a single place, instead
+// of wrapping loose handlers throughout the code (docs/arquitectura.md, section 5).
 func Chain(handler http.Handler, middlewares ...func(http.Handler) http.Handler) http.Handler {
 	for i := len(middlewares) - 1; i >= 0; i-- {
 		handler = middlewares[i](handler)
@@ -22,8 +22,8 @@ func Chain(handler http.Handler, middlewares ...func(http.Handler) http.Handler)
 	return handler
 }
 
-// Recover evita que un pánico en un controlador tumbe todo el servidor: registra el
-// pánico con go-logs y responde 500 al cliente.
+// Recover prevents a panic in a controller from taking down the whole server: it logs the
+// panic with go-logs and responds 500 to the client.
 func Recover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {

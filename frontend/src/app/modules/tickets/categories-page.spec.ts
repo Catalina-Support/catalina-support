@@ -1,0 +1,370 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { type WritableSignal, signal } from '@angular/core';
+
+import { TranslationService } from '../../core/i18n/translation.service';
+import { ToastService } from '../../shared/components/toast';
+import { SessionService } from '../../core/services/session.service';
+import { CategoriesPage } from './categories-page';
+
+/**
+ * **Categories and tags** (decision 72): the two halves with the same weight. Here it is tested what
+ * the screen sends and what it shows —that Support does not see what only the Administrator can do, that
+ * creating a tag normalizes it and that retiring it asks first—. Appearance, in a browser, is
+ * covered by the Playwright layer.
+ */
+const CATEGORIES = {
+  categories: [
+    {
+      id: 1,
+      name: 'Red',
+      active: true,
+      tickets: 3,
+      subcategories: [
+        { id: 5, categoryId: 1, name: 'Wi-Fi', active: true, tickets: 2 },
+      ],
+    },
+    { id: 2, name: 'Software', active: false, tickets: 0, subcategories: [] },
+  ],
+};
+
+const LABELS = {
+  tags: [
+    { tag: 'red-wifi', tickets: 2 },
+    { tag: 'licencia-office', tickets: 0 },
+  ],
+};
+
+/**
+ * jsdom does not bring the native `<dialog>` that `app-dialog` uses. Here it is only needed that opening and closing do not
+ * crash: what is tested is what the screen sends, not how the browser paints it.
+ */
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+});
+
+describe('CategoriesPage', () => {
+  let http: HttpTestingController;
+  let isAdministrator: WritableSignal<boolean>;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    isAdministrator = signal(false);
+
+    await TestBed.configureTestingModule({
+      imports: [CategoriesPage],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        // The session is replaced by the only thing the screen looks at: the role of whoever signs in.
+        { provide: SessionService, useValue: { isAdministrator } },
+      ],
+    }).compileComponents();
+
+    // The screen is tested in Spanish, which is the language it is read in in the document.
+    TestBed.inject(TranslationService).change('es');
+    TestBed.inject(ToastService).close();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  /** Lets the service promises run: the test backend answers immediately. */
+  function esperar(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve));
+  }
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  /** Mounts the screen and answers the first thing it requests: the catalog and the tags. */
+  async function montar(): Promise<ComponentFixture<CategoriesPage>> {
+    const fixture = TestBed.createComponent(CategoriesPage);
+    fixture.detectChanges();
+
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    // **The whole catalog** (`all=1`): here they are maintained, and a newly created tag that carries
+    // no ticket has to be seen (decision 68-quinquies). Without the full listing, the limit of ten left it
+    // out.
+    http.expectOne('/api/tickets/tags?all=1').flush(LABELS);
+    await esperar();
+    fixture.detectChanges();
+
+    return fixture;
+  }
+
+  /** The buttons inside the rows of the two lists. */
+  function buttonsOfTheRows(host: HTMLElement, text: string): HTMLButtonElement[] {
+    return [...host.querySelectorAll('li button')].filter(
+      (button) => button.textContent?.trim() === text,
+    ) as HTMLButtonElement[];
+  }
+
+  /** The list row where that text is read (the category or the tag). */
+  function rowWith(host: HTMLElement, text: string): HTMLLIElement {
+    const row = [...host.querySelectorAll('li')].find((candidate) =>
+      candidate.textContent?.includes(text),
+    );
+    if (!row) {
+      throw new Error(`No hay ninguna fila con «${text}»`);
+    }
+    return row;
+  }
+
+  /** Presses a button in that row by its text. */
+  function clickInTheRow(host: HTMLElement, row: string, text: string): void {
+    const button = [...rowWith(host, row).querySelectorAll('button')].find(
+      (candidato) => candidato.textContent?.trim() === text,
+    );
+    if (!button) {
+      throw new Error(`No hay ningún botón «${text}» en la fila «${row}»`);
+    }
+    button.click();
+  }
+
+  /** Presses a button by its text, across the whole screen. */
+  function click(host: HTMLElement, text: string): void {
+    const button = [...host.querySelectorAll('button')].find(
+      (candidato) => candidato.textContent?.trim() === text,
+    ) as HTMLButtonElement | undefined;
+    if (!button) {
+      throw new Error(`No hay ningún botón «${text}»`);
+    }
+    button.click();
+  }
+
+  /** The dialog where a field lives, so as not to confuse it with the other half's. */
+  function dialogOfField(host: HTMLElement, identificador: string): HTMLDialogElement {
+    return host.querySelector(`#${identificador}`)!.closest('dialog') as HTMLDialogElement;
+  }
+
+  it('shows both halves with their description and ticket count', async () => {
+    const fixture = await montar();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Categorías');
+    expect(text).toContain('Etiquetas');
+    expect(text).toContain('Con esto se clasifica cada ticket');
+    expect(text).toContain('Con esto se matiza lo que una categoría no distingue');
+    expect(text).toContain('3 tickets');
+    expect(text).toContain('2 tickets');
+    // A catalog tag that nobody carries says so, instead of showing a mute zero.
+    expect(text).toContain('Todavía no la lleva ningún ticket.');
+    // The subcategory is read inside its category, with its count.
+    expect(text).toContain('Wi-Fi');
+    expect(text).toContain('2 tickets');
+  });
+
+  it('creates a subcategory inside its category and sends the name', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    click(host, 'Nueva subcategoría');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Red');
+    const field = host.querySelector<HTMLInputElement>('#nueva-subcategoria')!;
+    field.value = 'VPN';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    dialogOfField(host, 'nueva-subcategoria')
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const request = http.expectOne('/api/tickets/categories/1/subcategories');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ name: 'VPN' });
+    request.flush({
+      subcategory: { id: 6, categoryId: 1, name: 'VPN', active: true, tickets: 0 },
+    });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(LABELS);
+    await esperar();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ToastService).message()?.text).toBe('Subcategoría creada.');
+  });
+
+  it('removes and restores a subcategory from its row', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    // The inner row of the subcategory, not the row of the category that contains it.
+    const row = [...host.querySelectorAll('li')]
+      .filter((candidate) => candidate.textContent?.includes('Wi-Fi'))
+      .at(-1)!;
+    const remove = [...row.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Retirar',
+    ) as HTMLButtonElement;
+    remove.click();
+
+    const request = http.expectOne('/api/tickets/subcategories/5/state');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ active: false });
+    request.flush({
+      subcategory: { id: 5, categoryId: 1, name: 'Wi-Fi', active: false, tickets: 2 },
+    });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(LABELS);
+    await esperar();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ToastService).message()?.text).toContain('Subcategoría retirada.');
+  });
+
+  it('Support is not shown the remove action; the Administrator is, in both halves', async () => {
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    // The interface does not offer what cannot be done: Support creates and renames, but does not retire.
+    expect(buttonsOfTheRows(host, 'Retirar').length).toBe(0);
+
+    isAdministrator.set(true);
+    fixture.detectChanges();
+
+    // The active category, its subcategory and the two tags.
+    expect(buttonsOfTheRows(host, 'Retirar').length).toBe(4);
+  });
+
+  it('creating a tag normalizes it and sends it to the backend', async () => {
+    // **Maintaining the catalog is the Administrator's** (decision 83): without this, the screen does not
+    // show the create or rename buttons.
+    isAdministrator.set(true);
+
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    click(host, 'Nueva etiqueta');
+    fixture.detectChanges();
+
+    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta')!;
+    field.value = 'Premios 2026';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    // Typing normalizes: the field shows what it will become (decision 68).
+    expect(field.value).toBe('premios-2026');
+
+    dialogOfField(host, 'nueva-etiqueta')
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+
+    // **Without `all`**: creating is a POST to the catalog; `all=1` is for the maintenance listing.
+    const request = http.expectOne('/api/tickets/tags');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ tag: 'premios-2026' });
+    request.flush({ tag: { tag: 'premios-2026', tickets: 0 } });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(LABELS);
+    await esperar();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ToastService).message()?.text).toBe('Etiqueta creada.');
+  });
+
+  it('a name that becomes empty after normalization shows a warning instead of sending it', async () => {
+    // **Maintaining the catalog is the Administrator's** (decision 83): without this, the screen does not
+    // show the create or rename buttons.
+    isAdministrator.set(true);
+
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    click(host, 'Nueva etiqueta');
+    fixture.detectChanges();
+
+    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta')!;
+    field.value = '¡¡!!';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    dialogOfField(host, 'nueva-etiqueta')
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit', { cancelable: true }));
+    fixture.detectChanges();
+
+    // No request goes out: the notice is the key `tickets.tag.required`, with its text.
+    expect(host.textContent).toContain('no puede quedar vacía');
+  });
+
+  it('removing a tag asks first, saying how many tickets it affects', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    clickInTheRow(host, 'red-wifi', 'Retirar');
+    fixture.detectChanges();
+
+    // The notice carries the tag and its count: retiring it removes it from all those tickets.
+    expect(host.textContent).toContain('«red-wifi»');
+    expect(host.textContent).toContain('de 2 tickets');
+
+    // The confirm button lives in the dialog, not in a row. It is confirmed and the `DELETE` is sent.
+    const dialog = [...host.querySelectorAll('dialog')].at(-1) as HTMLDialogElement;
+    const confirm = [...dialog.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Retirar',
+    ) as HTMLButtonElement;
+    confirm.click();
+
+    const request = http.expectOne('/api/tickets/tags/red-wifi');
+    expect(request.request.method).toBe('DELETE');
+    request.flush({ status: 'ok' });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(LABELS);
+    await esperar();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ToastService).message()?.text).toBe('Etiqueta retirada y quitada de sus tickets.');
+  });
+
+  it('renaming a tag sends the name currently shown and the new one', async () => {
+    // **Maintaining the catalog is the Administrator's** (decision 83): without this, the screen does not
+    // show the create or rename buttons.
+    isAdministrator.set(true);
+
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    clickInTheRow(host, 'red-wifi', 'Renombrar');
+    fixture.detectChanges();
+
+    const field = host.querySelector<HTMLInputElement>('#etiqueta-red-wifi')!;
+    field.value = 'wifi-red';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // The row is in edit mode: "Save" is the one next to the field itself.
+    const inTheRow = field.closest('li')!;
+    const save = [...inTheRow.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Guardar',
+    ) as HTMLButtonElement;
+    save.click();
+
+    const request = http.expectOne('/api/tickets/tags/red-wifi');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ tag: 'wifi-red' });
+    request.flush({ tag: { tag: 'wifi-red', tickets: 2 } });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(LABELS);
+    await esperar();
+  });
+});

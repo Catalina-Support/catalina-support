@@ -14,127 +14,128 @@ import (
 	"catalina-support/backend/shared/config"
 )
 
-// Los dos fallos que puede tener preguntarle al directorio, y que **no son lo mismo que una
-// contraseña equivocada** (docs/modules/auth.md, secciones 5.2 y 10).
+// The two failures that asking the directory can have, and which **are not the same as a wrong
+// password** (docs/modules/auth.md, sections 5.2 and 10).
 var (
-	// ErrDirectoryUnavailable: el directorio no responde. Es un 503, porque el fallo es del servidor y
-	// no de quien escribe.
+	// ErrDirectoryUnavailable: the directory does not respond. It is a 503, because the failure is
+	// the server's and not the writer's.
 	ErrDirectoryUnavailable = errors.New("auth.directory.unavailable")
-	// ErrDirectoryRejected: el directorio ha rechazado esas credenciales.
+	// ErrDirectoryRejected: the directory rejected those credentials.
 	ErrDirectoryRejected = errors.New("auth.directory.rejected")
 )
 
-// Directorio es el camino de AD: validar a una persona contra el directorio de la organización.
+// Directorio is the AD path: validating a person against the organization directory.
 //
-// Es una interfaz para poder probar el servicio de `auth` sin un directorio de verdad, y la cumple
-// `LDAP`.
+// It is an interface so that the `auth` service can be tested without a real directory, and `LDAP`
+// implements it.
 type Directorio interface {
-	// Login busca a la persona y **valida su contraseña contra el directorio**. Si no está o la
-	// contraseña no vale, devuelve `ErrDirectoryRejected`.
+	// Login looks up the person and **validates their password against the directory**. If they are
+	// not there or the password is not valid, it returns `ErrDirectoryRejected`.
 	Login(email, password string) (auth.DirectoryAccount, error)
-	// Knows dice si el directorio sigue conociendo a alguien con ese correo. Lo usa `users` para
-	// reactivar una cuenta de AD, y se pregunta igual que se entra: la misma cuenta de servicio y el
-	// mismo filtro (docs/modules/users.md, sección 5, punto 4).
+	// Knows says whether the directory still knows someone with that email. `users` uses it to
+	// reactivate an AD account, and it is asked the same way as signing in: the same service account
+	// and the same filter (docs/modules/users.md, section 5, point 4).
 	Knows(email string) (bool, error)
 }
 
-// LDAP habla con el directorio por LDAP.
+// LDAP talks to the directory over LDAP.
 //
-// **Se valida con una cuenta de servicio**, y no construyendo el nombre completo a mano: en un
-// directorio real las unidades organizativas no siguen un patrón predecible, y armar el DN falla el
-// día que alguien cambia de departamento (docs/modules/auth.md, sección 5.2).
+// **It validates with a service account**, and not by building the full name by hand: in a real
+// directory the organizational units do not follow a predictable pattern, and assembling the DN
+// fails the day someone changes department (docs/modules/auth.md, section 5.2).
 type LDAP struct {
 	cfg config.Directory
-	// timeout acota lo que se espera al directorio: sin él, un directorio que no responde deja a
-	// quien intenta entrar mirando una pantalla que no dice nada.
+	// timeout bounds how long the directory is waited for: without it, a directory that does not
+	// respond leaves whoever is trying to sign in staring at a screen that says nothing.
 	timeout time.Duration
 }
 
-// NewLDAP construye el cliente del directorio.
+// NewLDAP builds the directory client.
 func NewLDAP(cfg config.Directory) *LDAP {
 	return &LDAP{cfg: cfg, timeout: 8 * time.Second}
 }
 
-// Login busca a la persona por su correo, valida su contraseña y devuelve sus datos.
+// Login looks up the person by email, validates their password and returns their data.
 func (l *LDAP) Login(email, password string) (auth.DirectoryAccount, error) {
 	if !l.cfg.Configured() {
 		return auth.DirectoryAccount{}, ErrDirectoryUnavailable
 	}
 
-	conexion, err := l.conectar()
+	conexion, err := l.connect()
 	if err != nil {
 		return auth.DirectoryAccount{}, err
 	}
 	defer conexion.Close()
 
-	// 1. Se busca a la persona **con la cuenta de servicio**.
-	entrada, err := l.buscarUno(conexion, email)
+	// 1. The person is looked up **with the service account**.
+	input, err := l.searchUno(conexion, email)
 	if err != nil {
 		return auth.DirectoryAccount{}, err
 	}
-	if entrada == nil {
-		// No está en el directorio: para quien lo intenta, es lo mismo que una contraseña equivocada.
+	if input == nil {
+		// Not in the directory: to whoever is trying, it is the same as a wrong password.
 		return auth.DirectoryAccount{}, ErrDirectoryRejected
 	}
 
-	// 2. Se conecta **con sus credenciales**. Ese intento es la validación: si el directorio lo
-	// acepta, es quien dice ser.
-	if err := l.validar(entrada.DN, password); err != nil {
+	// 2. It connects **with their credentials**. That attempt is the validation: if the directory
+	// accepts it, they are who they say they are.
+	if err := l.validate(input.DN, password); err != nil {
 		return auth.DirectoryAccount{}, err
 	}
 
-	datos := l.cuenta(entrada)
+	data := l.account(input)
 
-	// Sin correo no hay cuenta: el correo es el identificador de las personas en este producto.
-	if strings.TrimSpace(datos.Email) == "" {
-		datos.Email = email
+	// Without an email there is no account: the email is the person identifier in this product.
+	if strings.TrimSpace(data.Email) == "" {
+		data.Email = email
 	}
-	// Y sin identificador del directorio tampoco: es lo que manda cuando alguien cambia de correo. Se
-	// usa el DN, que en un directorio es único.
-	if strings.TrimSpace(datos.ExternalID) == "" {
-		datos.ExternalID = entrada.DN
+	// And without a directory identifier either: it is what rules when someone changes email. The DN
+	// is used, which is unique in a directory.
+	if strings.TrimSpace(data.ExternalID) == "" {
+		data.ExternalID = input.DN
 	}
 
-	return datos, nil
+	return data, nil
 }
 
-// Knows dice si el directorio sigue conociendo a alguien con ese correo.
+// Knows says whether the directory still knows someone with that email.
 //
-// Es lo que necesita `users` para reactivar una cuenta de directorio: **devolver el acceso a quien ya
-// no está allí sería devolver un acceso que no puede usar**, porque su contraseña es de allí y sin
-// aparecer en el directorio no podría entrar (docs/modules/users.md, sección 5, punto 4).
+// It is what `users` needs to reactivate a directory account: **giving access back to someone who is
+// no longer there would be giving back access they cannot use**, because their password is from
+// there and without appearing in the directory they could not sign in
+// (docs/modules/users.md, section 5, point 4).
 //
-// Se busca con **la misma cuenta de servicio y el mismo filtro** con los que se entra, a propósito:
-// la pregunta «¿sigue estando?» tiene que contestarse igual que se contesta «¿puede entrar?».
+// It is searched with **the same service account and the same filter** used to sign in, on purpose:
+// the question "are they still there?" has to be answered the same way as "can they sign in?".
 func (l *LDAP) Knows(email string) (bool, error) {
 	if !l.cfg.Configured() {
 		return false, ErrDirectoryUnavailable
 	}
 
-	conexion, err := l.conectar()
+	conexion, err := l.connect()
 	if err != nil {
 		return false, err
 	}
 	defer conexion.Close()
 
-	entrada, err := l.buscarUno(conexion, email)
+	input, err := l.searchUno(conexion, email)
 	if err != nil {
 		return false, err
 	}
 
-	return entrada != nil, nil
+	return input != nil, nil
 }
 
-// Probe prueba la configuración **sin guardarla y sin saber nada de nadie**: abre la conexión con la
-// cuenta de servicio y la cierra. Es lo que hace el botón «Probar la conexión» de Configuración, y
-// contesta lo que hay que saber antes de guardar: que el directorio está donde dice y que la cuenta de
-// servicio entra.
+// Probe tests the configuration **without saving it and without knowing anything about anyone**: it
+// opens the connection with the service account and closes it. It is what the "Test connection"
+// button in Settings does, and it answers what needs to be known before saving: that the directory is
+// where it says and that the service account can sign in.
 func (l *LDAP) Probe() error {
 	if !l.cfg.Configured() {
 		return ErrDirectoryUnavailable
 	}
 
-	conexion, err := l.conectar()
+	conexion, err := l.connect()
 	if err != nil {
 		return err
 	}
@@ -142,9 +143,9 @@ func (l *LDAP) Probe() error {
 	return conexion.Close()
 }
 
-// conectar abre la conexión con la cuenta de servicio.
-func (l *LDAP) conectar() (*ldap.Conn, error) {
-	direccion := l.cfg.Host + ":" + l.cfg.Port
+// conectar opens the connection with the service account.
+func (l *LDAP) connect() (*ldap.Conn, error) {
+	address := l.cfg.Host + ":" + l.cfg.Port
 
 	var (
 		conexion *ldap.Conn
@@ -152,12 +153,12 @@ func (l *LDAP) conectar() (*ldap.Conn, error) {
 	)
 
 	if l.cfg.UseTLS {
-		conexion, err = ldap.DialURL("ldaps://"+direccion, ldap.DialWithTLSConfig(&tls.Config{
+		conexion, err = ldap.DialURL("ldaps://"+address, ldap.DialWithTLSConfig(&tls.Config{
 			ServerName: l.cfg.Host,
 			MinVersion: tls.VersionTLS12,
 		}))
 	} else {
-		conexion, err = ldap.DialURL("ldap://" + direccion)
+		conexion, err = ldap.DialURL("ldap://" + address)
 	}
 	if err != nil {
 		return nil, ErrDirectoryUnavailable
@@ -167,9 +168,9 @@ func (l *LDAP) conectar() (*ldap.Conn, error) {
 
 	if l.cfg.BindDN != "" {
 		if err := conexion.Bind(l.cfg.BindDN, l.cfg.BindPass); err != nil {
-			// La cuenta de servicio no vale: es un fallo de configuración, y quien lo ve es un
-			// administrador. Se cuenta como «el directorio no responde» para no decirle a quien
-			// intenta entrar algo que no puede arreglar.
+			// The service account is not valid: it is a configuration failure, and the one who sees
+			// it is an administrator. It is reported as "the directory does not respond" so as not
+			// to tell whoever is trying to sign in something they cannot fix.
 			conexion.Close()
 			return nil, ErrDirectoryUnavailable
 		}
@@ -178,39 +179,39 @@ func (l *LDAP) conectar() (*ldap.Conn, error) {
 	return conexion, nil
 }
 
-// buscar encuentra a la persona por su correo con el filtro configurado.
-func (l *LDAP) buscarUno(conexion *ldap.Conn, identificador string) (*ldap.Entry, error) {
-	entradas, err := l.buscar(conexion, identificador, false, 1)
-	if err != nil || len(entradas) == 0 {
+// buscar finds the person by email with the configured filter.
+func (l *LDAP) searchUno(conexion *ldap.Conn, identificador string) (*ldap.Entry, error) {
+	inputs, err := l.search(conexion, identificador, false, 1)
+	if err != nil || len(inputs) == 0 {
 		return nil, err
 	}
-	return entradas[0], nil
+	return inputs[0], nil
 }
 
-// Search busca personas para la gestión de cuentas. Parcial añade comodines después de escapar el
-// texto; el límite evita convertir el endpoint en una descarga del directorio.
+// Search looks up people for account management. Partial adds wildcards after escaping the text; the
+// limit keeps the endpoint from turning into a directory dump.
 func (l *LDAP) Search(query string, partial bool, limit int) ([]auth.DirectoryAccount, error) {
 	if !l.cfg.Configured() {
 		return nil, ErrDirectoryUnavailable
 	}
-	conexion, err := l.conectar()
+	conexion, err := l.connect()
 	if err != nil {
 		return nil, err
 	}
 	defer conexion.Close()
-	entradas, err := l.buscar(conexion, query, partial, limit)
+	inputs, err := l.search(conexion, query, partial, limit)
 	if err != nil {
 		return nil, err
 	}
-	cuentas := make([]auth.DirectoryAccount, 0, len(entradas))
-	for _, entrada := range entradas {
-		cuentas = append(cuentas, l.cuenta(entrada))
+	accounts := make([]auth.DirectoryAccount, 0, len(inputs))
+	for _, input := range inputs {
+		accounts = append(accounts, l.account(input))
 	}
-	return cuentas, nil
+	return accounts, nil
 }
 
-func (l *LDAP) buscar(conexion *ldap.Conn, identificador string, partial bool, limit int) ([]*ldap.Entry, error) {
-	filtro, usuario := l.filtroDeBusqueda(identificador, partial)
+func (l *LDAP) search(conexion *ldap.Conn, identificador string, partial bool, limit int) ([]*ldap.Entry, error) {
+	filter, user := l.filterOfSearch(identificador, partial)
 
 	peticion := ldap.NewSearchRequest(
 		l.cfg.SearchBase,
@@ -219,57 +220,57 @@ func (l *LDAP) buscar(conexion *ldap.Conn, identificador string, partial bool, l
 		limit,
 		int(l.timeout.Seconds()),
 		false,
-		filtro,
-		[]string{usuario, l.cfg.AttrEmail, l.cfg.AttrName, l.cfg.AttrLastName, l.cfg.AttrID},
+		filter,
+		[]string{user, l.cfg.AttrEmail, l.cfg.AttrName, l.cfg.AttrLastName, l.cfg.AttrID},
 		nil,
 	)
 
-	resultado, err := conexion.Search(peticion)
+	result, err := conexion.Search(peticion)
 	if err != nil {
 		return nil, ErrDirectoryUnavailable
 	}
-	if len(resultado.Entries) == 0 {
+	if len(result.Entries) == 0 {
 		return []*ldap.Entry{}, nil
 	}
 
-	return resultado.Entries, nil
+	return result.Entries, nil
 }
 
-func (l *LDAP) filtroDeBusqueda(identificador string, partial bool) (string, string) {
-	valor := ldap.EscapeFilter(strings.TrimSpace(identificador))
+func (l *LDAP) filterOfSearch(identificador string, partial bool) (string, string) {
+	value := ldap.EscapeFilter(strings.TrimSpace(identificador))
 	if partial {
-		valor = "*" + valor + "*"
+		value = "*" + value + "*"
 	}
 	base := strings.TrimSpace(l.cfg.UserFilter)
 	if base == "" {
 		base = "(objectClass=person)"
 	}
-	usuario := l.cfg.AttrUsername
-	if usuario == "" {
-		usuario = "sAMAccountName"
+	user := l.cfg.AttrUsername
+	if user == "" {
+		user = "sAMAccountName"
 	}
-	filtro := fmt.Sprintf("(&%s(|(%s=%s)(%s=%s)))", base, usuario, valor, l.cfg.AttrEmail, valor)
-	return filtro, usuario
+	filter := fmt.Sprintf("(&%s(|(%s=%s)(%s=%s)))", base, user, value, l.cfg.AttrEmail, value)
+	return filter, user
 }
 
-func (l *LDAP) cuenta(entrada *ldap.Entry) auth.DirectoryAccount {
-	usuario := l.cfg.AttrUsername
-	if usuario == "" {
-		usuario = "sAMAccountName"
+func (l *LDAP) account(input *ldap.Entry) auth.DirectoryAccount {
+	user := l.cfg.AttrUsername
+	if user == "" {
+		user = "sAMAccountName"
 	}
-	externalID := primerValor(entrada, l.cfg.AttrID)
+	externalID := primerValue(input, l.cfg.AttrID)
 	if strings.EqualFold(l.cfg.AttrID, "objectGUID") {
-		externalID = guidCanonico(entrada.GetRawAttributeValue(l.cfg.AttrID))
+		externalID = guidCanonical(input.GetRawAttributeValue(l.cfg.AttrID))
 	}
 	if externalID == "" {
-		externalID = entrada.DN
+		externalID = input.DN
 	}
 	return auth.DirectoryAccount{Origin: auth.OriginAD, ExternalID: externalID,
-		Username: primerValor(entrada, usuario), Email: primerValor(entrada, l.cfg.AttrEmail),
-		Name: primerValor(entrada, l.cfg.AttrName), LastName: primerValor(entrada, l.cfg.AttrLastName)}
+		Username: primerValue(input, user), Email: primerValue(input, l.cfg.AttrEmail),
+		Name: primerValue(input, l.cfg.AttrName), LastName: primerValue(input, l.cfg.AttrLastName)}
 }
 
-func guidCanonico(raw []byte) string {
+func guidCanonical(raw []byte) string {
 	if len(raw) != 16 {
 		return ""
 	}
@@ -278,31 +279,31 @@ func guidCanonico(raw []byte) string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
-// validar prueba las credenciales de la persona contra el directorio.
-func (l *LDAP) validar(dn, password string) error {
+// validar tests the person's credentials against the directory.
+func (l *LDAP) validate(dn, password string) error {
 	if strings.TrimSpace(password) == "" {
 		return ErrDirectoryRejected
 	}
 
-	conexion, err := l.conectar()
+	conexion, err := l.connect()
 	if err != nil {
 		return err
 	}
 	defer conexion.Close()
 
 	if err := conexion.Bind(dn, password); err != nil {
-		// El directorio no lo acepta: es lo mismo que una contraseña equivocada.
+		// The directory does not accept it: it is the same as a wrong password.
 		return ErrDirectoryRejected
 	}
 
 	return nil
 }
 
-// primerValor devuelve el primer valor de ese atributo, o nada.
-func primerValor(entrada *ldap.Entry, atributo string) string {
+// primerValor returns the first value of that attribute, or nothing.
+func primerValue(input *ldap.Entry, atributo string) string {
 	if atributo == "" {
 		return ""
 	}
 
-	return strings.TrimSpace(entrada.GetAttributeValue(atributo))
+	return strings.TrimSpace(input.GetAttributeValue(atributo))
 }

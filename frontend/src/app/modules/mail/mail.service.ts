@@ -2,104 +2,104 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-/** Un marcador que ese correo admite. */
-export interface Marcador {
+/** A marker that email accepts. */
+export interface Marker {
   readonly name: string;
-  /** Si es de los que conviene que estén: el enlace, el número. */
+  /** Whether it is one of those that should be there: the link, the number. */
   readonly essential: boolean;
 }
 
-/** Una plantilla de correo, tal y como la cuenta el backend (`docs/modules/mail.md`, sección 3). */
-export interface Plantilla {
+/** An email template, as the backend describes it (`docs/modules/mail.md`, section 3). */
+export interface Template {
   readonly key: string;
   readonly language: string;
   readonly subject: string;
   readonly body: string;
-  /** Si su texto es distinto del de fábrica. */
+  /** Whether its text differs from the factory one. */
   readonly edited: boolean;
   readonly updatedAt?: string;
-  readonly markers?: readonly Marcador[];
-  /** Los marcadores imprescindibles que **no** están en el texto de hoy. */
+  readonly markers?: readonly Marker[];
+  /** The essential markers that are **not** in today's text. */
   readonly missing?: readonly string[];
 }
 
-/** El correo ya renderizado, con sus datos de ejemplo. */
-export interface VistaPrevia {
+/** The email already rendered, with its sample data. */
+export interface ViewPreview {
   readonly subject: string;
   readonly body: string;
   readonly text: string;
 }
 
-/** Lo que devuelven guardar y restaurar: la plantilla, y lo que le falta si le falta algo. */
-interface RespuestaDePlantilla {
-  readonly template: Plantilla;
+/** What saving and restoring return: the template, and what it is missing if anything is missing. */
+interface ResponseOfTemplate {
+  readonly template: Template;
   readonly missing?: readonly string[];
 }
 
 /**
- * El único servicio del módulo `mail` del frontend.
+ * The only service of the frontend `mail` module.
  *
- * **Todas las llamadas del módulo pasan por aquí**, y todas van a `/api/mail/**`: es la regla dura de
- * modularidad (`docs/arquitectura.md`, sección 4). Por eso la pantalla del editor vive en este módulo
- * y Configuración sólo enlaza a ella (`docs/modules/mail.md`, decisión 15).
+ * **All module calls go through here**, and they all go to `/api/mail/**`: it is the hard modularity
+ * rule (`docs/arquitectura.md`, section 4). That is why the editor screen lives in this module
+ * and Settings only links to it (`docs/modules/mail.md`, decision 15).
  */
 @Injectable({ providedIn: 'root' })
 export class MailService {
   private readonly http = inject(HttpClient);
 
-  /** Las veintiocho filas: catorce correos en dos idiomas. */
-  async listar(): Promise<readonly Plantilla[]> {
-    const respuesta = await firstValueFrom(
-      this.http.get<{ templates: readonly Plantilla[] }>('/api/mail/templates'),
+  /** The twenty-eight rows: fourteen emails in two languages. */
+  async list(): Promise<readonly Template[]> {
+    const response = await firstValueFrom(
+      this.http.get<{ templates: readonly Template[] }>('/api/mail/templates'),
     );
 
-    return respuesta.templates;
+    return response.templates;
   }
 
-  /** Guarda el texto de una plantilla. El backend valida los marcadores. */
-  guardar(
+  /** Saves the text of a template. The backend validates the markers. */
+  save(
     key: string,
     language: string,
     subject: string,
     body: string,
-  ): Promise<RespuestaDePlantilla> {
+  ): Promise<ResponseOfTemplate> {
     return firstValueFrom(
-      this.http.put<RespuestaDePlantilla>(`/api/mail/templates/${key}/${language}`, {
+      this.http.put<ResponseOfTemplate>(`/api/mail/templates/${key}/${language}`, {
         subject,
         body,
       }),
     );
   }
 
-  /** Devuelve la plantilla a su texto de fábrica. */
-  restaurar(key: string, language: string): Promise<RespuestaDePlantilla> {
+  /** Returns the template to its factory text. */
+  restore(key: string, language: string): Promise<ResponseOfTemplate> {
     return firstValueFrom(
-      this.http.post<RespuestaDePlantilla>(`/api/mail/templates/${key}/${language}/reset`, {}),
+      this.http.post<ResponseOfTemplate>(`/api/mail/templates/${key}/${language}/reset`, {}),
     );
   }
 
   /**
-   * El correo ya renderizado, con datos de ejemplo.
+   * The email already rendered, with sample data.
    *
-   * Se manda **el borrador** que se está escribiendo, y no lo guardado: la vista previa sirve para
-   * decidir antes de guardar, y además avisa del marcador inventado en el momento de escribirlo.
+   * **The draft** being written is sent, not what is saved: the preview is there to
+   * decide before saving, and it also warns about a made-up marker at the moment it is written.
    */
-  previsualizar(
+  preview(
     key: string,
     language: string,
     subject: string,
     body: string,
-  ): Promise<VistaPrevia> {
+  ): Promise<ViewPreview> {
     return firstValueFrom(
-      this.http.post<VistaPrevia>(`/api/mail/templates/${key}/${language}/preview`, {
+      this.http.post<ViewPreview>(`/api/mail/templates/${key}/${language}/preview`, {
         subject,
         body,
       }),
     );
   }
 
-  /** Manda una prueba **al correo de quien la pide**, que es lo único que admite el endpoint. */
-  enviarPrueba(key: string, language: string): Promise<{ sentTo: string }> {
+  /** Sends a test **to the requester's email**, which is the only thing the endpoint accepts. */
+  sendTest(key: string, language: string): Promise<{ sentTo: string }> {
     return firstValueFrom(
       this.http.post<{ sentTo: string }>(`/api/mail/templates/${key}/${language}/test`, {}),
     );

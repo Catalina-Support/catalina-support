@@ -2,42 +2,42 @@ import { Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { TranslationService } from '../i18n/translation.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Tarjeta } from '../../shared/components/tarjeta';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Card } from '../../shared/components/card';
 
 /**
- * Pantalla «sin permiso»: la quinta del armazón.
+ * "No permission" screen: the fifth screen of the shell.
  *
- * Existe porque llegar a algo que no te toca tiene que **decirse**, no quedarse en blanco
- * (`docs/interfaz-y-experiencia.md`, sección 9). Se llega aquí desde una guarda —cuando el papel
- * no da— o desde una pantalla que recibe un 403 del backend.
+ * It exists because reaching something that is not yours must **be said**, not left blank
+ * (`docs/interfaz-y-experiencia.md`, section 9). It is reached from a guard —when the role does not
+ * allow it— or from a screen that receives a 403 from the backend.
  */
 @Component({
   selector: 'app-forbidden-page',
-  imports: [Aviso, Boton, Tarjeta],
+  imports: [Notice, Button, Card],
   template: `
     <main class="flex min-h-dvh items-center justify-center p-4">
       <div class="w-full max-w-sm">
-        <app-tarjeta [titulo]="t().sinPermiso.titulo">
+        <app-card [title]="t().sinPermiso.titulo">
           <div class="flex flex-col gap-4">
-            <app-aviso forma="atencion" [texto]="t().sinPermiso.explicacion" />
-            <app-boton [ancho]="true" [texto]="t().sinPermiso.volver" (pulsado)="volver()" />
+            <app-notice variant="atencion" [text]="t().sinPermiso.explicacion" />
+            <app-button [width]="true" [text]="t().sinPermiso.volver" (clicked)="goBack()" />
           </div>
-        </app-tarjeta>
+        </app-card>
       </div>
     </main>
   `,
 })
 export class ForbiddenPage {
-  private readonly textos = inject(TranslationService);
+  private readonly texts = inject(TranslationService);
   private readonly router = inject(Router);
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected volver(): void {
+  protected goBack(): void {
     void this.router.navigate(['/']);
   }
 }

@@ -1,0 +1,197 @@
+@if (toast(); as messageToast) {
+  <app-toast
+    [message]="messageToast"
+    [labelClose]="t().comun.cerrar"
+    (closed)="toast.set(null)"
+  />
+}
+
+<main class="mx-auto flex max-w-3xl flex-col gap-6">
+  <div class="flex flex-wrap items-center gap-3">
+    <!--
+      **The back control goes on the left and is only an icon** (owner's decision, 2026-09-29): the project's
+      arrow, with its accessible name, as in the ticket's record. The text took up room in a
+      header that already carries the title.
+    -->
+    <a
+      routerLink="/my-tickets"
+      class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-borde-fuerte text-texto hover:bg-superficie-suave"
+      [attr.aria-label]="t().tickets.volver"
+      [attr.title]="t().tickets.volver"
+    >
+      <app-icon name="volver" />
+    </a>
+
+    <h1 class="text-xl font-semibold text-texto">{{ t().tickets.nuevoTitulo }}</h1>
+  </div>
+
+  @if (message(); as notice) {
+    <app-notice [variant]="notice.variant" [text]="notice.text" />
+  }
+
+  @if (created()) {
+    <a
+      [routerLink]="['/tickets', created()]"
+      class="inline-flex min-h-11 w-fit items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto hover:bg-superficie-suave"
+    >
+      {{ t().tickets.verTicket }} {{ created() }}
+    </a>
+  }
+
+  <app-card>
+    <!--
+      **Attachments go inside the description** (`docs/interfaz-y-experiencia.md`, section 6.5): the
+      separate file box disappeared, because having two places where the same thing is done was the
+      noise this product avoids. The three doors —paste, drag and the button— live in the editor,
+      which is what knows where the cursor is, so **pasting only works there** and not in the
+      whole form (docs/modules/tickets.md, decision 43).
+    -->
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); create()">
+      @if (canChooseType()) {
+        <app-select
+          identificador="ticket-tipo"
+          [label]="t().tickets.tipoSolicitud"
+          [options]="optionsOfType()"
+          [value]="typeChosen()"
+          (valueChange)="chooseType($event)"
+        />
+      } @else if (typesAvailable().length === 1) {
+        <p class="text-sm text-apagado">
+          {{ t().tickets.tipoSolicitud }}:
+          <strong>{{ typeChosen() === 'development' ? t().tickets.tipoDesarrollo : t().tickets.tipoIncidente }}</strong>
+        </p>
+      }
+
+      <app-notice
+        variant="informacion"
+        [text]="typeChosen() === 'development' ? t().tickets.tipoDesarrolloInfo : t().tickets.tipoIncidenteInfo"
+      />
+
+      <app-field
+        identificador="ticket-asunto"
+        [label]="t().tickets.asunto"
+        [value]="subject()"
+        (valueChange)="subject.set($event)"
+      />
+
+      <!--
+        **The category is required** (decision 65): there is no ticket without classification. The selector carries
+        an empty option in front that cannot be chosen, so it starts by saying "Choose a category"
+        and does not come with one set that nobody decided. Only the **active** ones are offered: a retired one stops
+        being offered, but tickets that have it keep it.
+      -->
+      @if (typeChosen() === 'development') {
+        <app-select
+          identificador="ticket-sistema"
+          [label]="t().tickets.sistema"
+          [help]="t().tickets.sistemaAyuda"
+          [options]="optionsOfSystem()"
+          [value]="systemChosen()"
+          (valueChange)="systemChosen.set($event)"
+        />
+        @if (!loadingSystemList() && !systemListActive().length) {
+          <app-notice variant="atencion" [text]="t().tickets.sinSistemasActivos" />
+        }
+      } @else if (canCreateTicket()) {
+        <app-select
+          identificador="ticket-categoria"
+          [label]="t().tickets.categoria"
+          [options]="optionsOfCategory()"
+          [value]="categoryChosen()"
+          (valueChange)="chooseCategory($event)"
+        />
+
+        <!--
+          **The subcategory only appears if the category has an active one** (the backend decides the
+          rule, here it is shown). If it has one, it is required; if not, there is nothing to choose.
+        -->
+        @if (subcategoryRequired()) {
+          <app-select
+            identificador="ticket-subcategoria"
+            [label]="t().tickets.subcategoria"
+            [help]="t().tickets.subcategoriaAyuda"
+            [options]="optionsOfSubcategory()"
+            [value]="subcategoryChosen()"
+            (valueChange)="subcategoryChosen.set($event)"
+          />
+        }
+      } @else if (!loadingCategories()) {
+        <!-- Without any active category it cannot be created: it is said, instead of letting the form be filled and failing. -->
+        <app-notice variant="atencion" [text]="t().tickets.sinCategoriasActivas" />
+      }
+
+      <app-select
+        identificador="ticket-prioridad"
+        [label]="t().tickets.prioridad"
+        [options]="optionsOfPriority()"
+        [value]="priority()"
+        (valueChange)="priority.set($any($event))"
+      />
+
+      <!--
+        **Creation does not ask for tags** (owner's decision, 2026-09-29, decision 82): tagging
+        is **Support and Development's** business, and the user **neither sets nor sees them** on their ticket. Here
+        only the **category** is chosen, which is required and classifies the ticket.
+      -->
+
+      <app-editor-with-attachments
+        #descriptionEditor
+        identificador="ticket-descripcion"
+        [label]="typeChosen() === 'development' ? t().tickets.campoDescripcionJustificacion : t().tickets.campoDescripcion"
+        [texts]="editorTexts()"
+        [disabled]="working()"
+        [value]="description()"
+        (valueChange)="description.set($event)"
+      />
+
+      <!--
+        Support can create the ticket on behalf of someone else: they are identified by their email, which is
+        what is at hand when someone calls.
+      -->
+      @if (canChooseRequester()) {
+        <app-field
+          identificador="ticket-solicitante"
+          type="email"
+          [label]="t().tickets.paraQuien"
+          [help]="t().tickets.paraQuienAyuda"
+          [value]="requester()"
+          (valueChange)="requester.set($event)"
+        />
+
+        <!--
+          **The names are only needed if the account does not exist** (docs/modules/tickets.md, section
+          35): with AD they are taken from the directory, and if the account already exists they are ignored. That is why they are not
+          required on the screen; the backend asks for them when creating the local account.
+        -->
+        <app-field
+          identificador="ticket-solicitante-nombre"
+          [label]="t().tickets.solicitanteNombre"
+          [help]="t().tickets.solicitanteNombreAyuda"
+          [value]="requesterName()"
+          (valueChange)="requesterName.set($event)"
+        />
+
+        <app-field
+          identificador="ticket-solicitante-apellidos"
+          [label]="t().tickets.solicitanteApellidos"
+          [value]="requesterLastNames()"
+          (valueChange)="requesterLastNames.set($event)"
+        />
+      }
+
+      <div>
+        <app-button
+          type="submit"
+          [text]="t().tickets.crear"
+          [textWorking]="t().tickets.creando"
+          [working]="working()"
+          [disabled]="
+            !canCreateTicket() ||
+            (isDevelopment() ? loadingSystemList() || !systemChosen() : loadingCategories()) ||
+            (!isDevelopment() && subcategoryRequired() && !subcategoryChosen())
+          "
+        />
+      </div>
+    </form>
+  </app-card>
+</main>

@@ -4,61 +4,57 @@
     <p class="text-sm text-apagado">{{ t().perfil.descripcion }}</p>
   </div>
 
-  @if (mensaje(); as aviso) {
-    <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
-  }
-
-  <app-tarjeta>
-    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); guardar()">
-      <app-campo
+  <app-card>
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); save()">
+      <app-field
         identificador="perfil-nombre"
-        [etiqueta]="t().perfil.nombre"
-        [valor]="nombre()"
-        (valorChange)="nombre.set($event)"
+        [label]="t().perfil.nombre"
+        [value]="name()"
+        (valueChange)="name.set($event)"
       />
 
-      <app-campo
+      <app-field
         identificador="perfil-apellidos"
-        [etiqueta]="t().perfil.apellidos"
-        [valor]="apellidos()"
-        (valorChange)="apellidos.set($event)"
+        [label]="t().perfil.apellidos"
+        [value]="lastNames()"
+        (valueChange)="lastNames.set($event)"
       />
 
-      <!-- El correo y el papel se ven, pero no se tocan: son decisiones de un Administrador. -->
+      <!-- The email and role are shown, but not touched: they are an Administrator's decisions. -->
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium text-texto">{{ t().perfil.correo }}</p>
-        <p class="text-sm text-texto">{{ correo() }}</p>
+        <p class="text-sm text-texto">{{ email() }}</p>
         <p class="text-sm text-apagado">{{ t().perfil.correoAyuda }}</p>
       </div>
 
       <div class="flex flex-col gap-1">
-        <p class="text-sm font-medium text-texto">{{ t().perfil.papel }}</p>
-        <p class="text-sm text-texto">{{ papel() }}</p>
-        @if (esAdministrador()) {
-          <p class="text-sm font-semibold text-primary">{{ t().papeles.administrador }}</p>
+        <p class="text-sm font-medium text-texto">{{ t().perfil.role }}</p>
+        <p class="text-sm text-texto">{{ role() }}</p>
+        @if (isAdministrator()) {
+          <p class="text-sm font-semibold text-primary">{{ t().papeles.administrator }}</p>
         }
-        <p class="text-sm text-apagado">{{ t().perfil.papelAyuda }}</p>
+        <p class="text-sm text-apagado">{{ t().perfil.roleHelp }}</p>
       </div>
 
       <div>
-        <app-boton
-          tipo="submit"
-          [texto]="t().perfil.guardar"
-          [textoTrabajando]="t().perfil.guardando"
-          [trabajando]="guardando()"
-          [deshabilitado]="!hayCambios()"
+        <app-button
+          type="submit"
+          [text]="t().perfil.guardar"
+          [textWorking]="t().perfil.guardando"
+          [working]="saving()"
+          [disabled]="!thereAreChanges()"
         />
       </div>
     </form>
-  </app-tarjeta>
+  </app-card>
 
-  <!-- La contraseña es de `auth`, no del perfil: aquí sólo se enseña el camino. -->
-  <app-tarjeta nivel="h2" [titulo]="t().perfil.contrasena">
+  <!-- The password belongs to `auth`, not to the profile: here only the way is shown. -->
+  <app-card level="h2" [title]="t().perfil.contrasena">
     <a
       routerLink="/change-password"
       class="inline-flex min-h-11 items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto hover:bg-superficie-suave"
     >
       {{ t().perfil.cambiarContrasena }}
     </a>
-  </app-tarjeta>
+  </app-card>
 </main>

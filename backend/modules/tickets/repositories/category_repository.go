@@ -7,10 +7,10 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// CategoryConCuenta es una categoría con **cuántos tickets la usan**: es lo que la pantalla del
-// catálogo enseña al lado del nombre, y lo que deja ver que retirar una categoría no la vacía
-// (docs/modules/tickets.md, decisión 66).
-type CategoryConCuenta struct {
+// CategoryWithAccount is a category with **how many tickets use it**: it is what the catalog screen
+// shows next to the name, and what makes it visible that retiring a category does not empty it
+// (docs/modules/tickets.md, decision 66).
+type CategoryWithAccount struct {
 	ID            int64
 	Name          string
 	Normalized    string
@@ -18,56 +18,76 @@ type CategoryConCuenta struct {
 	CreatedByID   *int64
 	CreatedAt     time.Time
 	DeactivatedAt *time.Time
-	// Tickets es cuántos lo usan. Cuenta los dos tipos de ticket: una etiqueta o una categoría del
-	// principal se ven en su interno.
+	// Tickets is how many use it. It counts both ticket types: a main ticket's tag or category
+	// is seen on its internal ticket.
 	Tickets int64
 }
 
-// TagConCuenta es una etiqueta con **cuántos tickets la llevan**. Es lo que se sugiere mientras se
-// escribe, para que no acaben siendo cinco maneras de decir lo mismo (decisión 68).
-type TagConCuenta struct {
+// TagWithAccount is a tag with **how many tickets carry it**. It is what is suggested while
+// typing, so that they do not end up being five ways of saying the same thing (decision 68).
+const (
+	TagScopeSupport     = "support"
+	TagScopeDevelopment = "development"
+)
+
+type TagWithAccount struct {
+	ID      int64
 	Tag     string
 	Tickets int64
 }
 
-// CategoryRepository lee y escribe el catálogo de categorías y las etiquetas de los tickets.
+// SubcategoryWithAccount is a subcategory with **how many tickets use it**. It counts main tickets,
+// like a category's count: the internal ticket inherits its main ticket's classification.
+type SubcategoryWithAccount struct {
+	ID            int64
+	CategoryID    int64
+	Name          string
+	Normalized    string
+	Active        bool
+	CreatedByID   *int64
+	CreatedAt     time.Time
+	DeactivatedAt *time.Time
+	Tickets       int64
+}
+
+// CategoryRepository reads and writes the category catalog and the ticket tags.
 //
-// Las dos cosas viven en este repositorio porque son una sola función —clasificar—: el catálogo es
-// cerrado y lo mantiene Soporte y el Administrador, y las etiquetas son texto libre que nace la
-// primera vez que alguien las escribe.
+// Both things live in this repository because they are a single function —classifying—: the catalog is
+// closed and maintained by Support and the Administrator, and tags are free text that is born the
+// first time someone writes them.
 type CategoryRepository struct {
 	db *gorm.DB
 }
 
-// NewCategoryRepository construye el repositorio.
+// NewCategoryRepository builds the repository.
 func NewCategoryRepository(db *gorm.DB) *CategoryRepository {
 	return &CategoryRepository{db: db}
 }
 
-// DB deja la conexión a quien necesita una transacción que abarca más de una tabla.
+// DB leaves the connection to whoever needs a transaction spanning more than one table.
 func (r *CategoryRepository) DB() *gorm.DB { return r.db }
 
-// ListCategories devuelve el catálogo con cuántos tickets tiene cada categoría.
+// ListCategories returns the catalog with how many tickets each category has.
 //
-// `soloActivas` es el filtro del papel: **el alta de un ticket necesita las activas**, y las retiradas
-// sólo las ven quienes mantienen el catálogo, que son Soporte y el Administrador
-// (docs/modules/tickets.md, sección 5).
-func (r *CategoryRepository) ListCategories(soloActivas bool) ([]CategoryConCuenta, error) {
+// `onlyActive` is the role filter: **creating a ticket needs the active ones**, and retired ones
+// are only seen by those who maintain the catalog, which are Support and the Administrator
+// (docs/modules/tickets.md, section 5).
+func (r *CategoryRepository) ListCategories(onlyActive bool) ([]CategoryWithAccount, error) {
 	consulta := `
 		SELECT c.id, c.name, c.normalized, c.active, c.created_by_id, c.created_at, c.deactivated_at,
 		       COUNT(t.id) AS tickets
 		FROM ticket_categories c
 		LEFT JOIN tickets t ON t.category_id = c.id`
 
-	if soloActivas {
+	if onlyActive {
 		consulta += ` WHERE c.active = true`
 	}
 
-	// **Las activas primero y por nombre**: lo que se ofrece al crear un ticket va delante, y lo
-	// retirado se queda abajo y a la vista, que es como se vuelve a poner.
+	// **Active ones first and by name**: what is offered when creating a ticket comes first, and what is
+	// retired stays below and in sight, which is how it is put back.
 	consulta += ` GROUP BY c.id ORDER BY c.active DESC, c.name ASC`
 
-	var filas []CategoryConCuenta
+	var filas []CategoryWithAccount
 	if err := r.db.Raw(consulta).Scan(&filas).Error; err != nil {
 		return nil, err
 	}
@@ -75,9 +95,9 @@ func (r *CategoryRepository) ListCategories(soloActivas bool) ([]CategoryConCuen
 	return filas, nil
 }
 
-// CategoryWithCount devuelve una categoría con su cuenta de tickets.
-func (r *CategoryRepository) CategoryWithCount(id int64) (CategoryConCuenta, error) {
-	var fila CategoryConCuenta
+// CategoryWithCount returns a category with its ticket count.
+func (r *CategoryRepository) CategoryWithCount(id int64) (CategoryWithAccount, error) {
+	var fila CategoryWithAccount
 
 	err := r.db.Raw(`
 		SELECT c.id, c.name, c.normalized, c.active, c.created_by_id, c.created_at, c.deactivated_at,
@@ -87,20 +107,20 @@ func (r *CategoryRepository) CategoryWithCount(id int64) (CategoryConCuenta, err
 		WHERE c.id = ?
 		GROUP BY c.id`, id).Scan(&fila).Error
 	if err != nil {
-		return CategoryConCuenta{}, err
+		return CategoryWithAccount{}, err
 	}
 	if fila.ID == 0 {
-		return CategoryConCuenta{}, ErrCategoryNotFound
+		return CategoryWithAccount{}, ErrCategoryNotFound
 	}
 
 	return fila, nil
 }
 
-// CategoryByID busca una categoría por su identificador.
+// CategoryByID looks for a category by its identifier.
 func (r *CategoryRepository) CategoryByID(id int64) (TicketCategory, error) {
-	var categoria TicketCategory
+	var category TicketCategory
 
-	result := r.db.Where("id = ?", id).Limit(1).Find(&categoria)
+	result := r.db.Where("id = ?", id).Limit(1).Find(&category)
 	if result.Error != nil {
 		return TicketCategory{}, result.Error
 	}
@@ -108,15 +128,15 @@ func (r *CategoryRepository) CategoryByID(id int64) (TicketCategory, error) {
 		return TicketCategory{}, ErrCategoryNotFound
 	}
 
-	return categoria, nil
+	return category, nil
 }
 
-// CategoryByNormalized busca una categoría por su nombre normalizado: es como se comprueba que
-// «Red» y «red» no conviven en el mismo catálogo.
+// CategoryByNormalized looks for a category by its normalized name: it is how it is checked that
+// “Red” and “red” do not coexist in the same catalog.
 func (r *CategoryRepository) CategoryByNormalized(normalized string) (TicketCategory, error) {
-	var categoria TicketCategory
+	var category TicketCategory
 
-	result := r.db.Where("normalized = ?", normalized).Limit(1).Find(&categoria)
+	result := r.db.Where("normalized = ?", normalized).Limit(1).Find(&category)
 	if result.Error != nil {
 		return TicketCategory{}, result.Error
 	}
@@ -124,54 +144,54 @@ func (r *CategoryRepository) CategoryByNormalized(normalized string) (TicketCate
 		return TicketCategory{}, ErrCategoryNotFound
 	}
 
-	return categoria, nil
+	return category, nil
 }
 
-// CategoriesByIDs trae varias categorías de una vez: es lo que evita preguntar una a una al pintar
-// una lista paginada.
+// CategoriesByIDs brings several categories at once: it is what avoids asking one by one when rendering
+// a paginated list.
 func (r *CategoryRepository) CategoriesByIDs(ids []int64) (map[int64]TicketCategory, error) {
-	porID := map[int64]TicketCategory{}
+	byID := map[int64]TicketCategory{}
 	if len(ids) == 0 {
-		return porID, nil
+		return byID, nil
 	}
 
-	var categorias []TicketCategory
-	if err := r.db.Where("id IN ?", ids).Find(&categorias).Error; err != nil {
+	var categories []TicketCategory
+	if err := r.db.Where("id IN ?", ids).Find(&categories).Error; err != nil {
 		return nil, err
 	}
 
-	for _, categoria := range categorias {
-		porID[categoria.ID] = categoria
+	for _, category := range categories {
+		byID[category.ID] = category
 	}
 
-	return porID, nil
+	return byID, nil
 }
 
-// CreateCategory inserta una categoría.
+// CreateCategory inserts a category.
 //
-// Lleva `ON CONFLICT DO NOTHING` y comprueba las filas afectadas: si el nombre normalizado ya estaba,
-// no se escribe nada y se dice que está repetido, en vez de dejar que la base conteste con su error
-// —que el servicio tendría que adivinar—. Es la red por debajo de la comprobación del servicio,
-// porque dos peticiones a la vez también pueden chocar.
-func (r *CategoryRepository) CreateCategory(categoria TicketCategory) (TicketCategory, error) {
-	resultado := r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&categoria)
-	if resultado.Error != nil {
-		return TicketCategory{}, resultado.Error
+// It uses `ON CONFLICT DO NOTHING` and checks the affected rows: if the normalized name was already there,
+// nothing is written and it is reported as duplicated, instead of letting the database answer with its error
+// —which the service would have to guess—. It is the net below the service check,
+// because two requests at once can also collide.
+func (r *CategoryRepository) CreateCategory(category TicketCategory) (TicketCategory, error) {
+	result := r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&category)
+	if result.Error != nil {
+		return TicketCategory{}, result.Error
 	}
-	if resultado.RowsAffected == 0 {
+	if result.RowsAffected == 0 {
 		return TicketCategory{}, ErrCategoryDuplicate
 	}
 
-	return categoria, nil
+	return category, nil
 }
 
-// UpdateCategory guarda el nombre, el estado o la marca de retirada de una categoría.
-func (r *CategoryRepository) UpdateCategory(categoria TicketCategory) error {
-	return r.db.Save(&categoria).Error
+// UpdateCategory stores a category's name, state, or retirement mark.
+func (r *CategoryRepository) UpdateCategory(category TicketCategory) error {
+	return r.db.Save(&category).Error
 }
 
-// CountActiveCategories cuenta cuántas siguen activas: es lo que impide retirar la última, porque un
-// catálogo sin ninguna categoría activa dejaría el alta de tickets sin nada que ofrecer.
+// CountActiveCategories counts how many are still active: it is what prevents retiring the last one, because a
+// catalog without any active category would leave ticket creation with nothing to offer.
 func (r *CategoryRepository) CountActiveCategories() (int64, error) {
 	var total int64
 	if err := r.db.Model(&TicketCategory{}).Where("active = true").Count(&total).Error; err != nil {
@@ -181,31 +201,161 @@ func (r *CategoryRepository) CountActiveCategories() (int64, error) {
 	return total, nil
 }
 
-// ListTags devuelve **el catálogo de etiquetas con cuántos tickets lleva cada una**.
+// ListSubcategories returns the subcategory catalog with how many tickets each uses.
 //
-// `prefijo` vacío son **las más usadas**, que es lo que se enseña cuando nadie ha escrito nada;
-// con prefijo son **las que empiezan por lo que se escribe**, para sugerirlas mientras se teclea. El
-// orden es por uso y, a igualdad, por nombre, para que la lista no baile.
+// `onlyActive` is the role filter: creation needs the active ones, and retired ones are only seen
+// by those who maintain the catalog. They are ordered by category and then like categories: active
+// first and by name.
+func (r *CategoryRepository) ListSubcategories(onlyActive bool) ([]SubcategoryWithAccount, error) {
+	consulta := `
+		SELECT s.id, s.category_id, s.name, s.normalized, s.active, s.created_by_id, s.created_at,
+		       s.deactivated_at, COUNT(t.id) AS tickets
+		FROM ticket_subcategories s
+		LEFT JOIN tickets t ON t.subcategory_id = s.id`
+
+	if onlyActive {
+		consulta += ` WHERE s.active = true`
+	}
+
+	consulta += ` GROUP BY s.id ORDER BY s.category_id ASC, s.active DESC, s.name ASC`
+
+	var filas []SubcategoryWithAccount
+	if err := r.db.Raw(consulta).Scan(&filas).Error; err != nil {
+		return nil, err
+	}
+
+	return filas, nil
+}
+
+// SubcategoryWithCount returns a subcategory with its ticket count.
+func (r *CategoryRepository) SubcategoryWithCount(id int64) (SubcategoryWithAccount, error) {
+	var fila SubcategoryWithAccount
+
+	err := r.db.Raw(`
+		SELECT s.id, s.category_id, s.name, s.normalized, s.active, s.created_by_id, s.created_at,
+		       s.deactivated_at, COUNT(t.id) AS tickets
+		FROM ticket_subcategories s
+		LEFT JOIN tickets t ON t.subcategory_id = s.id
+		WHERE s.id = ?
+		GROUP BY s.id`, id).Scan(&fila).Error
+	if err != nil {
+		return SubcategoryWithAccount{}, err
+	}
+	if fila.ID == 0 {
+		return SubcategoryWithAccount{}, ErrSubcategoryNotFound
+	}
+
+	return fila, nil
+}
+
+// SubcategoryByID looks for a subcategory by its identifier.
+func (r *CategoryRepository) SubcategoryByID(id int64) (TicketSubcategory, error) {
+	var subcategory TicketSubcategory
+
+	result := r.db.Where("id = ?", id).Limit(1).Find(&subcategory)
+	if result.Error != nil {
+		return TicketSubcategory{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketSubcategory{}, ErrSubcategoryNotFound
+	}
+
+	return subcategory, nil
+}
+
+// SubcategoryByNormalized looks for a subcategory by its normalized name **within its category**:
+// it is how it is checked that two different categories can each have their own “Web”.
+func (r *CategoryRepository) SubcategoryByNormalized(categoryID int64, normalized string) (TicketSubcategory, error) {
+	var subcategory TicketSubcategory
+
+	result := r.db.Where("category_id = ? AND normalized = ?", categoryID, normalized).Limit(1).Find(&subcategory)
+	if result.Error != nil {
+		return TicketSubcategory{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketSubcategory{}, ErrSubcategoryNotFound
+	}
+
+	return subcategory, nil
+}
+
+// SubcategoriesByIDs brings several subcategories at once to render a paginated list.
+func (r *CategoryRepository) SubcategoriesByIDs(ids []int64) (map[int64]TicketSubcategory, error) {
+	byID := map[int64]TicketSubcategory{}
+	if len(ids) == 0 {
+		return byID, nil
+	}
+
+	var subcategories []TicketSubcategory
+	if err := r.db.Where("id IN ?", ids).Find(&subcategories).Error; err != nil {
+		return nil, err
+	}
+
+	for _, subcategory := range subcategories {
+		byID[subcategory.ID] = subcategory
+	}
+
+	return byID, nil
+}
+
+// CreateSubcategory inserts a subcategory. Like categories, it uses `ON CONFLICT DO NOTHING` and
+// checks the affected rows: the normalized name is unique within its category.
+func (r *CategoryRepository) CreateSubcategory(subcategory TicketSubcategory) (TicketSubcategory, error) {
+	result := r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&subcategory)
+	if result.Error != nil {
+		return TicketSubcategory{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketSubcategory{}, ErrSubcategoryDuplicate
+	}
+
+	return subcategory, nil
+}
+
+// UpdateSubcategory stores a subcategory's name, state, or retirement mark.
+func (r *CategoryRepository) UpdateSubcategory(subcategory TicketSubcategory) error {
+	return r.db.Save(&subcategory).Error
+}
+
+// CountActiveSubcategories counts how many active subcategories a category has: it is what decides
+// whether the ticket is required to choose one. Zero means the category has no subcategories.
+func (r *CategoryRepository) CountActiveSubcategories(categoryID int64) (int64, error) {
+	var total int64
+	if err := r.db.Model(&TicketSubcategory{}).
+		Where("category_id = ? AND active = true", categoryID).
+		Count(&total).Error; err != nil {
+		return 0, err
+	}
+
+	return total, nil
+}
+
+// ListTags returns **the tag catalog with how many tickets each carries**.
 //
-// **Salen también las que no lleva nadie, con `tickets: 0`** (docs/modules/tickets.md, decisión 72):
-// una etiqueta creada a mano tiene que poder verse para volver a usarla, y es el `LEFT JOIN` quien las
-// trae. El prefijo se compara contra el nombre normalizado, que es como llega: ya en minúsculas.
-func (r *CategoryRepository) ListTags(prefijo string, limite int) ([]TagConCuenta, error) {
+// An empty `prefijo` means **the most used**, which is what is shown when nobody has typed anything;
+// with a prefix it means **those that start with what is typed**, to suggest them while typing. The
+// order is by usage and, on ties, by name, so that the list does not jump around.
+//
+// **Those that nobody carries also appear, with `tickets: 0`** (docs/modules/tickets.md, decision 72):
+// a tag created by hand must be viewable so it can be used again, and it is the `LEFT JOIN` that
+// brings them. The prefix is compared against the normalized name, which is how it arrives: already lowercase.
+func (r *CategoryRepository) ListTags(prefijo string, limit int) ([]TagWithAccount, error) {
 	consulta := `
 		SELECT n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
 		FROM ticket_tag_names n
-		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id`
+		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id IS NULL AND n.scope = 'support'`
 
 	argumentos := make([]any, 0, 2)
 	if prefijo != "" {
-		consulta += ` WHERE n.normalized LIKE ?`
+		consulta += ` AND n.normalized LIKE ?`
 		argumentos = append(argumentos, prefijo+"%")
 	}
 
 	consulta += ` GROUP BY n.id, n.tag ORDER BY tickets DESC, n.tag ASC LIMIT ?`
-	argumentos = append(argumentos, limite)
+	argumentos = append(argumentos, limit)
 
-	var filas []TagConCuenta
+	var filas []TagWithAccount
 	if err := r.db.Raw(consulta, argumentos...).Scan(&filas).Error; err != nil {
 		return nil, err
 	}
@@ -213,19 +363,20 @@ func (r *CategoryRepository) ListTags(prefijo string, limite int) ([]TagConCuent
 	return filas, nil
 }
 
-// ListAllTags devuelve **el catálogo de etiquetas entero, sin tope y por nombre**, con cuántos tickets
-// lleva cada una.
+// ListAllTags returns **the entire tag catalog, without a limit and by name**, with how many tickets
+// each carries.
 //
-// Es el listado de mantenimiento de la pantalla «Categorías y etiquetas», y por eso **no es el mismo
-// que `ListTags`**: las sugerencias son un desplegable de diez por uso, y por uso una etiqueta recién
-// creada que no lleva ningún ticket se queda fuera y no se puede mantener (docs/modules/tickets.md,
-// decisión 72). El orden es por nombre para que el listado no baile entre peticiones.
-func (r *CategoryRepository) ListAllTags() ([]TagConCuenta, error) {
-	var filas []TagConCuenta
+// It is the maintenance listing of the “Categories and tags” screen, and that is why **it is not the same
+// as `ListTags`**: suggestions are a dropdown of ten by usage, and by usage a newly
+// created tag that carries no ticket is left out and cannot be maintained (docs/modules/tickets.md,
+// decision 72). The order is by name so that the listing does not jump between requests.
+func (r *CategoryRepository) ListAllTags() ([]TagWithAccount, error) {
+	var filas []TagWithAccount
 	if err := r.db.Raw(`
 		SELECT n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
 		FROM ticket_tag_names n
 		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id IS NULL AND n.scope = 'support'
 		GROUP BY n.id, n.tag
 		ORDER BY n.tag ASC`).Scan(&filas).Error; err != nil {
 		return nil, err
@@ -234,32 +385,32 @@ func (r *CategoryRepository) ListAllTags() ([]TagConCuenta, error) {
 	return filas, nil
 }
 
-// TagsByTicket devuelve las etiquetas de un ticket, ordenadas. El nombre se lee del catálogo, que es
-// donde vive (docs/modules/tickets.md, decisión 72).
+// TagsByTicket returns a ticket's tags, ordered. The name is read from the catalog, which is
+// where it lives (docs/modules/tickets.md, decision 72).
 func (r *CategoryRepository) TagsByTicket(ticketID int64) ([]string, error) {
-	var etiquetas []string
+	var tags []string
 	if err := r.db.Raw(`
 		SELECT n.tag
 		FROM ticket_tags tt
 		JOIN ticket_tag_names n ON n.id = tt.tag_id
 		WHERE tt.ticket_id = ?
-		ORDER BY n.tag ASC`, ticketID).Scan(&etiquetas).Error; err != nil {
+		ORDER BY n.tag ASC`, ticketID).Scan(&tags).Error; err != nil {
 		return nil, err
 	}
 
-	return etiquetas, nil
+	return tags, nil
 }
 
-// TagsByTickets trae las etiquetas de varios tickets de una vez: es lo que evita preguntar uno a uno
-// al pintar una lista paginada.
+// TagsByTickets brings several tickets' tags at once: it is what avoids asking one by one
+// when rendering a paginated list.
 func (r *CategoryRepository) TagsByTickets(ticketIDs []int64) (map[int64][]string, error) {
-	porTicket := map[int64][]string{}
+	byTicket := map[int64][]string{}
 	if len(ticketIDs) == 0 {
-		return porTicket, nil
+		return byTicket, nil
 	}
 
-	// La pareja se lee con una forma propia porque aquí no hay una tabla que la represente: es la
-	// unión de las dos.
+	// The pair is read with its own shape because here there is no table that represents it: it is the
+	// union of the two.
 	var filas []struct {
 		TicketID int64
 		Tag      string
@@ -274,24 +425,32 @@ func (r *CategoryRepository) TagsByTickets(ticketIDs []int64) (map[int64][]strin
 	}
 
 	for _, fila := range filas {
-		porTicket[fila.TicketID] = append(porTicket[fila.TicketID], fila.Tag)
+		byTicket[fila.TicketID] = append(byTicket[fila.TicketID], fila.Tag)
 	}
 
-	return porTicket, nil
+	return byTicket, nil
 }
 
-// ReplaceTags deja en un ticket **exactamente** las etiquetas que se piden: borra las que hubiera y
-// escribe las nuevas, todo dentro de la transacción que guarda el ticket.
+// ReplaceTags leaves **exactly** the requested tags on a ticket: it deletes whatever there was and
+// writes the new ones, all inside the transaction that stores the ticket.
 //
-// Se reemplaza en bloque y no se suman unas a otras a propósito: quitar una etiqueta del ticket se
-// hace quitándola de la lista, igual que se hace con el texto. **Quitar una etiqueta de un ticket
-// borra su fila, no la del catálogo**: la etiqueta sigue existiendo para volver a usarla, que es lo
-// que hace que se pueda mantener (docs/modules/tickets.md, decisión 72).
+// It replaces in bulk and does not add one to another on purpose: removing a tag from a ticket is
+// done by removing it from the list, as is done with the text. **Removing a tag from a ticket
+// deletes its row, not the catalog's**: the tag still exists to be used again, which is
+// what makes it maintainable (docs/modules/tickets.md, decision 72).
 //
-// **Cada nombre se asegura antes en el catálogo**: escribir una etiqueta nueva en un ticket la crea,
-// que es lo que la hacía ligera. `ON CONFLICT DO NOTHING` no pisa el nombre ni el autor de la que ya
-// estaba.
+// **Each name is ensured in the catalog first**: writing a new tag in a ticket creates it,
+// which is what made it lightweight. `ON CONFLICT DO NOTHING` does not overwrite the name or the author of the one that
+// was already there.
 func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, createdByID int64) error {
+	var ticket struct {
+		SystemID    *int64
+		RequestType string
+	}
+	if err := tx.Table("tickets").Select("system_id, request_type").Where("id = ?", ticketID).Scan(&ticket).Error; err != nil {
+		return err
+	}
+	systemID := ticket.SystemID
 	if err := tx.Where("ticket_id = ?", ticketID).Delete(&TicketTag{}).Error; err != nil {
 		return err
 	}
@@ -301,27 +460,41 @@ func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []str
 	}
 
 	for _, tag := range tags {
-		nueva := TicketTagName{Tag: tag, Normalized: tag, CreatedByID: &createdByID}
+		scope := TagScopeSupport
+		if systemID != nil || ticket.RequestType == "development" {
+			scope = TagScopeDevelopment
+		}
+		nueva := TicketTagName{Tag: tag, Normalized: tag, SystemID: systemID, Scope: scope, CreatedByID: &createdByID}
 		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&nueva).Error; err != nil {
 			return err
 		}
 	}
 
-	// Y se leen sus claves de una vez, que es como se enganchan las filas del ticket.
-	var nombres []TicketTagName
-	if err := tx.Where("normalized IN ?", tags).Find(&nombres).Error; err != nil {
+	// And its keys are read at once, which is how the ticket's rows are hooked up.
+	var names []TicketTagName
+	consulta := tx.Where("normalized IN ?", tags)
+	if ticket.RequestType == "development" {
+		if systemID == nil {
+			consulta = consulta.Where("system_id IS NULL AND scope = ?", TagScopeDevelopment)
+		} else {
+			consulta = consulta.Where("scope = ? AND (system_id = ? OR system_id IS NULL)", TagScopeDevelopment, *systemID)
+		}
+	} else {
+		consulta = consulta.Where("system_id IS NULL AND scope = ?", TagScopeSupport)
+	}
+	if err := consulta.Find(&names).Error; err != nil {
 		return err
 	}
 
-	porNormalizado := make(map[string]int64, len(nombres))
-	for _, nombre := range nombres {
-		porNormalizado[nombre.Normalized] = nombre.ID
+	byNormalizado := make(map[string]int64, len(names))
+	for _, name := range names {
+		byNormalizado[name.Normalized] = name.ID
 	}
 
 	filas := make([]TicketTag, 0, len(tags))
 	for _, tag := range tags {
-		id, hay := porNormalizado[tag]
-		if !hay {
+		id, there_is := byNormalizado[tag]
+		if !there_is {
 			continue
 		}
 
@@ -335,12 +508,12 @@ func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []str
 	return tx.Create(&filas).Error
 }
 
-// TagNameByNormalized busca una etiqueta del catálogo por su nombre normalizado: es como se comprueba
-// que `red-wifi` y `Red-Wifi` no conviven en el mismo catálogo.
+// TagNameByNormalized looks for a catalog tag by its normalized name: it is how it is checked
+// that `red-wifi` and `Red-Wifi` do not coexist in the same catalog.
 func (r *CategoryRepository) TagNameByNormalized(normalized string) (TicketTagName, error) {
-	var nombre TicketTagName
+	var name TicketTagName
 
-	result := r.db.Where("normalized = ?", normalized).Limit(1).Find(&nombre)
+	result := r.db.Where("normalized = ? AND system_id IS NULL AND scope = ?", normalized, TagScopeSupport).Limit(1).Find(&name)
 	if result.Error != nil {
 		return TicketTagName{}, result.Error
 	}
@@ -348,42 +521,45 @@ func (r *CategoryRepository) TagNameByNormalized(normalized string) (TicketTagNa
 		return TicketTagName{}, ErrTagNotFound
 	}
 
-	return nombre, nil
+	return name, nil
 }
 
-// CreateTagName da de alta una etiqueta en el catálogo, **aunque no la lleve ningún ticket**.
+// CreateTagName creates a tag in the catalog, **even if no ticket carries it**.
 //
-// Lleva `ON CONFLICT DO NOTHING` y comprueba las filas afectadas, como las categorías: si el nombre
-// normalizado ya estaba, no se escribe nada y se dice que está repetido, en vez de dejar que la base
-// conteste con su error. Es la red por debajo de la comprobación del servicio.
-func (r *CategoryRepository) CreateTagName(nombre TicketTagName) (TicketTagName, error) {
-	resultado := r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&nombre)
-	if resultado.Error != nil {
-		return TicketTagName{}, resultado.Error
+// It uses `ON CONFLICT DO NOTHING` and checks the affected rows, like categories: if the normalized
+// name was already there, nothing is written and it is reported as duplicated, instead of letting the database
+// answer with its error. It is the net below the service check.
+func (r *CategoryRepository) CreateTagName(name TicketTagName) (TicketTagName, error) {
+	if name.Scope == "" {
+		name.Scope = TagScopeSupport
 	}
-	if resultado.RowsAffected == 0 {
+	result := r.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&name)
+	if result.Error != nil {
+		return TicketTagName{}, result.Error
+	}
+	if result.RowsAffected == 0 {
 		return TicketTagName{}, ErrTagDuplicate
 	}
 
-	return nombre, nil
+	return name, nil
 }
 
-// UpdateTagName guarda el nombre de una etiqueta del catálogo. **El cambio vale para todos los
-// tickets que la llevan**, porque ellos sólo guardan su clave ajena (docs/modules/tickets.md,
-// decisión 72): renombrar es cambiar esta fila y nada más.
-func (r *CategoryRepository) UpdateTagName(nombre TicketTagName) error {
-	return r.db.Save(&nombre).Error
+// UpdateTagName stores a catalog tag's name. **The change applies to all
+// tickets that carry it**, because they only store its foreign key (docs/modules/tickets.md,
+// decision 72): renaming is changing this row and nothing else.
+func (r *CategoryRepository) UpdateTagName(name TicketTagName) error {
+	return r.db.Save(&name).Error
 }
 
-// DeleteTagName retira una etiqueta del catálogo. Las filas de `ticket_tags` que la usaban se van con
-// ella por el `ON DELETE CASCADE` de la clave ajena: **quitarla de todos sus tickets es el mismo
-// movimiento**, y por eso la decisión 72 la hace del Administrador.
+// DeleteTagName retires a tag from the catalog. The `ticket_tags` rows that used it go with
+// it through the foreign key's `ON DELETE CASCADE`: **removing it from all its tickets is the same
+// movement**, and that is why decision 72 makes it the Administrator's.
 func (r *CategoryRepository) DeleteTagName(id int64) error {
 	return r.db.Delete(&TicketTagName{}, id).Error
 }
 
-// CountTicketsWithTag cuenta cuántos tickets llevan una etiqueta: es el número que se enseña al lado
-// del nombre y lo que dice a cuántos afecta retirarla (docs/modules/tickets.md, decisión 72).
+// CountTicketsWithTag counts how many tickets carry a tag: it is the number shown next to
+// the name and what says how many are affected by retiring it (docs/modules/tickets.md, decision 72).
 func (r *CategoryRepository) CountTicketsWithTag(id int64) (int64, error) {
 	var total int64
 	if err := r.db.Model(&TicketTag{}).Where("tag_id = ?", id).Count(&total).Error; err != nil {
@@ -391,4 +567,70 @@ func (r *CategoryRepository) CountTicketsWithTag(id int64) (int64, error) {
 	}
 
 	return total, nil
+}
+
+func (r *CategoryRepository) ListSystemTags(systemID int64) ([]TagWithAccount, error) {
+	var filas []TagWithAccount
+	err := r.db.Raw(`
+		SELECT n.id, n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
+		FROM ticket_tag_names n
+		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id = ? AND n.scope = 'development'
+		GROUP BY n.id, n.tag
+		ORDER BY n.tag ASC`, systemID).Scan(&filas).Error
+	return filas, err
+}
+
+func (r *CategoryRepository) TagNameBySystemNormalized(systemID int64, normalized string) (TicketTagName, error) {
+	var name TicketTagName
+	result := r.db.Where("normalized = ? AND system_id = ? AND scope = ?", normalized, systemID, TagScopeDevelopment).Limit(1).Find(&name)
+	if result.Error != nil {
+		return TicketTagName{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketTagName{}, ErrTagNotFound
+	}
+	return name, nil
+}
+
+func (r *CategoryRepository) CountSystemTags(systemID int64) (int64, error) {
+	var total int64
+	err := r.db.Model(&TicketTagName{}).Where("system_id = ?", systemID).Count(&total).Error
+	return total, err
+}
+
+func (r *CategoryRepository) TagNameByID(id int64) (TicketTagName, error) {
+	var name TicketTagName
+	result := r.db.Where("id = ?", id).Limit(1).Find(&name)
+	if result.Error != nil {
+		return TicketTagName{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketTagName{}, ErrTagNotFound
+	}
+	return name, nil
+}
+
+func (r *CategoryRepository) ListGlobalDevelopmentTags() ([]TagWithAccount, error) {
+	var filas []TagWithAccount
+	err := r.db.Raw(`
+		SELECT n.id, n.tag AS tag, COUNT(DISTINCT tt.ticket_id) AS tickets
+		FROM ticket_tag_names n
+		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
+		WHERE n.system_id IS NULL AND n.scope = ?
+		GROUP BY n.id, n.tag
+		ORDER BY n.tag ASC`, TagScopeDevelopment).Scan(&filas).Error
+	return filas, err
+}
+
+func (r *CategoryRepository) TagNameByGlobalDevelopmentNormalized(normalized string) (TicketTagName, error) {
+	var name TicketTagName
+	result := r.db.Where("normalized = ? AND system_id IS NULL AND scope = ?", normalized, TagScopeDevelopment).Limit(1).Find(&name)
+	if result.Error != nil {
+		return TicketTagName{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketTagName{}, ErrTagNotFound
+	}
+	return name, nil
 }

@@ -1,617 +1,633 @@
 # mail
 
-> **Estado:** as-built
-> **Última actualización:** 2026-11-03
->
-> **Corrección de QA, 2026-11-03.** El editor decía «Los diez correos» aunque había catorce y la
-> plantilla `auth.accountCreated` aparecía como clave cruda porque no tenía etiqueta. Se corrigen los
-> textos a catorce, se añade la etiqueta en español e inglés y se actualizan los mensajes de revisión
-> de idioma y la clave de error de plantilla desconocida.
->
-> **Propuesta del 2026-10-30, aprobada, implementada y verificada.** La sección 19 añade el correo `auth.accountCreated`, la plantilla
-> número 14, para avisar a la persona a la que se acaba de crear cuenta desde un ticket. Entra en
-> `v1.0.1.sql`; la aplicación y el esquema pasan a 1.0.1. El editor pasa a veintiocho filas.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20: envío real de prueba SMTP.** La sección 17
-> sustituye la comprobación que sólo conectaba y autenticaba por un mensaje real a un destinatario
-> escrito expresamente. Usa el remitente y los datos SMTP que se están probando, sin guardarlos, y
-> confirma únicamente que el servidor aceptó el mensaje. El responsable cerró y aprobó 1A–14A;
-> pasaron las pruebas focalizadas, las 248 del frontend, fronteras y compilación.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19: tres modos SMTP y excepción insegura
-> explícita.** La sección 16 distingue STARTTLS, TLS directo y SMTP sin cifrado; este
-> último exige aceptación administrativa, sólo admite destinos privados y nunca se activa como
-> degradación automática. El responsable cerró y aprobó 1A–10A. El relay real aceptó `AUTH LOGIN`
-> sin enviar correo; pasaron las regresiones focalizadas, 247 pruebas frontend y la compilación.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 15 añade el aviso editable de comentario privado
-> para responsable y observadores internos, sin cuerpo ni adjuntos y excluyendo al autor. El
-> responsable eligió y aprobó 9A y 21A–23A.
->
-> **Enmienda propuesta para 1.0.0, 2026-10-14.** La sección 14 añade el duodécimo correo editable,
-> el aviso único de prioridad crítica, en los dos idiomas globales. No se modifica código antes de
-> implementarla. El responsable la aprobó explícitamente.
->
-> **Enmienda implementada y verificada el 2026-10-13: plantilla ausente sin falso error.** La
-> búsqueda conserva `mail.template.notFound` sin registrar `record not found`; los fallos SQL reales
-> siguen visibles. Forma parte de 1A–4A aprobado tras el tercer recorrido del bloque 8.
->
-> **Enmienda implementada y verificada el 2026-10-13: validar el idioma de los borradores.** La sección 12 adopta
-> el control central de `ai`: una traducción claramente incorrecta no sustituye el borrador y un
-> proveedor externo no recibe un reintento automático. El responsable cerró 1A–12A con 10B. El cambio se mantuvo dentro de lo aprobado explícitamente por el responsable.
->
-> **Enmienda corregida el 2026-10-07.** Lo existente continúa as-built. Todos los envíos usarán el
-> idioma global y un cambio de idioma podrá generar con IA borradores revisables únicamente de las
-> doce plantillas, protegiendo HTML y marcadores. El responsable retiró la regeneración masiva de
-> resúmenes del cambio de idioma y confirmó que siempre habrá edición manual.
->
-> **Enmendado el 2026-09-30**: el módulo estrena **`Probar`**, que **conecta y autentica contra el
-> servidor de correo sin mandar ningún correo**: abre la conexión con lo que se le pasa —host, puerto,
-> TLS, usuario y contraseña—, valida las credenciales y cierra. **No hay `MAIL FROM`, ni `RCPT TO`, ni
-> `DATA`.** Usa **la misma conexión que el envío** —la que resuelve el cifrado directo y STARTTLS—, así
-> que lo que se prueba es lo que se va a usar al mandar. Lo consume el asistente de primer arranque
-> para el paso 4, donde todavía no hay destinatario (`docs/primer-arranque.md`, sección 3.1).
->
-> **Enmendado el 2026-09-30**: **el correo saliente se lee de la configuración de la instalación**
-> —la vista de primer arranque lo pide— y **las variables `SMTP_*` del entorno se retiraron**: un dato que vive en la base no se configura en dos sitios (corrección del responsable, 2026-09-30). El
-> remitente lo resuelve **en cada envío**, así que cambiarlo en la pantalla vale sin reiniciar nada
-> (`docs/primer-arranque.md`, sección 5).
->
-> **Enmendado el 2026-09-27**, al entrar **las menciones de los tickets** (`docs/modules/tickets.md`,
-> decisión 58): nace la **plantilla número once**, `ticket.mentioned` —«Te han etiquetado en {{numero}}:
-> {{asunto}}»—, que va **a cada persona mencionada** cuando se la menciona por primera vez. **Los correos
-> siguen sin llevar el texto del ticket ni el del comentario**: número, asunto y enlace, como los demás.
->
-> **Pasa a as-built el 2026-09-26**: el módulo **está entero desde el 2026-09-24** —la tabla con sus
-> veinte plantillas, los marcadores, el renderizado, el envío, sus cinco endpoints y el editor—, así
-> que este documento describe lo que el código hace. La cabecera se quedó en `aprobado` por un
-> descuido de forma, no porque faltara nada; lo cuenta el registro de su implementación, más abajo.
->
-> Aprobado por el responsable el 2026-09-23, tras repasarlo en forma de preguntas. Fija la tabla de
-> plantillas, los marcadores, **los veinticuatro textos por defecto** (doce correos en español e inglés),
-> el envío en HTML con versión de texto y el editor de la pantalla de Configuración.
->
-> **Es el primer módulo que se implementa**, porque `auth` lo necesita para mandar el correo de alta.
->
-> **Estado de la implementación (2026-09-24): el módulo está entero.** Existen la tabla con sus
-> veinte plantillas, los marcadores, el renderizado, el envío y **los cinco endpoints**, probados de
-> extremo a extremo contra desarrollo, **y el editor**: la pantalla del módulo `mail` a la que enlaza
-> Configuración (decisión 15), con sus dos idiomas al lado, los marcadores que se insertan al
-> pulsarlos, la vista previa que renderiza el backend y el botón de la prueba.
->
-> **Enmendado el 2026-09-23** (al terminar de implementar su backend): el documento seguía con una
-> sección 9 de «decisiones que hay que confirmar» cuyas tres decisiones **ya estaban en el cuerpo y ya
-> estaban en el código** (el aviso que no impide guardar, la prueba con `[prueba]` y `PUBLIC_APP_URL`),
-> así que se han movido al registro del repaso (9, 10 y 11) y la sección ha desaparecido: un documento
-> aprobado no puede quedarse con decisiones abiertas.
->
-> **Enmendado el 2026-09-24**, al construir el editor: la **vista previa** que el documento pide no
-> tenía por dónde hacerse —los cuatro endpoints eran listar, guardar, restaurar y mandar una prueba—,
-> así que estrena un **quinto endpoint**, `POST …/{key}/{language}/preview`, que devuelve el correo ya
-> renderizado con los mismos datos de ejemplo que la prueba. Es un `POST` y **acepta el borrador**
-> —`{subject, body}`—, no sólo lo que está guardado: la vista previa sirve para decidir **antes** de
-> guardar, y además avisa del marcador inventado en el mismo momento en que se escribe. Es una decisión del responsable del
-> 2026-09-24: la alternativa era que el frontend sustituyera los marcadores por su cuenta, y eso es
-> tener dos versiones de la misma regla. Las otras tres decisiones de esa tanda están en el registro
-> (17, 18 y 19).
->
-> **Enmendado el 2026-09-23**, al escribir los cuatro endpoints: el documento no tenía
-> **ninguna clave de error** del módulo, ni decía qué devuelve cada endpoint al ir bien. Se añaden
-> como sección 8, con las decisiones 12 a 15 del registro, todas aprobadas por el responsable.
+## 1. Scope of this document
 
-## 1. Alcance de este documento
+It tells **how the `mail` module is built**: the template table, the markers, the seventeen
+default emails with their texts, the sending, the endpoints and the editor of the Settings
+screen.
 
-Cuenta **cómo se construye el módulo `mail`**: la tabla de plantillas, los marcadores, los catorce
-correos por defecto con sus textos, el envío, los endpoints y el editor de la pantalla de
-Configuración.
-
-**No repite**: los permisos (`docs/usuarios-y-permisos.md`), qué correo se manda en cada momento
-(`docs/propósito-y-alcance.md` y `docs/flujos.md`) ni el diseño de la pantalla
+**It does not repeat**: the permissions (`docs/usuarios-y-permisos.md`), which email is sent at each moment
+(`docs/propósito-y-alcance.md` and `docs/flujo_incidente.md`) or the design of the screen
 (`docs/interfaz-y-experiencia.md`).
 
-Está **aprobado**, así que habilita escribir código (Regla 0). La sección 9
-recoge lo que he propuesto yo.
+It is **approved**, so it enables writing code (Rule 0). Section 9
+collects what I proposed.
 
-## 2. Qué hace y qué no hace el módulo
+## 2. What the module does and does not do
 
-**Hace**: guardar los textos, validarlos, rellenarlos con datos, enviarlos por SMTP y dejar que un
-administrador los edite, los previsualice y se mande una prueba. La prueba de configuración entrega
-un mensaje técnico a la dirección efímera escrita para comprobar también remitente, destinatario y
-contenido SMTP (§17).
+**It does**: save the texts, validate them, fill them with data, send them over SMTP and let an
+administrator edit them, preview them and send a test to themselves. The settings test delivers
+a technical message to the ephemeral address written to also check the sender, the recipient and the
+SMTP content (§17).
 
-**No hace**: decidir **a quién** se avisa. Quien pide el envío —`auth` o `tickets`— resuelve los
-destinatarios y se los pasa. Es lo que mantiene a `mail` sin saber nada de papeles, de repartos ni de
-tickets: **recibe una plantilla, un idioma, unos destinatarios y unos datos, y envía**.
+**It does not do**: decide **who** is notified. Whoever requests the send —`auth` or `tickets`— resolves the
+recipients and passes them on. That is what keeps `mail` knowing nothing about roles, distributions or
+tickets: **it receives a template, a language, some recipients and some data, and sends**.
 
-## 3. La tabla de plantillas
+## 3. The template table
 
 **`mail_templates`**
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `key` | `text` | Cuál de los catorce correos: `ticket.created`, `auth.recovery`… |
-| `language` | `text` | `es` o `en` |
-| `subject` | `text` | El asunto actual, con sus marcadores |
-| `body` | `text` | El **HTML** actual del cuerpo, con sus marcadores |
-| `default_subject` | `text` | El asunto **de fábrica**. No se edita nunca |
-| `default_body` | `text` | El cuerpo **de fábrica**. No se edita nunca |
-| `updated_at` | `timestamptz` | Cuándo se editó por última vez |
-| `updated_by_id` | `bigint` | Quién lo editó. Nulo mientras siga el texto de fábrica, y también cuando edita la cuenta de fábrica `admin`, que no está en la tabla de cuentas |
+| `key` | `text` | Which of the seventeen emails: `ticket.created`, `auth.recovery`… |
+| `language` | `text` | `es` or `en` |
+| `subject` | `text` | The current subject, with its markers |
+| `body` | `text` | The current **HTML** of the body, with its markers |
+| `default_subject` | `text` | The **factory** subject. It is never edited |
+| `default_body` | `text` | The **factory** body. It is never edited |
+| `updated_at` | `timestamptz` | When it was last edited |
+| `updated_by_id` | `bigint` | Who edited it. Null while the factory text remains, and also when the factory account `admin` edits it, which is not in the accounts table |
 
-**Único por (`key`, `language`)**: veintiocho filas, ni una más —catorce correos en dos idiomas—.
+**Unique per (`key`, `language`)**: thirty-four rows, not one more —seventeen emails in two languages—.
 
-- **Los veintiocho textos se siembran en la migración**, con `INSERT ... ON CONFLICT DO NOTHING`. Eso
-  importa: al ser idempotente, **volver a aplicar la migración no pisa lo que un administrador haya
-  editado**. Si algún día hay que cambiar un texto de fábrica, será con una migración nueva que lo
-  diga, no reescribiendo la siembra.
-- **Cada fila guarda las dos versiones**: la que se usa (`subject`, `body`) y la de fábrica
-  (`default_subject`, `default_body`). Es lo que hace que **restaurar sea copiar dos columnas** en
-  lugar de tener los textos por defecto en dos sitios —el SQL y el código— que acabarían diciendo
-  cosas distintas. Cuestan unos kilobytes y quitan un problema.
-- **`updated_by_id` dice si un texto lo ha tocado alguien**: nulo es de fábrica. Es la diferencia
-  entre «restaurar» y «no hay nada que restaurar».
-- **Restaurar** copia las columnas de fábrica sobre las actuales y deja `updated_by_id` en nulo.
-- Si algún día hay que cambiar un texto de fábrica, se hace con una migración que actualice
-  `default_*` y, **sólo si nadie lo ha tocado**, también el actual.
+- **The thirty-four texts are seeded in the migration**, with `INSERT ... ON CONFLICT DO NOTHING`. That
+  matters: being idempotent, **reapplying the migration does not overwrite what an administrator has
+  edited**. If a factory text ever has to be changed, it will be with a new migration that says
+  so, not by rewriting the seed.
+- **Each row keeps both versions**: the one in use (`subject`, `body`) and the factory one
+  (`default_subject`, `default_body`). It is what makes **restoring be copying two columns** instead
+  of having the default texts in two places —the SQL and the code— that would end up saying
+  different things. They cost a few kilobytes and remove a problem.
+- **`updated_by_id` says whether someone has touched a text**: null means factory. It is the difference
+  between «restore» and «there is nothing to restore».
+- **Restoring** copies the factory columns over the current ones and leaves `updated_by_id` null.
+- If a factory text ever has to be changed, it is done with a migration that updates
+  `default_*` and, **only if nobody has touched it**, the current one too.
 
-**Las columnas de fábrica no se pueden escribir desde la API**: el `PUT` de una plantilla sólo toca
-`subject`, `body` y `updated_by_id`.
+**The factory columns cannot be written from the API**: the `PUT` of a template only touches
+`subject`, `body` and `updated_by_id`.
 
-## 4. Los marcadores
+## 4. The markers
 
-Se escriben con llaves dobles y en minúsculas: `{{numero}}`, `{{enlace}}`, `{{nombre}}`.
+They are written with double braces and in lowercase: `{{numero}}`, `{{enlace}}`, `{{nombre}}`.
 
-- **Cada correo tiene su lista**, y el editor la enseña al lado del texto.
-- **Se valida al guardar**: un marcador que no esté en la lista de ese correo **no se guarda**, y el
-  aviso dice cuál. Es la mitad del trabajo del módulo: un marcador inventado se descubre al guardar,
-  no cuando el correo ya ha salido.
-- **No se exige que estén todos** (decisión del responsable, sección 8). El editor **avisa** si falta
-  uno de los imprescindibles —el enlace, el número— pero deja guardar: hay casos legítimos para
-  escribir un aviso sin enlace, y quien edita sabe lo que hace.
-- **Los datos se escapan siempre** antes de entrar en el HTML, porque el asunto de un ticket lo
-  escribe una persona y puede llevar `<`, `>` o `&`. El escapado es del código, no del texto: no hay
-  forma de escribir una plantilla que se salte esto.
-- **Los enlaces se construyen con la dirección pública de la instalación** —Configuración— y
-  `PUBLIC_APP_URL` queda **como respaldo**, nunca con un host escrito en el texto: el mismo
-  texto tiene que servir en desarrollo y en producción.
+- **Each email has its list**, and the editor shows it next to the text.
+- **It is validated on save**: a marker that is not in that email's list **is not saved**, and the
+  warning says which one. It is half the module's job: an invented marker is discovered on save,
+  not when the email has already gone out.
+- **They are not required to all be there** (decision of the project owner, section 8). The editor **warns** if one
+  of the essential ones is missing —the link, the number— but lets you save: there are legitimate cases for
+  writing a notice without a link, and whoever edits knows what they are doing.
+- **The data is always escaped** before entering the HTML, because the subject of a ticket is
+  written by a person and may carry `<`, `>` or `&`. The escaping belongs to the code, not to the text: there is no
+  way to write a template that skips this.
+- **The links are built with the public address of the installation** —Settings— and
+  `PUBLIC_APP_URL` remains **as a fallback**, never with a host written in the text: the same
+  text has to work in development and in production.
 
-## 5. Los catorce correos por defecto
+## 5. The seventeen default emails
 
-Estos son los textos que se siembran. **Se revisan aquí, que es donde se pueden corregir sin tocar
-código.**
+These are the texts that are seeded. **They are reviewed here, which is where they can be corrected without touching
+code.**
 
-### 5.1 Los ocho avisos de ticket
+### 5.1 The eight ticket notices
 
-| Clave | Quién lo recibe |
+| Key | Who receives it |
 | --- | --- |
-| `ticket.created` | **A quien decida el reparto** de tickets nuevos (el técnico asignado, o nadie, según la configuración) |
-| `ticket.escalated` | A quien decida el reparto del ticket interno |
-| `ticket.waitingUser` | Al solicitante |
-| `ticket.waitingSupport` | Al técnico que lleva el ticket |
-| `ticket.resolved` | Al solicitante |
-| `ticket.closed` | Al solicitante |
-| `ticket.backToSupport` | Al técnico que lleva el ticket |
-| `ticket.mentioned` | **A quien acaban de etiquetar** en un comentario (`docs/modules/tickets.md`, decisión 58) |
+| `ticket.created` | **To whoever the distribution decides** for new tickets (the assigned technician, or nobody, depending on the settings) |
+| `ticket.escalated` | To whoever the distribution decides for the internal ticket |
+| `ticket.waitingUser` | To the requester |
+| `ticket.waitingSupport` | To the technician handling the ticket |
+| `ticket.resolved` | To the requester |
+| `ticket.closed` | To the requester |
+| `ticket.backToSupport` | To the technician handling the ticket |
+| `ticket.mentioned` | **To whoever has just been tagged** in a comment (`docs/modules/tickets.md`, decision 58) |
 
-**Y los observadores reciben los mismos correos de personal que el asignado** (decisión 61 de
-`tickets.md`): el del reparto, el del escalado, el de «Desarrollo necesita algo» y el de «el ticket
-vuelve a Soporte». Los que van **al solicitante** no se les duplica.
+**And the watchers receive the same staff emails as the assignee** (decision 61 of
+`tickets.md`): the distribution one, the escalation one, the «Development needs something» one and the «the ticket
+goes back to Support» one. The ones that go **to the requester** are not duplicated for them.
 
-**`ticket.created`** — marcadores: `{{numero}}`, `{{asunto}}`, `{{solicitante}}`, `{{enlace}}`
+**`ticket.created`** — markers: `{{numero}}`, `{{asunto}}`, `{{solicitante}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Ticket nuevo: {{numero}}
-> **Asunto (EN)**: New ticket: {{numero}}
-> **Cuerpo (ES)**: `<p>Se ha creado el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>Lo ha pedido {{solicitante}}.</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
-> **Cuerpo (EN)**: `<p>Ticket <strong>{{numero}}</strong> has been created.</p><p>{{asunto}}</p><p>Requested by {{solicitante}}.</p><p><a href="{{enlace}}">Open the ticket</a></p>`
+> **Subject (ES)**: Ticket nuevo: {{numero}}
+> **Subject (EN)**: New ticket: {{numero}}
+> **Body (ES)**: `<p>Se ha creado el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>Lo ha pedido {{solicitante}}.</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
+> **Body (EN)**: `<p>Ticket <strong>{{numero}}</strong> has been created.</p><p>{{asunto}}</p><p>Requested by {{solicitante}}.</p><p><a href="{{enlace}}">Open the ticket</a></p>`
 
-**`ticket.escalated`** — marcadores: `{{numero}}`, `{{asunto}}`, `{{motivo}}`, `{{enlace}}`
+**`ticket.escalated`** — markers: `{{numero}}`, `{{asunto}}`, `{{motivo}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Escalado: {{numero}}
-> **Asunto (EN)**: Escalated: {{numero}}
-> **Cuerpo (ES)**: `<p>El ticket <strong>{{numero}}</strong> se ha escalado a Desarrollo.</p><p>{{asunto}}</p><p><strong>Motivo:</strong> {{motivo}}</p><p><a href="{{enlace}}">Abrir el ticket interno</a></p>`
-> **Cuerpo (EN)**: `<p>Ticket <strong>{{numero}}</strong> has been escalated to Development.</p><p>{{asunto}}</p><p><strong>Reason:</strong> {{motivo}}</p><p><a href="{{enlace}}">Open the internal ticket</a></p>`
+> **Subject (ES)**: Escalado: {{numero}}
+> **Subject (EN)**: Escalated: {{numero}}
+> **Body (ES)**: `<p>El ticket <strong>{{numero}}</strong> se ha escalado a Desarrollo.</p><p>{{asunto}}</p><p><strong>Motivo:</strong> {{motivo}}</p><p><a href="{{enlace}}">Abrir el ticket interno</a></p>`
+> **Body (EN)**: `<p>Ticket <strong>{{numero}}</strong> has been escalated to Development.</p><p>{{asunto}}</p><p><strong>Reason:</strong> {{motivo}}</p><p><a href="{{enlace}}">Open the internal ticket</a></p>`
 
-**`ticket.waitingUser`** — marcadores: `{{nombre}}`, `{{numero}}`, `{{asunto}}`, `{{enlace}}`
+**`ticket.waitingUser`** — markers: `{{nombre}}`, `{{numero}}`, `{{asunto}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Necesitamos algo de ti: {{numero}}
-> **Asunto (EN)**: We need something from you: {{numero}}
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>Para seguir con tu ticket <strong>{{numero}}</strong> ({{asunto}}) necesitamos que nos contestes.</p><p><a href="{{enlace}}">Responder en el ticket</a></p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>To continue with ticket <strong>{{numero}}</strong> ({{asunto}}) we need you to get back to us.</p><p><a href="{{enlace}}">Reply in the ticket</a></p>`
+> **Subject (ES)**: Necesitamos algo de ti: {{numero}}
+> **Subject (EN)**: We need something from you: {{numero}}
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>Para seguir con tu ticket <strong>{{numero}}</strong> ({{asunto}}) necesitamos que nos contestes.</p><p><a href="{{enlace}}">Responder en el ticket</a></p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>To continue with ticket <strong>{{numero}}</strong> ({{asunto}}) we need you to get back to us.</p><p><a href="{{enlace}}">Reply in the ticket</a></p>`
 
-**`ticket.waitingSupport`** — marcadores: `{{numero}}`, `{{asunto}}`, `{{enlace}}`
+**`ticket.waitingSupport`** — markers: `{{numero}}`, `{{asunto}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Desarrollo necesita algo: {{numero}}
-> **Asunto (EN)**: Development needs something: {{numero}}
-> **Cuerpo (ES)**: `<p>Desarrollo necesita algo de Soporte para seguir con el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Abrir el ticket interno</a></p>`
-> **Cuerpo (EN)**: `<p>Development needs something from Support to continue with ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Open the internal ticket</a></p>`
+> **Subject (ES)**: Desarrollo necesita algo: {{numero}}
+> **Subject (EN)**: Development needs something: {{numero}}
+> **Body (ES)**: `<p>Desarrollo necesita algo de Soporte para seguir con el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Abrir el ticket interno</a></p>`
+> **Body (EN)**: `<p>Development needs something from Support to continue with ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Open the internal ticket</a></p>`
 
-**`ticket.resolved`** — marcadores: `{{nombre}}`, `{{numero}}`, `{{asunto}}`, `{{enlace}}`
+**`ticket.resolved`** — markers: `{{nombre}}`, `{{numero}}`, `{{asunto}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Tu ticket {{numero}} está resuelto
-> **Asunto (EN)**: Your ticket {{numero}} is resolved
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>El ticket <strong>{{numero}}</strong> ({{asunto}}) está resuelto.</p><p>Si no es así, respóndenos en el ticket o ábrelo de nuevo.</p><p><a href="{{enlace}}">Ver el ticket</a></p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>Ticket <strong>{{numero}}</strong> ({{asunto}}) is resolved.</p><p>If that is not the case, reply in the ticket or reopen it.</p><p><a href="{{enlace}}">View the ticket</a></p>`
+> **Subject (ES)**: Tu ticket {{numero}} está resuelto
+> **Subject (EN)**: Your ticket {{numero}} is resolved
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>El ticket <strong>{{numero}}</strong> ({{asunto}}) está resuelto.</p><p>Si no es así, respóndenos en el ticket o ábrelo de nuevo.</p><p><a href="{{enlace}}">Ver el ticket</a></p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>Ticket <strong>{{numero}}</strong> ({{asunto}}) is resolved.</p><p>If that is not the case, reply in the ticket or reopen it.</p><p><a href="{{enlace}}">View the ticket</a></p>`
 
-**`ticket.closed`** — marcadores: `{{nombre}}`, `{{numero}}`, `{{enlace}}`
+**`ticket.closed`** — markers: `{{nombre}}`, `{{numero}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Tu ticket {{numero}} se ha cerrado
-> **Asunto (EN)**: Your ticket {{numero}} has been closed
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>El ticket <strong>{{numero}}</strong> está cerrado.</p><p>Si vuelve a pasar, puedes reabrirlo.</p><p><a href="{{enlace}}">Ver el ticket</a></p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>Ticket <strong>{{numero}}</strong> is closed.</p><p>If it happens again, you can reopen it.</p><p><a href="{{enlace}}">View the ticket</a></p>`
+> **Subject (ES)**: Tu ticket {{numero}} se ha cerrado
+> **Subject (EN)**: Your ticket {{numero}} has been closed
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>El ticket <strong>{{numero}}</strong> está cerrado.</p><p>Si vuelve a pasar, puedes reabrirlo.</p><p><a href="{{enlace}}">Ver el ticket</a></p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>Ticket <strong>{{numero}}</strong> is closed.</p><p>If it happens again, you can reopen it.</p><p><a href="{{enlace}}">View the ticket</a></p>`
 
-**`ticket.backToSupport`** — marcadores: `{{numero}}`, `{{asunto}}`, `{{enlace}}`
+**`ticket.backToSupport`** — markers: `{{numero}}`, `{{asunto}}`, `{{enlace}}`
 
-> **Asunto (ES)**: {{numero}} ha vuelto a tu bandeja
-> **Asunto (EN)**: {{numero}} is back in your queue
-> **Cuerpo (ES)**: `<p>El ticket <strong>{{numero}}</strong> ha vuelto a Soporte.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
-> **Cuerpo (EN)**: `<p>Ticket <strong>{{numero}}</strong> is back with Support.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Open the ticket</a></p>`
+> **Subject (ES)**: {{numero}} ha vuelto a tu bandeja
+> **Subject (EN)**: {{numero}} is back in your queue
+> **Body (ES)**: `<p>El ticket <strong>{{numero}}</strong> ha vuelto a Soporte.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
+> **Body (EN)**: `<p>Ticket <strong>{{numero}}</strong> is back with Support.</p><p>{{asunto}}</p><p><a href="{{enlace}}">Open the ticket</a></p>`
 
-**`ticket.mentioned`** — marcadores: `{{numero}}`, `{{asunto}}`, `{{enlace}}`
+**`ticket.mentioned`** — markers: `{{numero}}`, `{{asunto}}`, `{{enlace}}`
 
-> **Asunto (ES)**: Te han etiquetado en {{numero}}: {{asunto}}
-> **Asunto (EN)**: You were mentioned in {{numero}}: {{asunto}}
-> **Cuerpo (ES)**: `<p>Te han etiquetado en el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>Lo sigues desde tu bandeja, en «Observo».</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
-> **Cuerpo (EN)**: `<p>You were mentioned in ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>You are following it from your inbox, under “Watching”.</p><p><a href="{{enlace}}">Open the ticket</a></p>`
+> **Subject (ES)**: Te han etiquetado en {{numero}}: {{asunto}}
+> **Subject (EN)**: You were mentioned in {{numero}}: {{asunto}}
+> **Body (ES)**: `<p>Te han etiquetado en el ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>Lo sigues desde tu bandeja, en «Observo».</p><p><a href="{{enlace}}">Abrir el ticket</a></p>`
+> **Body (EN)**: `<p>You were mentioned in ticket <strong>{{numero}}</strong>.</p><p>{{asunto}}</p><p>You are following it from your inbox, under “Watching”.</p><p><a href="{{enlace}}">Open the ticket</a></p>`
 
-### 5.2 Los cuatro correos de cuenta
+### 5.2 The three SLA emails
 
-| Clave | Quién lo recibe |
+| Key | Who receives it |
 | --- | --- |
-| `auth.invitation` | La persona a la que se acaba de dar de alta |
-| `auth.recovery` | La persona que ha pedido —o a la que le han lanzado— un restablecimiento |
-| `auth.passwordChanged` | La persona cuya contraseña ha cambiado |
-| `auth.accountCreated` | La persona a la que se acaba de crear cuenta desde un ticket y que ya puede entrar con su cuenta de la organización |
+| `ticket.slaNotice1` | Main assignee and observers |
+| `ticket.slaNotice2` | Active Support team, observers and the assigned developer of an open internal |
+| `ticket.slaExpired` | Same recipients as `ticket.slaNotice2` |
 
-**`auth.invitation`** — marcadores: `{{nombre}}`, `{{enlace}}`, `{{caducidad}}`
+The first two are configured by the SLA worker from the warning lead times. The expiry email is
+fixed: it is sent once when active SLA time reaches zero.
 
-> **Asunto (ES)**: Establece tu contraseña de Catalina Support
-> **Asunto (EN)**: Set your Catalina Support password
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>Ya tienes cuenta. Establece tu contraseña desde este enlace, que caduca en {{caducidad}}.</p><p><a href="{{enlace}}">Establecer mi contraseña</a></p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>Your account is ready. Set your password from this link; it expires in {{caducidad}}.</p><p><a href="{{enlace}}">Set my password</a></p>`
+### 5.3 The four account emails
 
-**`auth.recovery`** — marcadores: `{{nombre}}`, `{{enlace}}`, `{{caducidad}}`
+| Key | Who receives it |
+| --- | --- |
+| `auth.invitation` | The person who has just been given an account |
+| `auth.recovery` | The person who has requested a reset —or has had one launched for them— |
+| `auth.passwordChanged` | The person whose password has changed |
+| `auth.accountCreated` | The person whose account has just been created from a ticket and who can now sign in with their organization account |
 
-> **Asunto (ES)**: Restablecer tu contraseña
-> **Asunto (EN)**: Reset your password
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>Alguien ha pedido restablecer tu contraseña. Si has sido tú, hazlo desde este enlace; caduca en {{caducidad}}.</p><p>Si no has sido tú, no hagas nada: sin abrir el enlace, tu contraseña no cambia.</p><p><a href="{{enlace}}">Restablecer mi contraseña</a></p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>Someone asked to reset your password. If it was you, use this link; it expires in {{caducidad}}.</p><p>If it was not you, do nothing: your password does not change unless the link is opened.</p><p><a href="{{enlace}}">Reset my password</a></p>`
+**`auth.invitation`** — markers: `{{nombre}}`, `{{enlace}}`, `{{caducidad}}`
 
-**`auth.passwordChanged`** — marcadores: `{{nombre}}`, `{{cuando}}`, `{{ip}}`
+> **Subject (ES)**: Establece tu contraseña de Catalina Support
+> **Subject (EN)**: Set your Catalina Support password
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>Ya tienes cuenta. Establece tu contraseña desde este enlace, que caduca en {{caducidad}}.</p><p><a href="{{enlace}}">Establecer mi contraseña</a></p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>Your account is ready. Set your password from this link; it expires in {{caducidad}}.</p><p><a href="{{enlace}}">Set my password</a></p>`
 
-> **Asunto (ES)**: Tu contraseña ha cambiado
-> **Asunto (EN)**: Your password has changed
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>Tu contraseña ha cambiado el {{cuando}}, desde la dirección {{ip}}.</p><p>Si no has sido tú, avisa a Soporte cuanto antes.</p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>Your password changed on {{cuando}}, from the address {{ip}}.</p><p>If it was not you, tell Support as soon as you can.</p>`
+**`auth.recovery`** — markers: `{{nombre}}`, `{{enlace}}`, `{{caducidad}}`
 
-**`auth.accountCreated`** — marcadores: `{{nombre}}`, `{{enlace}}`
+> **Subject (ES)**: Restablecer tu contraseña
+> **Subject (EN)**: Reset your password
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>Alguien ha pedido restablecer tu contraseña. Si has sido tú, hazlo desde este enlace; caduca en {{caducidad}}.</p><p>Si no has sido tú, no hagas nada: sin abrir el enlace, tu contraseña no cambia.</p><p><a href="{{enlace}}">Restablecer mi contraseña</a></p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>Someone asked to reset your password. If it was you, use this link; it expires in {{caducidad}}.</p><p>If it was not you, do nothing: your password does not change unless the link is opened.</p><p><a href="{{enlace}}">Reset my password</a></p>`
 
-> **Asunto (ES)**: Tu cuenta en la mesa de ayuda
-> **Asunto (EN)**: Your help desk account
-> **Cuerpo (ES)**: `<p>Hola {{nombre}}:</p><p>Se ha creado tu cuenta en la mesa de ayuda. Ya puedes entrar con tu cuenta de la organización.</p><p><a href="{{enlace}}">Entrar en la mesa de ayuda</a></p>`
-> **Cuerpo (EN)**: `<p>Hi {{nombre}},</p><p>Your help desk account has been created. You can now sign in with your organization account.</p><p><a href="{{enlace}}">Open the help desk</a></p>`
+**`auth.passwordChanged`** — markers: `{{nombre}}`, `{{cuando}}`, `{{ip}}`
 
-## 6. El envío
+> **Subject (ES)**: Tu contraseña ha cambiado
+> **Subject (EN)**: Your password has changed
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>Tu contraseña ha cambiado el {{cuando}}, desde la dirección {{ip}}.</p><p>Si no has sido tú, avisa a Soporte cuanto antes.</p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>Your password changed on {{cuando}}, from the address {{ip}}.</p><p>If it was not you, tell Support as soon as you can.</p>`
 
-- **`net/smtp` de la biblioteca estándar**, sin dependencias (igual que Calibyou), con la
-  configuración de correo saliente que vive en `installation_settings.smtp_*`
-  (`docs/arquitectura.md`, sección 9).
-- **HTML con una versión de texto automática**: se manda un correo de dos partes, y la de texto se
-  saca del HTML quitando las etiquetas. Un cliente que no pinte HTML enseña algo legible en vez de
-  nada.
-- **HTML sencillo**: etiquetas de texto —párrafos, negritas, listas, enlaces— y **estilos en línea**.
-  Sin imágenes externas, sin fuentes de terceros y sin hojas de estilo: los clientes de correo no
-  cargan nada de fuera, y cargarlo dejaría rastro de quién abre el correo.
-- **En segundo plano**: el envío no bloquea la petición que lo provocó
-  (`docs/arquitectura.md`, sección 9). Un correo tarda lo que tarde el servidor de SMTP, y quien crea
-  un ticket no tiene por qué esperarlo.
-- **Un fallo de correo no tumba la acción**: si el ticket se crea y el aviso no sale, el ticket
-  existe. El fallo va al log con `go-logs`, con la clave de la plantilla y el destinatario.
-- **Cada envío se registra en el log** —clave, idioma, destinatario y resultado— y **en ninguna
-  tabla**; la dirección del destinatario sí se escribe, por decisión del responsable del 2026-09-23
-  (`AGENTS.md`, reglas para agentes). Nunca el contenido del correo ni el enlace que lleva: igual que los intentos de acceso (`docs/modules/auth.md`, sección 12).
-- **El idioma lo decide el destinatario**, no quien provoca el correo: si a un equipo se le avisa a
-  tres personas y una lee en inglés, esa recibe el texto en inglés. Son tres envíos, no uno.
-- **La prueba de configuración envía de verdad**: abre la misma conexión del envío normal, autentica
-  y completa `MAIL FROM`, `RCPT TO` y `DATA` con el remitente y el destinatario escritos. El mensaje
-  es fijo y no pertenece a `mail_templates`; la contraseña nunca se registra.
+**`auth.accountCreated`** — markers: `{{nombre}}`, `{{enlace}}`
 
-## 7. Los endpoints
+> **Subject (ES)**: Tu cuenta en la mesa de ayuda
+> **Subject (EN)**: Your help desk account
+> **Body (ES)**: `<p>Hola {{nombre}}:</p><p>Se ha creado tu cuenta en la mesa de ayuda. Ya puedes entrar con tu cuenta de la organización.</p><p><a href="{{enlace}}">Entrar en la mesa de ayuda</a></p>`
+> **Body (EN)**: `<p>Hi {{nombre}},</p><p>Your help desk account has been created. You can now sign in with your organization account.</p><p><a href="{{enlace}}">Open the help desk</a></p>`
 
-| Método y ruta | Qué hace | Quién |
+## 6. The send
+
+- **`net/smtp` from the standard library**, with no dependencies (like Calibyou), with the
+  outgoing mail settings that live in `installation_settings.smtp_*`
+  (`docs/arquitectura.md`, section 9).
+- **HTML with an automatic text version**: a two-part email is sent, and the text part is
+  taken from the HTML by stripping the tags. A client that does not render HTML shows something readable instead of
+  nothing.
+- **Simple HTML**: text tags —paragraphs, bold, lists, links— and **inline styles**.
+  No external images, no third-party fonts and no style sheets: mail clients do not
+  load anything from outside, and loading it would leave a trace of who opens the email.
+- **In the background**: the send does not block the request that triggered it
+  (`docs/arquitectura.md`, section 9). An email takes as long as the SMTP server takes, and whoever creates
+  a ticket does not have to wait for it.
+- **A mail failure does not bring down the action**: if the ticket is created and the notice does not go out, the ticket
+  exists. The failure goes to the log with `go-logs`, with the template key and the recipient.
+- **Every send is logged** —key, language, recipient and result— and **in no
+  table**; the recipient address is written, by decision of the project owner of 2026-09-23
+  (`AGENTS.md`, rules for agents). Never the email content or the link it carries: same as the sign-in attempts (`docs/modules/auth.md`, section 12).
+- **The language is decided by the recipient**, not by whoever triggers the email: if a team is notified
+  to three people and one reads in English, that one receives the text in English. It is three sends, not one.
+- **The settings test really sends**: it opens the same connection as the normal send, authenticates
+  and completes `MAIL FROM`, `RCPT TO` and `DATA` with the sender and the recipient written. The message
+  is fixed and does not belong to `mail_templates`; the password is never logged.
+
+## 7. The endpoints
+
+| Method and path | What it does | Who |
 | --- | --- | --- |
-| `GET /api/mail/templates` | Las veintiocho plantillas: clave, idioma, asunto y cuerpo | Administrador |
-| `POST /api/mail/templates/{key}/{language}/preview` | El asunto y el cuerpo **ya renderizados**, con datos de ejemplo. Acepta el **borrador** que se está escribiendo | Administrador |
-| `PUT /api/mail/templates/{key}/{language}` | Guarda una plantilla. Valida los marcadores | Administrador |
-| `POST /api/mail/templates/{key}/{language}/reset` | Restaura el texto de fábrica | Administrador |
-| `POST /api/mail/templates/{key}/{language}/test` | Envía una prueba **al correo de quien la pide** | Administrador |
+| `GET /api/mail/templates` | The thirty-four templates: key, language, subject and body | Administrator |
+| `POST /api/mail/templates/{key}/{language}/preview` | The subject and the body **already rendered**, with sample data. Accepts the **draft** being written | Administrator |
+| `PUT /api/mail/templates/{key}/{language}` | Saves a template. Validates the markers | Administrator |
+| `POST /api/mail/templates/{key}/{language}/reset` | Restores the factory text | Administrator |
+| `POST /api/mail/templates/{key}/{language}/test` | Sends a test **to the email of whoever requests it** | Administrator |
 
-- **La prueba va a tu propio correo**, no a una dirección que se escriba: así el endpoint no sirve
-  para mandar correos a terceros con la plantilla de la institución.
-- La prueba lleva datos de ejemplo y lo dice en el asunto (`[prueba]`), para que nadie confunda un
-  correo de prueba con uno de verdad.
-- **No hay endpoint para enviar en general**: los correos los manda el sistema, no una persona.
-- **La vista previa la renderiza el backend**, y no la sustituye el frontend: la sustitución de
-  marcadores y el escapado viven en un solo sitio (sección 4), y el día que cambien tiene que cambiar
-  también lo que se ve antes de guardar. Es **el mismo motor** que el correo de prueba, con los mismos
-  datos de ejemplo: lo que se ve en la pantalla es lo que va a salir.
+- **The test goes to your own email**, not to an address that is written: that way the endpoint cannot be used
+  to send emails to third parties with the institution's template.
+- The test carries sample data and says so in the subject (`[prueba]`), so that nobody confuses a test
+  email with a real one.
+- **There is no endpoint to send in general**: emails are sent by the system, not by a person.
+- **The preview is rendered by the backend**, and the frontend does not replace it: marker substitution
+  and escaping live in a single place (section 4), and the day they change, what is seen before saving has to change
+  too. It is **the same engine** as the test email, with the same
+  sample data: what is seen on the screen is what will go out.
 
-## 8. Las claves de error y lo que devuelve cada endpoint
+## 8. The error keys and what each endpoint returns
 
-Las claves, con el código HTTP con el que viajan. El frontend las traduce; ninguna necesita más
-contexto que su propia clave:
+The keys, with the HTTP code they travel with. The frontend translates them; none needs more
+context than its own key:
 
-| Clave | Cuándo | Código |
+| Key | When | Code |
 | --- | --- | --- |
-| `mail.template.notFound` | La plantilla (clave + idioma) no está en la tabla | **404** |
-| `mail.template.unknownKey` | Esa clave no es ninguno de los catorce correos | **404** |
-| `mail.language.unknown` | El idioma no es `es` ni `en` | **404** |
-| `mail.subject.required` | El asunto viene vacío | **422** |
-| `mail.body.required` | El cuerpo viene vacío | **422** |
-| `mail.marker.unknown` | El texto usa un marcador que ese correo no admite | **422** |
-| `mail.marker.missing` | Al mandar falta el valor de un marcador que el texto usa | **422**, y en el envío de verdad sólo va al log |
-| `mail.test.noEmail` | Se pide una prueba desde una cuenta sin correo: es el caso de la cuenta de fábrica `admin`, la única sin dirección | **422** |
-| `mail.smtp.notConfigured` | No hay servidor de correo configurado | **503** |
-| `mail.smtp.*` | El servidor de correo no responde o rechaza el envío | **503**, con el detalle en el log y nunca en la respuesta |
+| `mail.template.notFound` | The template (key + language) is not in the table | **404** |
+| `mail.template.unknownKey` | That key is not any of the seventeen emails | **404** |
+| `mail.language.unknown` | The language is not `es` or `en` | **404** |
+| `mail.subject.required` | The subject is empty | **422** |
+| `mail.body.required` | The body is empty | **422** |
+| `mail.marker.unknown` | The text uses a marker that email does not accept | **422** |
+| `mail.marker.missing` | On sending, the value of a marker that the text uses is missing | **422**, and on the real send it only goes to the log |
+| `mail.test.noEmail` | A test is requested from an account without email: it is the case of the factory account `admin`, the only one without an address | **422** |
+| `mail.smtp.notConfigured` | There is no mail server configured | **503** |
+| `mail.smtp.*` | The mail server does not respond or rejects the send | **503**, with the detail in the log and never in the response |
 
-- **Un fallo de SMTP no se cuenta por dentro**: `mail.smtp.notConfigured` y `mail.smtp.*` se ven tal
-  cual, porque son configuración de la instalación y quien las ve es un administrador. Lo que no
-  sale nunca es la respuesta del servidor, que va al log.
+- **An SMTP failure is not explained in detail**: `mail.smtp.notConfigured` and `mail.smtp.*` are seen as
+  they are, because they are installation settings and whoever sees them is an administrator. What never
+  comes out is the server's response, which goes to the log.
 
-Lo que devuelve cada endpoint cuando sale bien. **Siempre devuelve la plantilla afectada**, para que
-el editor no tenga que volver a pedirla ni duplicar reglas:
+What each endpoint returns when it goes well. **It always returns the affected template**, so that
+the editor does not have to request it again or duplicate rules:
 
-| Endpoint | Devuelve |
+| Endpoint | Returns |
 | --- | --- |
-| `GET /api/mail/templates` | `{"templates": [ … ]}` con las veintiocho |
-| `PUT /api/mail/templates/{key}/{language}` | `{"template": { … }}` y, si falta algún marcador imprescindible, `"missing": ["enlace"]` junto a ella |
-| `POST /api/mail/templates/{key}/{language}/reset` | `{"template": { … }}` con el texto de fábrica ya puesto |
+| `GET /api/mail/templates` | `{"templates": [ … ]}` with the thirty-four |
+| `PUT /api/mail/templates/{key}/{language}` | `{"template": { … }}` and, if an essential marker is missing, `"missing": ["enlace"]` next to it |
+| `POST /api/mail/templates/{key}/{language}/reset` | `{"template": { … }}` with the factory text already in place |
 | `POST /api/mail/templates/{key}/{language}/test` | `{"sentTo": "quien@demo.com"}` |
-| `POST /api/mail/templates/{key}/{language}/preview` | `{"subject": …, "body": …, "text": …}` con los datos de ejemplo ya puestos |
+| `POST /api/mail/templates/{key}/{language}/preview` | `{"subject": …, "body": …, "text": …}` with the sample data already in place |
 
-Y **qué lleva cada plantilla**, que es lo que el editor necesita para pintarse con una sola llamada:
+And **what each template carries**, which is what the editor needs to paint itself with a single call:
 
-| Campo | Qué es |
+| Field | What it is |
 | --- | --- |
-| `key`, `language` | Cuál es |
-| `subject`, `body` | Su texto de hoy |
-| `edited` | Si su texto **es distinto** del de fábrica. Se compara el texto, no se mira quién lo tocó: así una edición de la cuenta de fábrica —que no deja identificador— también cuenta como editada |
-| `updatedAt` | Cuándo se editó por última vez |
-| `markers` | Los marcadores que ese correo admite, cada uno con `name` y `essential` |
-| `missing` | Los imprescindibles que **no** aparecen hoy en su texto: es el aviso del editor |
+| `key`, `language` | Which one it is |
+| `subject`, `body` | Its text today |
+| `edited` | Whether its text **is different** from the factory one. The text is compared, who touched it is not looked at: that way an edit by the factory account —which leaves no identifier— also counts as edited |
+| `updatedAt` | When it was last edited |
+| `markers` | The markers that email accepts, each with `name` and `essential` |
+| `missing` | The essential ones that **do not** appear today in its text: it is the editor's warning |
 
-- **El aviso lo calcula el backend**, no el frontend: la lista de qué es imprescindible en cada
-  correo vive en un solo sitio (sección 4), y duplicarla en el frontend es la forma segura de que
-  un día digan cosas distintas.
+- **The warning is computed by the backend**, not by the frontend: the list of what is essential in each
+  email lives in a single place (section 4), and duplicating it in the frontend is the sure way for them to one day
+  say different things.
 
-## 9. Lo que se decidió al repasar este documento
+## 9. What was decided when reviewing this document
 
-| # | Decisión | Quedó así |
+| # | Decision | It was left like this |
 | --- | --- | --- |
-| 1 | **El editor** | Campo de texto con botones que envuelven lo seleccionado (negrita, cursiva, lista, enlace), **vista previa** al lado, y **acepta HTML escrito a mano** |
-| 2 | **Los marcadores** | Sólo se valida que **no haya marcadores inventados**; no se exige que estén todos |
-| 3 | **Restaurar** | Sí, cada plantilla puede volver a su texto de fábrica |
-| 4 | **El trato** | De tú, en los dos idiomas |
-| 5 | **El formato** | **HTML** con versión de texto automática, sin imágenes ni fuentes externas |
-| 6 | **El pie** | Ninguno: el contenido y el enlace |
-| 7 | **El registro de envíos** | Sólo en el log, sin tabla |
-| 8 | **Los destinatarios** | Los resuelve **quien pide el envío**, no `mail`. El reparto de tickets es cosa de `docs/modules/tickets.md` |
-| 9 | **El aviso que falta** | Cuando a una plantilla le falta un marcador imprescindible —el enlace, el número—, **se avisa sin impedir guardar** |
-| 10 | **El correo de prueba** | Lleva datos de ejemplo y el asunto empieza por `[prueba]`, para no confundirlo con uno de verdad |
-| 11 | **`PUBLIC_APP_URL`** | Es la variable de la que salen todos los enlaces, y va en los env y en `docs/arquitectura.md` (sección 9) |
-| 12 | **Las claves de error** | Documentadas en la sección 8, con su código: 404 lo que no existe, 422 lo que no vale y 503 el servidor de correo |
-| 13 | **Qué devuelven los endpoints** | Siempre la plantilla afectada, para que el editor no haga una segunda llamada |
-| 14 | **El aviso al guardar** | Lo devuelve el backend en `missing`: la regla de qué marcador es imprescindible no se duplica en el frontend |
-| 15 | **La pantalla del editor** | Es del módulo `mail` del frontend y Configuración enlaza a ella: así se respeta la regla dura de modularidad sin excepciones |
-| 16 | **La prueba desde la cuenta de fábrica** | No se puede: esa cuenta no tiene correo y se responde 422 con `mail.test.noEmail`. El destino sigue siendo siempre el de quien pide la prueba |
-| 17 | **La vista previa** | **La renderiza el backend**, con un quinto endpoint y los mismos datos de ejemplo que la prueba: una sola versión de la sustitución de marcadores y del escapado |
-| 18 | **Los dos idiomas** | **Dos columnas en PC** —el mismo correo en español y en inglés, uno al lado del otro— **y apilados en móvil**: en un teléfono no caben dos columnas |
-| 20 | **Un correo que no sale queda en el log** | **Hallazgo y corrección del 2026-09-27**: los avisos se mandan en segundo plano, y el error de `Send` **no lo miraba nadie** —la acción que lo provocó ya había terminado—, así que una plantilla mal puesta o un servidor de correo caído **no avisaban a nadie, ni al log**. Pasó de verdad: la plantilla del etiquetado existía en la migración, la lista cerrada de `markers.go` no la conocía, `Send` la rechazaba y **el correo no salió sin dejar rastro**. Ahora el fallo se registra, con la clave, el idioma y **los destinatarios** —la dirección sí se registra, el contenido del correo nunca—. La lista cerrada se mantiene sincronizada con el catálogo. |
-| 19 | **Los marcadores** | Se ven los de ese correo, con los imprescindibles marcados, y **se insertan al pulsarlos** en el punto donde esté el cursor: nadie tiene que memorizar `{{solicitante}}` ni escribirlo bien |
+| 1 | **The editor** | A text field with buttons that wrap the selection (bold, italic, list, link), **preview** next to it, and **accepts hand-written HTML** |
+| 2 | **The markers** | It is only validated that **there are no invented markers**; they are not required to all be there |
+| 3 | **Restore** | Yes, each template can go back to its factory text |
+| 4 | **The register** | Informal «tú», in both languages |
+| 5 | **The format** | **HTML** with an automatic text version, with no images or external fonts |
+| 6 | **The footer** | None: the content and the link |
+| 7 | **The send record** | Only in the log, with no table |
+| 8 | **The recipients** | They are resolved by **whoever requests the send**, not `mail`. Ticket distribution is a matter of `docs/modules/tickets.md` |
+| 9 | **The missing warning** | When a template is missing an essential marker —the link, the number—, **it warns without preventing saving** |
+| 10 | **The test email** | It carries sample data and the subject starts with `[prueba]`, so it is not confused with a real one |
+| 11 | **`PUBLIC_APP_URL`** | It is the variable all the links come from, and it goes in the envs and in `docs/arquitectura.md` (section 9) |
+| 12 | **The error keys** | Documented in section 8, with their code: 404 for what does not exist, 422 for what is not valid and 503 for the mail server |
+| 13 | **What the endpoints return** | Always the affected template, so the editor does not make a second call |
+| 14 | **The warning on save** | The backend returns it in `missing`: the rule of which marker is essential is not duplicated in the frontend |
+| 15 | **The editor screen** | It belongs to the frontend `mail` module and Settings links to it: that way the hard modularity rule is respected without exceptions |
+| 16 | **The test from the factory account** | It cannot be done: that account has no email and 422 is returned with `mail.test.noEmail`. The destination is still always that of whoever requests the test |
+| 17 | **The preview** | **It is rendered by the backend**, with a fifth endpoint and the same sample data as the test: a single version of marker substitution and escaping |
+| 18 | **The two languages** | **Two columns on PC** —the same email in Spanish and English, side by side— **and stacked on mobile**: two columns do not fit on a phone |
+| 20 | **An email that does not go out stays in the log** | **Finding and correction of 2026-09-27**: notices are sent in the background, and the `Send` error **nobody was looking at** —the action that triggered it had already finished—, so a badly placed template or a downed mail server **did not warn anyone, not even the log**. It really happened: the tagging template existed in the migration, the closed list in `markers.go` did not know it, `Send` rejected it and **the email did not go out without leaving a trace**. Now the failure is logged, with the key, the language and **the recipients** —the address is logged, the email content never—. The closed list stays in sync with the catalog. |
+| 19 | **The markers** | The ones for that email are shown, with the essential ones marked, and **they are inserted when clicked** at the point where the cursor is: nobody has to memorize `{{solicitante}}` or write it correctly |
 
-## 10. Qué habilita este documento
+## 10. What this document enables
 
-Con `docs/modules/mail.md` aprobado, **`mail` es el primer módulo que se implementa**, porque `auth`
-lo necesita para mandar el correo de alta. El orden de trabajo que propongo:
+With `docs/modules/mail.md` approved, **`mail` is the first module to be implemented**, because `auth`
+needs it to send the invitation email. The work order I propose:
 
-1. La tabla `mail_templates` y los veintiocho textos sembrados: veintiséis en `migrations/v1.0.0.sql`
-   y las dos filas de `auth.accountCreated` en `migrations/v1.0.1.sql`.
-2. El rellenado de marcadores y el escapado, con sus pruebas: es la parte que más se rompe.
-3. El envío por SMTP con las dos versiones, y el registro en el log.
-4. Los cuatro endpoints.
-5. El editor en la pantalla de Configuración.
+1. The `mail_templates` table and the thirty-four texts seeded in `migrations/v1.0.sql`
+   and the two rows of `auth.accountCreated` in `migrations/v1.0.sql`.
+2. The filling of markers and the escaping, with their tests: it is the part that breaks most.
+3. The send over SMTP with both versions, and the log entry.
+4. The four endpoints.
+5. The editor on the Settings screen.
 
-## 11. Implementación: plantillas traducidas al cambiar el idioma global
+## 10 bis. SLA warning templates (1.0)
 
-Se conservan las veintiocho filas —catorce por idioma— como memoria editable de ambos idiomas, pero
-los envíos eligen siempre la versión del idioma global. `Send` y `SendAsync` dejan de recibir el
-idioma del destinatario y lo resuelven desde la instalación en cada envío.
+`ticket.slaNotice1`, `ticket.slaNotice2` and `ticket.slaExpired` are sent by the internal SLA worker. They use the same
+mail service and global language as the other notices.
 
-Al solicitar un cambio global, `mail` toma como fuente las catorce plantillas personalizadas del idioma
-activo. Antes de enviarlas a `ai`, sustituye etiquetas HTML y marcadores `{{…}}` por elementos
-protegidos. La IA traduce sólo el texto; `mail` recompone el HTML y rechaza un borrador si pierde,
-añade, cambia o mueve de forma inválida un marcador. Ningún borrador se guarda todavía.
+## 11. Implementation: templates translated when the global language changes
 
-Si el destino conserva el texto de fábrica, el Administrador revisa fuente y borrador. Si el destino
-ya fue personalizado, revisa tres versiones: fuente activa, borrador de IA y destino existente, y
-puede elegir una o combinarlas en el editor. Nunca se reemplaza una personalización sin mostrarla.
-Al confirmar, una transacción guarda las catorce plantillas destino y el nuevo idioma global. Si una fila o
-validación falla, no cambia ninguna plantilla ni el idioma. El historial de traducciones no crea una
-tabla adicional: permanecen las dos versiones actuales y `updated_at`/`updated_by_id` dicen quién
-confirmó la última.
+The thirty-four rows are kept —seventeen per language— as editable memory of both languages, but
+the sends always choose the version of the global language. `Send` and `SendAsync` stop receiving the
+recipient's language and resolve it from the installation on every send.
 
-La traducción usa la IA activa y por ello no puede iniciar si la instalación está en estado de IA
-requerida. No se mandan destinatarios, direcciones ni datos reales de tickets: sólo asuntos, cuerpos
-y marcadores de las plantillas. Restaurar y editar manualmente continúan disponibles.
+When a global change is requested, `mail` takes as source the seventeen customized templates of the active
+language. Before sending them to `ai`, it replaces HTML tags and `{{…}}` markers with protected
+elements. The AI translates only the text; `mail` rebuilds the HTML and rejects a draft if it loses,
+adds, changes or invalidly moves a marker. No draft is saved yet.
 
-Con un proveedor externo, antes de traducir se muestran las veintiocho solicitudes —asunto y cuerpo
-de cada plantilla— y una estimación de tokens y costo. Si el Administrador no la acepta, no se hace
-ninguna llamada: los catorce destinos quedan disponibles para editarlos manualmente. **Aplicar idioma**
-se habilita cuando las catorce plantillas destino pasan su validación, procedan de la IA, del destino
-existente o de la edición manual.
+If the destination keeps the factory text, the Administrator reviews source and draft. If the destination
+was already customized, they review three versions: active source, AI draft and existing destination, and
+can choose one or combine them in the editor. A customization is never replaced without showing it.
+On confirming, a transaction saves the seventeen destination templates and the new global language. If one row or
+validation fails, no template changes and neither does the language. The translation history does not create an
+additional table: the two current versions remain and `updated_at`/`updated_by_id` say who
+confirmed the last one.
 
-El responsable eligió traducción por IA con borrador revisable y aplicación atómica el 2026-10-06.
-En el repaso decidió conservar y comparar cualquier destino personalizado, con elección o mezcla
-explícita. El 2026-10-07 corrigió que la confirmación comercial se limita a estas plantillas y que
-rechazarla conserva el camino manual. No quedan decisiones abiertas; corrección aprobada explícitamente.
+The translation uses the active AI and therefore cannot start if the installation is in the required-AI state. No
+recipients, addresses or real ticket data are sent: only subjects, bodies and template markers. Restoring and
+manual editing remain available.
 
-### 11.1 Implementación verificada
+With an external provider, before translating the thirty-four requests are shown —subject and body
+of each template— and an estimate of tokens and cost. If the Administrator does not accept it, no
+call is made: the seventeen destinations remain available for manual editing. **Apply language**
+is enabled when the seventeen destination templates pass their validation, whether they come from the AI, from the existing
+destination or from manual editing.
 
-`POST /api/mail/language/drafts` devuelve las catorce comparaciones sin persistir; protege etiquetas y
-marcadores y exige confirmación antes de las 22 llamadas de un proveedor. El modo manual devuelve el
-destino editable sin llamar a la IA. `POST /api/mail/language/apply` valida las once y, en una única
-transacción, guarda plantillas, idioma y versión global. Se verificó el recorrido manual en PC y móvil.
+The project owner chose AI translation with a reviewable draft and atomic application on 2026-10-06.
+In the review, they decided to keep and compare any customized destination, with explicit choice or mixing.
+On 2026-10-07 they corrected that commercial confirmation is limited to these templates and that
+rejecting it keeps the manual path. No open decisions remain; correction explicitly approved.
 
-## 12. Implementación: idioma validado en cada borrador de plantilla
+### 11.1 Verified implementation
 
-Cada asunto y cuerpo traducido pasa por la validación central descrita en `docs/modules/ai.md`,
-sección 15, además de la protección vigente de HTML y marcadores. El idioma esperado es el nuevo
-idioma global del despliegue. El contenido original se entrega literalmente; sólo las instrucciones
-y rótulos añadidos por la aplicación usan el idioma del destino.
+`POST /api/mail/language/drafts` returns the seventeen comparisons without persisting; it protects tags and
+markers and requires confirmation before the 22 calls of a provider. Manual mode returns the
+editable destination without calling the AI. `POST /api/mail/language/apply` validates the eleven and, in a single
+transaction, saves templates, language and global version. The manual walkthrough was verified on PC and mobile.
 
-Si una discrepancia clara persiste después del único reintento permitido para `local` o `remote`,
-esa plantilla conserva su borrador anterior y muestra `ai.invalid`. En `provider` el primer
-incumplimiento produce el mismo error sin otra solicitud facturable. Las demás plantillas no se
-aplican parcialmente: el Administrador puede corregir manualmente cualquier borrador y la
-transacción existente exige que las once estén válidas antes de cambiar el idioma global.
+## 12. Implementation: language validated in each template draft
 
-No cambian las veintiocho filas de plantilla, marcadores, confirmación comercial, estimación de costo,
-endpoints ni edición manual. Las pruebas cubren asunto y cuerpo, conservación del destino anterior,
-edición posterior y ausencia de segunda llamada al proveedor. El responsable eligió 6A, 7A, 10B,
-11A y 12A; no quedan decisiones abiertas.
-### 12.1 Implementación y verificación
+Every translated subject and body goes through the central validation described in `docs/modules/ai.md`,
+section 15, in addition to the current protection of HTML and markers. The expected language is the new
+global language of the deployment. The original content is delivered literally; only the instructions
+and labels added by the application use the destination language.
 
-El servicio de traducción reutiliza el validador central de `ai`; por ello sólo entrega al flujo de borradores un texto compatible con el idioma de destino. Ante `ai.invalid`, el flujo existente no aplica parcialmente las plantillas y conserva la edición manual. Las pruebas focalizadas y la suite backend completa pasaron el 2026-10-13.
-## 13. Implementación: plantilla ausente
+If a clear discrepancy persists after the single retry allowed for `local` or `remote`,
+that template keeps its previous draft and shows `ai.invalid`. In `provider` the first
+breach produces the same error without another billable request. The other templates are not
+partially applied: the Administrator can manually correct any draft and the existing
+transaction requires that the eleven be valid before changing the global language.
 
-La lectura por clave e idioma consulta como máximo una plantilla y distingue cero filas mediante
-`RowsAffected`. Conserva el mismo error de dominio y no cambia el editor, los catorce pares, el idioma
-global, la vista previa ni el envío.
+The thirty-four template rows, markers, commercial confirmation, cost estimate,
+endpoints and manual editing do not change. The tests cover subject and body, preservation of the previous destination,
+later editing and the absence of a second call to the provider. The project owner chose 6A, 7A, 10B,
+11A and 12A; no open decisions remain.
+### 12.1 Implementation and verification
 
-## 14. Aviso de prioridad crítica
+The translation service reuses the central validator of `ai`; therefore it only delivers to the draft flow a text compatible with the destination language. Faced with `ai.invalid`, the existing flow does not partially apply the templates and keeps manual editing. The focused tests and the full backend suite passed on 2026-10-13.
+## 13. Implementation: missing template
 
-La enmienda de prioridad crítica incorporó la duodécima clave y dejó entonces veinticuatro filas por sus versiones en
-inglés y español. Esa clave es editable, restaurable, previsualizable y
-se puede enviar como prueba desde el editor, como las demás. Usa el idioma global vigente.
+Reading by key and language queries at most one template and distinguishes zero rows by
+`RowsAffected`. It keeps the same domain error and does not change the editor, the seventeen pairs, the global
+language, the preview or the send.
 
-El correo incluye número, asunto, nombre del solicitante, prioridad y enlace público al ticket. No
-incluye descripción, comentarios ni adjuntos. Sus destinatarios son todas las cuentas activas de
-Soporte, sin duplicados. Un fallo devuelve información al módulo de tickets, pero nunca deshace la
-prioridad guardada.
+## 14. Critical-priority notice
 
-La clave implementada es `ticket.priorityCritical`; forma parte del mismo catálogo editable,
-restaurable y previsualizable que las otras once. Tras añadir el aviso privado, la migración deja
-veintiocho filas; las pruebas
-de backend y de extremo a extremo comprobaron un solo mensaje aunque el ticket baje y vuelva a
-crítica.
+The critical-priority amendment added the twelfth key and at that time left twenty-four rows because of its English and Spanish versions. That key is editable, restorable, previewable and
+can be sent as a test from the editor, like the others. It uses the current global language.
 
-## 15. Aviso de comentario privado
+The email includes number, subject, requester name, priority and public link to the ticket. It does not
+include description, comments or attachments. Its recipients are all the active Support
+accounts, without duplicates. A failure returns information to the tickets module, but never undoes the
+saved priority.
 
-El catálogo incorpora una decimotercera clave editable en los dos idiomas globales para avisar una
-nueva nota privada del principal. Los destinatarios son el responsable y los observadores técnicos
-vigentes, activos y sin duplicados; el autor se excluye aunque pertenezca a esos conjuntos. El
-solicitante nunca es destinatario.
+The implemented key is `ticket.priorityCritical`; it is part of the same editable,
+restorable and previewable catalog as the other eleven. After adding the private notice, the migration leaves
+thirty-four rows; the backend and end-to-end tests checked a single message even if the ticket goes down and back to
+critical.
 
-El correo contiene número, asunto, nombre del autor y enlace al principal. No contiene cuerpo,
-fragmentos, menciones ni adjuntos. Usa la dirección pública y las mismas reglas de envío, vista
-previa, restauración y prueba que el catálogo actual. Una mención conserva además su aviso específico,
-pero la deduplicación del aviso privado evita dos copias de esta nueva plantilla para la misma cuenta.
-Un fallo de correo no revierte el comentario.
+## 15. Private comment notice
 
-## 16. Modos SMTP y autenticación sin cifrado controlada
+The catalog adds a thirteenth editable key in the two global languages to notify a
+new private note on the main ticket. The recipients are the assignee and the current technical
+watchers, active and without duplicates; the author is excluded even if they belong to those sets. The
+requester is never a recipient.
 
-El transporte deja de resumirse en un booleano ambiguo y adopta tres modos cerrados:
-`starttls`, `tls_direct` y `plain`. STARTTLS abre SMTP, exige que el servidor anuncie la extensión y
-sube a TLS antes de autenticar. TLS directo negocia TLS desde el primer byte. `plain` conserva SMTP
-sin cifrado para relays internos heredados que sólo anuncian `AUTH LOGIN`, como el usado por SIGOC.
-No existe caída automática de un modo seguro a `plain`.
+The email contains number, subject, author name and link to the main ticket. It does not contain body,
+fragments, mentions or attachments. It uses the public address and the same rules of send, preview,
+restoration and test as the current catalog. A mention also keeps its specific notice,
+but the deduplication of the private notice avoids two copies of this new template for the same account.
+A mail failure does not revert the comment.
 
-`plain` sólo puede autenticarse cuando el administrador lo ha elegido y ha aceptado expresamente
-que usuario, contraseña y contenido viajarán sin cifrar. La aceptación queda guardada junto a la
-configuración, se anula al abandonar el modo y vuelve a pedirse si se reactiva. Antes de probar y
-antes de cada envío se resuelve el host: todas sus direcciones deben ser IPv4 privadas RFC1918 o
-loopback. El socket se abre contra una de las direcciones ya comprobadas, conservando el nombre del
-host para SMTP, para que una segunda resolución no eluda la restricción. IPv6 y destinos públicos
-se rechazan en este modo.
+## 16. SMTP modes and controlled unencrypted authentication
 
-La prueba de configuración usa `MAIL FROM`, `RCPT TO` y `DATA` con el modo elegido. Los modos seguros
-conservan la validación de certificados. `plain` no cambia plantillas,
-destinatarios, reintentos ni tratamiento de fallos.
+The transport stops being summarized in an ambiguous boolean and adopts three closed modes:
+`starttls`, `tls_direct` and `plain`. STARTTLS opens SMTP, requires the server to announce the extension and
+upgrades to TLS before authenticating. Direct TLS negotiates TLS from the first byte. `plain` keeps SMTP
+unencrypted for legacy internal relays that only announce `AUTH LOGIN`, like the one used by SIGOC.
+There is no automatic fallback from a secure mode to `plain`.
 
-La configuración existente migra `smtp_secure=true` a `tls_direct` y `false` a `starttls`; por
-tanto, una actualización nunca convierte silenciosamente una instalación real en texto plano. La
-única excepción es Mailpit en los datos de desarrollo: queda declarado como `plain`, sin
-credenciales, con aceptación de desarrollo explícita. No se generaliza esa excepción a producción.
+`plain` can only authenticate when the administrator has chosen it and has expressly accepted
+that user, password and content will travel unencrypted. The acceptance is stored next to the
+settings, is annulled when leaving the mode and is requested again if it is reactivated. Before testing and
+before each send the host is resolved: all its addresses must be private IPv4 RFC1918 or
+loopback. The socket is opened against one of the already checked addresses, keeping the host name
+for SMTP, so that a second resolution does not bypass the restriction. IPv6 and public destinations
+are rejected in this mode.
 
-El remitente debe ser una dirección institucional propia de Catalina. Esta propuesta no reutiliza
-la identidad de SIGOC, no incorpora sus credenciales y no fija una dirección concreta que aún deba
-asignar la organización.
+The settings test uses `MAIL FROM`, `RCPT TO` and `DATA` with the chosen mode. The secure modes
+keep certificate validation. `plain` does not change templates,
+recipients, retries or failure handling.
 
-Decisiones cerradas: 1A tres modos; 2A aceptación explícita; 3A sólo red privada; 4A remitente
-propio; 5A migración segura; 6A RFC1918 y loopback; 7A todas las resoluciones privadas; 8A aceptación
-persistida y revocable; 9A prueba sin correo; 10A excepción exclusiva de Mailpit en desarrollo.
+The existing settings migrate `smtp_secure=true` to `tls_direct` and `false` to `starttls`; therefore,
+an update never silently turns a real installation into plain text. The
+only exception is Mailpit in the development data: it is declared as `plain`, without
+credentials, with explicit development acceptance. That exception is not generalized to production.
 
-La verificación real del 2026-10-19 conectó con `relay.quito.gob.ec:587`, comprobó su destino
-privado, completó `AUTH LOGIN` y cerró sin `MAIL FROM`, `RCPT TO` ni `DATA`. El modo STARTTLS rechazó
-el mismo relay por no anunciar la extensión y TLS directo rechazó correctamente su saludo SMTP.
+The sender must be an institutional address of Catalina's own. This proposal does not reuse
+SIGOC's identity, does not incorporate its credentials and does not fix a specific address that the organization must still
+assign.
 
-## 17. Envío real de prueba de la configuración SMTP
+Closed decisions: 1A three modes; 2A explicit acceptance; 3A private network only; 4A own
+sender; 5A safe migration; 6A RFC1918 and loopback; 7A all resolutions private; 8A acceptance persisted and revocable; 9A test without email; 10A Mailpit-only exception in development.
 
-La prueba de configuración deja de terminar después de autenticar: envía un mensaje real a la
-dirección escrita en **Enviar prueba a**. Hay un solo botón, **Enviar correo de prueba**, tanto en el
-paso 4 de `/setup` como en la tarjeta de correo de Configuración. El destinatario es obligatorio para
-esa acción, se valida como correo y no se guarda en la base ni en el navegador.
+The real verification of 2026-10-19 connected to `relay.quito.gob.ec:587`, checked its private
+destination, completed `AUTH LOGIN` and closed without `MAIL FROM`, `RCPT TO` or `DATA`. The STARTTLS mode rejected
+the same relay for not announcing the extension and direct TLS correctly rejected its SMTP greeting.
 
-El mensaje usa exactamente el servidor, modo, usuario, secreto, nombre del remitente y correo del
-remitente presentes en el formulario. En Configuración se pueden probar cambios todavía no guardados:
-un secreto vacío reutiliza el guardado y uno escrito se usa sólo para esa prueba. Así se comprueba
-también que el relay autoriza el `From:` pretendido, no sólo las credenciales.
+## 17. Real test send of the SMTP settings
 
-El asunto y el cuerpo son fijos, no editables, y se eligen con el idioma global de la instalación.
-Identifican la instalación, el carácter de prueba y que no hace falta responder ni realizar ninguna
-acción. No nacen filas en `mail_templates`: este mensaje técnico vive con el servicio de prueba y no
-forma parte del editor de avisos funcionales.
+The settings test stops ending after authenticating: it sends a real message to the
+address written in **Send test to**. There is a single button, **Send test email**, both in
+step 4 of `/setup` and in the mail card of Settings. The recipient is mandatory for
+that action, is validated as an email and is not saved in the database or in the browser.
 
-Un `250` final del servidor produce el mensaje preciso **El servidor aceptó el correo para
-{destinatario}**. La interfaz no afirma entrega en buzón, lectura ni paso por filtros posteriores.
-Los rechazos de remitente, destinatario o datos conservan su error técnico en el servidor y ofrecen
-una explicación operativa sin credenciales en la API.
+The message uses exactly the server, mode, user, secret, sender name and sender email present in
+the form. In Settings, changes not yet saved can be tested:
+an empty secret reuses the saved one and a written one is used only for that test. That way it is also checked
+that the relay authorizes the intended `From:`, not only the credentials.
 
-Durante `/setup`, cada combinación de IP de origen y destinatario admite cinco intentos en quince
-minutos y el sexto responde `429`; el sello continúa cerrando completamente el endpoint. En
-Configuración la ruta exige capacidad administrativa. Los logs anotan resultado, servidor, IP y
-destinatario parcialmente oculto; nunca contraseña, cuerpo ni contenido de la sesión SMTP.
+The subject and the body are fixed, not editable, and are chosen with the global language of the installation.
+They identify the installation, the test nature and that there is no need to reply or perform any
+action. No rows are born in `mail_templates`: this technical message lives with the test service and does not
+form part of the editor of functional notices.
 
-## 19. Correo de cuenta creada desde un ticket
+A final `250` from the server produces the precise message **El servidor aceptó el correo para
+{destinatario}**. The interface does not claim delivery to the inbox, reading or passing through later filters.
+Rejections of sender, recipient or data keep their technical error on the server and offer
+an operational explanation without credentials in the API.
 
-> **Aprobada, implementada y verificada el 2026-10-30.** Cuando Soporte abre un ticket para una persona que está en AD y no
-> tiene cuenta aquí, la cuenta se crea desde el directorio y hay que decírselo. Nace la plantilla
-> número catorce, `auth.accountCreated`, que no lleva contraseña ni token: la persona entra con su
-> cuenta de la organización.
+During `/setup`, each combination of source IP and recipient allows five attempts in fifteen
+minutes and the sixth responds `429`; the seal continues to close the endpoint completely. In
+Settings the route requires administrative capacity. The logs note result, server, IP and
+partially hidden recipient; never password, body or content of the SMTP session.
 
-- **Clave:** `auth.accountCreated`, en español e inglés.
-- **Marcadores:** `{{nombre}}` y `{{enlace}}`; ninguno es un token. `{{enlace}}` es la dirección
-  pública de la instalación, para abrir la entrada.
-- **Cuándo se envía:** sólo cuando el alta del ticket **crea** una cuenta nueva desde AD. No se
-  envía si la cuenta ya existía ni si sólo se ha vinculado una cuenta local; en esos casos no hay
-  un alta que contar.
-- **Cuándo no se envía:** en la creación local de una cuenta de solicitante sin acceso. Esa cuenta
-  no puede entrar y el correo de alta normal —con enlace de contraseña— no aplica.
-- **Si el correo falla:** el ticket y la cuenta siguen creados; el fallo queda en el log con la
-  clave, el idioma y el destinatario, sin contenido. La pantalla avisa de que la cuenta se creó,
-  pero no de que el correo haya llegado.
-- **Migración:** las dos filas entran en `v1.0.1.sql`, con `ON CONFLICT DO NOTHING`. No se reescribe
-  `v1.0.0.sql`; la aplicación y el esquema pasan a **1.0.1**.
-- **Editor:** la lista pasa de trece a catorce correos y de veintiséis a veintiocho filas. El
-  catálogo de marcadores y la validación de los borradores de idioma se actualizan con la misma
-  clave.
-- **Pruebas:** la plantilla existe en los dos idiomas, el renderizado sustituye `{{nombre}}` y
-  `{{enlace}}`, el catálogo de claves la incluye y el envío de prueba no la usa. La creación desde
-  AD envía una sola vez; una cuenta existente o vinculada no envía nada. La base aislada quedó con
-  28 filas y las dos de `auth.accountCreated`, y la validación de la plantilla pasó.
+## 19. Account email created from a ticket
 
-Enviar la prueba es opcional y no bloquea el avance ni el sellado. Decisiones cerradas: 1A campo de
-destino; 2B un solo botón que envía; 3B opcional; 4A texto fijo; 5A asistente y Configuración; 6A
-límite público; 7A destino efímero; 8A remitente escrito; 9A aceptación SMTP precisa; 10A cinco en
-quince minutos; 11A datos aún no guardados; 12A secreto guardado o temporal; 13A idioma global; 14A
-logs técnicos acotados.
+> **Approved, implemented and verified on 2026-10-30.** When Support opens a ticket for a person who is in AD and does not
+> have an account here, the account is created from the directory and they have to be told. Template
+> number seventeen is born, `auth.accountCreated`, which carries no password or token: the person signs in with their
+> organization account.
+
+- **Key:** `auth.accountCreated`, in Spanish and English.
+- **Markers:** `{{nombre}}` and `{{enlace}}`; neither is a token. `{{enlace}}` is the public address
+  of the installation, to open the sign-in.
+- **When it is sent:** only when the ticket's creation **creates** a new account from AD. It is not
+  sent if the account already existed or if only a local account has been linked; in those cases there is no
+  creation to report.
+- **When it is not sent:** in the local creation of a requester account without access. That account
+  cannot sign in and the normal invitation email —with a password link— does not apply.
+- **If the email fails:** the ticket and the account remain created; the failure stays in the log with the
+  key, the language and the recipient, without content. The screen warns that the account was created,
+  but not that the email has arrived.
+- **Migration:** the two rows go into `v1.0.sql`, with `ON CONFLICT DO NOTHING`. `v1.0.sql` is not rewritten;
+  the application and the schema move to **1.0.1**.
+- **Editor:** the list goes from thirteen to seventeen emails and from twenty-six to thirty-four rows. The
+  marker catalog and the validation of language drafts are updated with the same
+  key.
+- **Tests:** the template exists in both languages, the rendering replaces `{{nombre}}` and
+  `{{enlace}}`, the key catalog includes it and the test send does not use it. Creation from
+  AD sends once; an existing or linked account sends nothing. The isolated database was left with
+  32 rows and the two of `auth.accountCreated`, and the template validation passed.
+
+Sending the test is optional and does not block progress or sealing. Closed decisions: 1A destination
+field; 2B a single button that sends; 3B optional; 4A fixed text; 5A wizard and Settings; 6A
+public limit; 7A ephemeral destination; 8A written sender; 9A precise SMTP acceptance; 10A five in
+fifteen minutes; 11A data not yet saved; 12A saved or temporary secret; 13A global language; 14A
+bounded technical logs.
+
+## Document control
+
+> **State:** as-built
+> **Last updated:** 2026-11-03
+>
+> **QA correction, 2026-11-03.** The editor said «Los diez correos» even though there were seventeen, and the
+> `auth.accountCreated` template appeared as a raw key because it had no label. The texts are corrected
+> to seventeen, the label is added in Spanish and English and the language review messages and the
+> unknown-template error key are updated.
+>
+> **Proposal of 2026-10-30, approved, implemented and verified.** Section 19 adds the `auth.accountCreated` email, template
+> number 14, to notify the person whose account has just been created from a ticket. It goes into
+> `v1.0.sql`; the application and the schema move to 1.0.1. The editor goes to thirty-four rows.
+>
+> **Amendment approved, implemented and verified on 2026-10-20: real SMTP test send.** Section 17
+> replaces the check that only connected and authenticated with a real message to an expressly
+> written recipient. It uses the sender and the SMTP data being tested, without saving them, and
+> confirms only that the server accepted the message. The project owner closed and approved 1A–14A;
+> the focused tests, the 248 frontend tests, boundaries and the build passed.
+>
+> **Amendment approved, implemented and verified on 2026-10-19: three SMTP modes and an explicit
+> insecure exception.** Section 16 distinguishes STARTTLS, direct TLS and unencrypted SMTP; the
+> latter requires administrative acceptance, accepts only private destinations and is never enabled as
+> automatic degradation. The project owner closed and approved 1A–10A. The real relay accepted `AUTH LOGIN`
+> without sending email; the focused regressions, 247 frontend tests and the build passed.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 15 adds the editable private comment notice
+> for the assignee and internal watchers, with no body or attachments and excluding the author. The
+> project owner chose and approved 9A and 21A–23A.
+>
+> **Amendment proposed for 1.0.0, 2026-10-14.** Section 14 adds the twelfth editable email,
+> the single critical-priority notice, in the two global languages. No code is modified before
+> implementing it. The project owner approved it explicitly.
+>
+> **Amendment implemented and verified on 2026-10-13: missing template without a false error.** The
+> lookup keeps `mail.template.notFound` without logging `record not found`; real SQL failures
+> remain visible. It is part of 1A–4A, approved after the third walkthrough of block 8.
+>
+> **Amendment implemented and verified on 2026-10-13: validate the language of drafts.** Section 12 adopts
+> the central control of `ai`: a clearly incorrect translation does not replace the draft and an
+> external provider does not get an automatic retry. The project owner closed 1A–12A with 10B. The change stayed within what was explicitly approved by the project owner.
+>
+> **Amendment corrected on 2026-10-07.** What exists remains as-built. All sends will use the
+> global language and a language change may generate with AI reviewable drafts of only the
+> twelve templates, protecting HTML and markers. The project owner withdrew the mass regeneration of
+> summaries on language change and confirmed that manual editing will always be available.
+>
+> **Amended on 2026-09-30**: the module debuts **`Probar`**, which **connects and authenticates against the mail
+> server without sending any email**: it opens the connection with what it is given —host, port,
+> TLS, user and password—, validates the credentials and closes. **There is no `MAIL FROM`, no `RCPT TO`, no
+> `DATA`.** It uses **the same connection as the send** —the one that resolves direct encryption and STARTTLS—, so
+> what is tested is what will be used when sending. It is consumed by the first-start wizard
+> for step 4, where there is still no recipient (`docs/primer-arranque.md`, section 3.1).
+>
+> **Amended on 2026-09-30**: **outgoing mail is read from the installation settings**
+> —the first-start view asks for it— and **the `SMTP_*` environment variables were removed**: a value that lives in
+> the database is not configured in two places (correction of the project owner, 2026-09-30). The
+> sender is resolved **on every send**, so changing it on the screen works without restarting anything
+> (`docs/primer-arranque.md`, section 5).
+>
+> **Amended on 2026-09-27**, when **ticket mentions** came in (`docs/modules/tickets.md`,
+> decision 58): **template number eleven** is born, `ticket.mentioned` —«Te han etiquetado en {{numero}}:
+> {{asunto}}»—, which goes **to each mentioned person** when they are mentioned for the first time. **The emails
+> still carry neither the ticket text nor the comment text**: number, subject and link, like the others.
+>
+> **Becomes as-built on 2026-09-26**: the module **has been complete since 2026-09-24** —the table with its
+> twenty templates, the markers, the rendering, the sending, its five endpoints and the editor—, so
+> this document describes what the code does. The header stayed at `aprobado` through a
+> slip of form, not because anything was missing; the record of its implementation tells that story further down.
+>
+> Approved by the project owner on 2026-09-23, after reviewing it in the form of questions. It fixes the table of
+> templates, the markers, **the twenty-four default texts** (twelve emails in Spanish and English),
+> sending in HTML with a text version and the editor of the Settings screen.
+>
+> **It is the first module to be implemented**, because `auth` needs it to send the invitation email.
+>
+> **Implementation status (2026-09-24): the module is complete.** There are the table with its
+> twenty templates, the markers, the rendering, the sending and **the five endpoints**, tested
+> end to end against development, **and the editor**: the screen of the `mail` module that
+> Settings links to (decision 15), with its two languages side by side, the markers that are inserted when
+> clicked, the preview rendered by the backend and the test button.
+>
+> **Amended on 2026-09-23** (when its backend finished being implemented): the document still had a
+> section 9 of «decisions to confirm» whose three decisions **were already in the body and already
+> in the code** (the warning that does not prevent saving, the test with `[prueba]` and `PUBLIC_APP_URL`),
+> so they have been moved to the review record (9, 10 and 11) and the section has disappeared: an approved document
+> cannot be left with open decisions.
+>
+> **Amended on 2026-09-24**, when building the editor: the **preview** that the document asks for had no
+> way of being done —the four endpoints were list, save, restore and send a test—,
+> so it debuts a **fifth endpoint**, `POST …/{key}/{language}/preview`, which returns the email already
+> rendered with the same sample data as the test. It is a `POST` and **accepts the draft**
+> —`{subject, body}`—, not only what is saved: the preview serves to decide **before**
+> saving, and it also warns about the invented marker at the same moment it is written. It is a decision of the project owner of
+> 2026-09-24: the alternative was for the frontend to replace the markers on its own, and that is
+> having two versions of the same rule. The other three decisions of that batch are in the record
+> (17, 18 and 19).
+>
+> **Amended on 2026-09-23**, when writing the four endpoints: the document had
+> **no error key** of the module, nor did it say what each endpoint returns when it goes well. They are added
+> as section 8, with decisions 12 to 15 of the record, all approved by the project owner.

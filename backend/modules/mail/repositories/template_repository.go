@@ -1,4 +1,4 @@
-// Package repositories es el acceso a datos del módulo mail.
+// Package repositories is the data access layer of the mail module.
 package repositories
 
 import (
@@ -30,14 +30,14 @@ func (r *TemplateRepository) ApplyLanguage(language string, templates []Language
 	})
 }
 
-// ErrTemplateNotFound se devuelve cuando no existe la plantilla pedida.
+// ErrTemplateNotFound is returned when the requested template does not exist.
 var ErrTemplateNotFound = errors.New("mail.template.notFound")
 
-// Template es una de las veinte plantillas: un correo, en un idioma.
+// Template is one of the twenty templates: an email, in one language.
 //
-// Cada fila guarda el texto que se usa y el de fábrica. Los de fábrica no se editan nunca: son lo
-// que permite restaurar un texto sin tenerlos también en el código, que sería la otra forma de
-// acabar con dos versiones que dicen cosas distintas (docs/modules/mail.md, sección 3).
+// Each row stores the text that is used and the factory one. Factory texts are never edited: they are what
+// allows restoring a text without also having it in the code, which would be the other way
+// to end up with two versions that say different things (docs/modules/mail.md, section 3).
 type Template struct {
 	ID             int64     `gorm:"primaryKey"`
 	Key            string    `gorm:"column:key"`
@@ -50,37 +50,37 @@ type Template struct {
 	UpdatedByID    *int64    `gorm:"column:updated_by_id"`
 }
 
-// TableName fija el nombre de la tabla, que no se deduce del tipo.
+// TableName sets the table name, which is not inferred from the type.
 func (Template) TableName() string { return "mail_templates" }
 
-// Edited dice si el texto de hoy es distinto del de fábrica, que es la diferencia entre «restaurar»
-// y «no hay nada que restaurar».
+// Edited says whether today's text differs from the factory one, which is the difference between "restore"
+// and "there is nothing to restore".
 //
-// Se compara el texto y no se mira `updated_by_id`, que sería lo cómodo: la cuenta de fábrica no
-// está en la tabla de cuentas, así que sus ediciones se guardan sin identificador y aparecerían como
-// «sin editar». El texto no engaña (docs/modules/mail.md, sección 3).
+// The text is compared and `updated_by_id` is not checked, which would be the easy way: the factory account is not
+// in the accounts table, so its edits are saved without an identifier and would appear as
+// "not edited". The text does not lie (docs/modules/mail.md, section 3).
 func (t Template) Edited() bool {
 	return t.Subject != t.DefaultSubject || t.Body != t.DefaultBody
 }
 
-// TemplateRepository lee y escribe las plantillas.
+// TemplateRepository reads and writes the templates.
 type TemplateRepository struct {
 	db *gorm.DB
 }
 
-// NewTemplateRepository construye el repositorio.
+// NewTemplateRepository builds the repository.
 func NewTemplateRepository(db *gorm.DB) *TemplateRepository {
 	return &TemplateRepository{db: db}
 }
 
-// FindAll devuelve las veinte plantillas, ordenadas por clave y idioma.
+// FindAll returns the twenty templates, ordered by key and language.
 func (r *TemplateRepository) FindAll() ([]Template, error) {
 	var templates []Template
 	err := r.db.Order("key, language").Find(&templates).Error
 	return templates, err
 }
 
-// Find devuelve una plantilla concreta.
+// Find returns a specific template.
 func (r *TemplateRepository) Find(key, language string) (Template, error) {
 	var template Template
 
@@ -95,8 +95,8 @@ func (r *TemplateRepository) Find(key, language string) (Template, error) {
 	return template, nil
 }
 
-// Update guarda el texto de una plantilla. No toca las columnas de fábrica: el texto de fábrica no
-// se puede escribir desde la API.
+// Update saves a template's text. It does not touch the factory columns: the factory text cannot
+// be written from the API.
 func (r *TemplateRepository) Update(key, language, subject, body string, updatedByID *int64) error {
 	result := r.db.Model(&Template{}).
 		Where("key = ? AND language = ?", key, language).
@@ -117,7 +117,7 @@ func (r *TemplateRepository) Update(key, language, subject, body string, updated
 	return nil
 }
 
-// Reset devuelve una plantilla a su texto de fábrica.
+// Reset returns a template to its factory text.
 func (r *TemplateRepository) Reset(key, language string) error {
 	result := r.db.Exec(`
 		UPDATE mail_templates

@@ -1,0 +1,402 @@
+<main
+  class="flex w-full flex-col gap-6 md:h-[calc(100dvh-5.5rem)] md:min-h-[19rem] md:gap-3 lg:-mx-6 lg:h-[calc(100dvh-2rem)] lg:w-[calc(100%+3rem)]"
+>
+  <!--
+    **The module name, the filters and "New ticket", in a single row** (owner's decision,
+    2026-09-28): it was two rows —the title with its button, and below it the search with the summary—, and
+    joining them **leaves one more row of table in sight**, which is what is looked at on this screen. At a short
+    width **they distribute themselves** (`flex-wrap`): first the name, then the filters and the button on the
+    right if it fits, and below whatever does not fit.
+  -->
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="text-xl font-semibold text-texto">{{ title() }}</h1>
+
+    @if (withChipOfView()) {
+      <app-switch
+        [label]="t().tickets.vista"
+        [options]="optionsOfView()"
+        [value]="filters().view ?? ''"
+        (valueChange)="filter('view', $event)"
+      />
+    }
+
+    <!--
+    The filters, in sight: status, text and ticket type. The type chip is carried by whoever
+    can have both —Support, Development and the Administrator—, and it is not carried by whoever has a
+    single type, nor by the two "all" lists, where the type is the screen (section 3.3).
+  -->
+    <!--
+    **A single search button and a summary** (owner's decision, 2026-09-27): the criteria
+    live in the modal, and here is what is needed to understand the list —how many are set and
+    which ones— with their button to remove them. Before it was three rows of filters, and the category one overflowed
+    the screen as soon as the catalog grew.
+  -->
+    <app-button
+      variant="secundario"
+      [compact]="true"
+      [text]="t().tickets.abrirBusqueda"
+      (clicked)="openSearch()"
+    />
+
+    @if (howManyFilters()) {
+      <span class="text-sm text-apagado">
+        {{ summaryOfFilters() }}
+      </span>
+
+      <button
+        type="button"
+        class="inline-flex min-h-9 items-center rounded-md border border-borde-fuerte px-2 text-sm text-apagado hover:text-peligro"
+        [attr.aria-label]="t().tickets.quitarLosFiltros"
+        [attr.title]="t().tickets.quitarLosFiltros"
+        (click)="cleanFilters()"
+      >
+        <span aria-hidden="true">✕</span>
+      </button>
+    }
+
+    @if (canCreate()) {
+      <app-button
+        class="ml-auto"
+        [compact]="true"
+        [text]="t().tickets.new"
+        (clicked)="goToNew()"
+      />
+    }
+  </div>
+
+  @if (message(); as notice) {
+    <app-notice [variant]="notice.variant" [text]="notice.text" />
+  }
+
+  <section
+    #containerList
+    class="overflow-x-auto rounded-lg border border-borde bg-superficie pb-4 [contain:paint] md:min-h-60 md:flex-1 md:overflow-auto"
+    tabindex="0"
+    [attr.aria-label]="title()"
+  >
+    @if (loading()) {
+      <p class="px-4 py-6 text-sm text-apagado">{{ t().tickets.cargando }}</p>
+    } @else if (!page().tickets.length) {
+      <div class="flex flex-col items-start gap-3 px-4 py-6">
+        <p class="text-sm text-apagado">
+          {{ thereAreFilters() ? t().tickets.vacia : t().tickets.vaciaSinFiltros }}
+        </p>
+
+        @if (thereAreFilters()) {
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.limpiar"
+            (clicked)="cleanFilters()"
+          />
+        } @else if (canCreate()) {
+          <app-button [text]="t().tickets.new" (clicked)="goToNew()" />
+        }
+      </div>
+    } @else if (isWide()) {
+      <table class="w-full table-fixed border-collapse border-spacing-0 text-sm">
+        <caption class="sr-only">
+          {{ title() }}
+        </caption>
+
+        <thead class="sticky top-0 z-10 bg-superficie">
+          <tr class="border-b border-borde text-left text-xs uppercase text-apagado">
+            <th scope="col" class="w-[24%] px-4 py-2 font-medium lg:w-[20%] xl:w-[12%]">{{ t().tickets.columnaNumero }}</th>
+            <th scope="col" class="w-[30%] px-3 py-2 font-medium lg:w-[34%] xl:w-[31%]">{{ t().tickets.columnaAsunto }}</th>
+            <th scope="col" class="w-[27%] px-3 py-2 font-medium lg:w-[28%] xl:w-[41%]">{{ t().tickets.summary }}</th>
+            <th scope="col" class="w-[19%] px-4 py-2 text-right font-medium lg:w-[18%] xl:w-[16%]">
+              {{ t().tickets.columnaActualizado }}
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (ticket of page().tickets; track ticket.number) {
+            <tr
+              class="group cursor-pointer bg-superficie align-top transition-colors hover:bg-superficie-suave focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+              tabindex="0"
+              [attr.aria-label]="t().tickets.abrirTicket + ': ' + ticket.number"
+              (click)="openTicket(ticket)"
+              (keydown.enter)="openTicket(ticket)"
+              (keydown.space)="$event.preventDefault(); openTicket(ticket)"
+            >
+              <td class="border-b border-borde px-4 py-3 align-middle">
+                <p class="whitespace-nowrap font-semibold text-primario">{{ ticket.number }}</p>
+                <div class="mt-2 flex flex-col items-start gap-1">
+                  <span
+                    class="inline-flex items-center gap-1 rounded border border-borde-fuerte px-2 py-1 text-xs font-medium text-texto"
+                  >
+                    <span aria-hidden="true">{{ iconOfPriority(ticket.priority ?? 'medium') }}</span
+                    >{{ priority(ticket) }}
+                  </span>
+                  <app-status [state]="ticket.state" [text]="state(ticket)" />
+                </div>
+              </td>
+
+              <td class="border-b border-borde px-3 py-3 align-top">
+                <p class="line-clamp-2 text-sm text-texto">{{ ticket.subject }}</p>
+
+                <div class="mt-2 flex flex-wrap gap-1">
+                  @if (ticket.category || ticket.subcategory) {
+                    <span
+                      class="inline-flex max-w-48 items-center gap-1 truncate rounded border border-borde-fuerte bg-superficie-suave px-1.5 py-0.5 text-xs text-texto"
+                    >
+                      @if (ticket.category; as category) {
+                        <span class="font-medium">{{ category.name }}</span>
+                      }
+                      @if (ticket.subcategory; as subcategory) {
+                        <span class="text-apagado">
+                          @if (ticket.category) {
+                            <span aria-hidden="true">·</span>
+                          }
+                          {{ subcategory.name }}
+                        </span>
+                      }
+                    </span>
+                  }
+                  @for (label of labelsVisible(ticket); track label) {
+                    <span class="rounded border border-borde px-1.5 py-0.5 text-xs text-apagado">
+                      {{ label }}
+                    </span>
+                  }
+                  @if (labelsHidden(ticket); as hidden) {
+                    @if (hidden.length) {
+                      <span
+                        tabindex="0"
+                        [attr.title]="hidden.join(', ')"
+                        [attr.aria-label]="hidden.join(', ')"
+                        class="rounded border border-borde px-1.5 py-0.5 text-xs text-apagado"
+                        >+{{ hidden.length }}</span
+                      >
+                    }
+                  }
+                </div>
+              </td>
+
+              <td class="border-b border-borde px-3 py-3 align-top">
+                <p class="line-clamp-2 text-sm text-texto">{{ summary(ticket) }}</p>
+                <p class="mt-1 line-clamp-2 text-xs text-apagado">
+                  {{ t().tickets.columnaUltimaAccion }}: {{ lastAction(ticket) }}
+                </p>
+              </td>
+
+              <td class="border-b border-borde px-4 py-3 text-right align-middle">
+                <p class="whitespace-nowrap text-xs text-apagado">{{ dateUpdated(ticket) }}</p>
+                <p class="whitespace-nowrap text-xs text-apagado">{{ hourUpdated(ticket) }}</p>
+                <p class="mt-2 line-clamp-2 text-xs text-apagado" [attr.title]="requester(ticket) + ' · ' + owner(ticket)">
+                  {{ requester(ticket) }} · {{ owner(ticket) }}
+                </p>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <ul class="flex flex-col gap-2 p-2">
+        @for (ticket of page().tickets; track ticket.number) {
+          <li
+            class="group flex cursor-pointer flex-col gap-3 rounded-lg border border-borde bg-superficie px-4 py-4 transition-colors hover:bg-superficie-suave focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primario"
+            tabindex="0"
+            [attr.aria-label]="t().tickets.abrirTicket + ': ' + ticket.number"
+            (click)="openTicket(ticket)"
+            (keydown.enter)="openTicket(ticket)"
+            (keydown.space)="$event.preventDefault(); openTicket(ticket)"
+          >
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-primario">{{ ticket.number }}</span>
+              <span
+                class="inline-flex items-center gap-1 rounded border border-borde-fuerte px-2 py-1 text-xs font-medium text-texto"
+              >
+                <span aria-hidden="true">{{ iconOfPriority(ticket.priority ?? 'medium') }}</span
+                >{{ priority(ticket) }}
+              </span>
+              <app-status [state]="ticket.state" [text]="state(ticket)" />
+            </div>
+
+            <p class="line-clamp-2 text-sm text-texto" [attr.title]="ticket.subject">
+              {{ ticket.subject }}
+            </p>
+
+            <div class="flex flex-wrap items-center gap-1">
+              @if (ticket.category || ticket.subcategory) {
+                <span
+                  class="inline-flex max-w-full items-center gap-1 rounded border border-borde-fuerte bg-superficie-suave px-1.5 py-0.5 text-xs text-texto"
+                >
+                  @if (ticket.category; as category) {
+                    <span class="font-medium">{{ category.name }}</span>
+                  }
+                  @if (ticket.subcategory; as subcategory) {
+                    <span class="text-apagado">
+                      @if (ticket.category) {
+                        <span aria-hidden="true">·</span>
+                      }
+                      {{ subcategory.name }}
+                    </span>
+                  }
+                </span>
+              }
+
+              @for (label of labelsVisible(ticket); track label) {
+                <span
+                  class="inline-flex items-center rounded border border-borde px-1.5 py-0.5 text-xs text-apagado"
+                >
+                  {{ label }}
+                </span>
+              }
+              @if (labelsHidden(ticket); as hidden) {
+                @if (hidden.length) {
+                  <span
+                    tabindex="0"
+                    [attr.title]="hidden.join(', ')"
+                    [attr.aria-label]="hidden.join(', ')"
+                    class="rounded border border-borde px-1.5 py-0.5 text-xs text-apagado"
+                    >+{{ hidden.length }}</span
+                  >
+                }
+              }
+            </div>
+
+            <p class="flex flex-col gap-1 text-sm text-texto">
+              <span class="line-clamp-2" [attr.title]="summary(ticket)"
+                >{{ t().tickets.summary }}: {{ summary(ticket) }}</span
+              >
+              <span class="line-clamp-2 text-apagado" [attr.title]="lastAction(ticket)">
+                {{ t().tickets.columnaUltimaAccion }}: {{ lastAction(ticket) }}
+              </span>
+            </p>
+
+            <p class="text-xs text-apagado">
+              {{ t().tickets.columnaActualizado }}: {{ dateUpdated(ticket) }} ·
+              {{ hourUpdated(ticket) }}
+            </p>
+
+            <p class="text-xs text-apagado">
+              {{ requester(ticket) }} · {{ owner(ticket) }}
+            </p>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (!loading() && page().total > 0 && thereAreMore()) {
+      <div
+        #markerOfLoad
+        class="flex min-h-16 items-center justify-center border-t border-borde px-4 py-3"
+      >
+        @if (loadingMore()) {
+          <p class="text-sm text-apagado" role="status">{{ t().tickets.cargaMas }}</p>
+        } @else if (errorLoadMore(); as error) {
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <p class="text-sm text-peligro">{{ error }}</p>
+            <app-button
+              variant="secundario"
+              [text]="t().tickets.reintentarCarga"
+              (clicked)="retryLoad()"
+            />
+          </div>
+        }
+      </div>
+    }
+    <p class="sr-only" aria-live="polite">{{ announcementLoad() }}</p>
+  </section>
+</main>
+
+  <!--
+    **The search modal**: all the criteria in one place (owner's decision, 2026-09-27).
+    What is written here **does not filter until "Search" is pressed**: in a modal, seeing the list change behind
+    while five fields are filled in is confusing. The text and the tag **can be combined with
+    everything else**, and whatever appears meets all of them.
+  -->
+  <app-dialog
+    [title]="t().tickets.buscarTitulo"
+    [open]="searching()"
+    (closed)="closeSearch()"
+  >
+    <div class="flex flex-col gap-4">
+      <p class="text-sm text-apagado">{{ t().tickets.buscarAyuda }}</p>
+
+      <app-field
+        identificador="buscar-ticket"
+        [label]="t().tickets.buscar"
+        [value]="draft().q ?? ''"
+        (valueChange)="writeInTheDraft('q', $event)"
+      />
+
+      <fieldset class="flex flex-col gap-2">
+        <legend class="text-sm font-medium text-texto">{{ t().tickets.filtroPrioridad }}</legend>
+        @for (priority of ['critical', 'high', 'medium', 'low']; track priority) {
+          <label class="flex min-h-11 items-center gap-2 text-sm text-texto">
+            <input
+              type="checkbox"
+              [checked]="draft().priorities?.includes($any(priority))"
+              (change)="togglePriority($any(priority), $any($event.target).checked)"
+            />
+            <span aria-hidden="true">{{ iconOfPriority($any(priority)) }}</span>
+            {{ labelOfPriority($any(priority)) }}
+          </label>
+        }
+      </fieldset>
+
+      <label class="flex flex-col gap-1 text-sm font-medium text-texto">
+        {{ t().tickets.orden }}
+        <select
+          class="h-[42px] rounded-md border border-borde-fuerte bg-superficie px-3 py-2 text-texto"
+          [value]="draft().order"
+          (change)="draft.update((f) => ({ ...f, order: $any($event.target).value }))"
+        >
+          <option value="priority">{{ t().tickets.ordenPrioridad }}</option>
+          <option value="updated">{{ t().tickets.ordenActualizacion }}</option>
+        </select>
+      </label>
+
+      @if (withChipOfType()) {
+        <app-switch
+          [label]="t().tickets.filtroTipo"
+          [options]="optionsOfType()"
+          [value]="draft().type"
+          (valueChange)="writeInTheDraft('type', $event)"
+        />
+      }
+
+      <app-switch
+        [label]="t().tickets.filtroEstado"
+        [options]="optionsOfState()"
+        [value]="draft().state"
+        (valueChange)="writeInTheDraft('state', $event)"
+      />
+
+      @if (categories().length) {
+        <app-switch
+          [label]="t().tickets.filtroCategoria"
+          [options]="optionsOfCategory()"
+          [value]="draft().category ?? ''"
+          (valueChange)="writeInTheDraft('category', $event)"
+        />
+
+        @if (optionsOfSubcategory().length > 1) {
+          <app-switch
+            [label]="t().tickets.filtroSubcategoria"
+            [options]="optionsOfSubcategory()"
+            [value]="draft().subcategory ?? ''"
+            (valueChange)="writeInTheDraft('subcategory', $event)"
+          />
+        }
+      }
+
+      <app-field
+        identificador="buscar-etiqueta"
+        [label]="t().tickets.filtroEtiqueta"
+        [help]="t().tickets.etiquetasAyuda"
+        [value]="draft().tag ?? ''"
+        (valueChange)="writeInTheDraft('tag', $event)"
+      />
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.quitarLosFiltros"
+          (clicked)="cleanFilters()"
+        />
+        <app-button [text]="t().tickets.abrirBusqueda" (clicked)="applySearch()" />
+      </div>
+    </div>
+  </app-dialog>

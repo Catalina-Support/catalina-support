@@ -1,25 +1,33 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
-import { SinServidor } from './core/components/sin-servidor';
+import { ServerDown } from './core/components/server-down';
+import { TranslationService } from './core/i18n/translation.service';
 import { AvailabilityService } from './core/services/availability.service';
+import { Toast, ToastService } from './shared/components/toast';
 
 /**
- * El armazón de la aplicación.
+ * The application shell.
  *
- * Aquí **no hay ninguna regla de negocio**: es el sitio donde se pone el aviso de que el servidor
- * no responde, que puede pasar en cualquier pantalla y por eso no es de ninguna
- * (`docs/interfaz-y-experiencia.md`, sección 9). El menú lateral y los temas llegan con las
- * pantallas de producto.
+ * There is **no business rule here**: this is where the banner saying the server is not
+ * responding goes, which can happen on any screen and therefore belongs to none
+ * (`docs/interfaz-y-experiencia.md`, section 9), and **the only toast host** of the product.
+ * Screens ask `ToastService` for their result and do not create their own window.
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, SinServidor],
+  imports: [RouterOutlet, ServerDown, Toast],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
-  private readonly disponibilidad = inject(AvailabilityService);
+  private readonly availability = inject(AvailabilityService);
+  private readonly texts = inject(TranslationService);
 
-  protected readonly sinServidor = this.disponibilidad.sinServidor;
+  protected readonly withoutServer = this.availability.withoutServer;
+  protected readonly toast = inject(ToastService);
+
+  protected t() {
+    return this.texts.texts();
+  }
 }

@@ -1,44 +1,65 @@
-import { Component, effect, input, output } from '@angular/core';
+import { Component, Injectable, effect, input, output, signal } from '@angular/core';
 
-import { Aviso, type MensajeDePantalla } from './aviso';
+import { Notice, type ScreenMessage } from './notice';
 
 /**
- * Un resultado transitorio que permanece visible aunque la acción ocurra al final de una pantalla.
+ * The transient result of an action, in one place for the whole product.
  *
- * Todos los resultados admiten cierre manual y desaparecen como máximo a los diez segundos
- * (`docs/interfaz-y-experiencia.md`, secciones 15 y 24).
+ * Screens do not create their own toast: they request the message and the shell host paints it. This
+ * way the behavior —one at a time, ten seconds, manual close— is the same everywhere.
+ */
+@Injectable({ providedIn: 'root' })
+export class ToastService {
+  private readonly current = signal<ScreenMessage | null>(null);
+
+  readonly message = this.current.asReadonly();
+
+  show(message: ScreenMessage): void {
+    this.current.set(message);
+  }
+
+  close(): void {
+    this.current.set(null);
+  }
+}
+
+/**
+ * A transient result that stays visible even when the action happens at the end of a screen.
+ *
+ * All results can be closed manually and disappear after ten seconds at most
+ * (`docs/interfaz-y-experiencia.md`, sections 15 and 24).
  */
 @Component({
   selector: 'app-toast',
-  imports: [Aviso],
+  imports: [Notice],
   host: {
     class:
-      'fixed inset-x-4 top-4 z-50 block sm:left-auto sm:right-4 sm:w-full sm:max-w-md',
+      'fixed inset-x-4 top-20 z-50 block sm:left-auto sm:right-4 sm:top-4 sm:w-full sm:max-w-md',
   },
   template: `
-    <app-aviso
-      [forma]="mensaje().forma"
-      [texto]="mensaje().texto"
-      [etiquetaCerrar]="etiquetaCerrar()"
-      (cerrado)="cerrar()"
+    <app-notice
+      [variant]="message().variant"
+      [text]="message().text"
+      [labelClose]="labelClose()"
+      (closed)="close()"
     />
   `,
 })
 export class Toast {
-  readonly mensaje = input.required<MensajeDePantalla>();
-  readonly etiquetaCerrar = input.required<string>();
-  readonly cerrado = output<void>();
+  readonly message = input.required<ScreenMessage>();
+  readonly labelClose = input.required<string>();
+  readonly closed = output<void>();
 
   constructor() {
-    /** Cada mensaje nuevo sustituye al anterior y estrena sus diez segundos. */
-    effect((limpiar) => {
-      this.mensaje();
-      const temporizador = window.setTimeout(() => this.cerrar(), 10_000);
-      limpiar(() => window.clearTimeout(temporizador));
+    /** Each new message replaces the previous one and starts its own ten seconds. */
+    effect((clean) => {
+      this.message();
+      const timer = window.setTimeout(() => this.close(), 10_000);
+      clean(() => window.clearTimeout(timer));
     });
   }
 
-  protected cerrar(): void {
-    this.cerrado.emit();
+  protected close(): void {
+    this.closed.emit();
   }
 }

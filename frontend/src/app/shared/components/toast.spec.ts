@@ -1,6 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 
-import { Toast } from './toast';
+import { Toast, ToastService } from './toast';
+
+describe('ToastService', () => {
+  it('shows the most recent result and closes it', () => {
+    const service = TestBed.inject(ToastService);
+
+    service.show({ variant: 'exito', text: 'Primero' });
+    expect(service.message()?.text).toBe('Primero');
+
+    service.show({ variant: 'error', text: 'Segundo' });
+    expect(service.message()).toEqual({ variant: 'error', text: 'Segundo' });
+
+    service.close();
+    expect(service.message()).toBeNull();
+  });
+});
 
 describe('Toast', () => {
   beforeEach(async () => {
@@ -9,56 +24,56 @@ describe('Toast', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  function montar(forma: 'informacion' | 'exito' | 'error' | 'atencion') {
+  function montar(variant: 'informacion' | 'exito' | 'error' | 'atencion') {
     const fixture = TestBed.createComponent(Toast);
-    fixture.componentRef.setInput('mensaje', { forma, texto: 'Resultado de la acción' });
-    fixture.componentRef.setInput('etiquetaCerrar', 'Cerrar');
+    fixture.componentRef.setInput('message', { variant, text: 'Resultado de la acción' });
+    fixture.componentRef.setInput('labelClose', 'Cerrar');
     fixture.detectChanges();
     return fixture;
   }
 
-  it('anuncia el resultado, permite cerrarlo y permanece fijo en la ventana', () => {
+  it('announces the result, allows closing it, and stays fixed in the window', () => {
     const fixture = montar('error');
-    const cerrado = vi.fn();
-    fixture.componentInstance.cerrado.subscribe(cerrado);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.classList.contains('fixed')).toBe(true);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Resultado de la acción');
 
-    const boton = host.querySelector('button[aria-label="Cerrar"]') as HTMLButtonElement;
-    boton.click();
-    expect(cerrado).toHaveBeenCalledOnce();
+    const button = host.querySelector('button[aria-label="Cerrar"]') as HTMLButtonElement;
+    button.click();
+    expect(closed).toHaveBeenCalledOnce();
   });
 
-  it('retira todas las formas a los diez segundos', async () => {
+  it('removes all shapes after ten seconds', async () => {
     vi.useFakeTimers();
-    for (const forma of ['exito', 'informacion', 'error', 'atencion'] as const) {
-      const fixture = montar(forma);
-      const cerrado = vi.fn();
-      fixture.componentInstance.cerrado.subscribe(cerrado);
+    for (const variant of ['exito', 'informacion', 'error', 'atencion'] as const) {
+      const fixture = montar(variant);
+      const closed = vi.fn();
+      fixture.componentInstance.closed.subscribe(closed);
 
       await vi.advanceTimersByTimeAsync(9_999);
-      expect(cerrado).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(1);
-      expect(cerrado).toHaveBeenCalledOnce();
+      expect(closed).toHaveBeenCalledOnce();
       fixture.destroy();
     }
   });
 
-  it('reinicia el tiempo cuando un resultado sustituye al anterior', async () => {
+  it('restarts the timer when a result replaces the previous one', async () => {
     vi.useFakeTimers();
     const fixture = montar('exito');
-    const cerrado = vi.fn();
-    fixture.componentInstance.cerrado.subscribe(cerrado);
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
 
     await vi.advanceTimersByTimeAsync(8_000);
-    fixture.componentRef.setInput('mensaje', { forma: 'exito', texto: 'Resultado nuevo' });
+    fixture.componentRef.setInput('message', { variant: 'exito', text: 'Resultado nuevo' });
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(8_000);
-    expect(cerrado).not.toHaveBeenCalled();
+    expect(closed).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(cerrado).toHaveBeenCalledOnce();
+    expect(closed).toHaveBeenCalledOnce();
   });
 });

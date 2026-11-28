@@ -1,4 +1,4 @@
-// Package dtos define lo que entra y lo que sale por la API del módulo auth.
+// Package dtos defines what enters and what leaves through the auth module API.
 package dtos
 
 import (
@@ -7,10 +7,10 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// UserResponse es la cuenta tal y como la ve el frontend.
+// UserResponse is the account as the frontend sees it.
 //
-// **Es el mismo objeto en la entrada y en `me`**: tener dos formas de describir a alguien es la
-// manera segura de que un día digan cosas distintas (docs/modules/auth.md, decisión 20).
+// **It is the same object at login and in `me`**: having two ways to describe someone is the sure
+// way for them to say different things one day (docs/modules/auth.md, decision 20).
 type UserResponse struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
@@ -19,7 +19,7 @@ type UserResponse struct {
 	Role     string `json:"role"`
 	IsAdmin  bool   `json:"isAdmin"`
 	Origin   string `json:"origin"`
-	// Factory distingue la cuenta de fábrica, que no está en la base de datos y no se puede tocar.
+	// Factory distinguishes the factory account, which is not in the database and cannot be touched.
 	Factory     bool                 `json:"factory"`
 	AdminEvents []AdminEventResponse `json:"adminEvents,omitempty"`
 }
@@ -31,7 +31,7 @@ type AdminEventResponse struct {
 	CreatedAt string `json:"createdAt"`
 }
 
-// NewUserResponse arma la cuenta que se enseña.
+// NewUserResponse builds the account that is shown.
 func NewUserResponse(identity auth.Identity) UserResponse {
 	response := UserResponse{
 		ID:       identity.ID,
@@ -51,11 +51,11 @@ func NewUserResponse(identity auth.Identity) UserResponse {
 	return response
 }
 
-// MethodsResponse dice cómo se entra en la instalación.
+// MethodsResponse says how the installation is entered.
 //
-// Va el nombre del método —`local`, `ad` o `keycloak`— y además cuál de los tres caminos está abierto,
-// porque la pantalla no tiene por qué conocer los nombres: con el método en AD se sigue entrando por el
-// mismo formulario de correo y contraseña, y con el de Keycloak no hay formulario.
+// It carries the method name —`local`, `ad` or `keycloak`— and also which of the three paths is open,
+// because the screen does not need to know the names: with the AD method you still enter through the
+// same email and password form, and with the Keycloak one there is no form.
 type MethodsResponse struct {
 	Method   string `json:"method"`
 	Local    bool   `json:"local"`
@@ -63,51 +63,51 @@ type MethodsResponse struct {
 	Keycloak bool   `json:"keycloak"`
 }
 
-// LoginRequest es lo que llega al entrar. **Un solo campo**, que además acepta `admin` para la
-// cuenta de fábrica (docs/modules/auth.md, decisión 19).
+// LoginRequest is what arrives when signing in. **A single field**, which also accepts `admin` for
+// the factory account (docs/modules/auth.md, decision 19).
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
-// LoginResponse es el token, cuándo caduca y quién es.
+// LoginResponse is the token, when it expires and who the person is.
 type LoginResponse struct {
 	Token     string       `json:"token"`
 	ExpiresAt string       `json:"expiresAt"`
 	User      UserResponse `json:"user"`
 }
 
-// MeResponse es la sesión que sigue viva.
+// MeResponse is the session that is still alive.
 type MeResponse struct {
 	User UserResponse `json:"user"`
 }
 
-// StatusResponse es la respuesta de lo que no devuelve nada más.
+// StatusResponse is the response for what returns nothing else.
 type StatusResponse struct {
 	Status string `json:"status"`
 }
 
-// Ok es el «todo ha ido bien».
+// Ok is the "everything went well".
 func Ok() StatusResponse { return StatusResponse{Status: "ok"} }
 
-// ForgotRequest pide el enlace de recuperación.
+// ForgotRequest asks for the recovery link.
 type ForgotRequest struct {
 	Email string `json:"email"`
 }
 
-// ResetRequest establece la contraseña con el token del enlace.
+// ResetRequest sets the password with the link token.
 type ResetRequest struct {
 	Token    string `json:"token"`
 	Password string `json:"password"`
 }
 
-// ChangeRequest cambia la contraseña propia, con la actual.
+// ChangeRequest changes one's own password, with the current one.
 type ChangeRequest struct {
 	CurrentPassword string `json:"currentPassword"`
 	Password        string `json:"password"`
 }
 
-// NewLoginResponse arma la respuesta de la entrada.
+// NewLoginResponse builds the login response.
 func NewLoginResponse(token string, expiresAt time.Time, identity auth.Identity) LoginResponse {
 	return LoginResponse{
 		Token:     token,

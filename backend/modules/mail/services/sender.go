@@ -10,12 +10,12 @@ import (
 	"time"
 )
 
-// ErrNotConfigured se devuelve cuando falta la configuración de SMTP. Es un error propio y no un
-// fallo genérico: quien lo lea tiene que saber que el problema no es el correo, sino la
-// configuración.
+// ErrNotConfigured is returned when the SMTP configuration is missing. It is its own error and not a
+// generic failure: whoever reads it has to know that the problem is not the email, but the
+// configuration.
 var ErrNotConfigured = errors.New("mail.smtp.notConfigured")
 
-// Sender envía correos por SMTP, con la biblioteca estándar y sin dependencias.
+// Sender sends emails over SMTP, with the standard library and no dependencies.
 type Sender struct {
 	host      string
 	port      string
@@ -25,45 +25,45 @@ type Sender struct {
 	fromEmail string
 	timeout   time.Duration
 	lookupIP  func(string) ([]net.IP, error)
-	// instalacion da el correo saliente: **vive en la configuración**, como el directorio y Keycloak.
-	// Ya no hay respaldo en el entorno (decisión del responsable, 2026-09-30).
-	instalacion Instalacion
+	// installation provides outgoing mail: **it lives in the configuration**, like the directory and Keycloak.
+	// There is no longer an environment fallback (owner's decision, 2026-09-30).
+	installation Installation
 }
 
-// NewSender construye el remitente a partir de la configuración del entorno.
+// NewSender builds the sender from the environment configuration.
 func NewSender() *Sender {
 	return &Sender{timeout: 15 * time.Second, lookupIP: net.LookupIP}
 }
 
-// SetInstalacion fija de dónde sale el correo saliente cuando la instalación tiene uno puesto. Lo
-// llama el servicio, y el respaldo es lo del entorno.
-func (s *Sender) SetInstalacion(instalacion Instalacion) { s.instalacion = instalacion }
+// SetInstallation sets where outgoing mail comes from when the installation has one set. It is
+// called by the service, and the fallback is the environment one.
+func (s *Sender) SetInstallation(installation Installation) { s.installation = installation }
 
-// datos es el correo saliente de este envío: **el de la configuración**, que es donde vive. Sin él no
-// hay con qué enviar, y el envío falla con su error claro en lugar de intentar una conexión a ninguna
-// parte (docs/primer-arranque.md, sección 5).
-func (s *Sender) datos() CorreoSaliente {
-	if s.instalacion == nil {
-		return CorreoSaliente{}
+// data is the outgoing mail for this send: **the configured one**, which is where it lives. Without it there is
+// nothing to send with, and the send fails with its clear error instead of attempting a connection to nowhere
+// (docs/primer-arranque.md, section 5).
+func (s *Sender) data() EmailSaliente {
+	if s.installation == nil {
+		return EmailSaliente{}
 	}
 
-	correo, _ := s.instalacion.SMTP()
+	email, _ := s.installation.SMTP()
 
-	return correo
+	return email
 }
 
-// Configured dice si hay con qué enviar. Sin esto, el envío falla con un error claro en lugar de
-// intentar una conexión a ninguna parte.
+// Configured says whether there is something to send with. Without this, the send fails with a clear error instead of
+// attempting a connection to nowhere.
 func (s *Sender) Configured() bool {
-	correo := s.datos()
+	email := s.data()
 
-	return correo.Host != "" && correo.Port != "" && correo.FromEmail != ""
+	return email.Host != "" && email.Port != "" && email.FromEmail != ""
 }
 
-// Send arma el mensaje y lo entrega.
+// Send builds the message and delivers it.
 //
-// El tiempo límite es del código: un servidor de correo que no responde no puede dejar colgada una
-// petición ni una tarea de fondo para siempre.
+// The timeout belongs to the code: a mail server that does not respond cannot leave a
+// request or a background task hanging forever.
 func (s *Sender) Send(to []string, subject, htmlBody string) error {
 	if !s.Configured() {
 		return ErrNotConfigured
@@ -72,133 +72,133 @@ func (s *Sender) Send(to []string, subject, htmlBody string) error {
 		return errors.New("mail.to.empty")
 	}
 
-	correo := s.datos()
+	email := s.data()
 
-	message, err := Build(correo.FromName, correo.FromEmail, to, subject, htmlBody)
+	message, err := Build(email.FromName, email.FromEmail, to, subject, htmlBody)
 	if err != nil {
 		return err
 	}
 
-	return s.send(to, message, correo)
+	return s.send(to, message, email)
 }
 
-// Probar abre la conexión y **valida la autenticación, sin mandar ningún correo**: no hay MAIL FROM,
-// ni RCPT TO, ni DATA. Es lo que necesita el asistente, donde no hay destinatario y sólo se quiere
-// saber si el servidor contesta y si las credenciales valen (docs/primer-arranque.md, sección 3).
+// Probar opens the connection and **validates authentication, without sending any email**: there is no MAIL FROM,
+// nor RCPT TO, nor DATA. It is what the wizard needs, where there is no recipient and the only question
+// is whether the server answers and the credentials are valid (docs/primer-arranque.md, section 3).
 //
-// Usa **la misma conexión y la misma autenticación que el envío** —`conectar`—, así que lo que se
-// prueba es exactamente lo que se va a usar al mandar.
-func (s *Sender) Probar(correo CorreoSaliente) error {
-	if correo.Host == "" || correo.Port == "" {
+// It uses **the same connection and the same authentication as the send** —`connect`—, so what is
+// tested is exactly what will be used when sending.
+func (s *Sender) Probar(email EmailSaliente) error {
+	if email.Host == "" || email.Port == "" {
 		return ErrNotConfigured
 	}
 
-	cliente, err := s.conectar(correo)
+	client, err := s.connect(email)
 	if err != nil {
 		return err
 	}
-	defer cliente.Close()
+	defer client.Close()
 
-	return cliente.Quit()
+	return client.Quit()
 }
 
-// SendWithConfig entrega un mensaje con una configuración todavía no guardada. Es el camino de la
-// prueba real del asistente y de Configuración; no modifica la configuración activa del Sender.
-func (s *Sender) SendWithConfig(to []string, subject, htmlBody string, correo CorreoSaliente) error {
-	if correo.Host == "" || correo.Port == "" || correo.FromEmail == "" {
+// SendWithConfig delivers a message with a configuration not saved yet. It is the path of the
+// real wizard and Settings test; it does not modify the Sender's active configuration.
+func (s *Sender) SendWithConfig(to []string, subject, htmlBody string, email EmailSaliente) error {
+	if email.Host == "" || email.Port == "" || email.FromEmail == "" {
 		return ErrNotConfigured
 	}
 	if len(to) == 0 {
 		return errors.New("mail.to.empty")
 	}
-	message, err := Build(correo.FromName, correo.FromEmail, to, subject, htmlBody)
+	message, err := Build(email.FromName, email.FromEmail, to, subject, htmlBody)
 	if err != nil {
 		return err
 	}
-	return s.send(to, message, correo)
+	return s.send(to, message, email)
 }
 
-// conectar deja un cliente SMTP **ya conectado y autenticado**, listo para entregar un mensaje o para
-// comprobar la conexión. El cifrado directo (puerto 465) y STARTTLS (587) se resuelven aquí, con el
-// mismo tiempo límite: un servidor que no responde no puede dejar colgada una petición.
-func (s *Sender) conectar(correo CorreoSaliente) (*smtp.Client, error) {
-	espera := s.timeout
-	if espera == 0 {
-		espera = 15 * time.Second
+// connect leaves an SMTP client **already connected and authenticated**, ready to deliver a message or to
+// check the connection. Direct encryption (port 465) and STARTTLS (587) are resolved here, with the
+// same timeout: a server that does not respond cannot leave a request hanging.
+func (s *Sender) connect(email EmailSaliente) (*smtp.Client, error) {
+	timeout := s.timeout
+	if timeout == 0 {
+		timeout = 15 * time.Second
 	}
 
-	var cliente *smtp.Client
+	var client *smtp.Client
 
-	if correo.SecurityMode == "tls_direct" {
-		address := net.JoinHostPort(correo.Host, correo.Port)
+	if email.SecurityMode == "tls_direct" {
+		address := net.JoinHostPort(email.Host, email.Port)
 		conexion, err := tls.DialWithDialer(
-			&net.Dialer{Timeout: espera},
+			&net.Dialer{Timeout: timeout},
 			"tcp",
 			address,
-			&tls.Config{ServerName: correo.Host, MinVersion: tls.VersionTLS12},
+			&tls.Config{ServerName: email.Host, MinVersion: tls.VersionTLS12},
 		)
 		if err != nil {
 			return nil, fmt.Errorf("mail.smtp.connect: %w", err)
 		}
 
-		cliente, err = smtp.NewClient(conexion, correo.Host)
+		client, err = smtp.NewClient(conexion, email.Host)
 		if err != nil {
 			conexion.Close()
 			return nil, fmt.Errorf("mail.smtp.handshake: %w", err)
 		}
 	} else {
-		address := net.JoinHostPort(correo.Host, correo.Port)
-		if correo.SecurityMode == "plain" {
-			if !correo.InsecureAccepted {
+		address := net.JoinHostPort(email.Host, email.Port)
+		if email.SecurityMode == "plain" {
+			if !email.InsecureAccepted {
 				return nil, fmt.Errorf("mail.smtp.connect: insecure mode not accepted")
 			}
 			var err error
-			address, err = direccionPrivada(correo.Host, correo.Port, s.lookupIP)
+			address, err = addressPrivate(email.Host, email.Port, s.lookupIP)
 			if err != nil {
 				return nil, fmt.Errorf("mail.smtp.connect: %w", err)
 			}
 		}
-		conexion, err := net.DialTimeout("tcp", address, espera)
+		conexion, err := net.DialTimeout("tcp", address, timeout)
 		if err != nil {
 			return nil, fmt.Errorf("mail.smtp.connect: %w", err)
 		}
 
-		cliente, err = smtp.NewClient(conexion, correo.Host)
+		client, err = smtp.NewClient(conexion, email.Host)
 		if err != nil {
 			conexion.Close()
 			return nil, fmt.Errorf("mail.smtp.handshake: %w", err)
 		}
 
-		if correo.SecurityMode == "starttls" {
-			soportado, _ := cliente.Extension("STARTTLS")
+		if email.SecurityMode == "starttls" {
+			soportado, _ := client.Extension("STARTTLS")
 			if !soportado {
-				cliente.Close()
+				client.Close()
 				return nil, fmt.Errorf("mail.smtp.handshake: STARTTLS not supported")
 			}
-			if err := cliente.StartTLS(&tls.Config{ServerName: correo.Host, MinVersion: tls.VersionTLS12}); err != nil {
-				cliente.Close()
+			if err := client.StartTLS(&tls.Config{ServerName: email.Host, MinVersion: tls.VersionTLS12}); err != nil {
+				client.Close()
 				return nil, fmt.Errorf("mail.smtp.handshake: %w", err)
 			}
 		}
 	}
 
-	if correo.User != "" {
-		auth := smtp.PlainAuth("", correo.User, correo.Password, correo.Host)
-		if correo.SecurityMode == "plain" {
-			auth = loginAuth{user: correo.User, password: correo.Password}
+	if email.User != "" {
+		auth := smtp.PlainAuth("", email.User, email.Password, email.Host)
+		if email.SecurityMode == "plain" {
+			auth = loginAuth{user: email.User, password: email.Password}
 		}
-		if err := cliente.Auth(auth); err != nil {
-			cliente.Close()
+		if err := client.Auth(auth); err != nil {
+			client.Close()
 			return nil, fmt.Errorf("mail.smtp.auth: %w", err)
 		}
 	}
 
-	return cliente, nil
+	return client, nil
 }
 
-// loginAuth implementa el mecanismo LOGIN que anuncia el relay interno heredado. Sólo se selecciona
-// después de validar el modo `plain`, su aceptación y la dirección privada; los modos cifrados
-// conservan PLAIN dentro de TLS.
+// loginAuth implements the LOGIN mechanism advertised by the inherited internal relay. It is only selected
+// after validating `plain` mode, its acceptance and the private address; encrypted modes
+// keep PLAIN inside TLS.
 type loginAuth struct {
 	user     string
 	password string
@@ -219,23 +219,23 @@ func (a loginAuth) Next(fromServer []byte, more bool) ([]byte, error) {
 	return nil, errors.New("unexpected SMTP AUTH LOGIN challenge")
 }
 
-func (s *Sender) send(to []string, message []byte, correo CorreoSaliente) error {
-	cliente, err := s.conectar(correo)
+func (s *Sender) send(to []string, message []byte, email EmailSaliente) error {
+	client, err := s.connect(email)
 	if err != nil {
 		return err
 	}
-	defer cliente.Close()
+	defer client.Close()
 
-	if err := cliente.Mail(correo.FromEmail); err != nil {
+	if err := client.Mail(email.FromEmail); err != nil {
 		return fmt.Errorf("mail.smtp.from: %w", err)
 	}
 	for _, recipient := range to {
-		if err := cliente.Rcpt(recipient); err != nil {
+		if err := client.Rcpt(recipient); err != nil {
 			return fmt.Errorf("mail.smtp.recipient: %w", err)
 		}
 	}
 
-	writer, err := cliente.Data()
+	writer, err := client.Data()
 	if err != nil {
 		return fmt.Errorf("mail.smtp.data: %w", err)
 	}
@@ -246,22 +246,22 @@ func (s *Sender) send(to []string, message []byte, correo CorreoSaliente) error 
 		return fmt.Errorf("mail.smtp.close: %w", err)
 	}
 
-	return cliente.Quit()
+	return client.Quit()
 }
 
-// direccionPrivada resuelve una sola vez y devuelve una de las direcciones ya comprobadas. Todas
-// deben ser IPv4 privadas o loopback: una respuesta DNS mixta no puede sacar credenciales de la red.
-func direccionPrivada(host, port string, lookup func(string) ([]net.IP, error)) (string, error) {
-	direcciones, err := lookup(host)
+// addressPrivate resolves once and returns one of the already checked addresses. All of them
+// must be private IPv4 or loopback: a mixed DNS response cannot leak credentials off the network.
+func addressPrivate(host, port string, lookup func(string) ([]net.IP, error)) (string, error) {
+	addresses, err := lookup(host)
 	if err != nil {
 		return "", err
 	}
-	if len(direcciones) == 0 {
+	if len(addresses) == 0 {
 		return "", errors.New("host without addresses")
 	}
 	var elegida net.IP
-	for _, direccion := range direcciones {
-		ipv4 := direccion.To4()
+	for _, address := range addresses {
+		ipv4 := address.To4()
 		if ipv4 == nil || (!ipv4.IsPrivate() && !ipv4.IsLoopback()) {
 			return "", errors.New("unencrypted SMTP requires a private IPv4 destination")
 		}

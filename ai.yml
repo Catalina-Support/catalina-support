@@ -2,19 +2,20 @@ name: ${AI_PROJECT_NAME:-catalina-support-ai-dev}
 
 services:
   ai:
+    container_name: dev_catalina_ai
     build:
       context: .
       dockerfile: config/dockerfiles/ai.Dockerfile
     restart: always
     environment:
-      # El valor de fábrica sólo sirve en desarrollo. Producción ejecuta Compose con
-      # `--env-file config/env/prod.env`, igual que el backend.
+      # The factory value only works in development. Production runs Compose with
+      # `--env-file config/env/prod.env`, just like the backend.
       AI_MANAGER_TOKEN: ${AI_MANAGER_TOKEN:-catalina-support-dev-ai-manager}
       MODELS_PATH: /models
       AI_ACCELERATION_CAPABILITIES: cpu
     volumes:
       - ai_models:/models
-    # Techo, no reserva. La activación comprueba el perfil del modelo antes de iniciar llama-server.
+    # Ceiling, not a reservation. Activation checks the model profile before starting llama-server.
     mem_limit: 8g
     healthcheck:
       test: [CMD, curl, -f, http://localhost:8081/health]

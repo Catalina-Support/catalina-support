@@ -7,93 +7,93 @@ import (
 	"time"
 )
 
-// El secreto de las pruebas, largo y distinto del de nadie.
-const secretoDePrueba = "un-secreto-de-pruebas-largo-y-aburrido"
+// The test secret, long and different from anyone else's.
+const secretOfTest = "un-secreto-de-pruebas-largo-y-aburrido"
 
-// Un `state` que acaba de salir vale, y el mismo sirve una sola vez porque cada uno es distinto.
-func TestStateRedondo(t *testing.T) {
-	ahora := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+// A `state` that has just been issued is valid, and each one works only once because every one is different.
+func TestStateRoundTrip(t *testing.T) {
+	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
 
-	uno, err := SignState(secretoDePrueba, ahora)
+	uno, err := SignState(secretOfTest, now)
 	if err != nil {
 		t.Fatalf("no se pudo firmar: %v", err)
 	}
-	otro, _ := SignState(secretoDePrueba, ahora)
+	other, _ := SignState(secretOfTest, now)
 
-	if uno == otro {
+	if uno == other {
 		t.Fatal("dos states seguidos no pueden ser iguales")
 	}
-	if err := VerifyState(secretoDePrueba, uno, ahora.Add(2*time.Minute)); err != nil {
+	if err := VerifyState(secretOfTest, uno, now.Add(2*time.Minute)); err != nil {
 		t.Fatalf("debería valer: %v", err)
 	}
-	if err := VerifyState(secretoDePrueba, otro, ahora.Add(2*time.Minute)); err != nil {
+	if err := VerifyState(secretOfTest, other, now.Add(2*time.Minute)); err != nil {
 		t.Fatalf("debería valer: %v", err)
 	}
 }
 
-// **A los cinco minutos y un segundo ya no vale.** Es lo único que impide que una vuelta vieja siga
-// sirviendo, porque no hay tabla de estados pendientes (docs/modules/auth.md, sección 5.3).
-func TestStateCaduca(t *testing.T) {
-	ahora := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
-	state, _ := SignState(secretoDePrueba, ahora)
+// **At five minutes and one second it is no longer valid.** It is the only thing that prevents an old
+// callback from still working, because there is no table of pending states (docs/modules/auth.md, section 5.3).
+func TestStateExpires(t *testing.T) {
+	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	state, _ := SignState(secretOfTest, now)
 
-	if err := VerifyState(secretoDePrueba, state, ahora.Add(StateDuration)); err != nil {
+	if err := VerifyState(secretOfTest, state, now.Add(StateDuration)); err != nil {
 		t.Fatalf("justo en el límite todavía debería valer: %v", err)
 	}
-	if err := VerifyState(secretoDePrueba, state, ahora.Add(StateDuration+time.Second)); !errors.Is(err, ErrStateExpired) {
+	if err := VerifyState(secretOfTest, state, now.Add(StateDuration+time.Second)); !errors.Is(err, ErrStateExpired) {
 		t.Fatalf("se esperaba ErrStateExpired y llegó %v", err)
 	}
 }
 
-// Un `state` de otro secreto, uno con la firma retocada y uno inventado no valen: es lo que impide
-// que alguien se fabrique la vuelta.
-func TestStateFalseado(t *testing.T) {
-	ahora := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
-	state, _ := SignState(secretoDePrueba, ahora)
+// A `state` from another secret, one with a tampered signature and an invented one are not valid: that is
+// what prevents someone from forging the callback.
+func TestStateForged(t *testing.T) {
+	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+	state, _ := SignState(secretOfTest, now)
 
-	if err := VerifyState("otro-secreto-distinto", state, ahora); !errors.Is(err, ErrStateInvalid) {
+	if err := VerifyState("otro-secreto-distinto", state, now); !errors.Is(err, ErrStateInvalid) {
 		t.Fatalf("con otro secreto se esperaba ErrStateInvalid y llegó %v", err)
 	}
 
 	partes := strings.Split(state, ".")
 	partes[2] = strings.Repeat("A", len(partes[2]))
-	if err := VerifyState(secretoDePrueba, strings.Join(partes, "."), ahora); !errors.Is(err, ErrStateInvalid) {
+	if err := VerifyState(secretOfTest, strings.Join(partes, "."), now); !errors.Is(err, ErrStateInvalid) {
 		t.Fatalf("con la firma retocada se esperaba ErrStateInvalid y llegó %v", err)
 	}
 
-	// Y si se estira la caducidad cambiando la fecha, la firma deja de cuadrar: por eso la fecha va
-	// dentro de lo firmado.
+	// And if the expiration is stretched by changing the date, the signature no longer matches: that is why
+	// the date is inside what is signed.
 	partes = strings.Split(state, ".")
 	partes[1] = "0"
-	if err := VerifyState(secretoDePrueba, strings.Join(partes, "."), ahora); !errors.Is(err, ErrStateInvalid) {
+	if err := VerifyState(secretOfTest, strings.Join(partes, "."), now); !errors.Is(err, ErrStateInvalid) {
 		t.Fatalf("con la fecha cambiada se esperaba ErrStateInvalid y llegó %v", err)
 	}
 
 	for _, inventado := range []string{"", "loquesea", "a.b", "a.b.c.d", ".."} {
-		if err := VerifyState(secretoDePrueba, inventado, ahora); err == nil {
+		if err := VerifyState(secretOfTest, inventado, now); err == nil {
 			t.Fatalf("%q no debería valer como state", inventado)
 		}
 	}
 }
 
-// Un `state` emitido en el futuro no vale: o el reloj va mal o alguien está probando a estirar la
-// caducidad. Con un minuto de margen por los desajustes de reloj entre servidores.
-func TestStateDelFuturo(t *testing.T) {
-	ahora := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
+// A `state` issued in the future is not valid: either the clock is wrong or someone is trying to stretch
+// the expiration. With a one-minute margin for clock skew between servers.
+func TestStateFromFuture(t *testing.T) {
+	now := time.Date(2026, 9, 25, 10, 0, 0, 0, time.UTC)
 
-	dentroDeUnRato, _ := SignState(secretoDePrueba, ahora.Add(30*time.Second))
-	if err := VerifyState(secretoDePrueba, dentroDeUnRato, ahora); err != nil {
+	insideOfARato, _ := SignState(secretOfTest, now.Add(30*time.Second))
+	if err := VerifyState(secretOfTest, insideOfARato, now); err != nil {
 		t.Fatalf("medio minuto de desajuste debería tolerarse: %v", err)
 	}
 
-	mañana, _ := SignState(secretoDePrueba, ahora.Add(24*time.Hour))
-	if err := VerifyState(secretoDePrueba, mañana, ahora); !errors.Is(err, ErrStateInvalid) {
+	mañana, _ := SignState(secretOfTest, now.Add(24*time.Hour))
+	if err := VerifyState(secretOfTest, mañana, now); !errors.Is(err, ErrStateInvalid) {
 		t.Fatalf("se esperaba ErrStateInvalid y llegó %v", err)
 	}
 }
 
-// Sin secreto no se firma ni se comprueba nada: es la misma red que protege al token de sesión.
-func TestStateSinSecreto(t *testing.T) {
+// Without a secret nothing is signed or checked: it is the same net that protects the session token.
+func TestStateWithoutSecret(t *testing.T) {
 	if _, err := SignState("  ", time.Now()); !errors.Is(err, ErrNoSecret) {
 		t.Fatalf("se esperaba ErrNoSecret y llegó %v", err)
 	}

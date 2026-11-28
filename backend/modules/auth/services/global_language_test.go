@@ -2,30 +2,30 @@ package services
 
 import "testing"
 
-type idiomaDeCuentaDePrueba struct {
-	idioma string
-	err    error
+type languageOfAccountOfTest struct {
+	language string
+	err      error
 }
 
-func (i idiomaDeCuentaDePrueba) Language() (string, error) { return i.idioma, i.err }
+func (i languageOfAccountOfTest) Language() (string, error) { return i.language, i.err }
 
-func TestIdiomaGlobalDeLosCorreosDeCuenta(t *testing.T) {
-	casos := []struct {
-		nombre    string
-		proveedor IdiomaGlobal
-		esperado  string
+func TestLanguageGlobalOfTheEmailsOfAccount(t *testing.T) {
+	cases := []struct {
+		name      string
+		proveedor LanguageGlobal
+		expected  string
 	}{
-		{"inglés configurado", idiomaDeCuentaDePrueba{idioma: "en"}, "en"},
-		{"español configurado", idiomaDeCuentaDePrueba{idioma: "es"}, "es"},
+		{"inglés configurado", languageOfAccountOfTest{language: "en"}, "en"},
+		{"español configurado", languageOfAccountOfTest{language: "es"}, "es"},
 		{"sin configuración", nil, "es"},
-		{"valor desconocido", idiomaDeCuentaDePrueba{idioma: "fr"}, "es"},
+		{"valor desconocido", languageOfAccountOfTest{language: "fr"}, "es"},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			servicio := &Service{idioma: caso.proveedor}
-			if obtenido := servicio.idiomaGlobal(); obtenido != caso.esperado {
-				t.Fatalf("idiomaGlobal() = %q; se esperaba %q", obtenido, caso.esperado)
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			servicio := &Service{language: caso.proveedor}
+			if obtenido := servicio.languageGlobal(); obtenido != caso.expected {
+				t.Fatalf("idiomaGlobal() = %q; se esperaba %q", obtenido, caso.expected)
 			}
 		})
 	}

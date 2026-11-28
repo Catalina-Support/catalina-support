@@ -1,19 +1,19 @@
-// Package services contiene las reglas del módulo mail: qué marcadores admite cada correo,
-// cómo se rellenan sin romper el HTML y cómo se construye y se envía el mensaje.
+// Package services contains the rules of the mail module: which markers each email accepts,
+// how they are filled without breaking the HTML, and how the message is built and sent.
 package services
 
 import "fmt"
 
-// Marker es un dato que se puede insertar en una plantilla.
+// Marker is a piece of data that can be inserted into a template.
 //
-// Essential marca los que sin ellos el correo no sirve de nada —el enlace, el número—: el editor lo
-// advierte al guardar, aunque deja guardar (docs/modules/mail.md, sección 4).
+// Essential marks the ones without which the email is useless —the link, the number—: the editor
+// warns about it on save, although it allows saving (docs/modules/mail.md, section 4).
 type Marker struct {
 	Name      string
 	Essential bool
 }
 
-// ErrUnknownMarker se devuelve cuando una plantilla usa un marcador que ese correo no admite.
+// ErrUnknownMarker is returned when a template uses a marker that email does not accept.
 type ErrUnknownMarker struct {
 	Key    string
 	Marker string
@@ -23,93 +23,113 @@ func (e ErrUnknownMarker) Error() string {
 	return fmt.Sprintf("mail.marker.unknown: %s no admite %s", e.Key, e.Marker)
 }
 
-// markersFor es la lista cerrada de marcadores de cada correo. Es la única fuente: el editor la
-// enseña, la validación la usa y el rellenado no admite nada que no esté aquí.
+// markersFor is the closed list of markers for each email. It is the only source: the editor
+// shows it, validation uses it and filling accepts nothing that is not here.
 var markersFor = map[string][]Marker{
 	"ticket.created": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "solicitante"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "requester"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.escalated": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "motivo"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "reason"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.waitingUser": {
-		{Name: "nombre"},
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "enlace", Essential: true},
+		{Name: "name"},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.waitingSupport": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.resolved": {
-		{Name: "nombre"},
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "enlace", Essential: true},
+		{Name: "name"},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.closed": {
-		{Name: "nombre"},
-		{Name: "numero", Essential: true},
-		{Name: "enlace", Essential: true},
+		{Name: "name"},
+		{Name: "number", Essential: true},
+		{Name: "link", Essential: true},
 	},
 	"ticket.backToSupport": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "link", Essential: true},
 	},
-	// El aviso de que te han etiquetado: la plantilla número once (docs/modules/tickets.md, sección 5).
+	// The notice that you have been mentioned: template number eleven (docs/modules/tickets.md, section 5).
 	"ticket.mentioned": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.priorityCritical": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "solicitante"},
-		{Name: "prioridad"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "requester"},
+		{Name: "priority"},
+		{Name: "link", Essential: true},
 	},
 	"ticket.privateComment": {
-		{Name: "numero", Essential: true},
-		{Name: "asunto"},
-		{Name: "autor"},
-		{Name: "enlace", Essential: true},
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "author"},
+		{Name: "link", Essential: true},
+	},
+	"ticket.slaNotice1": {
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "priority"},
+		{Name: "remaining"},
+		{Name: "link", Essential: true},
+	},
+	"ticket.slaNotice2": {
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "priority"},
+		{Name: "remaining"},
+		{Name: "link", Essential: true},
+	},
+	"ticket.slaExpired": {
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "priority"},
+		{Name: "link", Essential: true},
 	},
 	"auth.invitation": {
-		{Name: "nombre"},
-		{Name: "enlace", Essential: true},
-		{Name: "caducidad"},
+		{Name: "name"},
+		{Name: "link", Essential: true},
+		{Name: "expiry"},
 	},
 	"auth.recovery": {
-		{Name: "nombre"},
-		{Name: "enlace", Essential: true},
-		{Name: "caducidad"},
+		{Name: "name"},
+		{Name: "link", Essential: true},
+		{Name: "expiry"},
 	},
 	"auth.passwordChanged": {
-		{Name: "nombre"},
-		{Name: "cuando"},
+		{Name: "name"},
+		{Name: "when"},
 		{Name: "ip"},
 	},
-	// La plantilla número catorce: avisa del alta desde un ticket (docs/modules/mail.md, sección 19).
+	// Template number fourteen: notifies of account creation from a ticket (docs/modules/mail.md, section 19).
 	"auth.accountCreated": {
-		{Name: "nombre"},
-		{Name: "enlace", Essential: true},
+		{Name: "name"},
+		{Name: "link", Essential: true},
 	},
 }
 
-// Languages son los idiomas en los que existe cada plantilla.
+// Languages are the languages in which each template exists.
 var Languages = []string{"es", "en"}
 
-// Keys son las catorce claves, en el orden en que se enseñan en el editor.
+// Keys are the seventeen keys, in the order shown in the editor.
 var Keys = []string{
 	"ticket.created",
 	"ticket.escalated",
@@ -121,19 +141,22 @@ var Keys = []string{
 	"ticket.mentioned",
 	"ticket.priorityCritical",
 	"ticket.privateComment",
+	"ticket.slaNotice1",
+	"ticket.slaNotice2",
+	"ticket.slaExpired",
 	"auth.invitation",
 	"auth.recovery",
 	"auth.passwordChanged",
 	"auth.accountCreated",
 }
 
-// Markers devuelve los marcadores de un correo, y si la clave existe.
+// Markers returns the markers of an email, and whether the key exists.
 func Markers(key string) ([]Marker, bool) {
 	list, ok := markersFor[key]
 	return list, ok
 }
 
-// LanguageIsValid dice si el idioma es uno de los dos que existen.
+// LanguageIsValid says whether the language is one of the two that exist.
 func LanguageIsValid(language string) bool {
 	for _, l := range Languages {
 		if l == language {

@@ -1,4 +1,4 @@
-// Package dtos define lo que entra y lo que sale por la API del módulo settings.
+// Package dtos defines what goes in and out through the settings module API.
 package dtos
 
 import (
@@ -7,16 +7,16 @@ import (
 	"catalina-support/backend/modules/settings/services"
 )
 
-// SettingsResponse es la configuración entera, tal y como la ve un Administrador.
+// SettingsResponse is the whole configuration, as an Administrator sees it.
 type SettingsResponse struct {
 	Name string `json:"name"`
-	// EntryMethod es el método de entrada que está puesto: `local`, `ad` o `keycloak`.
+	// EntryMethod is the entry method currently set: `local`, `ad` or `keycloak`.
 	EntryMethod string `json:"entryMethod"`
-	// TimeZone es la zona horaria de la instalación (nombre IANA) y PublicAppURL su dirección
-	// pública (docs/modules/settings.md, decisiones 14 y 15).
+	// TimeZone is the installation time zone (IANA name) and PublicAppURL its public
+	// address (docs/modules/settings.md, decisions 14 and 15).
 	TimeZone     string `json:"timeZone"`
 	PublicAppURL string `json:"publicAppUrl"`
-	// Directory y Keycloak van **sin sus secretos**: en su lugar dicen si hay uno puesto.
+	// Directory and Keycloak go **without their secrets**: instead they say whether one is set.
 	Directory                  DirectoryDto `json:"directory"`
 	Keycloak                   KeycloakDto  `json:"keycloak"`
 	Mail                       MailViewDto  `json:"mail"`
@@ -31,22 +31,30 @@ type SettingsResponse struct {
 	ReportOverdueHighHours     int          `json:"reportOverdueHighHours"`
 	ReportOverdueMediumHours   int          `json:"reportOverdueMediumHours"`
 	ReportOverdueLowHours      int          `json:"reportOverdueLowHours"`
+	SLANotice1CriticalHours    int          `json:"slaNotice1CriticalHours"`
+	SLANotice1HighHours        int          `json:"slaNotice1HighHours"`
+	SLANotice1MediumHours      int          `json:"slaNotice1MediumHours"`
+	SLANotice1LowHours         int          `json:"slaNotice1LowHours"`
+	SLANotice2CriticalHours    int          `json:"slaNotice2CriticalHours"`
+	SLANotice2HighHours        int          `json:"slaNotice2HighHours"`
+	SLANotice2MediumHours      int          `json:"slaNotice2MediumHours"`
+	SLANotice2LowHours         int          `json:"slaNotice2LowHours"`
 	UpdatedAt                  string       `json:"updatedAt"`
-	// AIURL y AIModel son **el motor de IA**: su dirección y su modelo. Vacíos es «no integrado».
+	// AIURL and AIModel are **the AI engine**: its address and its model. Empty means "not integrated".
 	AIURL   string                  `json:"aiUrl"`
 	AIModel string                  `json:"aiModel"`
 	AI      AIConfigurationResponse `json:"ai"`
 	Brand   BrandDto                `json:"brand"`
 }
 
-// BrandDto es el estado de la marca: los dos huecos.
+// BrandDto is the state of the brand: both slots.
 type BrandDto struct {
 	Light    LogoDto `json:"light"`
 	Dark     LogoDto `json:"dark"`
 	SiteIcon LogoDto `json:"siteIcon"`
 }
 
-// LogoDto es un hueco del logo. `filled` en falso quiere decir que ese hueco usa el de fábrica.
+// LogoDto is a logo slot. `filled` false means that slot uses the factory one.
 type LogoDto struct {
 	Filled    bool   `json:"filled"`
 	FileName  string `json:"fileName,omitempty"`
@@ -56,8 +64,8 @@ type LogoDto struct {
 	UpdatedAt string `json:"updatedAt,omitempty"`
 }
 
-// DirectoryDto es la configuración del directorio, **sin la contraseña**: `passwordSet` dice si hay
-// una puesta, y la contraseña no sale nunca por aquí.
+// DirectoryDto is the directory configuration, **without the password**: `passwordSet` says whether one
+// is set, and the password never leaves through here.
 type DirectoryDto struct {
 	Host         string `json:"host"`
 	Port         string `json:"port"`
@@ -71,23 +79,23 @@ type DirectoryDto struct {
 	AttrLastName string `json:"attrLastName"`
 	AttrID       string `json:"attrId"`
 	PasswordSet  bool   `json:"passwordSet"`
-	// BindPassword sólo va **de entrada**: vacío quiere decir «no la cambies». Lo que se devuelve
-	// lleva `passwordSet` y nunca la contraseña.
+	// BindPassword is **inbound only**: empty means "do not change it". What is returned
+	// carries `passwordSet` and never the password.
 	BindPassword string `json:"bindPassword,omitempty"`
 }
 
-// KeycloakDto es la configuración de Keycloak, **sin el secreto**.
+// KeycloakDto is the Keycloak configuration, **without the secret**.
 type KeycloakDto struct {
 	Issuer         string `json:"issuer"`
 	InternalIssuer string `json:"internalIssuer"`
 	ClientID       string `json:"clientId"`
 	RedirectURI    string `json:"redirectUri"`
 	SecretSet      bool   `json:"secretSet"`
-	// ClientSecret sólo va de entrada, con la misma regla que la contraseña del directorio.
+	// ClientSecret is inbound only, with the same rule as the directory password.
 	ClientSecret string `json:"clientSecret,omitempty"`
 }
 
-// UpdateSettingsRequest es lo que llega al guardar. Va todo: es un `PUT`.
+// UpdateSettingsRequest is what arrives on save. Everything is included: it is a `PUT`.
 type UpdateSettingsRequest struct {
 	Name                       string       `json:"name"`
 	EntryMethod                string       `json:"entryMethod"`
@@ -104,20 +112,28 @@ type UpdateSettingsRequest struct {
 	ReportOverdueHighHours     int          `json:"reportOverdueHighHours"`
 	ReportOverdueMediumHours   int          `json:"reportOverdueMediumHours"`
 	ReportOverdueLowHours      int          `json:"reportOverdueLowHours"`
-	// TimeZone es la zona horaria de la instalación (nombre IANA, `America/Guayaquil`). Decide
-	// cómo se leen las fechas; las guardadas siguen en UTC (docs/modules/settings.md, decisión 15).
+	SLANotice1CriticalHours    int          `json:"slaNotice1CriticalHours"`
+	SLANotice1HighHours        int          `json:"slaNotice1HighHours"`
+	SLANotice1MediumHours      int          `json:"slaNotice1MediumHours"`
+	SLANotice1LowHours         int          `json:"slaNotice1LowHours"`
+	SLANotice2CriticalHours    int          `json:"slaNotice2CriticalHours"`
+	SLANotice2HighHours        int          `json:"slaNotice2HighHours"`
+	SLANotice2MediumHours      int          `json:"slaNotice2MediumHours"`
+	SLANotice2LowHours         int          `json:"slaNotice2LowHours"`
+	// TimeZone is the installation time zone (IANA name, `America/Guayaquil`). It decides
+	// how dates are read; stored ones remain in UTC (docs/modules/settings.md, decision 15).
 	TimeZone string `json:"timeZone"`
-	// PublicAppURL es la dirección pública: la base de los enlaces de los correos y de la vuelta
-	// de Keycloak (docs/modules/settings.md, decisión 14).
+	// PublicAppURL is the public address: the base of email links and of the Keycloak
+	// return (docs/modules/settings.md, decision 14).
 	PublicAppURL string `json:"publicAppUrl"`
-	// AIURL y AIModel son **el motor de IA**: su dirección y su modelo. Vacíos es «no integrado»
+	// AIURL and AIModel are **the AI engine**: its address and its model. Empty means "not integrated"
 	// (docs/modules/ai.md).
 	AIURL   string `json:"aiUrl"`
 	AIModel string `json:"aiModel"`
 }
 
-// AITestRequest es lo que llega para probar el motor de IA. `URL` vacía quiere decir «prueba la que
-// hay guardada», que es lo que permite comprobar el motor ya configurado sin volver a escribirlo.
+// AITestRequest is what arrives to test the AI engine. An empty `URL` means "test the saved
+// one", which is what allows checking the already configured engine without writing it again.
 type AITestRequest struct {
 	URL string `json:"url"`
 }
@@ -155,17 +171,17 @@ func NewAIConfigurationResponse(in services.AIConfigurationView) AIConfiguration
 	return AIConfigurationResponse{Mode: in.Mode, Provider: in.Provider, BaseURL: in.BaseURL, Model: in.Model, AuthType: in.AuthType, AuthHeader: in.AuthHeader, CredentialSet: in.CredentialSet, PrivacyConfirmed: in.PrivacyConfirmed, Tested: in.Tested, AccelerationMode: in.AccelerationMode}
 }
 
-// BrandResponse es lo que la aplicación necesita **antes de que nadie haya entrado**: el color
-// institucional ya resuelto para los dos temas de fábrica, y si hay logo propio.
+// BrandResponse is what the application needs **before anyone has signed in**: the institutional
+// color already resolved for the two factory themes, and whether there is a custom logo.
 type BrandResponse struct {
-	// Name es el nombre de la instalación: es lo que la pantalla de entrada y el menú lateral enseñan.
+	// Name is the installation name: it is what the login screen and the sidebar show.
 	Name string `json:"name"`
-	// TimeZone es la zona horaria de la instalación (nombre IANA): con ella se leen todas las fechas
-	// de la interfaz. Viaja en la marca porque la entrada se pinta antes de entrar (decisión 15).
+	// TimeZone is the installation time zone (IANA name): all interface dates are read with
+	// it. It travels in the brand because the login screen is painted before signing in (decision 15).
 	TimeZone string `json:"timeZone"`
-	// Version es la versión del software, **sin la `v`**: la `v` la pone la interfaz. Va aquí porque
-	// la marca es lo que la aplicación pide al arrancar, y así el menú y la pantalla de entrada la
-	// tienen sin una segunda llamada (docs/modules/settings.md, sección 5.9).
+	// Version is the software version, **without the `v`**: the interface adds the `v`. It goes here because
+	// the brand is what the application requests at startup, and that way the menu and the login screen
+	// have it without a second call (docs/modules/settings.md, section 5.9).
 	Version           string    `json:"version"`
 	License           string    `json:"license"`
 	SourceURL         string    `json:"sourceUrl"`
@@ -181,7 +197,7 @@ type BrandResponse struct {
 	SharedReset       string    `json:"sharedReset"`
 }
 
-// ColorsDto son los cuatro valores del color institucional, ya resueltos.
+// ColorsDto are the four values of the institutional color, already resolved.
 type ColorsDto struct {
 	Light     string `json:"light"`
 	Dark      string `json:"dark"`
@@ -190,7 +206,7 @@ type ColorsDto struct {
 	IsDefault bool   `json:"isDefault"`
 }
 
-// NewSettingsResponse arma la configuración que se enseña.
+// NewSettingsResponse builds the configuration that is shown.
 func NewSettingsResponse(config services.Config) SettingsResponse {
 	return SettingsResponse{
 		Name:         config.Name,
@@ -233,6 +249,14 @@ func NewSettingsResponse(config services.Config) SettingsResponse {
 		ReportOverdueHighHours:     config.ReportOverdueHighHours,
 		ReportOverdueMediumHours:   config.ReportOverdueMediumHours,
 		ReportOverdueLowHours:      config.ReportOverdueLowHours,
+		SLANotice1CriticalHours:    config.SLANotice1CriticalHours,
+		SLANotice1HighHours:        config.SLANotice1HighHours,
+		SLANotice1MediumHours:      config.SLANotice1MediumHours,
+		SLANotice1LowHours:         config.SLANotice1LowHours,
+		SLANotice2CriticalHours:    config.SLANotice2CriticalHours,
+		SLANotice2HighHours:        config.SLANotice2HighHours,
+		SLANotice2MediumHours:      config.SLANotice2MediumHours,
+		SLANotice2LowHours:         config.SLANotice2LowHours,
 		UpdatedAt:                  config.UpdatedAt.UTC().Format(time.RFC3339),
 		AIURL:                      config.AIURL,
 		AIModel:                    config.AIModel,
@@ -245,7 +269,7 @@ func NewSettingsResponse(config services.Config) SettingsResponse {
 	}
 }
 
-// NewBrandResponse arma lo que se enseña en la pantalla de entrada.
+// NewBrandResponse builds what is shown on the login screen.
 func NewBrandResponse(public services.Public) BrandResponse {
 	return BrandResponse{
 		Name:            public.Name,
@@ -292,7 +316,7 @@ func newLogoDto(info services.LogoInfo) LogoDto {
 	return logo
 }
 
-// NewDirectoryInput traduce lo que llega de la pantalla a lo que entiende el servicio.
+// NewDirectoryInput translates what arrives from the screen into what the service understands.
 func NewDirectoryInput(dto DirectoryDto) services.DirectoryInput {
 	return services.DirectoryInput{
 		Host:         dto.Host,
@@ -310,7 +334,7 @@ func NewDirectoryInput(dto DirectoryDto) services.DirectoryInput {
 	}
 }
 
-// NewKeycloakInput traduce lo que llega de la pantalla a lo que entiende el servicio.
+// NewKeycloakInput translates what arrives from the screen into what the service understands.
 func NewKeycloakInput(dto KeycloakDto) services.KeycloakInput {
 	return services.KeycloakInput{
 		Issuer:         dto.Issuer,

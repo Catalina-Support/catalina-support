@@ -7,10 +7,10 @@ import (
 	dashboard "catalina-support/backend/modules/dashboard/services"
 )
 
-// El informe se prueba contra PostgreSQL real porque su contrato depende de ventanas, eventos y
-// pausas de antigüedad que una base simulada no reproduce con fidelidad.
+// The report is tested against a real PostgreSQL because its contract depends on windows, events, and
+// age pauses that a simulated database does not reproduce faithfully.
 func TestReportRepositoryReadsOperationalFactsFromPostgreSQL(t *testing.T) {
-	_, _, tx := repositorioDePrueba(t)
+	_, _, tx := repositorioOfTest(t)
 	defer tx.Rollback()
 
 	report := NewReportRepository(tx)

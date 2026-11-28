@@ -1,33 +1,36 @@
 name: catalina-support-dev
 
-# Desarrollo: los servicios con el código montado como volumen, de modo que se edita
-# en la máquina y el contenedor recarga (Angular con su servidor de desarrollo, Go con
-# air). No hace falta Go ni Node instalados en la máquina.
+# Development: services with the code mounted as a volume, so it is edited
+# on the machine and the container reloads (Angular with its dev server, Go with
+# air). No Go or Node installation on the machine is required.
 #
 #   docker compose -f dev.yml up -d
 #   docker compose -f dev.yml logs -f backend
 #   docker compose -f dev.yml exec backend go test ./...
 #
-# Los puertos publicados son 11001-11006 (no los 10001-10004 de Calibyou) para que los
-# dos proyectos puedan estar levantados a la vez; los dos últimos —11005, el directorio de
-# pruebas, y 11006, Keycloak— los publican sus propios archivos (`active-directory.yml` y
-# `keycloak.yml`), que entran en la red de este entorno. Se publican sin dirección de escucha.
+# Published ports are 11001-11006 (not Calibyou's 10001-10004) so both
+# projects can run at the same time; the last two —11005, the test directory and
+# 11006, Keycloak— are published by their own files (`active-directory.yml` and
+# `keycloak.yml`), which join this environment's network. They are published without a bind address.
 #
-# `mail` es el buzón de pruebas: recoge todo el correo que manda la aplicación y lo
-# enseña en http://127.0.0.1:11004. Sin él no se puede completar el alta de una cuenta
-# local en desarrollo, porque la contraseña se establece desde el enlace del correo.
+# `mail` is the test mailbox: it collects all mail sent by the application and
+# shows it at http://127.0.0.1:11004. Without it, completing the creation of a local
+# account in development is not possible, because the password is set from the email link.
 
 services:
   frontend:
     restart: always
-    container_name: catalina_support_dev_frontend
+    container_name: dev_catalina_frontend
     build:
       context: .
       dockerfile: config/dockerfiles/frontend.Dockerfile
-    # Los hosts admitidos por el servidor de desarrollo están en angular.json
-    # (serve.options.allowedHosts): el CLI no acepta la lista por línea de comandos y, sin
-    # ella, el servidor de Angular rechaza con 403 el Host del dominio de desarrollo.
-    command: ["npm", "start", "--", "--host", "0.0.0.0", "--port", "11001"]
+    # Hosts allowed by the dev server are in angular.json
+    # (serve.options.allowedHosts): the CLI does not accept the list on the command line and, without
+    # it, the Angular server rejects the development domain Host with 403.
+    # `--prebundle=false` + no HMR: Vite 8's prebundle generates `/@fs/...` URLs
+    # that this dev-server does not serve (404), leaving the app blank. Without HMR the
+    # bundle does not import `/@vite/client`, so it does not depend on those URLs.
+    command: ["npm", "start", "--", "--host", "0.0.0.0", "--port", "11001", "--prebundle=false", "--live-reload=false", "--hmr=false"]
     ports:
       - 11001:11001
     volumes:
@@ -39,15 +42,15 @@ services:
 
   backend:
     restart: always
-    container_name: catalina_support_dev_backend
+    container_name: dev_catalina_backend
     build:
       context: .
       dockerfile: config/dockerfiles/backend.Dockerfile
     env_file:
       - ./config/env/dev.env
     environment:
-      # Sugerencias exclusivas del paso 4 de /setup en una instalación todavía vacía. El usuario
-      # puede cambiarlas y sólo pasan a ser configuración al guardar el paso.
+      # Suggestions exclusive to step 4 of /setup in a still-empty installation. The user
+      # can change them and they only become configuration when the step is saved.
       SETUP_MAIL_HOST: mail
       SETUP_MAIL_PORT: "1025"
       SETUP_MAIL_SECURITY_MODE: plain
@@ -64,21 +67,20 @@ services:
       - ./backend:/app
       - ./_logs:/logs
       - ./_files:/files
-      - backend_go_mod:/go/pkg/mod
-      - backend_go_build:/root/.cache/go-build
+      - go_mod:/go/pkg/mod
     networks:
-      # El motor de IA vive en su propio compose (`ai.yml`) porque **un solo contenedor sirve a
-      # desarrollo y a producción**: no caben dos modelos en esta máquina. Se entra a él por esta
-      # red, que existe fuera de aquí (`docs/modules/ai.md`, decisión 1).
+      # The AI engine lives in its own compose (`ai.yml`) because **a single container serves
+      # development and production**: two models do not fit on this machine. It is reached through this
+      # network, which exists outside this file (`docs/modules/ai.md`, decision 1).
       - default
       - catalina-support-ai
 
-  # Buzón de pruebas: nada de lo que salga de aquí va a ningún destinatario real. Su
-  # puerto 1025 es el SMTP al que apunta dev.env, y el 8025 es la web donde se leen los
-  # correos (publicado en 11004 para no chocar con Calibyou).
+  # Test mailbox: nothing that leaves here goes to any real recipient. Its
+  # port 1025 is the SMTP that dev.env points to, and 8025 is the web UI where
+  # emails are read (published on 11004 to avoid clashing with Calibyou).
   mail:
     image: axllent/mailpit:latest
-    container_name: catalina_support_dev_mail
+    container_name: dev_catalina_mail
     restart: always
     ports:
       - 11004:8025
@@ -87,11 +89,11 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
-  # Las pruebas de navegador viven en tests.yml y no usan esta instalación.
+  # Browser tests live in tests.yml and do not use this installation.
 
   database:
     image: postgres:18-alpine
-    container_name: catalina_support_dev_database
+    container_name: dev_catalina_database
     restart: always
     env_file:
       - ./config/env/dev.env
@@ -105,29 +107,30 @@ services:
       timeout: 5s
       retries: 12
 
-  # Los datos de ejemplo de desarrollo: once cuentas, 25 tickets con su historia y sus adjuntos.
-  # **Es opcional** —quien quiera probar el proyecto vacío, sólo con el esquema, no lo ejecuta— y
-  # **no se levanta con `up -d`**: tiene perfil propio y se pide a propósito:
+  # Development sample data: eleven accounts, 29 tickets with their history and attachments, including Development and Systems.
+  # **It is optional** —anyone who wants to try the empty project, with only the schema, does not run it— and
+  # **it does not start with `up -d`**: it has its own profile and is requested on purpose:
   #
   #   docker compose -f dev.yml run --rm seed-en  # English
-  #   docker compose -f dev.yml run --rm seed-es  # Español
+  #   docker compose -f dev.yml run --rm seed-es  # Spanish
   #
-  # Es **un contenedor que se ejecuta y se va**, con la misma imagen que la base —`psql` y `bash` ya
-  # vienen dentro—, y corre **el ejecutor compartido mediante el guion explícito del idioma**: una sola verdad sobre
-  # cómo se siembra, y el mismo comando en Linux, macOS y Windows (docs/ambientes.md, sección 3.3).
-  # El guion aplica el esquema (idempotente), los ejemplos y copia los adjuntos de `config/seed/` a
-  # `_files/`, en la carpeta de su ticket.
+  # It is **a container that runs and exits**, with the same image as the database —`psql` and `bash`
+  # are already included—, and it runs **the shared runner through the explicit language script**: a single source of truth about
+  # how seeding works, and the same command on Linux, macOS and Windows (docs/ambientes.md, section 3.3).
+  # The script applies the schema (idempotent) and the samples, and copies the attachments from `config/seed/` to
+  # `_files/`, into their ticket's folder.
   #
-  # Los montajes son exactamente lo que el guion necesita: el guion, las migraciones y `config/`
-  # (la semilla y el entorno) **de sólo lectura**, y `_files/` **de escritura**, que es lo único que
-  # el guion modifica en la máquina. El `entrypoint` se sustituye para correr el guion, y con él el
-  # contenedor no pasa por el arranque de PostgreSQL (no levanta ninguna base: la siembra es la de
+  # The mounts are exactly what the script needs: the script, the migrations and `config/`
+  # (the seed and the environment) **read-only**, and `_files/` **writable**, which is the only thing
+  # the script modifies on the machine. The `entrypoint` is replaced to run the script, and with it the
+  # container skips PostgreSQL startup (it does not start any database: seeding belongs to
   # `database`).
-  # Sólo el esquema: no borra, no carga ejemplos y no sella una base nueva.
+  # Schema only: it does not delete, does not load samples and does not seal a new database.
   migrate:
+    container_name: dev_catalina_migrate
     build:
       context: .
-      dockerfile: config/dockerfiles/backend.Dockerfile
+      dockerfile: config/dockerfiles/backend_tools.Dockerfile
     env_file: [./config/env/dev.env]
     environment:
       MIGRATIONS_DIR: /migrations
@@ -137,76 +140,69 @@ services:
         condition: service_healthy
     volumes:
       - ./backend/migrations:/migrations:ro
-      - ./backend:/app:ro
       - ./_backups:/backups
-      - backend_go_mod:/go/pkg/mod
-      - backend_go_build:/root/.cache/go-build
-    command: ["go", "run", "./cmd/migrate"]
+    command: ["catalina-migrate"]
 
   seed-en:
-    image: postgres:18-alpine
-    container_name: catalina_support_dev_seed_en
+    build:
+      context: .
+      dockerfile: config/dockerfiles/backend_tools.Dockerfile
+    container_name: dev_catalina_seed_en
     profiles: ["seed-en"]
-    working_dir: /app
-    entrypoint: ["bash", "scripts/dev-seed-en.sh"]
+    entrypoint: ["catalina-seed", "--language", "en"]
     environment:
-      # La marca con la que el guion sabe que corre dentro del contenedor: habla con la base por la
-      # red del entorno con el `psql` de la imagen, sin necesitar docker dentro.
-      SEED_EN_CONTENEDOR: "1"
+      MIGRATIONS_DIR: /migrations
+      SEED_CONFIG_DIR: /config
     env_file:
       - ./config/env/dev.env
     depends_on:
       migrate:
         condition: service_completed_successfully
     volumes:
-      - ./scripts:/app/scripts:ro
-      - ./backend/migrations:/app/backend/migrations:ro
-      - ./config:/app/config:ro
-      - ./_files:/app/_files
+      - ./backend/migrations:/migrations:ro
+      - ./config:/config:ro
+      - ./_files:/files
 
 
   seed-es:
-    image: postgres:18-alpine
-    container_name: catalina_support_dev_seed_es
+    build:
+      context: .
+      dockerfile: config/dockerfiles/backend_tools.Dockerfile
+    container_name: dev_catalina_seed_es
     profiles: ["seed-es"]
-    working_dir: /app
-    entrypoint: ["bash", "scripts/dev-seed-es.sh"]
+    entrypoint: ["catalina-seed", "--language", "es"]
     environment:
-      # La marca con la que el guion sabe que corre dentro del contenedor: habla con la base por la
-      # red del entorno con el `psql` de la imagen, sin necesitar docker dentro.
-      SEED_EN_CONTENEDOR: "1"
+      MIGRATIONS_DIR: /migrations
+      SEED_CONFIG_DIR: /config
     env_file:
       - ./config/env/dev.env
     depends_on:
       migrate:
         condition: service_completed_successfully
     volumes:
-      - ./scripts:/app/scripts:ro
-      - ./backend/migrations:/app/backend/migrations:ro
-      - ./config:/app/config:ro
-      - ./_files:/app/_files
+      - ./backend/migrations:/migrations:ro
+      - ./config:/config:ro
+      - ./_files:/files
 
 networks:
-  # **La red del entorno de desarrollo, con nombre fijo.** La crea este archivo (sin `external`) y
-  # los elementos que viven aparte —`active-directory.yml` y `keycloak.yml`— la declaran **externa**
-  # y entran en ella, con el nombre de servicio por alias (`ldap`, `keycloak`): así el backend los
-  # alcanza por su nombre **sin que estén en este archivo**, y levantar el entorno en una máquina
-  # nueva sigue siendo un solo comando.
+  # **The development environment network, with a fixed name.** This file creates it (without `external`) and
+  # the elements that live separately —`active-directory.yml` and `keycloak.yml`— declare it **external**
+  # and join it, with the service name as alias (`ldap`, `keycloak`): thus the backend reaches them
+  # by name **without them being in this file**, and bringing the environment up on a new machine
+  # remains a single command.
   default:
     name: catalina-support-dev
   catalina-support-ai:
-    # **No es externa: la crea el primero que arranca.** Con un nombre fijo, los tres archivos
-    # apuntan a la misma red, y el primero que se levanta la crea y los demás entran en ella. Así
-    # `docker compose -f dev.yml up -d` **funciona en una máquina nueva** sin crear nada a mano, que
-    # es lo que fallaba (y sin guiones: esto vale igual en Windows).
+    # **It is not external: the first one to start creates it.** With a fixed name, the three files
+    # point to the same network, and the first one to start creates it and the others join it. Thus
+    # `docker compose -f dev.yml up -d` **works on a new machine** without creating anything by hand, which
+    # is what used to fail (and without hyphens: this works the same on Windows).
     name: catalina-support-ai-dev
 
 volumes:
   frontend_node_modules:
     name: catalina_support_dev_frontend_node_modules
-  backend_go_mod:
-    name: catalina_support_dev_backend_go_mod
-  backend_go_build:
-    name: catalina_support_dev_backend_go_build
+  go_mod:
+    name: catalina_support_dev_go_mod
   database:
     name: catalina_support_dev_database

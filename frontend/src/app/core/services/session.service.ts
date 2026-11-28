@@ -4,8 +4,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { TranslationService } from '../i18n/translation.service';
 
-/** Quién ha entrado, tal y como lo cuenta el backend. */
-export interface Usuario {
+/** Who is signed in, as the backend reports it. */
+export interface User {
   readonly id: number;
   readonly name: string;
   readonly lastName: string;
@@ -24,25 +24,25 @@ export interface AdminEvent {
   readonly createdAt: string;
 }
 
-interface RespuestaEntrada {
+interface EntryResponse {
   token: string;
   expiresAt: string;
-  user: Usuario;
+  user: User;
 }
 
-interface RespuestaYo {
-  user: Usuario;
+interface MeResponse {
+  user: User;
 }
 
 /**
- * Cómo se entra en esta instalación. Lo dice el backend, que es quien lo tiene.
+ * How this installation is entered. The backend says so, since it owns that information.
  *
- * Va el **método** —`local`, `ad` o `keycloak`— y cuál de los tres caminos está abierto. Los tres
- * booleanos siguen ahí porque la pantalla de entrada no tiene por qué conocer los nombres: con el
- * método en AD el formulario es el mismo de siempre, y con el de Keycloak no hay formulario
- * (docs/modules/settings.md, sección 5.8).
+ * It carries the **method** —`local`, `ad` or `keycloak`— and which of the three paths is open. The
+ * three booleans remain because the entry screen must not know the names: with the method set to AD
+ * the form is the usual one, and with Keycloak there is no form
+ * (docs/modules/settings.md, section 5.8).
  */
-export interface CaminosDeEntrada {
+export interface EntryPaths {
   readonly method: string;
   readonly local: boolean;
   readonly ad: boolean;
@@ -50,268 +50,268 @@ export interface CaminosDeEntrada {
 }
 
 /**
- * Lo que la propia persona puede cambiar de su cuenta.
+ * What people can change about their own account.
  *
- * Es lo que devuelve `PATCH /api/users/me`, y es lo único que la sesión adopta: el identificador y el
- * de fábrica siguen siendo los que ya sabía.
+ * It is what `PATCH /api/users/me` returns, and the only thing the session adopts: the identifier and
+ * the factory flag remain the ones it already knew.
  */
-export type DatosDeLaCuenta = Pick<
-  Usuario,
+export type DataOfTheAccount = Pick<
+  User,
   'name' | 'lastName' | 'email' | 'role' | 'origin'
 >;
 
-/** Dónde vive el token: en `localStorage`, porque la sesión viaja en una cabecera explícita. */
-const CLAVE_TOKEN = 'catalina-support.token';
+/** Where the token lives: in `localStorage`, because the session travels in an explicit header. */
+const TOKEN_KEY = 'catalina-support.token';
 
 /**
- * La sesión: el token, quién ha entrado y con qué papel.
+ * The session: the token, who is signed in and with which role.
  *
- * Vive en `core` y no en el módulo `auth` porque la necesitan todos: la guarda de rutas, el
- * interceptor y el armazón. Es la excepción ya prevista para la sesión
- * (docs/arquitectura.md, sección 4, regla 5; docs/modules/auth.md, sección 9).
+ * It lives in `core` and not in the `auth` module because everyone needs it: the route guard, the
+ * interceptor and the shell. It is the already-planned exception for the session
+ * (docs/arquitectura.md, section 4, rule 5; docs/modules/auth.md, section 9).
  *
- * **El token se lee siempre del almacenamiento, no se guarda en memoria**: así, cerrar sesión en
- * una pestaña deja sin sesión a las demás en cuanto pidan algo.
+ * **The token is always read from storage, never kept in memory**: this way, signing out in one tab
+ * leaves the others without a session as soon as they make a request.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionService {
   private readonly http = inject(HttpClient);
-  private readonly textos = inject(TranslationService);
+  private readonly texts = inject(TranslationService);
 
   /**
-   * El token, como señal.
+   * The token, as a signal.
    *
-   * **Tiene que ser una señal y no una lectura suelta**: si `hayToken` se calculara leyendo el
-   * almacenamiento sin depender de nada, se quedaría con el primer valor para siempre —los
-   * `computed` sólo se recalculan cuando cambia algo de lo que dependen—, y la guarda seguiría
-   * diciendo «no hay sesión» después de haber entrado.
+   * **It must be a signal and not a loose read**: if `hayToken` were computed by reading storage
+   * without depending on anything, it would keep the first value forever —`computed` only recalculates
+   * when something it depends on changes— and the guard would still say "there is no session" after
+   * signing in.
    */
-  private readonly tokenActual = signal<string | null>(leerTokenDelAlmacenamiento());
+  private readonly tokenCurrent = signal<string | null>(readTokenOfStorage());
 
-  private readonly usuarioActual = signal<Usuario | null>(null);
-  private readonly comprobada = signal(false);
-  private readonly caducada = signal(false);
+  private readonly userCurrent = signal<User | null>(null);
+  private readonly checked = signal(false);
+  private readonly expired = signal(false);
 
   /**
-   * Los caminos de entrada de esta instalación, que se preguntan una vez.
+   * The entry paths of this installation, which are requested once.
    *
-   * Los necesita la pantalla de entrada para **no ofrecer un botón que lleva a un error**: si esta
-   * instalación no tiene Keycloak, no hay botón (docs/modules/auth.md, decisión 27). Se pregunta sin
-   * sesión y sin bloquear a nadie: mientras no llegue la respuesta, no hay botón, que es lo mismo que
-   * decir «esta instalación no lo tiene».
+   * The entry screen needs them **not to offer a button that leads to an error**: if this installation
+   * does not have Keycloak, there is no button (docs/modules/auth.md, decision 27). It is requested
+   * without a session and without blocking anyone: until the answer arrives there is no button, which
+   * is the same as saying "this installation does not have it".
    */
-  private readonly caminosActuales = signal<CaminosDeEntrada>({
+  private readonly pathsCurrent = signal<EntryPaths>({
     method: 'local',
     local: true,
     ad: false,
     keycloak: false,
   });
 
-  /** Quién ha entrado, o nada si no ha entrado nadie. */
-  readonly usuario = this.usuarioActual.asReadonly();
-  readonly avisoAdministrativo = computed(() => this.usuarioActual()?.adminEvents?.[0] ?? null);
+  /** Who is signed in, or nothing if nobody is. */
+  readonly user = this.userCurrent.asReadonly();
+  readonly noticeAdministrative = computed(() => this.userCurrent()?.adminEvents?.[0] ?? null);
 
-  /** Si ya se ha preguntado al backend quién es: es lo que evita enseñar la pantalla de entrada
-   *  durante medio segundo a alguien que sí tiene sesión. */
-  readonly comprobadaLaSesion = this.comprobada.asReadonly();
+  /** Whether the backend has already been asked who it is: this avoids showing the entry screen
+   *  for half a second to someone who does have a session. */
+  readonly checkedTheSession = this.checked.asReadonly();
 
-  /** Si hay token. No dice que valga: eso lo dice el backend. */
-  readonly hayToken = computed(() => this.tokenActual() !== null);
+  /** Whether there is a token. It does not say it is valid: the backend says that. */
+  readonly thereAreToken = computed(() => this.tokenCurrent() !== null);
 
-  /** Si la sesión se acabó sin que nadie la cerrara: es lo que hace que la pantalla de entrada
-   *  avise en vez de aparecer como si nada. */
-  readonly sesionCaducada = this.caducada.asReadonly();
+  /** Whether the session ended without anyone signing out: this makes the entry screen
+   *  warn instead of appearing as if nothing happened. */
+  readonly sessionExpired = this.expired.asReadonly();
 
-  readonly esAdministrador = computed(() => {
-    const usuario = this.usuarioActual();
+  readonly isAdministrator = computed(() => {
+    const user = this.userCurrent();
     return (
-      usuario?.role === 'administrador' ||
-      (usuario?.isAdmin === true && (usuario.role === 'soporte' || usuario.role === 'desarrollo'))
+      user?.role === 'administrator' ||
+      (user?.isAdmin === true && (user.role === 'support' || user.role === 'development'))
     );
   });
-  readonly esSoporte = computed(() => {
-    const papel = this.usuarioActual()?.role;
-    return papel === 'soporte' || this.usuarioActual()?.isAdmin === true;
+  readonly isSupport = computed(() => {
+    const role = this.userCurrent()?.role;
+    return role === 'support' || this.userCurrent()?.isAdmin === true;
   });
 
-  async cerrarAvisoAdministrativo(id: number): Promise<void> {
+  async closeNoticeAdministrative(id: number): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/users/me/admin-events/${id}/acknowledge`, {}),
     );
-    this.usuarioActual.update((usuario) =>
-      usuario
-        ? { ...usuario, adminEvents: usuario.adminEvents?.filter((event) => event.id !== id) }
-        : usuario,
+    this.userCurrent.update((user) =>
+      user
+        ? { ...user, adminEvents: user.adminEvents?.filter((event) => event.id !== id) }
+        : user,
     );
   }
 
   /**
-   * El token de ahora mismo, leído **del almacenamiento cada vez**, no de memoria.
+   * The current token, read **from storage every time**, not from memory.
    *
-   * Es lo que hace que cerrar sesión en una pestaña deje sin sesión a las demás en cuanto pidan
-   * algo. Si lo que hay guardado no es lo que esta pestaña creía, se actualiza la señal: así la
-   * interfaz se entera de un cambio hecho desde fuera.
+   * This is what makes signing out in one tab leave the others without a session as soon as they make
+   * a request. If what is stored is not what this tab believed, the signal is updated: this way the
+   * interface learns about a change made from outside.
    */
   token(): string | null {
-    const guardado = leerTokenDelAlmacenamiento();
-    if (guardado !== this.tokenActual()) {
-      this.tokenActual.set(guardado);
+    const saved = readTokenOfStorage();
+    if (saved !== this.tokenCurrent()) {
+      this.tokenCurrent.set(saved);
     }
-    return guardado;
+    return saved;
   }
 
-  /** Entra con correo y contraseña. Si no valen, el error lo cuenta la pantalla. */
-  async entrar(email: string, password: string): Promise<void> {
-    const respuesta = await firstValueFrom(
-      this.http.post<RespuestaEntrada>('/api/auth/login', { email, password }),
+  /** Signs in with email and password. If they are invalid, the screen reports the error. */
+  async signIn(email: string, password: string): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.post<EntryResponse>('/api/auth/login', { email, password }),
     );
 
-    this.guardarToken(respuesta.token);
-    this.recibirUsuario(respuesta.user);
-    this.caducada.set(false);
+    this.saveToken(response.token);
+    this.receiveUser(response.user);
+    this.expired.set(false);
   }
 
   /**
-   * Pregunta al backend quién es, que es lo que hace el frontend al arrancar.
+   * Asks the backend who it is, which is what the frontend does on start.
    *
-   * Si el token ya no vale, el interceptor lo borra y esta llamada falla: la guarda manda a la
-   * pantalla de entrada.
+   * If the token is no longer valid, the interceptor clears it and this call fails: the guard sends
+   * the user to the entry screen.
    */
-  async comprobar(): Promise<Usuario | null> {
+  async check(): Promise<User | null> {
     if (!this.token()) {
-      this.comprobada.set(true);
+      this.checked.set(true);
       return null;
     }
 
     try {
-      const respuesta = await firstValueFrom(this.http.get<RespuestaYo>('/api/auth/me'));
-      this.recibirUsuario(respuesta.user);
-      return respuesta.user;
+      const response = await firstValueFrom(this.http.get<MeResponse>('/api/auth/me'));
+      this.receiveUser(response.user);
+      return response.user;
     } catch {
-      // El interceptor ya ha borrado la sesión y ha marcado que caducó.
-      this.olvidar(true);
+      // The interceptor has already cleared the session and marked it as expired.
+      this.forget(true);
       return null;
     } finally {
-      this.comprobada.set(true);
+      this.checked.set(true);
     }
   }
 
-  /** Sale. El token no se puede revocar, así que esto es borrarlo aquí y avisar al backend. */
-  async salir(): Promise<void> {
+  /** Signs out. The token cannot be revoked, so this clears it here and notifies the backend. */
+  async exit(): Promise<void> {
     try {
       await firstValueFrom(this.http.post('/api/auth/logout', {}));
     } catch {
-      // Aunque el backend no conteste, aquí se sale: la sesión es del navegador.
+      // Even if the backend does not answer, sign-out happens here: the session belongs to the browser.
     }
-    this.olvidar();
+    this.forget();
   }
 
-  /** Los caminos de entrada que tiene esta instalación. */
-  readonly caminos = this.caminosActuales.asReadonly();
+  /** The entry paths this installation has. */
+  readonly paths = this.pathsCurrent.asReadonly();
 
   /**
-   * Pregunta al backend qué caminos de entrada hay.
+   * Asks the backend which entry paths exist.
    *
-   * Es público y no lleva ningún dato de nadie; si falla, se queda con lo que ya sabía —el camino
-   * local— y la pantalla no ofrece lo que no puede comprobar.
+   * It is public and carries no data about anyone; if it fails, the service keeps what it already knew
+   * —the local path— and the screen does not offer what it cannot verify.
    */
-  async cargarCaminos(): Promise<void> {
+  async loadPaths(): Promise<void> {
     try {
-      const caminos = await firstValueFrom(this.http.get<CaminosDeEntrada>('/api/auth/methods'));
-      this.caminosActuales.set(caminos);
+      const paths = await firstValueFrom(this.http.get<EntryPaths>('/api/auth/methods'));
+      this.pathsCurrent.set(paths);
     } catch {
-      // Sin respuesta se queda el camino local, que es el que siempre existe.
+      // With no response the local path remains, since it always exists.
     }
   }
 
   /**
-   * Adopta el token que trae la vuelta de Keycloak.
+   * Adopts the token carried by the Keycloak return.
    *
-   * Keycloak devuelve al navegador a la pantalla de entrada **con el token en el fragmento**, que no
-   * viaja al servidor; la pantalla lo lee, lo guarda aquí y borra el fragmento de la dirección
-   * (docs/modules/auth.md, decisiones 13 y 30).
+   * Keycloak sends the browser back to the entry screen **with the token in the fragment**, which does
+   * not travel to the server; the screen reads it, stores it here and removes the fragment from the
+   * address (docs/modules/auth.md, decisions 13 and 30).
    */
-  adoptarToken(token: string): void {
-    this.guardarToken(token);
-    this.caducada.set(false);
+  adoptToken(token: string): void {
+    this.saveToken(token);
+    this.expired.set(false);
   }
 
-  /** Pide el enlace de recuperación. La respuesta es la misma exista o no la cuenta. */
-  pedirEnlace(email: string): Promise<unknown> {
+  /** Requests the recovery link. The response is the same whether the account exists or not. */
+  requestLink(email: string): Promise<unknown> {
     return firstValueFrom(this.http.post('/api/auth/password/forgot', { email }));
   }
 
   /**
-   * Adopta los datos de la cuenta que acaban de cambiar.
+   * Adopts the account data that just changed.
    *
-   * Es lo que hace que el nombre y el idioma del menú lateral sean los nuevos en cuanto alguien cambia
-   * su perfil, sin volver a entrar (`docs/modules/users.md`, sección 8).
+   * This is what makes the name and language in the side menu current as soon as someone changes their
+   * profile, without signing in again (`docs/modules/users.md`, section 8).
    *
-   * Se queda con los campos que puede cambiar la propia persona: **el identificador y el de fábrica no
-   * los dice el módulo `users`**, que sólo devuelve cuentas de la tabla —y la de fábrica no está en
-   * ella—, así que los pone la sesión, que es quien los sabe.
+   * It keeps the fields people can change: **the identifier and the factory flag are not reported by
+   * the `users` module**, which returns only accounts from the table —and the factory account is not
+   * in it— so the session sets them, since it knows them.
    */
-  actualizar(cuenta: DatosDeLaCuenta): void {
-    const actual = this.usuarioActual();
-    if (!actual) {
+  update(account: DataOfTheAccount): void {
+    const current = this.userCurrent();
+    if (!current) {
       return;
     }
 
-    this.recibirUsuario({ ...actual, ...cuenta });
+    this.receiveUser({ ...current, ...account });
   }
 
-  /** Establece la contraseña con el token del enlace. */
-  establecerContrasena(token: string, password: string): Promise<unknown> {
+  /** Sets the password with the token from the link. */
+  setPassword(token: string, password: string): Promise<unknown> {
     return firstValueFrom(this.http.post('/api/auth/password/reset', { token, password }));
   }
 
-  /** Cambia la contraseña propia, con la actual. */
-  cambiarContrasena(currentPassword: string, password: string): Promise<unknown> {
+  /** Changes the current password, with the current one. */
+  changePassword(currentPassword: string, password: string): Promise<unknown> {
     return firstValueFrom(
       this.http.post('/api/auth/password/change', { currentPassword, password }),
     );
   }
 
   /**
-   * Borra la sesión de este navegador.
+   * Clears the session in this browser.
    *
-   * `caducada` distingue las dos formas de quedarse sin sesión: salir a propósito —y entonces no
-   * hay nada que explicar— o que el backend diga que ese token ya no vale.
+   * `caducada` distinguishes the two ways of ending up without a session: signing out on purpose —and
+   * then there is nothing to explain— or the backend saying that token is no longer valid.
    */
-  olvidar(caducada = false): void {
-    escribirToken(null);
-    this.tokenActual.set(null);
-    this.usuarioActual.set(null);
-    this.comprobada.set(true);
-    this.caducada.set(caducada);
+  forget(expired = false): void {
+    writeToken(null);
+    this.tokenCurrent.set(null);
+    this.userCurrent.set(null);
+    this.checked.set(true);
+    this.expired.set(expired);
   }
 
-  private guardarToken(token: string): void {
-    escribirToken(token);
-    this.tokenActual.set(token);
+  private saveToken(token: string): void {
+    writeToken(token);
+    this.tokenCurrent.set(token);
   }
 
-  private recibirUsuario(usuario: Usuario): void {
-    this.usuarioActual.set(usuario);
+  private receiveUser(user: User): void {
+    this.userCurrent.set(user);
   }
 }
 
-function leerTokenDelAlmacenamiento(): string | null {
+function readTokenOfStorage(): string | null {
   try {
-    return localStorage.getItem(CLAVE_TOKEN);
+    return localStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 
-function escribirToken(token: string | null): void {
+function writeToken(token: string | null): void {
   try {
     if (token === null) {
-      localStorage.removeItem(CLAVE_TOKEN);
+      localStorage.removeItem(TOKEN_KEY);
     } else {
-      localStorage.setItem(CLAVE_TOKEN, token);
+      localStorage.setItem(TOKEN_KEY, token);
     }
   } catch {
-    // Sin almacenamiento (modo privado, por ejemplo) la sesión no dura, pero la aplicación sigue.
+    // Without storage (private mode, for example) the session does not last, but the application keeps working.
   }
 }

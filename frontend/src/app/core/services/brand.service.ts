@@ -2,28 +2,28 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-// **Sólo el tipo**: lo que devuelven subir y restablecer el logo es el documento de configuración
-// entero, porque es lo que contesta el backend. No hay dependencia de ejecución con el otro servicio.
-import { type Configuracion } from './settings.service';
+// **Type only**: what uploading and resetting a logo return is the whole configuration
+// document, because that is what the backend answers. There is no runtime dependency on the other service.
+import { type Configuration } from './settings.service';
 import { TranslationService } from '../i18n/translation.service';
 
-/** La marca de la instalación, tal y como la cuenta el backend (docs/modules/settings.md). */
-export interface Marca {
+/** The installation brand, as the backend reports it (docs/modules/settings.md). */
+export interface Brand {
   /**
-   * El nombre de la instalación: la institución, la empresa o el equipo.
+   * The installation name: the institution, company or team.
    *
-   * **Es el texto que sustituye a «Catalina Support»** en la pantalla de entrada, en el menú lateral y
-   * en la pestaña del navegador. Lo configura un Administrador desde Configuración, y viaja con la
-   * marca porque hace falta **antes de que nadie entre**.
+   * **It is the text that replaces "Catalina Support"** on the entry screen, in the side menu and in
+   * the browser tab. An Administrator configures it in Settings, and it travels with the brand because
+   * it is needed **before anyone signs in**.
    */
   readonly name: string;
   /**
-   * La versión del sistema, **sin la `v`**: la `v` la pone la interfaz al enseñarla.
+   * The system version, **without the `v`**: the interface adds the `v` when showing it.
    *
-   * Es un dato del software, no de la institución, así que no se configura: la escribe el backend en
-   * su código y viaja aquí porque **la marca es lo que la aplicación pide al arrancar**, y así el menú
-   * y la pantalla de entrada no necesitan una segunda llamada
-   * (`docs/modules/settings.md`, sección 5.9).
+   * It is software data, not institution data, so it is not configurable: the backend writes it in its
+   * code and it travels here because **the brand is what the application requests on start**, so the
+   * menu and entry screen do not need a second call
+   * (`docs/modules/settings.md`, section 5.9).
    */
   readonly version: string;
   readonly license?: string;
@@ -35,12 +35,12 @@ export interface Marca {
   readonly sharedNotice?: string;
   readonly sharedReset?: string;
   /**
-   * La zona horaria de la instalación, **en nombre IANA** (`America/Guayaquil`).
+   * The installation time zone, **as an IANA name** (`America/Guayaquil`).
    *
-   * **Es la que decide cómo se leen todas las fechas**, en la interfaz y en los correos: las fechas
-   * guardadas siguen en UTC, y cambiar la zona no mueve ningún ticket, sólo cambia la hora a la que
-   * se leen. Viaja en la marca porque **la marca es lo que la aplicación pide al arrancar**, y la
-   * primera lista de tickets ya necesita la zona.
+   * **It decides how every date is read**, in the interface and in emails: stored dates remain in UTC,
+   * and changing the zone moves no ticket, only the time at which they are read. It travels with the
+   * brand because **the brand is what the application requests on start**, and the first ticket list
+   * already needs the zone.
    */
   readonly timeZone: string;
   readonly primaryColor: string;
@@ -60,285 +60,287 @@ export interface Marca {
 }
 
 /**
- * Los dos logos de fábrica: los archivos que trae la aplicación, y a los que se vuelve siempre que se
- * pueda (`docs/modules/settings.md`, secciones 5.1 y 5.6).
+ * The two factory logos: the files the application ships with, and the ones to return to whenever
+ * possible (`docs/modules/settings.md`, sections 5.1 and 5.6).
  *
- * **Son dos, uno por tema**, igual que los huecos del logo propio: un logo hecho para un fondo claro
- * no se lee sobre uno oscuro, y al revés. Los dos viven en `public/`, así que se cambian reemplazando
- * el archivo —son de la aplicación, no de la instalación, y no se configuran desde la pantalla—.
+ * **There are two, one per theme**, just like the custom logo slots: a logo made for a light background
+ * does not read on a dark one, and vice versa. Both live in `public/`, so they are changed by replacing
+ * the file —they belong to the application, not the installation, and are not configured from the
+ * screen—.
  */
-export const LOGO_DE_FABRICA_CLARO = 'logo-catalina-support-light.png';
-export const LOGO_DE_FABRICA_OSCURO = 'logo-catalina-support-dark.png';
+export const FACTORY_LOGO_LIGHT = 'logo-catalina-support-light.png';
+export const FACTORY_LOGO_DARK = 'logo-catalina-support-dark.png';
 
-/** El logo de fábrica que le toca a ese tema. */
-export function logoDeFabrica(oscuro: boolean): string {
-  return oscuro ? LOGO_DE_FABRICA_OSCURO : LOGO_DE_FABRICA_CLARO;
+/** The factory logo for that theme. */
+export function logoOfFactory(oscuro: boolean): string {
+  return oscuro ? FACTORY_LOGO_DARK : FACTORY_LOGO_LIGHT;
 }
 
 /**
- * El nombre de fábrica: el que trae la aplicación y al que se vuelve si se deja el campo vacío.
+ * The factory name: the one the application ships with, and the one to return to if the field is left
+ * empty.
  *
- * Está aquí, y no sólo en el diccionario de textos, porque **la pestaña del navegador tiene que
- * llamarse algo** aunque el backend todavía no haya contestado o no conteste nunca: sin esto, una
- * instalación que no responde dejaría la pestaña en blanco.
+ * It is here, and not only in the text dictionary, because **the browser tab must have a name** even
+ * if the backend has not answered yet or never does: without this, an installation that does not respond
+ * would leave the tab blank.
  */
-export const NOMBRE_DE_FABRICA = 'Catalina Support';
+export const FACTORY_NAME = 'Catalina Support';
 
 /**
- * La marca: el nombre, el logo de la institución, su color y la vista previa de ese color.
+ * The brand: the name, the institution's logo, its color and the preview of that color.
  *
- * **Es de la instalación, no de ninguna persona**, y hace falta **antes de que nadie entre** —la
- * pantalla de entrada lo enseña—, así que su endpoint es público
- * (`docs/modules/settings.md`, sección 5.4).
+ * **It belongs to the installation, not to any person**, and is needed **before anyone signs in** —the
+ * entry screen shows it— so its endpoint is public (`docs/modules/settings.md`, section 5.4).
  *
- * **Aquí vive la marca entera**: leerla, subir y restablecer sus dos logos y previsualizar el color.
- * Es de quien es el recurso (`/api/settings/brand`), y Configuración lo usa para eso; el resto de la
- * configuración lo sirve `SettingsService`.
+ * **The whole brand lives here**: reading it, uploading and resetting its two logos and previewing the
+ * color. It belongs to whoever owns the resource (`/api/settings/brand`), and Settings uses it for
+ * that; the rest of the configuration is served by `SettingsService`.
  *
- * Vive en `core` porque es armazón: lo usan la entrada, el menú lateral y Configuración.
+ * It lives in `core` because it is shell: entry, the side menu and Settings use it.
  */
 @Injectable({ providedIn: 'root' })
 export class BrandService implements OnDestroy {
   private readonly http = inject(HttpClient);
-  private readonly textos = inject(TranslationService);
+  private readonly texts = inject(TranslationService);
 
-  private readonly marcaActual = signal<Marca | null>(null);
-  private readonly canal =
+  private readonly brandCurrent = signal<Brand | null>(null);
+  private readonly channel =
     typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('catalina-brand');
 
   constructor() {
-    this.canal?.addEventListener('message', () => void this.cargar());
+    this.channel?.addEventListener('message', () => void this.load());
   }
 
   ngOnDestroy(): void {
-    this.canal?.close();
+    this.channel?.close();
   }
 
-  /** La marca leída, o nada si todavía no ha llegado (o si la instalación no responde). */
-  readonly marca = this.marcaActual.asReadonly();
+  /** The brand read, or nothing if it has not arrived yet (or if the installation does not respond). */
+  readonly brand = this.brandCurrent.asReadonly();
 
   /**
-   * El nombre de la instalación, listo para enseñar.
+   * The installation name, ready to display.
    *
-   * Si todavía no ha llegado la marca —o la instalación no responde— devuelve **el de fábrica**, que
-   * es lo mismo que hace el backend cuando el nombre está vacío.
+   * If the brand has not arrived yet —or the installation does not respond— it returns **the factory
+   * one**, which is what the backend does when the name is empty.
    */
-  readonly nombre = computed(() => this.marcaActual()?.name?.trim() || NOMBRE_DE_FABRICA);
+  readonly name = computed(() => this.brandCurrent()?.name?.trim() || FACTORY_NAME);
 
-  /** Si la instalación tiene un logo propio, en cualquiera de los dos huecos. */
-  readonly hayLogoPropio = computed(() => {
-    const marca = this.marcaActual();
-    return marca !== null && (marca.logo.light.filled || marca.logo.dark.filled);
+  /** Whether the installation has a custom logo in either slot. */
+  readonly thereAreLogoOwn = computed(() => {
+    const brand = this.brandCurrent();
+    return brand !== null && (brand.logo.light.filled || brand.logo.dark.filled);
   });
 
-  /** El sello de la marca: cambia al reemplazar un logo, y es lo que evita enseñar el viejo. */
-  readonly version = computed(() => this.marcaActual()?.logoVersion ?? '');
+  /** The brand stamp: it changes when a logo is replaced, and prevents showing the old one. */
+  readonly version = computed(() => this.brandCurrent()?.logoVersion ?? '');
 
   /**
-   * La versión del sistema, lista para enseñar, **con su `v`**.
+   * The system version, ready to display, **with its `v`**.
    *
-   * Vacía mientras no haya llegado la marca —o si la instalación no responde—, y entonces no se
-   * enseña nada: **inventarse un número sería peor que no decir ninguno**, y esto es justo lo que se
-   * mira cuando algo va mal.
+   * Empty while the brand has not arrived —or if the installation does not respond— and then nothing
+   * is shown: **inventing a number would be worse than saying none**, and this is exactly what is
+   * checked when something goes wrong.
    */
-  readonly versionDelSistema = computed(() => {
-    const version = this.marcaActual()?.version?.trim();
+  readonly versionOfSystem = computed(() => {
+    const version = this.brandCurrent()?.version?.trim();
     if (!version) {
       return '';
     }
-    return this.marcaActual()?.development ? `v${version} · dev` : `v${version}`;
+    return this.brandCurrent()?.development ? `v${version} · dev` : `v${version}`;
   });
 
-  /** Fuente correspondiente y licencia, únicamente cuando el backend entrega una URL HTTPS válida. */
-  readonly fuente = computed(() => {
-    const marca = this.marcaActual();
-    const url = marca?.sourceUrl?.trim() ?? '';
-    const licencia = marca?.license?.trim() ?? '';
-    if (!licencia || !esURLHTTPS(url)) {
+  /** Matching source and license, only when the backend delivers a valid HTTPS URL. */
+  readonly source = computed(() => {
+    const brand = this.brandCurrent();
+    const url = brand?.sourceUrl?.trim() ?? '';
+    const license = brand?.license?.trim() ?? '';
+    if (!license || !isURLHTTPS(url)) {
       return null;
     }
-    return { url, licencia };
+    return { url, license };
   });
 
   /**
-   * La zona horaria de la instalación, tal cual, lista para `Intl`.
+   * The installation time zone, as is, ready for `Intl`.
    *
-   * Vacía mientras no haya llegado la marca —o si la instalación no responde—, y **entonces las
-   * fechas se leen con la del navegador**, que es lo que se hacía antes: quien formatea se encarga
-   * de caer ahí, así que la pantalla nunca se queda sin pintar. Si la zona llegara con espacios de
-   * más, se recortan; si llegara un nombre que `Intl` no conoce, el formateador también cae a la del
-   * navegador (`shared/fechas.ts`).
+   * Empty while the brand has not arrived —or if the installation does not respond— and **then dates
+   * are read in the browser's zone**, which is what was done before: the formatter falls back there,
+   * so the screen never stops rendering. If the zone arrived with extra spaces, they are trimmed; if
+   * it arrived as a name `Intl` does not know, the formatter also falls back to the browser's zone
+   * (`shared/fechas.ts`).
    */
-  readonly zonaHoraria = computed(() => this.marcaActual()?.timeZone?.trim() ?? '');
+  readonly zoneTime = computed(() => this.brandCurrent()?.timeZone?.trim() ?? '');
 
-  readonly entornoCompartido = computed(() => this.marcaActual()?.sharedEnvironment === true);
-  readonly avisoCompartido = computed(() => this.marcaActual()?.sharedNotice?.trim() ?? '');
-  readonly reinicioCompartido = computed(() => this.marcaActual()?.sharedReset?.trim() ?? '');
+  readonly environmentShared = computed(() => this.brandCurrent()?.sharedEnvironment === true);
+  readonly noticeShared = computed(() => this.brandCurrent()?.sharedNotice?.trim() ?? '');
+  readonly restartShared = computed(() => this.brandCurrent()?.sharedReset?.trim() ?? '');
 
   /**
-   * Lee la marca y la aplica.
+   * Reads the brand and applies it.
    *
-   * **Si falla, no pasa nada**: se queda el color de fábrica y el logo de fábrica, y la aplicación
-   * funciona igual. La marca es importante, pero no es una función crítica.
+   * **If it fails, nothing happens**: the factory color and factory logo remain, and the application
+   * works the same. The brand matters, but it is not a critical feature.
    */
-  async cargar(): Promise<void> {
+  async load(): Promise<void> {
     try {
-      const marca = await firstValueFrom(this.http.get<Marca>('/api/settings/brand'));
-      this.marcaActual.set(marca);
-      this.aplicarColor(marca);
-      this.aplicarFavicon(marca);
-      if (marca.language) {
-        this.textos.adoptarGlobal(marca.language, marca.settingsVersion ?? 0);
+      const brand = await firstValueFrom(this.http.get<Brand>('/api/settings/brand'));
+      this.brandCurrent.set(brand);
+      this.applyColor(brand);
+      this.applyFavicon(brand);
+      if (brand.language) {
+        this.texts.adoptGlobal(brand.language, brand.settingsVersion ?? 0);
       }
     } catch {
-      // Sin marca se sigue con lo de fábrica: ni un aviso al usuario ni un error en pantalla.
+      // Without a brand the factory values remain: no notice to the user and no error on screen.
     }
   }
 
   /**
-   * La dirección del logo que toca a ese tema.
+   * The address of the logo for that theme.
    *
-   * Si no hay logo propio, devuelve **el de fábrica de ese tema**, que viene con la aplicación: así
-   * la pantalla siempre tiene algo que enseñar, y además se lee sobre el fondo que hay debajo.
+   * If there is no custom logo, it returns **that theme's factory logo**, which ships with the
+   * application: this way the screen always has something to show, and it also reads against the
+   * background beneath it.
    */
-  urlDelLogo(oscuro: boolean): string {
-    const marca = this.marcaActual();
-    if (marca === null || !this.hayLogoPropio()) {
-      return logoDeFabrica(oscuro);
+  urlOfLogo(oscuro: boolean): string {
+    const brand = this.brandCurrent();
+    if (brand === null || !this.thereAreLogoOwn()) {
+      return logoOfFactory(oscuro);
     }
 
-    const tema = oscuro ? 'oscuro' : 'claro';
+    const theme = oscuro ? 'dark' : 'light';
 
-    // El sello va en la dirección: sin él, un navegador con el logo viejo guardado seguiría
-    // enseñándolo después de reemplazarlo, y parecería que el cambio no funcionó.
-    const version = marca.logoVersion ? `&v=${encodeURIComponent(marca.logoVersion)}` : '';
+    // The stamp goes in the address: without it, a browser holding the old logo would keep
+    // showing it after replacement, and the change would look like it failed.
+    const version = brand.logoVersion ? `&v=${encodeURIComponent(brand.logoVersion)}` : '';
 
-    return `/api/settings/brand/logo?theme=${tema}${version}`;
+    return `/api/settings/brand/logo?theme=${theme}${version}`;
   }
 
   /**
-   * Sube el logo elegido a su hueco —claro u oscuro— y devuelve la configuración nueva.
+   * Uploads the chosen logo to its slot —light or dark— and returns the new configuration.
    *
-   * **El logo es de la marca**, así que vive aquí, con el resto del recurso
-   * (`/api/settings/brand/logo`). El hueco viaja como `variant`, que es como lo llama el backend
-   * (`oscuro` o `claro`).
+   * **The logo belongs to the brand**, so it lives here, with the rest of the resource
+   * (`/api/settings/brand/logo`). The slot travels as `variant`, which is what the backend calls it
+   * (`oscuro` or `claro`).
    *
-   * Lo que devuelve es el documento de configuración entero —es lo que contesta el backend—, y por
-   * eso el tipo se importa de `settings.service`: es la única pieza que cruza, y sólo como tipo.
+   * It returns the whole configuration document —that is what the backend answers— which is why the
+   * type is imported from `settings.service`: it is the only piece that crosses, and only as a type.
    */
-  async subirLogo(oscuro: boolean, archivo: File): Promise<Configuracion> {
-    const datos = new FormData();
-    datos.append('logo', archivo, archivo.name);
+  async uploadLogo(oscuro: boolean, file: File): Promise<Configuration> {
+    const data = new FormData();
+    data.append('logo', file, file.name);
 
-    const configuracion = await firstValueFrom(
-      this.http.post<Configuracion>(
-        `/api/settings/brand/logo?variant=${oscuro ? 'oscuro' : 'claro'}`,
-        datos,
+    const configuration = await firstValueFrom(
+      this.http.post<Configuration>(
+        `/api/settings/brand/logo?variant=${oscuro ? 'dark' : 'light'}`,
+        data,
       ),
     );
-    this.notificarCambio();
-    return configuracion;
+    this.notifyChange();
+    return configuration;
   }
 
-  /** Quita el logo propio de un hueco y lo devuelve al de fábrica. */
-  async restablecerLogo(oscuro: boolean): Promise<Configuracion> {
-    const configuracion = await firstValueFrom(
-      this.http.delete<Configuracion>(
-        `/api/settings/brand/logo?variant=${oscuro ? 'oscuro' : 'claro'}`,
+  /** Removes a slot's custom logo and returns it to the factory one. */
+  async resetLogo(oscuro: boolean): Promise<Configuration> {
+    const configuration = await firstValueFrom(
+      this.http.delete<Configuration>(
+        `/api/settings/brand/logo?variant=${oscuro ? 'dark' : 'light'}`,
       ),
     );
-    this.notificarCambio();
-    return configuracion;
+    this.notifyChange();
+    return configuration;
   }
 
-  async subirIcono(archivo: File): Promise<Configuracion> {
-    const datos = new FormData();
-    datos.append('icon', archivo, archivo.name);
-    const configuracion = await firstValueFrom(
-      this.http.post<Configuracion>('/api/settings/brand/site-icon', datos),
+  async uploadIcon(file: File): Promise<Configuration> {
+    const data = new FormData();
+    data.append('icon', file, file.name);
+    const configuration = await firstValueFrom(
+      this.http.post<Configuration>('/api/settings/brand/site-icon', data),
     );
-    this.notificarCambio();
-    return configuracion;
+    this.notifyChange();
+    return configuration;
   }
 
-  async restablecerIcono(): Promise<Configuracion> {
-    const configuracion = await firstValueFrom(
-      this.http.delete<Configuracion>('/api/settings/brand/site-icon'),
+  async resetIcon(): Promise<Configuration> {
+    const configuration = await firstValueFrom(
+      this.http.delete<Configuration>('/api/settings/brand/site-icon'),
     );
-    this.notificarCambio();
-    return configuracion;
+    this.notifyChange();
+    return configuration;
   }
 
-  /** Aplica la marca aquí y avisa a las demás pestañas para que vuelvan a leerla. */
-  async sincronizar(): Promise<void> {
-    await this.cargar();
-    this.notificarCambio();
+  /** Applies the brand here and tells the other tabs to read it again. */
+  async sync(): Promise<void> {
+    await this.load();
+    this.notifyChange();
   }
 
-  urlDelIcono(): string {
-    const marca = this.marcaActual();
-    if (!marca || (!marca.logo.siteIcon.filled && !marca.logo.light.filled)) {
-      return LOGO_DE_FABRICA_CLARO;
+  urlOfIcon(): string {
+    const brand = this.brandCurrent();
+    if (!brand || (!brand.logo.siteIcon.filled && !brand.logo.light.filled)) {
+      return FACTORY_LOGO_LIGHT;
     }
-    const version = marca.logoVersion ? `?v=${encodeURIComponent(marca.logoVersion)}` : '';
+    const version = brand.logoVersion ? `?v=${encodeURIComponent(brand.logoVersion)}` : '';
     return `/api/settings/brand/site-icon${version}`;
   }
 
   /**
-   * Pide al backend cómo quedaría ese color, **sin guardarlo**.
+   * Asks the backend how that color would look, **without saving it**.
    *
-   * La vista previa la resuelve el backend a propósito: la regla de qué se lee y qué no es una sola,
-   * y tener una copia en el frontend es la forma segura de que un día digan cosas distintas. Devuelve
-   * **la marca entera**, que es lo que la pantalla lee para pintar la vista previa.
+   * The preview is resolved by the backend on purpose: the rule for what is readable and what is not
+   * is a single one, and keeping a copy in the frontend is the sure way for them to disagree some day.
+   * It returns **the whole brand**, which is what the screen reads to paint the preview.
    */
-  async previsualizarColor(valor: string): Promise<Marca> {
+  async previewColor(value: string): Promise<Brand> {
     return firstValueFrom(
-      this.http.get<Marca>(`/api/settings/brand?color=${encodeURIComponent(valor)}`),
+      this.http.get<Brand>(`/api/settings/brand?color=${encodeURIComponent(value)}`),
     );
   }
 
   /**
-   * Vuelve a leer la marca: es lo que hace que el nombre y el logo nuevos se vean **sin recargar**,
-   * en cuanto el administrador guarda.
+   * Reads the brand again: this makes the new name and logo visible **without a reload**, as soon as
+   * the administrator saves.
    */
-  async recargar(): Promise<void> {
-    await this.cargar();
+  async reload(): Promise<void> {
+    await this.load();
   }
 
   /**
-   * Pone el color institucional en las variables del tema.
+   * Sets the institutional color in the theme variables.
    *
-   * El backend manda cuatro valores —claro, oscuro y el texto que va encima de cada uno— porque el
-   * administrador elige **un** color y hay que resolverlo para los dos temas sin romper el contraste.
+   * The backend sends four values —light, dark and the text on top of each— because the administrator
+   * chooses **one** color and it must be resolved for both themes without breaking contrast.
    */
-  private aplicarColor(marca: Marca): void {
-    const raiz = document.documentElement.style;
+  private applyColor(brand: Brand): void {
+    const root = document.documentElement.style;
 
-    raiz.setProperty('--institucional-claro', marca.colors.light);
-    raiz.setProperty('--institucional-oscuro', marca.colors.dark);
-    raiz.setProperty('--institucional-texto-claro', marca.colors.onLight);
-    raiz.setProperty('--institucional-texto-oscuro', marca.colors.onDark);
+    root.setProperty('--institucional-claro', brand.colors.light);
+    root.setProperty('--institucional-oscuro', brand.colors.dark);
+    root.setProperty('--institucional-texto-claro', brand.colors.onLight);
+    root.setProperty('--institucional-texto-oscuro', brand.colors.onDark);
   }
 
-  private aplicarFavicon(_marca: Marca): void {
-    let enlace = document.head.querySelector<HTMLLinkElement>('link[rel~="icon"]');
-    if (!enlace) {
-      enlace = document.createElement('link');
-      enlace.rel = 'icon';
-      document.head.append(enlace);
+  private applyFavicon(_brand: Brand): void {
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.append(link);
     }
-    enlace.removeAttribute('type');
-    enlace.href = this.urlDelIcono();
+    link.removeAttribute('type');
+    link.href = this.urlOfIcon();
   }
 
-  private notificarCambio(): void {
-    this.canal?.postMessage('changed');
+  private notifyChange(): void {
+    this.channel?.postMessage('changed');
   }
 }
 
-function esURLHTTPS(valor: string): boolean {
+function isURLHTTPS(value: string): boolean {
   try {
-    return new URL(valor).protocol === 'https:';
+    return new URL(value).protocol === 'https:';
   } catch {
     return false;
   }

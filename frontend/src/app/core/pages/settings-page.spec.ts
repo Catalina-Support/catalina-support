@@ -7,12 +7,13 @@ import { TranslationService } from '../i18n/translation.service';
 import { SettingsPage } from './settings-page';
 
 /**
- * **La región horaria y la dirección pública de la instalación.** Lo que se prueba aquí es lo que la
- * pantalla enseña y lo que manda al guardar: que el buscador filtre la lista de zonas, que la elegida
- * viaje en el `PUT`, que el aviso de que no hay https salga y se calle cuando toca, y que al cargar se
- * vea lo guardado. El aspecto y el teclado, en un navegador, los cubre la capa de Playwright.
+ * **The installation time zone and public address.** What is tested here is what the screen shows and
+ * what it sends on save: that the search field filters the zone list, that the chosen zone travels in
+ * the `PUT`, that the warning about missing https appears and stays quiet when it should, and that
+ * what is stored is visible on load. Appearance and keyboard are covered by the Playwright layer in a
+ * browser.
  */
-const CONFIGURACION = {
+const CONFIGURATION = {
   name: 'Ayuntamiento de Ejemplo',
   entryMethod: 'local',
   directory: {
@@ -44,10 +45,10 @@ const CONFIGURACION = {
   timeZone: 'UTC',
   publicAppUrl: 'https://soporte.demo.com',
   numberPrefix: 'CS',
-  mainAssignment: 'por_turnos',
-  mainNotification: 'al_asignado',
-  internalAssignment: 'ninguna',
-  internalNotification: 'a_nadie',
+  mainAssignment: 'round_robin',
+  mainNotification: 'assignee',
+  internalAssignment: 'none',
+  internalNotification: 'nobody',
   aiUrl: 'http://catalina_support_ai:8080',
   aiModel: 'qwen2.5-1.5b-instruct',
   updatedAt: '2026-09-29T00:00:00Z',
@@ -58,10 +59,10 @@ const CONFIGURACION = {
   },
 };
 
-/** La marca que se contesta cuando la pantalla la relee al guardar. */
-const MARCA = {
-  name: CONFIGURACION.name,
-  version: '1.0.1',
+/** The brand answered when the screen reads it again on save. */
+const BRAND = {
+  name: CONFIGURATION.name,
+  version: '1.0',
   timeZone: 'America/Guayaquil',
   primaryColor: '#1d4ed8',
   colors: {
@@ -79,7 +80,7 @@ const MARCA = {
   logoVersion: '',
 };
 
-const CATALOGO = {
+const CATALOG = {
   diskAvailableBytes: 1024,
   models: [
     {
@@ -103,7 +104,7 @@ const CATALOGO = {
   ],
 };
 
-describe('SettingsPage: la región horaria y la dirección pública', () => {
+describe('SettingsPage: the time zone and the public address', () => {
   let http: HttpTestingController;
 
   beforeEach(async () => {
@@ -114,8 +115,8 @@ describe('SettingsPage: la región horaria y la dirección pública', () => {
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
-    // La pantalla se prueba en español, que es el idioma con el que se lee en el documento.
-    TestBed.inject(TranslationService).cambiar('es');
+    // The screen is tested in Spanish, which is the language used in the document.
+    TestBed.inject(TranslationService).change('es');
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -124,91 +125,98 @@ describe('SettingsPage: la región horaria y la dirección pública', () => {
     localStorage.clear();
   });
 
-  /** Deja correr las promesas: el backend de prueba contesta en el acto. */
+  /** Lets promises run: the test backend answers immediately. */
   function esperar(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve));
   }
 
-  /** Monta la pantalla y responde lo primero que pide: la configuración. */
+  /** Mounts the screen and answers the first thing it requests: the configuration. */
   async function montar(
-    semilla: typeof CONFIGURACION = CONFIGURACION,
+    semilla: typeof CONFIGURATION = CONFIGURATION,
   ): Promise<ComponentFixture<SettingsPage>> {
     const fixture = TestBed.createComponent(SettingsPage);
     fixture.detectChanges();
     http.expectOne('/api/settings').flush(semilla);
     await esperar();
-    http.expectOne('/api/settings/ai/models').flush(CATALOGO);
+    http.expectOne('/api/tickets/types').flush({
+      types: [
+        { code: 'incident', prefix: 'CS', active: true, isDefault: true },
+        { code: 'development', prefix: 'DEV', active: true, isDefault: false },
+      ],
+    });
+    await esperar();
+    http.expectOne('/api/settings/ai/models').flush(CATALOG);
     await esperar();
     fixture.detectChanges();
     return fixture;
   }
 
-  function opciones(fixture: ComponentFixture<SettingsPage>): HTMLElement[] {
+  function options(fixture: ComponentFixture<SettingsPage>): HTMLElement[] {
     return Array.from(fixture.nativeElement.querySelectorAll('[role="option"]')) as HTMLElement[];
   }
 
-  function botonDeGuardar(fixture: ComponentFixture<SettingsPage>): HTMLButtonElement {
-    const botones = Array.from(
+  function buttonOfSave(fixture: ComponentFixture<SettingsPage>): HTMLButtonElement {
+    const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('button'),
     ) as HTMLButtonElement[];
-    // **La región y la dirección tienen su propio botón** (decisión del responsable, 2026-09-29): se
-    // prefiere el suyo, que es el que está encendido cuando lo que ha cambiado es la zona o la
-    // dirección. El de la numeración sigue valiendo para lo suyo.
-    const boton =
-      botones.find((candidato) =>
+    // **Region and address have their own button** (owner's decision, 2026-09-29):
+    // theirs is preferred, since it is the one enabled when the zone or address changed.
+    // The numbering one still applies to its own part.
+    const button =
+      buttons.find((candidato) =>
         candidato.textContent?.includes('Guardar la región y la dirección'),
-      ) ?? botones.find((candidato) => candidato.textContent?.includes('Guardar la numeración'));
+      ) ?? buttons.find((candidato) => candidato.textContent?.includes('Guardar la numeración'));
 
-    if (!boton) {
+    if (!button) {
       throw new Error('No se encontró ningún botón de guardar');
     }
 
-    return boton;
+    return button;
   }
 
-  /** El texto del aviso de que la dirección no va cifrada, o vacío si no está. */
-  function avisoInseguro(fixture: ComponentFixture<SettingsPage>): string {
-    const avisos = Array.from(fixture.nativeElement.querySelectorAll('app-aviso')) as HTMLElement[];
+  /** The warning text that the address is not encrypted, or empty if it is not shown. */
+  function noticeInsecure(fixture: ComponentFixture<SettingsPage>): string {
+    const notices = Array.from(fixture.nativeElement.querySelectorAll('app-notice')) as HTMLElement[];
     return (
-      avisos.find((aviso) => aviso.textContent?.includes('sin cifrar'))?.textContent?.trim() ?? ''
+      notices.find((notice) => notice.textContent?.includes('sin cifrar'))?.textContent?.trim() ?? ''
     );
   }
 
-  /** Escribe en un campo como lo haría alguien: valor y evento `input`. */
-  function escribir(
+  /** Types into a field as a person would: value and `input` event. */
+  function write(
     fixture: ComponentFixture<SettingsPage>,
     selector: string,
-    valor: string,
+    value: string,
   ): void {
-    const campo = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
-    campo.value = valor;
-    campo.dispatchEvent(new Event('input'));
+    const field = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
-  it('permite configurar métodos vacíos y conserva local si el guardado es rechazado', async () => {
+  it('allows configuring empty methods and keeps local when saving is rejected', async () => {
     const fixture = await montar();
     const selector = fixture.nativeElement.querySelector('#metodo-entrada') as HTMLSelectElement;
-    for (const metodo of ['ad', 'keycloak']) {
-      const opcion = selector.querySelector(`option[value="${metodo}"]`) as HTMLOptionElement;
-      expect(opcion.disabled).toBe(false);
-      selector.value = metodo;
+    for (const method of ['ad', 'keycloak']) {
+      const option = selector.querySelector(`option[value="${method}"]`) as HTMLOptionElement;
+      expect(option.disabled).toBe(false);
+      selector.value = method;
       selector.dispatchEvent(new Event('change'));
       fixture.detectChanges();
       expect(
-        fixture.nativeElement.querySelector(metodo === 'ad' ? '#dir-servidor' : '#kc-emisor'),
+        fixture.nativeElement.querySelector(method === 'ad' ? '#dir-servidor' : '#kc-emisor'),
       ).not.toBeNull();
     }
-    http.expectNone((peticion) => peticion.method === 'PUT');
-    const guardar = Array.from(fixture.nativeElement.querySelectorAll('button')).find((boton) =>
-      (boton as HTMLButtonElement).textContent?.includes('Guardar cómo se entra'),
+    http.expectNone((request) => request.method === 'PUT');
+    const save = Array.from(fixture.nativeElement.querySelectorAll('button')).find((button) =>
+      (button as HTMLButtonElement).textContent?.includes('Guardar cómo se entra'),
     ) as HTMLButtonElement;
-    expect(guardar).toBeTruthy();
-    guardar.click();
+    expect(save).toBeTruthy();
+    save.click();
     await esperar();
-    const peticion = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/settings');
-    expect(peticion.request.body.entryMethod).toBe('keycloak');
-    peticion.flush(
+    const request = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/settings');
+    expect(request.request.body.entryMethod).toBe('keycloak');
+    request.flush(
       { error: 'settings.keycloak.incomplete' },
       { status: 422, statusText: 'Unprocessable Entity' },
     );
@@ -222,148 +230,148 @@ describe('SettingsPage: la región horaria y la dirección pública', () => {
     ).toBe('local');
   });
 
-  it('el buscador filtra la lista de zonas', async () => {
+  it('the search filters the list of zones', async () => {
     const fixture = await montar();
-    expect(opciones(fixture).length).toBeGreaterThan(1);
+    expect(options(fixture).length).toBeGreaterThan(1);
 
-    escribir(fixture, '#zona-busqueda', 'guayaquil');
+    write(fixture, '#zona-busqueda', 'guayaquil');
 
-    const filtradas = opciones(fixture);
-    expect(filtradas.length).toBe(1);
-    expect(filtradas[0].textContent).toContain('America/Guayaquil');
+    const filtered = options(fixture);
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].textContent).toContain('America/Guayaquil');
   });
 
-  it('elegir una zona la manda en el PUT', async () => {
+  it('choosing a zone sends it in the PUT', async () => {
     const fixture = await montar();
 
-    escribir(fixture, '#zona-busqueda', 'guayaquil');
-    opciones(fixture)[0].click();
+    write(fixture, '#zona-busqueda', 'guayaquil');
+    options(fixture)[0].click();
     fixture.detectChanges();
 
-    const zonaSeleccionada = fixture.nativeElement.querySelector(
+    const zoneSelected = fixture.nativeElement.querySelector(
       '#zona-seleccionada',
     ) as HTMLInputElement;
-    expect(zonaSeleccionada.value).toBe('America/Guayaquil');
-    expect(zonaSeleccionada.readOnly).toBe(true);
+    expect(zoneSelected.value).toBe('America/Guayaquil');
+    expect(zoneSelected.readOnly).toBe(true);
 
-    // Elegir una zona distinta de la guardada ya pide guardar.
-    const guardar = botonDeGuardar(fixture);
-    expect(guardar.disabled).toBe(false);
+    // Choosing a zone different from the stored one already calls for saving.
+    const save = buttonOfSave(fixture);
+    expect(save.disabled).toBe(false);
 
-    guardar.click();
+    save.click();
     await esperar();
 
-    const peticion = http.expectOne(
-      (candidata) => candidata.method === 'PUT' && candidata.url === '/api/settings',
+    const request = http.expectOne(
+      (candidate) => candidate.method === 'PUT' && candidate.url === '/api/settings',
     );
-    const cuerpo = peticion.request.body as { timeZone: string; publicAppUrl: string };
-    expect(cuerpo.timeZone).toBe('America/Guayaquil');
-    expect(cuerpo.publicAppUrl).toBe(CONFIGURACION.publicAppUrl);
-    peticion.flush({ ...CONFIGURACION, timeZone: 'America/Guayaquil' });
+    const body = request.request.body as { timeZone: string; publicAppUrl: string };
+    expect(body.timeZone).toBe('America/Guayaquil');
+    expect(body.publicAppUrl).toBe(CONFIGURATION.publicAppUrl);
+    request.flush({ ...CONFIGURATION, timeZone: 'America/Guayaquil' });
     await esperar();
 
-    // Al guardar, la pantalla relee la marca: se contesta para no dejar la petición colgada.
-    http.expectOne('/api/settings/brand').flush(MARCA);
+    // On save, the screen reads the brand again: it is answered so the request is not left hanging.
+    http.expectOne('/api/settings/brand').flush(BRAND);
     await esperar();
   });
 
-  it('el aviso de seguridad sale con http y no sale con https ni con el campo vacío', async () => {
+  it('the security warning appears with http and not with https or an empty field', async () => {
     const fixture = await montar();
 
-    // La dirección guardada es https: no hay nada que avisar.
-    expect(avisoInseguro(fixture)).toBe('');
+    // The stored address is https: there is nothing to warn about.
+    expect(noticeInsecure(fixture)).toBe('');
 
-    escribir(fixture, '#direccion-publica', '');
-    expect(avisoInseguro(fixture)).toBe('');
+    write(fixture, '#direccion-publica', '');
+    expect(noticeInsecure(fixture)).toBe('');
 
-    escribir(fixture, '#direccion-publica', 'http://soporte.local:8080');
-    expect(avisoInseguro(fixture)).toContain('sin cifrar');
-    // **No bloquea nada**: se puede guardar igual.
-    expect(botonDeGuardar(fixture).disabled).toBe(false);
+    write(fixture, '#direccion-publica', 'http://soporte.local:8080');
+    expect(noticeInsecure(fixture)).toContain('sin cifrar');
+    // **It blocks nothing**: it can still be saved.
+    expect(buttonOfSave(fixture).disabled).toBe(false);
 
-    escribir(fixture, '#direccion-publica', 'https://soporte.demo.com');
-    expect(avisoInseguro(fixture)).toBe('');
+    write(fixture, '#direccion-publica', 'https://soporte.demo.com');
+    expect(noticeInsecure(fixture)).toBe('');
   });
 
-  it('al cargar se enseñan la zona y la dirección guardadas', async () => {
+  it('on load, the saved zone and address are shown', async () => {
     const fixture = await montar({
-      ...CONFIGURACION,
+      ...CONFIGURATION,
       timeZone: 'America/Guayaquil',
       publicAppUrl: 'http://soporte.local:8080',
     });
 
-    const elegida = fixture.nativeElement.querySelector(
+    const chosen = fixture.nativeElement.querySelector(
       '[role="option"][aria-selected="true"]',
     ) as HTMLElement | null;
-    expect(elegida?.textContent).toContain('America/Guayaquil');
+    expect(chosen?.textContent).toContain('America/Guayaquil');
 
-    const zonaSeleccionada = fixture.nativeElement.querySelector(
+    const zoneSelected = fixture.nativeElement.querySelector(
       '#zona-seleccionada',
     ) as HTMLInputElement;
-    expect(zonaSeleccionada.value).toBe('America/Guayaquil');
-    expect(zonaSeleccionada.readOnly).toBe(true);
+    expect(zoneSelected.value).toBe('America/Guayaquil');
+    expect(zoneSelected.readOnly).toBe(true);
 
-    const campo = fixture.nativeElement.querySelector('#direccion-publica') as HTMLInputElement;
-    expect(campo.value).toBe('http://soporte.local:8080');
+    const field = fixture.nativeElement.querySelector('#direccion-publica') as HTMLInputElement;
+    expect(field.value).toBe('http://soporte.local:8080');
 
-    // La zona elegida se explica sola: la hora que es en ella y su desfase.
-    const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('Ahora son las');
-    expect(texto).toMatch(/GMT[+-]\d/);
+    // The chosen zone explains itself: the current time there and its offset.
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Ahora son las');
+    expect(text).toMatch(/GMT[+-]\d/);
   });
 
-  // **La vista previa del color la sirve la marca**: la pantalla usa `BrandService` para preguntar
-  // cómo quedaría el color, sin guardarlo, y la petición va con el color escapado.
-  it('elegir un color pide la vista previa a la marca', async () => {
+  // **The color preview is served by the brand**: the screen uses `BrandService` to ask
+  // how the color would look, without saving it, and the request carries the escaped color.
+  it('choosing a color requests the preview from the brand', async () => {
     const fixture = await montar();
 
-    const campo = fixture.nativeElement.querySelector('input[type="color"]') as HTMLInputElement;
-    campo.value = '#123456';
-    campo.dispatchEvent(new Event('input'));
+    const field = fixture.nativeElement.querySelector('input[type="color"]') as HTMLInputElement;
+    field.value = '#123456';
+    field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const peticion = http.expectOne('/api/settings/brand?color=%23123456');
-    expect(peticion.request.method).toBe('GET');
-    peticion.flush({ ...MARCA, primaryColor: '#123456' });
+    const request = http.expectOne('/api/settings/brand?color=%23123456');
+    expect(request.request.method).toBe('GET');
+    request.flush({ ...BRAND, primaryColor: '#123456' });
     await esperar();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent as string).toContain('#123456');
   });
 
-  it('refresca sin ocultar el catálogo ni permitir dos peticiones simultáneas', async () => {
+  it('refreshes without hiding the catalog or allowing two simultaneous requests', async () => {
     const fixture = await montar();
     expect(fixture.nativeElement.textContent as string).toContain('Qwen 1.5B');
 
-    const boton = Array.from(fixture.nativeElement.querySelectorAll('button')).find((candidato) =>
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button')).find((candidato) =>
       (candidato as HTMLButtonElement).textContent?.includes('Refrescar catálogo'),
     ) as HTMLButtonElement;
-    boton.click();
+    button.click();
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent as string).toContain('Qwen 1.5B');
-    expect(boton.disabled).toBe(true);
-    expect(boton.textContent).toContain('Refrescando');
-    const solicitud = http.expectOne('/api/settings/ai/models');
-    boton.click();
+    expect(button.disabled).toBe(true);
+    expect(button.textContent).toContain('Refrescando');
+    const request = http.expectOne('/api/settings/ai/models');
+    button.click();
     http.expectNone('/api/settings/ai/models');
 
-    solicitud.flush({
-      ...CATALOGO,
+    request.flush({
+      ...CATALOG,
       diskAvailableBytes: 2048,
     });
     await esperar();
     fixture.detectChanges();
-    expect(boton.disabled).toBe(false);
+    expect(button.disabled).toBe(false);
   });
 
-  it('muestra el fallo del catálogo dentro de la tarjeta y permite reintentar', async () => {
+  it('shows the catalog failure inside the card and allows retrying', async () => {
     const fixture = await montar();
-    const boton = Array.from(fixture.nativeElement.querySelectorAll('button')).find((candidato) =>
+    const button = Array.from(fixture.nativeElement.querySelectorAll('button')).find((candidato) =>
       (candidato as HTMLButtonElement).textContent?.includes('Refrescar catálogo'),
     ) as HTMLButtonElement;
 
-    boton.click();
+    button.click();
     http
       .expectOne('/api/settings/ai/models')
       .flush({ error: 'error interno' }, { status: 503, statusText: 'Unavailable' });
@@ -371,12 +379,12 @@ describe('SettingsPage: la región horaria y la dirección pública', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent as string).toContain('Algo ha fallado por nuestra parte.');
-    expect(boton.textContent).toContain('Reintentar');
+    expect(button.textContent).toContain('Reintentar');
 
-    boton.click();
-    http.expectOne('/api/settings/ai/models').flush(CATALOGO);
+    button.click();
+    http.expectOne('/api/settings/ai/models').flush(CATALOG);
     await esperar();
     fixture.detectChanges();
-    expect(boton.textContent).toContain('Refrescar catálogo');
+    expect(button.textContent).toContain('Refrescar catálogo');
   });
 });

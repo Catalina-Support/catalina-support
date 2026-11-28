@@ -1,13 +1,13 @@
-// Package config lee la configuración del backend desde el entorno.
+// Package config reads the backend configuration from the environment.
 //
-// Sólo se leen variables que cambian entre entornos. Lo que vale lo mismo en
-// desarrollo y en producción se escribe como constante en el código, no como variable
-// (docs/arquitectura.md, sección 8).
+// Only variables that change between environments are read. What is the same in
+// development and production is written as a constant in the code, not as a variable
+// (docs/arquitectura.md, section 8).
 //
-// **Y guarda los tipos que viajan entre módulos sin que ninguno importe a otro**: el directorio de la
-// organización, el reino de Keycloak y el `Access` que los junta con el método de entrada. No salen del
-// entorno —viven en la base y se cambian desde la pantalla—, pero sí son el contrato entre `settings`
-// y `auth`, y ese contrato tiene que estar en `shared` (docs/modules/settings.md, sección 5.8).
+// **It also stores the types that travel between modules without any of them importing another**: the
+// organization directory, the Keycloak realm and the `Access` that joins them with the entry method. They do
+// not come from the environment —they live in the database and are changed from the screen— but they are the contract between `settings`
+// and `auth`, and that contract has to be in `shared` (docs/modules/settings.md, section 5.8).
 package config
 
 import (
@@ -21,20 +21,20 @@ import (
 	"time"
 )
 
-// Directory es la configuración del directorio de la organización (AD por LDAP).
+// Directory is the organization directory configuration (AD over LDAP).
 //
-// Va junta en un tipo y no suelta por el `Config` porque se usa entera o no se usa: quien la lee es
-// el camino de AD, y lo primero que mira es si hay host.
+// It is kept together in a type and not loose in `Config` because it is used whole or not at all: the one
+// that reads it is the AD path, and the first thing it checks is whether there is a host.
 type Directory struct {
 	Host     string
 	Port     string
 	UseTLS   bool
 	BindDN   string
 	BindPass string
-	// SearchBase es dónde se busca, y UserFilter la condición base que limita las cuentas permitidas.
+	// SearchBase is where the search happens, and UserFilter is the base condition that limits the allowed accounts.
 	SearchBase string
 	UserFilter string
-	// Los atributos de los que salen el usuario, el correo, el nombre, los apellidos y el identificador.
+	// The attributes from which the username, email, name, last name and identifier come.
 	AttrUsername string
 	AttrEmail    string
 	AttrName     string
@@ -42,87 +42,87 @@ type Directory struct {
 	AttrID       string
 }
 
-// Configured dice si hay directorio al que preguntar.
+// Configured reports whether there is a directory to ask.
 func (d Directory) Configured() bool { return d.Host != "" }
 
-// OIDC es la configuración del camino de Keycloak.
+// OIDC is the Keycloak path configuration.
 //
-// Los cuatro valores van juntos porque sin los cuatro no hay camino: un emisor sin cliente no sirve
-// de nada, y un cliente sin su secreto tampoco. **Sin emisor configurado no hay camino de Keycloak**, y
-// como con AD, no hay un interruptor aparte (docs/modules/auth.md, sección 5.3).
+// The four values go together because without all four there is no path: an issuer without a client is
+// useless, and a client without its secret is too. **Without a configured issuer there is no Keycloak
+// path**, and as with AD, there is no separate switch (docs/modules/auth.md, section 5.3).
 type OIDC struct {
-	// Issuer es la base del reino: de ahí sale el documento de descubrimiento. **El mismo para el
-	// navegador y la identidad del reino**: si se ven por direcciones distintas, manda la que ve
-	// el navegador, que es quien firma la vuelta.
+	// Issuer is the realm base: the discovery document comes from there. **The same for the
+	// browser and the realm identity**: if they are seen through different addresses, the one the browser
+	// sees wins, because it is what signs the callback.
 	Issuer string
-	// InternalIssuer permite conectar al mismo reino desde la red interna. Vacío usa Issuer.
+	// InternalIssuer allows connecting to the same realm from the internal network. Empty uses Issuer.
 	InternalIssuer string
-	// ClientID y ClientSecret son del cliente confidencial que se da de alta en el reino. Su
-	// secreto no se escribe en la documentación ni en el código: **vive en la base**, se guarda desde
-	// Configuración y no se devuelve nunca por la API (docs/modules/settings.md, sección 5.8).
+	// ClientID and ClientSecret belong to the confidential client registered in the realm. Its
+	// secret is not written in the documentation or the code: **it lives in the database**, it is saved from
+	// Settings and is never returned by the API (docs/modules/settings.md, section 5.8).
 	ClientID     string
 	ClientSecret string
-	// RedirectURI es a donde vuelve Keycloak: la ruta de vuelta de este módulo.
+	// RedirectURI is where Keycloak returns: this module's callback route.
 	RedirectURI string
 }
 
-// Configured dice si hay Keycloak al que ir.
+// Configured reports whether there is Keycloak to go to.
 func (o OIDC) Configured() bool {
 	return o.Issuer != "" && o.ClientID != "" && o.RedirectURI != ""
 }
 
-// Access es **cómo se entra en esta instalación**: el método que está puesto y las dos
-// configuraciones de los caminos de directorio, con sus secretos.
+// Access is **how this installation is entered**: the method that is set and the two
+// directory path configurations, with their secrets.
 //
-// Es lo que `settings` guarda y lo que `auth` lee para entrar. Vive aquí, en `shared`, porque lo usan
-// los dos y ninguno puede importar al otro (docs/arquitectura.md, sección 4). **No se enseña nunca
-// tal cual**: lo que sale por la API va sin los secretos (docs/modules/settings.md, sección 5.8).
+// It is what `settings` stores and what `auth` reads to sign in. It lives here, in `shared`, because both
+// use it and neither can import the other (docs/arquitectura.md, section 4). **It is never shown
+// as is**: what leaves through the API goes without the secrets (docs/modules/settings.md, section 5.8).
 type Access struct {
-	// Method es `local`, `ad` o `keycloak`.
+	// Method is `local`, `ad` or `keycloak`.
 	Method    string
 	Directory Directory
 	OIDC      OIDC
-	// TimeZone es **la zona horaria de la instalación** (nombre IANA). Va aquí porque es un dato de
-	// cómo es esta instalación, como el método con el que se entra, y quien tiene que escribir una
-	// fecha —los correos de cuenta— necesita saberlo (docs/modules/settings.md, decisión 15).
+	// TimeZone is **the installation time zone** (IANA name). It goes here because it is a fact about
+	// what this installation is like, like the method used to enter, and whoever has to write a
+	// date —the account emails— needs to know it (docs/modules/settings.md, decision 15).
 	TimeZone string
 }
 
-// Config es la configuración del backend ya validada.
+// Config is the backend configuration after validation.
 type Config struct {
-	// Environment lo consume go-logs para nombrar el archivo y cada línea.
+	// Environment is used by go-logs to name the file and each line.
 	Environment string
 
-	// AppPort es el puerto en el que escucha el servidor HTTP.
+	// AppPort is the port the HTTP server listens on.
 	AppPort string
 
-	// LogsFolder es la carpeta donde go-logs escribe los archivos del día.
+	// LogsFolder is the folder where go-logs writes the day's files.
 	LogsFolder string
 
-	// FilesPath es la carpeta donde viven los archivos que sube la gente: los adjuntos de los
-	// tickets y el logo de la instalación. Es obligatoria en los dos entornos: una instalación sin
-	// carpeta de archivos no puede guardar nada, y es mejor no arrancar que arrancar a medias.
+	// FilesPath is the folder where the files people upload live: ticket attachments and the
+	// installation logo. It is mandatory in both environments: an installation without a files
+	// folder cannot save anything, and it is better not to start than to start half-way.
 	FilesPath string
 
-	// TokenSecret firma el token de sesión. Obligatorio en producción: sin él no se puede
-	// validar ninguna sesión.
+	// TokenSecret signs the session token. Mandatory in production: without it no session can be
+	// validated.
 	TokenSecret string
-	// AICredentialKey cifra de forma autenticada las credenciales de proveedores de IA. Siempre es
-	// obligatoria y distinta del secreto de sesión.
+	// AICredentialKey encrypts AI provider credentials with authentication. It is always
+	// mandatory and different from the session secret.
 	AICredentialKey []byte
 	AIManagerToken  string
 
-	// AdminPassword es la contraseña de la cuenta de fábrica `admin`, que no está en la base
-	// (docs/usuarios-y-permisos.md, sección 8).
+	// AdminPassword is the password of the `admin` factory account, which is not in the database
+	// (docs/usuarios-y-permisos.md, section 8).
 	AdminPassword string
 
-	// PublicAppURL es la base de los enlaces que van en los correos. Obligatoria en producción:
-	// un enlace escrito con un host a mano no puede servir en los dos entornos a la vez
-	// (docs/modules/mail.md, sección 4).
+	// PublicAppURL is the base of the links that go in emails. Mandatory in production:
+	// a link written with a hard-coded host cannot serve both environments at once
+	// (docs/modules/mail.md, section 4).
 	PublicAppURL string
 
-	// SharedEnvironment presenta una instalación pública y desechable. Los valores vacíos mantienen
-	// el comportamiento de una instalación normal; la demo los define desde su repositorio privado.
+	// SharedEnvironment presents a public, disposable installation. Empty values keep
+	// the behavior of a normal installation; the demo defines them from its private repository.
 	SharedEnvironment       bool
 	SharedEnvironmentNotice string
 	SharedEnvironmentReset  string
@@ -135,16 +135,16 @@ type Config struct {
 	AttachmentBytesPerDay   int
 	ExportsPerHour          int
 
-	// AI es el motor de IA que redacta el motivo y la última acción del ticket
-	// (docs/modules/ai.md). **Puede faltar**: sin motor, los dos campos se quedan sin texto y la
-	// mesa de ayuda funciona entera; es la condición que manda sobre este módulo.
+	// AI is the AI engine that writes the ticket reason and last action
+	// (docs/modules/ai.md). **It may be missing**: without an engine, both fields stay without text and the
+	// help desk works in full; it is the condition that rules over this module.
 	AIURL      string
 	AIModel    string
 	AIPalabras int
-	AIEspera   time.Duration
+	AITimeout  time.Duration
 
-	// SetupMail son sugerencias para el correo del asistente de primer arranque. Sólo desarrollo
-	// las declara; no configuran el envío ni sustituyen valores guardados en la instalación.
+	// SetupMail are suggestions for the first-run wizard's email. Only development
+	// declares them; they do not configure sending or replace values saved in the installation.
 	SetupMailHost             string
 	SetupMailPort             string
 	SetupMailSecurityMode     string
@@ -160,8 +160,8 @@ type Config struct {
 	PostgresName     string
 }
 
-// Load lee el entorno y falla si falta algo obligatorio: es preferible no arrancar a
-// arrancar a medias con una configuración incompleta.
+// Load reads the environment and fails if something mandatory is missing: it is preferable not to
+// start than to start half-way with an incomplete configuration.
 func Load() (Config, error) {
 	aiCredentialKey, err := credentialKey(os.Getenv("AI_CREDENTIAL_KEY"))
 	if err != nil {
@@ -191,10 +191,10 @@ func Load() (Config, error) {
 		AIURL:                   strings.TrimSpace(os.Getenv("AI_URL")),
 		AIModel:                 get("AI_MODEL", "qwen2.5-1.5b-instruct"),
 		AIPalabras:              getInt("AI_PALABRAS", 40),
-		// **Cuatro minutos por defecto**, y no es un número redondo: medido, un ticket de 6 000
-		// caracteres tarda ~82 s sólo en leerse y luego redacta a 5-9 palabras por segundo
-		// (`docs/modules/ai.md`, sección 2). Un tiempo corto haría fallar justo los tickets largos.
-		AIEspera:                  time.Duration(getInt("AI_ESPERA_SEGUNDOS", 240)) * time.Second,
+		// **Four minutes by default**, and it is not a round number: measured, a 6,000-character
+		// ticket takes ~82 s just to read and then writes at 5-9 words per second
+		// (`docs/modules/ai.md`, section 2). A short time would make exactly the long tickets fail.
+		AITimeout:                 time.Duration(getInt("AI_ESPERA_SEGUNDOS", 240)) * time.Second,
 		SetupMailHost:             strings.TrimSpace(os.Getenv("SETUP_MAIL_HOST")),
 		SetupMailPort:             strings.TrimSpace(os.Getenv("SETUP_MAIL_PORT")),
 		SetupMailSecurityMode:     get("SETUP_MAIL_SECURITY_MODE", "starttls"),
@@ -223,24 +223,24 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("faltan variables de entorno obligatorias: %s", strings.Join(missing, ", "))
 	}
 
-	// La carpeta de archivos no puede quedar vacía: sin ella no se puede guardar un adjunto ni el
-	// logo de la instalación, y fallar al subir algo es peor que no arrancar.
+	// The files folder cannot be left empty: without it neither an attachment nor the installation
+	// logo can be saved, and failing when uploading something is worse than not starting.
 	if cfg.FilesPath == "" {
 		return Config{}, fmt.Errorf("falta FILES_PATH, la carpeta donde se guardan los archivos")
 	}
 
-	// **La dirección pública ya no es obligatoria en el entorno** (docs/modules/settings.md,
-	// decisión 14): vive en la configuración de la instalación, que se cambia desde la pantalla, y
-	// esta variable queda como respaldo. Sin ninguna de las dos, los correos con enlace **fallan con
-	// su clave** en vez de mandar un enlace roto, así que arrancar sin ella es seguro.
+	// **The public address is no longer mandatory in the environment** (docs/modules/settings.md,
+	// decision 14): it lives in the installation settings, which are changed from the screen, and
+	// this variable remains as a fallback. Without either of them, emails with links **fail with
+	// their key** instead of sending a broken link, so starting without it is safe.
 
-	// Ni sin el secreto de firma: sin él no se puede validar ninguna sesión.
+	// Nor without the signing secret: without it no session can be validated.
 	if cfg.Environment == "prod" && cfg.TokenSecret == "" {
 		return Config{}, fmt.Errorf("falta TOKEN_SECRET, obligatorio en producción")
 	}
 
-	// Ni sin la contraseña de la cuenta de fábrica: es la única forma de entrar en una instalación
-	// recién puesta.
+	// Nor without the factory account password: it is the only way into a freshly
+	// set-up installation.
 	if cfg.Environment == "prod" && cfg.AdminPassword == "" {
 		return Config{}, fmt.Errorf("falta ADMIN_PASSWORD, obligatoria en producción")
 	}
@@ -260,10 +260,10 @@ func credentialKey(value string) ([]byte, error) {
 	return decoded, nil
 }
 
-// DSN es la cadena de conexión de GORM.
+// DSN is the GORM connection string.
 //
-// sslmode=disable va fijo: la base de datos vive en la red interna de Compose y no
-// habla TLS. Si algún día sale de ahí, se convierte en variable de entorno.
+// sslmode=disable is fixed: the database lives on the internal Compose network and does not
+// speak TLS. If it ever leaves that network, it becomes an environment variable.
 func (c Config) DSN() string {
 	return fmt.Sprintf(
 		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
@@ -271,28 +271,28 @@ func (c Config) DSN() string {
 	)
 }
 
-// getInt lee un número del entorno, con su valor de siempre si falta o no es un número.
+// getInt reads a number from the environment, with its usual fallback if it is missing or not a number.
 func getInt(key string, fallback int) int {
-	valor := strings.TrimSpace(os.Getenv(key))
-	if valor == "" {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
 		return fallback
 	}
 
-	numero, err := strconv.Atoi(valor)
-	if err != nil || numero <= 0 {
+	number, err := strconv.Atoi(value)
+	if err != nil || number <= 0 {
 		return fallback
 	}
 
-	return numero
+	return number
 }
 
 func getBool(key string, fallback bool) bool {
-	valor := strings.TrimSpace(os.Getenv(key))
-	if valor == "" {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
 		return fallback
 	}
 
-	booleano, err := strconv.ParseBool(valor)
+	booleano, err := strconv.ParseBool(value)
 	if err != nil {
 		return fallback
 	}
@@ -307,7 +307,7 @@ func get(key, fallback string) string {
 	return fallback
 }
 
-// ValidIssuerURL admite bases de reino HTTP(S), sin credenciales ni componentes ambiguos.
+// ValidIssuerURL accepts HTTP(S) realm bases, without credentials or ambiguous components.
 func ValidIssuerURL(value string) bool {
 	u, err := url.Parse(value)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.RawPath != "" {

@@ -3,46 +3,47 @@ import { expect, test } from '@playwright/test';
 import { FABRICA, tokenDeFabrica } from '../ayudas';
 
 /**
- * El primer arranque **en una instalación ya configurada**.
+ * The first start **on an already configured installation**.
  *
- * El contenedor de las pruebas no habla con la base y no se puede quitar el sello, así que **el
- * camino de instalación de verdad no se puede recorrer aquí**: eso se prueba a mano. Lo que sí se
- * puede —y es lo que más importa de la guarda— es comprobar que una instalación terminada **no
- * vuelve a enseñar el asistente** y que su API contesta que está instalada
- * (`docs/primer-arranque.md`, secciones 2, 6 y 7).
+ * The test container does not talk to the database and the seal cannot be removed, so **the real
+ * installation path cannot be walked here**: that is tested by hand. What can be done —and is the
+ * most important part of the guard— is checking that a finished installation **does not show the
+ * wizard again** and that its API answers that it is installed
+ * (`docs/primer-arranque.md`, sections 2, 6 and 7).
  */
-test.describe('El primer arranque, con la instalación ya terminada', () => {
-  test('el estado dice que está instalada y /setup lleva a la entrada, con su aviso', async ({
+test.describe('The first start, on an already finished installation', () => {
+  test('the status says it is installed and /setup leads to the sign-in screen, with its notice', async ({
     page,
     request,
   }) => {
-    // Primero, lo que dice el backend: esta instalación está sellada.
+    // First, what the backend says: this installation is sealed.
     const respuesta = await request.get('/api/setup');
     expect(respuesta.status(), await respuesta.text()).toBe(200);
 
     const estado = (await respuesta.json()) as { installed: boolean };
     expect(estado.installed).toBe(true);
 
-    // Y en el navegador: /setup no se ve, se va a la entrada.
+    // And in the browser: /setup is not shown, it goes to the login screen.
     await page.goto('/setup');
     await expect(page).toHaveURL(/\/login/);
 
-    // Se explica por qué, en vez de dejar a quien llegó con la dirección a mano sin saber qué pasó.
+    // It explains why, instead of leaving whoever arrived with the address by hand not knowing what
+    // happened.
     await expect(page.getByText('Esta instalación ya está terminada')).toBeVisible();
 
-    // Y la entrada es la entrada: su título y su formulario, no una pantalla a medias.
+    // And the login screen is the login screen: its title and its form, not a half-built screen.
     await expect(page.getByRole('heading', { name: 'Entrar' })).toBeVisible();
     await expect(page.getByLabel('Correo electrónico')).toBeVisible();
   });
 
-  test('la cuenta de fábrica sigue siendo la puerta de una instalación terminada', async ({
+  test('the factory account is still the door to a finished installation', async ({
     request,
   }) => {
-    // Sin `ADMIN_PASSWORD` no hay puerta que probar: no se inventa nada.
+    // Without `ADMIN_PASSWORD` there is no door to test: nothing is invented.
     test.skip(!FABRICA.password, 'No hay ADMIN_PASSWORD en el entorno de las pruebas');
 
-    // Es lo que permite volver a cambiar el método si algún día se elige mal: la instalación sigue
-    // teniendo una puerta que no depende de la configuración guardada.
+    // It is what allows changing the method again if it is ever chosen wrong: the installation still
+    // has a door that does not depend on the saved configuration.
     const token = await tokenDeFabrica(request);
     expect(token.length).toBeGreaterThan(0);
   });

@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DashboardService, type DashboardSummary, type Point } from './dashboard.service';
 import { TranslationService } from '../../core/i18n/translation.service';
-import { Icono } from '../../shared/components/icono';
+import { SessionService } from '../../core/services/session.service';
+import { Icon } from '../../shared/components/icon';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [FormsModule, Icono],
+  imports: [FormsModule, Icon],
   templateUrl: './dashboard-page.html',
   host: { class: 'block h-full min-h-0' },
 })
@@ -17,6 +18,8 @@ export class DashboardPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(TranslationService);
+  private readonly session = inject(SessionService);
+  protected readonly isAdministrator = this.session.isAdministrator;
   protected readonly summary = signal<DashboardSummary | null>(null);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
@@ -25,6 +28,8 @@ export class DashboardPage {
   protected type = '';
   protected state = '';
   protected priority = '';
+  protected requestType = '';
+  protected exportFormat = 'type';
   constructor() {
     const q = this.route.snapshot.queryParamMap;
     const now = new Date();
@@ -35,10 +40,11 @@ export class DashboardPage {
     this.type = q.get('type') ?? '';
     this.state = q.get('state') ?? '';
     this.priority = q.get('priority') ?? '';
+    this.requestType = q.get('requestType') ?? '';
     void this.refresh(false);
   }
   protected t() {
-    return this.i18n.textos().dashboard;
+    return this.i18n.texts().dashboard;
   }
   private params() {
     let p = new HttpParams().set('from', this.from).set('to', this.to);
@@ -46,6 +52,7 @@ export class DashboardPage {
       type: this.type,
       state: this.state,
       priority: this.priority,
+      requestType: this.requestType,
     })) {
       if (v) p = p.set(k, v);
     }
@@ -63,6 +70,7 @@ export class DashboardPage {
           type: this.type || null,
           state: this.state || null,
           priority: this.priority || null,
+          requestType: this.requestType || null,
         },
         replaceUrl: true,
       });
@@ -76,7 +84,9 @@ export class DashboardPage {
   }
   protected async exportXlsx() {
     try {
-      const blob = await this.api.export(this.params());
+      const params = this.params();
+      if (this.exportFormat === 'general') params.set('format', 'general');
+      const blob = await this.api.export(params);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -99,8 +109,9 @@ export class DashboardPage {
   protected max(points: readonly Point[]) {
     return Math.max(1, ...points.map((p) => Math.max(p.value, p.secondary ?? 0)));
   }
-  protected hasClosedTickets(points: readonly Point[]) {
-    return points.some((p) => (p.secondary ?? 0) > 0);
+  protected hasClosedTickets(points: readonly Point[] | null | undefined) {
+    // The API returns `null` when the period has no rows; an empty chart is not an error.
+    return (points ?? []).some((p) => (p.secondary ?? 0) > 0);
   }
   protected showTimelineLabel(index: number, total: number, maximumLabels: number) {
     if (total <= maximumLabels || index === 0 || index === total - 1) return true;
@@ -113,8 +124,8 @@ export class DashboardPage {
         (
           {
             nuevo: this.t().new,
-            'en progreso': this.t().inProgress,
-            'en espera': this.t().waiting,
+            'in_progress': this.t().inProgress,
+            'waiting': this.t().waiting,
             escalado: this.t().escalated,
             resuelto: this.t().resolved,
             cerrado: this.t().closed,

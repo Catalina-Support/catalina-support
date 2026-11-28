@@ -1,34 +1,34 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { EN } from './en';
-import { ES, type Textos } from './es';
+import { ES, type Texts } from './es';
 
-/** Los dos idiomas de la instalación. Son un valor cerrado, como los papeles. */
-export type Idioma = 'es' | 'en';
+/** The two languages of the installation. They are a closed value, like the roles. */
+export type Language = 'es' | 'en';
 
-const IDIOMAS: readonly Idioma[] = ['es', 'en'];
+const LANGUAGES: readonly Language[] = ['es', 'en'];
 
-/** Dónde se recuerda lo que alguien eligió en el conmutador. */
+/** Where a choice made in the switcher is remembered. */
 /**
- * Decide en qué idioma se entra (docs/modules/auth.md, decisión 25):
+ * Decides which language is entered (docs/modules/auth.md, decision 25):
  *
- * 1. Si esa persona ya eligió uno en el conmutador, manda su elección.
- * 2. Si no, el primero de **los que pide su navegador** que sea de los nuestros: `es-419` es
- *    español y `en-GB` es inglés.
- * 3. **Si no pide ninguno de los dos, se entra en inglés**, que es el idioma que más gente puede
- *    leer de los dos que hay. Es una corrección del responsable: yo había propuesto español.
+ * 1. If the person already chose one in the switcher, their choice wins.
+ * 2. Otherwise, the first of **the ones their browser requests** that is one of ours: `es-419` is
+ *    Spanish and `en-GB` is English.
+ * 3. **If it requests neither, English is used**, since more people can read it of the two
+ *    available. This is an owner correction: I had proposed Spanish.
  *
- * Es una función suelta y no un método para poder probarla sin montar nada.
+ * It is a standalone function rather than a method so it can be tested without setting anything up.
  */
-export function idiomaElegido(preferidos: readonly string[], guardado: string | null): Idioma {
-  const recordado = guardado?.toLowerCase().split('-')[0];
-  if (recordado && esIdioma(recordado)) {
-    return recordado;
+export function languageChosen(preferidos: readonly string[], saved: string | null): Language {
+  const remembered = saved?.toLowerCase().split('-')[0];
+  if (remembered && isLanguage(remembered)) {
+    return remembered;
   }
 
-  for (const preferido of preferidos) {
-    const base = preferido.toLowerCase().split('-')[0];
-    if (base && esIdioma(base)) {
+  for (const preferred of preferidos) {
+    const base = preferred.toLowerCase().split('-')[0];
+    if (base && isLanguage(base)) {
       return base;
     }
   }
@@ -36,61 +36,61 @@ export function idiomaElegido(preferidos: readonly string[], guardado: string | 
   return 'en';
 }
 
-function esIdioma(valor: string): valor is Idioma {
-  return (IDIOMAS as readonly string[]).includes(valor);
+function isLanguage(value: string): value is Language {
+  return (LANGUAGES as readonly string[]).includes(value);
 }
 
 /**
- * Los textos de la interfaz, en el idioma que toque.
+ * The interface texts, in the appropriate language.
  *
- * Es armazón, no un módulo: lo usan todas las pantallas, y el idioma de la instalación y el de
- * cada cuenta no son de nadie en concreto (docs/arquitectura.md, sección 4, regla 5).
+ * It is shell, not a module: every screen uses it, and the installation language and each account's
+ * language belong to no one in particular (docs/arquitectura.md, section 4, rule 5).
  */
 @Injectable({ providedIn: 'root' })
 export class TranslationService {
-  private readonly idiomaActual = signal<Idioma>(leerIdiomaInicial());
+  private readonly languageCurrent = signal<Language>(readLanguageInitial());
   private readonly versionGlobal = signal(0);
 
-  /** El idioma de ahora mismo. */
-  readonly idioma = this.idiomaActual.asReadonly();
+  /** The current language. */
+  readonly language = this.languageCurrent.asReadonly();
 
-  /** Los textos de ahora mismo. En las plantillas se usa `t().pantalla.texto`. */
-  readonly textos = computed<Textos>(() => (this.idiomaActual() === 'es' ? ES : EN));
+  /** The current texts. Templates use `t().pantalla.texto`. */
+  readonly texts = computed<Texts>(() => (this.languageCurrent() === 'es' ? ES : EN));
 
   constructor() {
-    // Que el navegador lo sepa: es lo que hace que los textos se partan bien y que los lectores
-    // de pantalla lean en el idioma correcto.
-    document.documentElement.lang = this.idiomaActual();
+    // Let the browser know: this is what makes texts break correctly and screen readers
+    // read in the right language.
+    document.documentElement.lang = this.languageCurrent();
   }
 
-  /** Cambia el idioma visible. La elección pertenece a la instalación y no se guarda por persona. */
-  cambiar(idioma: Idioma): void {
-    this.idiomaActual.set(idioma);
-    document.documentElement.lang = idioma;
+  /** Changes the visible language. The choice belongs to the installation and is not stored per person. */
+  change(language: Language): void {
+    this.languageCurrent.set(language);
+    document.documentElement.lang = language;
   }
 
-  /** Adopta una versión global más nueva anunciada por el backend. */
-  adoptarGlobal(idioma: string, version: number): void {
-    const base = idioma?.toLowerCase().split('-')[0];
-    if (!base || !esIdioma(base) || !Number.isFinite(version) || version < this.versionGlobal()) {
+  /** Adopts a newer global version announced by the backend. */
+  adoptGlobal(language: string, version: number): void {
+    const base = language?.toLowerCase().split('-')[0];
+    if (!base || !isLanguage(base) || !Number.isFinite(version) || version < this.versionGlobal()) {
       return;
     }
     this.versionGlobal.set(version);
-    this.cambiar(base);
+    this.change(base);
   }
 
   /**
-   * El texto de una clave de error del backend.
+   * The text for a backend error key.
    *
-   * Si llega una clave que no conocemos —porque el backend es más nuevo que este frontend— se
-   * responde el texto genérico: una pantalla nunca enseña una clave.
+   * If an unknown key arrives —because the backend is newer than this frontend— the generic text is
+   * returned: a screen never shows a key.
    */
-  error(clave: string): string {
-    const errores: Partial<Record<string, string>> = this.textos().errores;
-    return errores[clave] ?? this.textos().errores['error interno'];
+  error(key: string): string {
+    const errores: Partial<Record<string, string>> = this.texts().errores;
+    return errores[key] ?? this.texts().errores['error interno'];
   }
 }
 
-function leerIdiomaInicial(): Idioma {
+function readLanguageInitial(): Language {
   return 'en';
 }

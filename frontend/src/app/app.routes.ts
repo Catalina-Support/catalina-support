@@ -1,44 +1,45 @@
 import { Routes } from '@angular/router';
 
-import { Armazon } from './core/components/armazon';
-import { instalacionComprobada, instalacionSinSellar } from './core/guards/instalacion.guard';
+import { Shell } from './core/components/shell';
+import { installationChecked, installationWithoutSeal } from './core/guards/installation.guard';
 import {
-  conCuentaPropia,
-  conPapel,
-  inicioSegunPapel,
-  sesionActiva,
-} from './core/guards/sesion.guard';
+  withAccountOwn,
+  withRole,
+  startAccordingRole,
+  sessionActive,
+  withoutInboxOfAdministrator,
+} from './core/guards/session.guard';
 
 /**
- * Las rutas, en dos grupos.
+ * The routes, in two groups.
  *
- * **Las pantallas de la sesión van a pantalla completa** —entrar, olvidar y establecer la
- * contraseña—: no hay armazón, porque todavía no hay nadie dentro. Todo lo demás va **dentro del
- * armazón**, con su menú lateral.
+ * **The session screens are full-screen** —sign in, forgot password and set password—:
+ * there is no shell, because there is nobody inside yet. Everything else goes **inside the
+ * shell**, with its sidebar.
  *
- * **Las rutas van en inglés y en minúsculas**, aunque el idioma del producto sea español
- * (docs/modules/auth.md, decisión 21). Cada pantalla se carga con `loadComponent`, así que la que no
- * se visita no se descarga (docs/arquitectura.md, sección 6).
+ * **Routes are in English and lowercase**, even though the product language is Spanish
+ * (docs/modules/auth.md, decision 21). Each screen is loaded with `loadComponent`, so the one that
+ * is not visited is not downloaded (docs/arquitectura.md, section 6).
  *
- * Y por encima de todo está **el primer arranque**: mientras la instalación no esté sellada, no hay
- * puerta por la que entrar y lo único que tiene sentido es configurarla. Por eso todo lo demás vive
- * bajo la guarda `instalacionComprobada`, y `/setup` vive fuera, con la suya en la otra dirección
- * (`docs/primer-arranque.md`, secciones 2 y 6).
+ * And above all is **the first start**: while the installation is not sealed, there is no
+ * door to enter through and the only thing that makes sense is to configure it. That is why everything else lives
+ * under the `instalacionComprobada` guard, and `/setup` lives outside, with its own guard in the other direction
+ * (`docs/primer-arranque.md`, sections 2 and 6).
  */
 export const routes: Routes = [
-  // --- El asistente de primer arranque, sin armazón: no hay nada que navegar ---
+  // --- The first-start wizard, without shell: there is nothing to navigate ---
   {
     path: 'setup',
-    canActivate: [instalacionSinSellar],
+    canActivate: [installationWithoutSeal],
     loadComponent: () => import('./core/pages/setup-page').then((m) => m.SetupPage),
   },
 
-  // --- Todo lo demás: si la instalación no está sellada, esto lleva a /setup ---
+  // --- Everything else: if the installation is not sealed, this leads to /setup ---
   {
     path: '',
-    canActivate: [instalacionComprobada],
+    canActivate: [installationChecked],
     children: [
-      // --- A pantalla completa: aquí todavía no hay sesión ---
+      // --- Full-screen: there is no session here yet ---
       {
         path: 'login',
         loadComponent: () => import('./core/pages/login-page').then((m) => m.LoginPage),
@@ -49,24 +50,24 @@ export const routes: Routes = [
           import('./core/pages/forgot-password-page').then((m) => m.ForgotPasswordPage),
       },
       {
-        // La misma pantalla sirve para el enlace del alta y el de la recuperación: en los dos casos se
-        // llega sin saber la contraseña (docs/modules/auth.md, decisión 23).
+        // The same screen serves the invitation link and the recovery link: in both cases
+        // you arrive without knowing the password (docs/modules/auth.md, decision 23).
         path: 'set-password',
         loadComponent: () =>
           import('./core/pages/set-password-page').then((m) => m.SetPasswordPage),
       },
 
-      // --- Dentro del armazón: hace falta haber entrado ---
+      // --- Inside the shell: you must have signed in ---
       {
         path: '',
-        component: Armazon,
-        canActivate: [sesionActiva],
+        component: Shell,
+        canActivate: [sessionActive],
         children: [
           {
-            // La raíz **no es una pantalla**: reparte a cada papel a la suya. El inicio provisional
-            // desapareció con las pantallas de producto (docs/interfaz-y-experiencia.md, sección 4.4).
+            // The root **is not a screen**: it dispatches each role to its own. The provisional
+            // home disappeared with the product screens (docs/interfaz-y-experiencia.md, section 4.4).
             path: '',
-            canActivate: [inicioSegunPapel],
+            canActivate: [startAccordingRole],
             children: [],
           },
           {
@@ -80,85 +81,91 @@ export const routes: Routes = [
           },
           {
             path: 'dashboard',
-            canActivate: [conPapel('soporte', 'desarrollo', 'administrador')],
+            canActivate: [withRole('support', 'development', 'administrator')],
             loadComponent: () =>
               import('./modules/dashboard/dashboard-page').then((m) => m.DashboardPage),
           },
           {
-            // La bandeja: **«lo mío»** para el usuario, Soporte y Desarrollo —asignado, abierto por uno o
-            // comentado—, y los dos tipos para el Administrador, de sólo lectura. Es la misma pantalla con
-            // el nombre que le toca a cada uno (docs/interfaz-y-experiencia.md, secciones 3.2, 3.3 y 3.7).
+            // The inbox: **"mine"** for the user, Support and Development —assigned, watched, opened
+            // or commented—. The pure Administrator does not use it: `/tickets` is their only list.
             path: 'my-tickets',
-            data: { listado: 'mios' },
+            data: { list: 'mios' },
+            canActivate: [withoutInboxOfAdministrator],
             loadComponent: () =>
-              import('./modules/tickets/bandeja-page').then((m) => m.BandejaPage),
+              import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
           },
           {
-            // Las dos listas del «todo», sólo para Soporte y Desarrollo, que son los dos papeles que
-            // pueden verlo todo (decisión 52 de docs/modules/tickets.md). **Van antes que `tickets/:numero`**:
-            // si no, `main` se leería como el número de un ticket.
+            // The two "all" lists, only for Support and Development, which are the two roles that
+            // can see everything (decision 52 of docs/modules/tickets.md). **They go before `tickets/:number`**:
+            // otherwise, `main` would be read as a ticket number.
             path: 'tickets',
-            data: { listado: 'general' },
-            canActivate: [conPapel('soporte', 'desarrollo')],
+            data: { list: 'general' },
+            canActivate: [withRole('support', 'development', 'administrator')],
             loadComponent: () =>
-              import('./modules/tickets/bandeja-page').then((m) => m.BandejaPage),
+              import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
           },
           {
-            // **El catálogo de categorías y etiquetas**: una pantalla del módulo `tickets` y no una sección
-            // de Configuración (decisión 64). La ven Soporte, que lo mantiene, y el Administrador, que
-            // además retira. **Va antes que `tickets/:numero`**: si no, `categories` se leería como el número
-            // de un ticket y el detalle contestaría «ese ticket no existe».
+            path: 'systems',
+            canActivate: [withRole('administrator', 'development')],
+            loadComponent: () =>
+              import('./modules/tickets/systems-page').then((m) => m.SystemsPage),
+          },
+          {
+            // **The category and tag catalog**: a screen of the `tickets` module and not a
+            // Settings section (decision 64). Support, which maintains it, and the Administrator, which
+            // also removes, can see it. **It goes before `tickets/:number`**: otherwise, `categories` would be read as a
+            // ticket number and the detail would answer "that ticket does not exist".
             path: 'tickets/categories',
-            canActivate: [conPapel('administrador')],
+            canActivate: [withRole('administrator')],
             loadComponent: () =>
-              import('./modules/tickets/categorias-page').then((m) => m.CategoriasPage),
+              import('./modules/tickets/categories-page').then((m) => m.CategoriesPage),
           },
           {
-            // El alta: usuario, Soporte y Desarrollo crean tickets (Soporte también en nombre de otro).
-            // **No tiene entrada en el menú** desde el 2026-09-26: se entra por el botón de la bandeja.
+            // The creation form: user, Support and Development create tickets (Support also on behalf of someone else).
+            // **It has no menu entry** since 2026-09-26: you enter through the inbox button.
             path: 'tickets/new',
-            canActivate: [conPapel('usuario', 'soporte', 'desarrollo')],
+            canActivate: [withRole('user', 'support', 'development')],
             loadComponent: () =>
-              import('./modules/tickets/nuevo-ticket-page').then((m) => m.NuevoTicketPage),
+              import('./modules/tickets/new-ticket-page').then((m) => m.NewTicketPage),
           },
           {
-            // El detalle, y **el de un interno es el mismo**: se lee por su número, con el conmutador de la
-            // vista doble cuando el ticket tiene interno (docs/interfaz-y-experiencia.md, secciones 3.4 y 5).
-            path: 'tickets/:numero',
+            // The detail, and **an internal one is the same**: it is read by its number, with the dual
+            // view toggle when the ticket has an internal one (docs/interfaz-y-experiencia.md, sections 3.4 and 5).
+            path: 'tickets/:number',
             loadComponent: () => import('./modules/tickets/ticket-page').then((m) => m.TicketPage),
           },
           {
-            // El perfil propio: lo cambia cualquiera, salvo la cuenta de fábrica, que no tiene perfil
-            // (docs/modules/users.md, sección 8).
+            // The own profile: anyone changes it, except the factory account, which has no profile
+            // (docs/modules/users.md, section 8).
             path: 'profile',
-            canActivate: [conCuentaPropia],
+            canActivate: [withAccountOwn],
             loadComponent: () => import('./modules/users/profile-page').then((m) => m.ProfilePage),
           },
           {
-            // La administración de usuarios exige capacidad Administrador.
+            // User administration requires the Administrator capability.
             path: 'users',
-            canActivate: [conPapel('administrador')],
+            canActivate: [withRole('administrator')],
             loadComponent: () => import('./modules/users/users-page').then((m) => m.UsersPage),
           },
           {
-            // La ficha de una cuenta: **sólo un Administrador** (docs/modules/users.md, decisión 2).
+            // An account's record: **only an Administrator** (docs/modules/users.md, decision 2).
             path: 'users/:id',
-            canActivate: [conPapel('administrador')],
+            canActivate: [withRole('administrator')],
             loadComponent: () => import('./modules/users/user-page').then((m) => m.UserPage),
           },
           {
-            // El editor de los correos: **una pantalla del módulo `mail`**, a la que Configuración enlaza.
-            // Llamar a `/api/mail/**` desde `settings` rompería la regla dura de modularidad
-            // (docs/modules/mail.md, decisión 15).
+            // The email editor: **a screen of the `mail` module**, to which Settings links.
+            // Calling `/api/mail/**` from `settings` would break the hard modularity rule
+            // (docs/modules/mail.md, decision 15).
             path: 'mail',
-            canActivate: [conPapel('administrador')],
-            loadComponent: () => import('./modules/mail/correos-page').then((m) => m.CorreosPage),
+            canActivate: [withRole('administrator')],
+            loadComponent: () => import('./modules/mail/emails-page').then((m) => m.EmailsPage),
           },
           {
-            // La configuración de la instalación: **sólo un Administrador**
-            // (docs/modules/settings.md, sección 6).
+            // The installation settings: **only an Administrator**
+            // (docs/modules/settings.md, section 6).
             path: 'settings',
-            canActivate: [conPapel('administrador')],
+            canActivate: [withRole('administrator')],
             loadComponent: () => import('./core/pages/settings-page').then((m) => m.SettingsPage),
           },
         ],
@@ -166,6 +173,6 @@ export const routes: Routes = [
     ],
   },
 
-  // Cualquier dirección que no exista lleva al inicio, que ya decide si hay que entrar.
+  // Any address that does not exist leads to the home, which already decides whether to sign in.
   { path: '**', redirectTo: '' },
 ];

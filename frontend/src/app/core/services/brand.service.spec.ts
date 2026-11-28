@@ -5,14 +5,14 @@ import { Title } from '@angular/platform-browser';
 
 import {
   BrandService,
-  LOGO_DE_FABRICA_CLARO,
-  LOGO_DE_FABRICA_OSCURO,
-  NOMBRE_DE_FABRICA,
+  FACTORY_LOGO_LIGHT,
+  FACTORY_LOGO_DARK,
+  FACTORY_NAME,
 } from './brand.service';
-import { TituloDeLaInstalacion } from './title.strategy';
+import { InstallationTitle } from './title.strategy';
 
-/** La marca que contesta el backend, con el nombre que se le ponga. */
-function marcaConNombre(name: string, version = '1.0.0', timeZone = 'America/Guayaquil') {
+/** The brand the backend answers with, using whatever name is given to it. */
+function brandWithName(name: string, version = '1.0', timeZone = 'America/Guayaquil') {
   return {
     name,
     version,
@@ -38,10 +38,10 @@ function marcaConNombre(name: string, version = '1.0.0', timeZone = 'America/Gua
 }
 
 /**
- * Lo que contesta el backend al tocar el logo: **el documento de configuración entero**, no sólo la
- * marca. El servicio lo devuelve tal cual, porque es lo que la pantalla necesita para refrescarse.
+ * What the backend answers when touching the logo: **the whole configuration document**, not only the
+ * brand. The service returns it as is, because that is what the screen needs to refresh itself.
  */
-const CONFIGURACION_CON_LOGO = {
+const CONFIGURATION_WITH_LOGO = {
   name: 'Ayuntamiento de Ejemplo',
   brand: {
     light: { filled: true },
@@ -51,194 +51,194 @@ const CONFIGURACION_CON_LOGO = {
 };
 
 describe('BrandService', () => {
-  let marca: BrandService;
+  let brand: BrandService;
   let http: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), TituloDeLaInstalacion],
+      providers: [provideHttpClient(), provideHttpClientTesting(), InstallationTitle],
     });
 
-    marca = TestBed.inject(BrandService);
+    brand = TestBed.inject(BrandService);
     http = TestBed.inject(HttpTestingController);
   });
 
   afterEach(() => http.verify());
 
-  // **El nombre de la instalación sustituye a «Catalina Support»**: es lo que se lee en la pantalla
-  // de entrada, en el menú lateral y en la pestaña (docs/modules/settings.md).
-  it('el nombre es el que ha configurado la instalación', async () => {
-    expect(marca.nombre()).toBe(NOMBRE_DE_FABRICA);
+  // **The installation name replaces "Catalina Support"**: it is what is read on the
+  // entry screen, in the side menu and in the tab (docs/modules/settings.md).
+  it('the name is the one configured by the installation', async () => {
+    expect(brand.name()).toBe(FACTORY_NAME);
 
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('Ayuntamiento de Ávila'));
-    await carga;
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('Ayuntamiento de Ávila'));
+    await load;
 
-    expect(marca.nombre()).toBe('Ayuntamiento de Ávila');
+    expect(brand.name()).toBe('Ayuntamiento de Ávila');
   });
 
-  // Sin backend —o con una instalación que no contesta— la aplicación sigue funcionando y **la
-  // pestaña no se queda sin nombre**: se enseña el de fábrica.
-  it('sin marca se queda el nombre de fábrica', async () => {
-    const carga = marca.cargar();
+  // Without a backend —or with an installation that does not answer— the application keeps working and
+  // the tab does not go blank: the factory name is shown.
+  it('without branding, the factory name remains', async () => {
+    const load = brand.load();
     http
       .expectOne('/api/settings/brand')
       .flush({ error: 'error interno' }, { status: 500, statusText: 'Server Error' });
-    await carga;
+    await load;
 
-    expect(marca.nombre()).toBe(NOMBRE_DE_FABRICA);
-    expect(marca.hayLogoPropio()).toBe(false);
-    expect(marca.urlDelLogo(false)).toBe(LOGO_DE_FABRICA_CLARO);
-    expect(marca.urlDelLogo(true)).toBe(LOGO_DE_FABRICA_OSCURO);
+    expect(brand.name()).toBe(FACTORY_NAME);
+    expect(brand.thereAreLogoOwn()).toBe(false);
+    expect(brand.urlOfLogo(false)).toBe(FACTORY_LOGO_LIGHT);
+    expect(brand.urlOfLogo(true)).toBe(FACTORY_LOGO_DARK);
   });
 
-  // Un nombre en blanco —que el backend no admite, pero que puede llegar de una base tocada a mano—
-  // no deja la pestaña en blanco: vuelve el de fábrica.
-  it('un nombre en blanco no deja la pestaña vacía', async () => {
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('   '));
-    await carga;
+  // A blank name —which the backend does not accept, but which may arrive from a hand-edited database—
+  // does not leave the tab blank: the factory name returns.
+  it('a blank name does not leave the tab empty', async () => {
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('   '));
+    await load;
 
-    expect(marca.nombre()).toBe(NOMBRE_DE_FABRICA);
+    expect(brand.name()).toBe(FACTORY_NAME);
   });
 
-  // **La versión del sistema**, que es lo que se lee en la fila de salir del menú y en el pie de la
-  // pantalla de entrada (docs/modules/settings.md, sección 5.9). La `v` la pone la interfaz.
-  it('la versión del sistema se enseña con su «v»', async () => {
-    expect(marca.versionDelSistema()).toBe('');
+  // **The system version**, which is what is read in the menu sign-out row and in the
+  // entry screen footer (docs/modules/settings.md, section 5.9). The interface adds the `v`.
+  it('the system version is shown with its "v"', async () => {
+    expect(brand.versionOfSystem()).toBe('');
 
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('Catalina Support', '2.3.1'));
-    await carga;
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('Catalina Support', '2.3.1'));
+    await load;
 
-    expect(marca.versionDelSistema()).toBe('v2.3.1');
+    expect(brand.versionOfSystem()).toBe('v2.3.1');
   });
 
-  // Y sin marca —o si viene vacía— **no se enseña ningún número**: inventarse uno sería peor que no
-  // decir ninguno, y esto es justo lo que se mira cuando algo va mal.
-  it('sin versión no se enseña ningún número', async () => {
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('Catalina Support', '  '));
-    await carga;
+  // And without a brand —or if it is empty— **no number is shown**: inventing one would be worse than
+  // saying none, and this is exactly what is checked when something goes wrong.
+  it('without a version, no number is shown', async () => {
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('Catalina Support', '  '));
+    await load;
 
-    expect(marca.versionDelSistema()).toBe('');
+    expect(brand.versionOfSystem()).toBe('');
 
-    const otra = marca.recargar();
+    const otra = brand.reload();
     http
       .expectOne('/api/settings/brand')
       .flush({ error: 'error interno' }, { status: 500, statusText: 'Server Error' });
     await otra;
 
-    expect(marca.versionDelSistema()).toBe('');
+    expect(brand.versionOfSystem()).toBe('');
   });
 
-  it('identifica una compilación de desarrollo y expone su fuente HTTPS', async () => {
-    const carga = marca.cargar();
+  it('identifies a development build and exposes its HTTPS source', async () => {
+    const load = brand.load();
     http.expectOne('/api/settings/brand').flush({
-      ...marcaConNombre('Catalina Support'),
+      ...brandWithName('Catalina Support'),
       development: true,
     });
-    await carga;
+    await load;
 
-    expect(marca.versionDelSistema()).toBe('v1.0.0 · dev');
-    expect(marca.fuente()).toEqual({
+    expect(brand.versionOfSystem()).toBe('v1.0 · dev');
+    expect(brand.source()).toEqual({
       url: 'https://github.com/Catalina-Support/catalina-support',
-      licencia: 'AGPL-3.0-only',
+      license: 'AGPL-3.0-only',
     });
   });
 
-  it('no inventa un enlace si la fuente falta o no usa HTTPS', async () => {
-    const carga = marca.cargar();
+  it('does not invent a link if the source is missing or not HTTPS', async () => {
+    const load = brand.load();
     http.expectOne('/api/settings/brand').flush({
-      ...marcaConNombre('Catalina Support'),
+      ...brandWithName('Catalina Support'),
       sourceUrl: 'javascript:alert(1)',
     });
-    await carga;
+    await load;
 
-    expect(marca.fuente()).toBeNull();
+    expect(brand.source()).toBeNull();
   });
 
-  // **La zona horaria de la instalación viaja en la marca**: es la que decide cómo se leen todas las
-  // fechas, y la primera lista de tickets ya la necesita. Sin marca se queda vacía, y quien formatea
-  // cae a la del navegador.
-  it('la zona horaria de la instalación se lee de la marca', async () => {
-    expect(marca.zonaHoraria()).toBe('');
+  // **The installation time zone travels in the brand**: it decides how all dates are read,
+  // and the first ticket list already needs it. Without a brand it stays empty, and the formatter
+  // falls back to the browser zone.
+  it('the installation time zone is read from the brand', async () => {
+    expect(brand.zoneTime()).toBe('');
 
-    const carga = marca.cargar();
+    const load = brand.load();
     http
       .expectOne('/api/settings/brand')
-      .flush(marcaConNombre('Catalina Support', '1.0.0', 'Europe/Madrid'));
-    await carga;
+      .flush(brandWithName('Catalina Support', '1.0', 'Europe/Madrid'));
+    await load;
 
-    expect(marca.zonaHoraria()).toBe('Europe/Madrid');
+    expect(brand.zoneTime()).toBe('Europe/Madrid');
   });
 
-  it('una zona en blanco no deja la marca sin zona utilizable', async () => {
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('Catalina Support', '1.0.0', '  '));
-    await carga;
+  it('a blank zone does not leave the brand without a usable zone', async () => {
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('Catalina Support', '1.0', '  '));
+    await load;
 
-    // Vacía: quien formatea decide, y lee con la del navegador (shared/fechas.ts).
-    expect(marca.zonaHoraria()).toBe('');
+    // Empty: the formatter decides, and reads with the browser zone (shared/fechas.ts).
+    expect(brand.zoneTime()).toBe('');
   });
 
-  // **El logo es de la marca**: se sube a su hueco (`variant`) en un `FormData`, y lo que contesta el
-  // backend es el documento de configuración entero (docs/modules/settings.md).
-  it('subirLogo sube el archivo a su hueco por POST', async () => {
-    const archivo = new File(['logo'], 'marca.png', { type: 'image/png' });
-    const subida = marca.subirLogo(true, archivo);
+  // **The logo belongs to the brand**: it is uploaded to its slot (`variant`) in a `FormData`, and what
+  // the backend answers is the whole configuration document (docs/modules/settings.md).
+  it('uploadLogo uploads the file to its slot by POST', async () => {
+    const file = new File(['logo'], 'marca.png', { type: 'image/png' });
+    const subida = brand.uploadLogo(true, file);
 
-    const peticion = http.expectOne('/api/settings/brand/logo?variant=oscuro');
-    expect(peticion.request.method).toBe('POST');
-    const datos = peticion.request.body as FormData;
-    expect(datos).toBeInstanceOf(FormData);
-    expect((datos.get('logo') as File).name).toBe('marca.png');
-    peticion.flush(CONFIGURACION_CON_LOGO);
+    const request = http.expectOne('/api/settings/brand/logo?variant=dark');
+    expect(request.request.method).toBe('POST');
+    const data = request.request.body as FormData;
+    expect(data).toBeInstanceOf(FormData);
+    expect((data.get('logo') as File).name).toBe('marca.png');
+    request.flush(CONFIGURATION_WITH_LOGO);
 
-    await expect(subida).resolves.toEqual(CONFIGURACION_CON_LOGO);
+    await expect(subida).resolves.toEqual(CONFIGURATION_WITH_LOGO);
   });
 
-  it('subirLogo distingue el hueco claro del oscuro', async () => {
-    const archivo = new File(['logo'], 'marca.png', { type: 'image/png' });
-    const subida = marca.subirLogo(false, archivo);
+  it('uploadLogo distinguishes the light slot from the dark one', async () => {
+    const file = new File(['logo'], 'marca.png', { type: 'image/png' });
+    const subida = brand.uploadLogo(false, file);
 
-    const peticion = http.expectOne('/api/settings/brand/logo?variant=claro');
-    peticion.flush(CONFIGURACION_CON_LOGO);
+    const request = http.expectOne('/api/settings/brand/logo?variant=light');
+    request.flush(CONFIGURATION_WITH_LOGO);
 
     await subida;
   });
 
-  // **Restablecer el logo**: el mismo hueco, pero por `DELETE`.
-  it('restablecerLogo quita el logo propio de su hueco por DELETE', async () => {
-    const restablecido = marca.restablecerLogo(true);
+  // **Resetting the logo**: the same slot, but through `DELETE`.
+  it('resetLogo removes the custom logo from its slot by DELETE', async () => {
+    const restablecido = brand.resetLogo(true);
 
-    const peticion = http.expectOne('/api/settings/brand/logo?variant=oscuro');
-    expect(peticion.request.method).toBe('DELETE');
-    peticion.flush(CONFIGURACION_CON_LOGO);
+    const request = http.expectOne('/api/settings/brand/logo?variant=dark');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(CONFIGURATION_WITH_LOGO);
 
-    await expect(restablecido).resolves.toEqual(CONFIGURACION_CON_LOGO);
+    await expect(restablecido).resolves.toEqual(CONFIGURATION_WITH_LOGO);
   });
 
-  it('sube y restaura el icono del sitio por sus rutas propias', async () => {
-    const archivo = new File(['icono'], 'icono.png', { type: 'image/png' });
-    const subida = marca.subirIcono(archivo);
+  it('uploads and resets the site icon through its own routes', async () => {
+    const file = new File(['icono'], 'icono.png', { type: 'image/png' });
+    const subida = brand.uploadIcon(file);
     const post = http.expectOne('/api/settings/brand/site-icon');
     expect(post.request.method).toBe('POST');
     expect(((post.request.body as FormData).get('icon') as File).name).toBe('icono.png');
-    post.flush(CONFIGURACION_CON_LOGO);
+    post.flush(CONFIGURATION_WITH_LOGO);
     await subida;
 
-    const restauracion = marca.restablecerIcono();
-    const eliminar = http.expectOne('/api/settings/brand/site-icon');
-    expect(eliminar.request.method).toBe('DELETE');
-    eliminar.flush(CONFIGURACION_CON_LOGO);
+    const restauracion = brand.resetIcon();
+    const remove = http.expectOne('/api/settings/brand/site-icon');
+    expect(remove.request.method).toBe('DELETE');
+    remove.flush(CONFIGURATION_WITH_LOGO);
     await restauracion;
   });
 
-  it('aplica el icono propio y cae al logo claro efectivo con versión', async () => {
-    const carga = marca.cargar();
+  it('applies the custom icon and falls back to the effective light logo with a version', async () => {
+    const load = brand.load();
     http.expectOne('/api/settings/brand').flush({
-      ...marcaConNombre('Catalina Support'),
+      ...brandWithName('Catalina Support'),
       logo: {
         light: { filled: true },
         dark: { filled: false },
@@ -246,43 +246,43 @@ describe('BrandService', () => {
       },
       logoVersion: '20261020T134700',
     });
-    await carga;
+    await load;
 
     expect(document.head.querySelector('link[rel~="icon"]')?.getAttribute('href')).toBe(
       '/api/settings/brand/site-icon?v=20261020T134700',
     );
   });
 
-  it('sin icono ni logo claro usa el logo claro de fábrica como favicon', async () => {
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('Catalina Support'));
-    await carga;
+  it('without an icon or light logo, uses the factory light logo as the favicon', async () => {
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('Catalina Support'));
+    await load;
 
     expect(document.head.querySelector('link[rel~="icon"]')?.getAttribute('href')).toBe(
-      LOGO_DE_FABRICA_CLARO,
+      FACTORY_LOGO_LIGHT,
     );
   });
 
-  // **La vista previa del color**: se pregunta al backend sin guardarlo, el color viaja escapado y
-  // vuelve **la marca entera**, que es lo que la pantalla lee.
-  it('previsualizarColor pide la marca con el color y devuelve lo que recibe', async () => {
-    const vista = marca.previsualizarColor('#1d4ed8');
+  // **The color preview**: the backend is asked without saving it, the color travels escaped and
+  // **the whole brand** comes back, which is what the screen reads.
+  it('previewColor requests the brand with the color and returns what it receives', async () => {
+    const view = brand.previewColor('#1d4ed8');
 
-    const peticion = http.expectOne('/api/settings/brand?color=%231d4ed8');
-    expect(peticion.request.method).toBe('GET');
-    const esperada = marcaConNombre('Catalina Support');
-    peticion.flush(esperada);
+    const request = http.expectOne('/api/settings/brand?color=%231d4ed8');
+    expect(request.request.method).toBe('GET');
+    const esperada = brandWithName('Catalina Support');
+    request.flush(esperada);
 
-    await expect(vista).resolves.toEqual(esperada);
+    await expect(view).resolves.toEqual(esperada);
   });
 });
 
-describe('TituloDeLaInstalacion', () => {
+describe('InstallationTitle', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), TituloDeLaInstalacion],
+      providers: [provideHttpClient(), provideHttpClientTesting(), InstallationTitle],
     });
 
     http = TestBed.inject(HttpTestingController);
@@ -290,19 +290,19 @@ describe('TituloDeLaInstalacion', () => {
 
   afterEach(() => http.verify());
 
-  // La pestaña se llama como la instalación, y **cambia al guardar el nombre nuevo** sin recargar.
-  it('la pestaña lleva el nombre de la instalación, y cambia al guardarlo', async () => {
-    const titulo = TestBed.inject(Title);
-    const marca = TestBed.inject(BrandService);
+  // The tab is named after the installation, and **changes when the new name is saved** without a reload.
+  it('the tab takes the installation name, and changes when it is saved', async () => {
+    const title = TestBed.inject(Title);
+    const brand = TestBed.inject(BrandService);
 
-    TestBed.inject(TituloDeLaInstalacion).updateTitle();
-    expect(titulo.getTitle()).toBe(NOMBRE_DE_FABRICA);
+    TestBed.inject(InstallationTitle).updateTitle();
+    expect(title.getTitle()).toBe(FACTORY_NAME);
 
-    const carga = marca.cargar();
-    http.expectOne('/api/settings/brand').flush(marcaConNombre('Mesa de ayuda de Acme'));
-    await carga;
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush(brandWithName('Mesa de ayuda de Acme'));
+    await load;
     TestBed.flushEffects();
 
-    expect(titulo.getTitle()).toBe('Mesa de ayuda de Acme');
+    expect(title.getTitle()).toBe('Mesa de ayuda de Acme');
   });
 });

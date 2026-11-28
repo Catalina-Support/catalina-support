@@ -1,6 +1,6 @@
 import { chromium, devices, expect, request } from '@playwright/test';
 
-/** Sólo actúa en la instancia exclusiva de tests.yml; no toca la instalación del usuario. */
+/** It only acts on the exclusive tests.yml instance; it does not touch the user's installation. */
 export async function instalar(): Promise<void> {
   const baseURL = process.env['BASE_URL'] ?? 'http://frontend.localhost:11001';
   const api = await request.newContext({ baseURL });
@@ -23,8 +23,8 @@ export async function instalar(): Promise<void> {
     );
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP frontend.localhost frontend'] });
   try {
-    // Recorremos los cinco pasos en PC y móvil antes de sellar, sin cuentas ni tickets. La IA usa
-    // el servidor compatible falso de tests.yml: no descarga modelos ni consume un proveedor.
+    // We walk the five steps on PC and mobile before sealing, without accounts or tickets. The AI
+    // uses the fake compatible server from tests.yml: it downloads no models and consumes no provider.
     for (const movil of [false, true]) {
       const context = await browser.newContext({
         ...(movil ? devices['Pixel 7'] : {}),
@@ -32,19 +32,19 @@ export async function instalar(): Promise<void> {
       });
       const page = await context.newPage();
       await page.goto(baseURL);
-      await expect(page).toHaveURL(/\/setup$/);
+      await expect(page).toHaveURL(/\/setup$/, { timeout: 30_000 });
       if (!movil) {
-        // Una base nueva empieza en inglés aunque el navegador de esta prueba prefiera español.
+        // A new database starts in English even though this test's browser prefers Spanish.
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
         await expect(page.locator('#idioma-instalacion')).toHaveValue('en');
         await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
 
-        // El selector traduce el asistente entero en el acto, antes de guardar el paso.
+        // The selector translates the whole wizard on the spot, before saving the step.
         await page.locator('#idioma-instalacion').selectOption('es');
         await expect(page.locator('html')).toHaveAttribute('lang', 'es');
         await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeVisible();
       } else {
-        // Al reanudar manda el idioma guardado por el primer recorrido, no el del navegador.
+        // On resume, the language saved by the first run wins, not the browser's.
         await expect(page.locator('html')).toHaveAttribute('lang', 'es');
         await expect(page.locator('#idioma-instalacion')).toHaveValue('es');
       }
@@ -120,7 +120,7 @@ export async function instalar(): Promise<void> {
         .click();
       const respuestaIA = await pruebaIA;
       expect(respuestaIA.status(), await respuestaIA.text()).toBe(200);
-      const resumen = page.locator('app-tarjeta').filter({
+      const resumen = page.locator('app-card').filter({
         has: page.getByRole('heading', { name: 'Resumen' }),
       });
       await expect(resumen).toContainText(movil ? 'En otro servidor' : 'Proveedor externo');

@@ -1,5 +1,4 @@
-// Package repositories es el acceso a datos del módulo auth: los tokens de los enlaces de
-// contraseña.
+// Package repositories is the data access for the auth module: the password link tokens.
 package repositories
 
 import (
@@ -9,16 +8,17 @@ import (
 	"gorm.io/gorm"
 )
 
-// Los dos propósitos de un enlace, que es un valor cerrado en la base.
+// The two purposes of a link, which is a closed value in the database.
 const (
-	PurposeInvitation = "alta"
-	PurposeRecovery   = "recuperacion"
+	PurposeInvitation = "invitation"
+	PurposeRecovery   = "recovery"
 )
 
-// ErrTokenNotFound se devuelve cuando el token no está: o nunca existió, o lo borró uno más nuevo.
+// ErrTokenNotFound is returned when the token is missing: either it never existed, or a newer one
+// deleted it.
 var ErrTokenNotFound = errors.New("auth.token.used")
 
-// PasswordToken es un enlace de contraseña.
+// PasswordToken is a password link.
 type PasswordToken struct {
 	ID        int64      `gorm:"primaryKey"`
 	UserID    int64      `gorm:"column:user_id"`
@@ -30,30 +30,31 @@ type PasswordToken struct {
 	CreatedAt time.Time  `gorm:"column:created_at"`
 }
 
-// TableName fija el nombre de la tabla, que no se deduce del tipo.
+// TableName fixes the table name, which is not inferred from the type.
 func (PasswordToken) TableName() string { return "password_tokens" }
 
-// Expired dice si el enlace ya pasó de su hora.
+// Expired says whether the link is already past its time.
 func (t PasswordToken) Expired(now time.Time) bool { return now.After(t.ExpiresAt) }
 
-// Used dice si el enlace ya se usó, que es lo mismo que no valer.
+// Used says whether the link was already used, which is the same as not being valid.
 func (t PasswordToken) Used() bool { return t.UsedAt != nil }
 
-// PasswordTokenRepository lee y escribe los enlaces.
+// PasswordTokenRepository reads and writes the links.
 type PasswordTokenRepository struct {
 	db *gorm.DB
 }
 
-// NewPasswordTokenRepository construye el repositorio.
+// NewPasswordTokenRepository builds the repository.
 func NewPasswordTokenRepository(db *gorm.DB) *PasswordTokenRepository {
 	return &PasswordTokenRepository{db: db}
 }
 
-// Create borra los enlaces anteriores de esa cuenta y ese propósito, y guarda el nuevo.
+// Create deletes the previous links for that account and purpose, and stores the new one.
 //
-// Las dos cosas van en una transacción: pedir un enlace nuevo y quedarse sin ninguno porque se borró
-// el viejo y falló el insert sería la peor forma de fallar. Y se borran los anteriores a propósito:
-// si alguien pide tres correos seguidos, sólo vale el último (docs/modules/auth.md, sección 2).
+// Both things run in a transaction: asking for a new link and ending up with none because the old one
+// was deleted and the insert failed would be the worst way to fail. The previous ones are deleted on
+// purpose: if someone asks for three emails in a row, only the last one is valid
+// (docs/modules/auth.md, section 2).
 func (r *PasswordTokenRepository) Create(token *PasswordToken) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("user_id = ? AND purpose = ?", token.UserID, token.Purpose).
@@ -65,10 +66,10 @@ func (r *PasswordTokenRepository) Create(token *PasswordToken) error {
 	})
 }
 
-// FindByHash busca el enlace por la huella del token que llegó.
+// FindByHash looks up the link by the hash of the token that arrived.
 //
-// Se busca por la huella y no por el token porque el token no está guardado en ningún sitio: es lo
-// que hace que leer la base no sirva para entrar en ninguna cuenta.
+// It is looked up by hash and not by token because the token is not stored anywhere: that is what
+// makes reading the database useless for entering any account.
 func (r *PasswordTokenRepository) FindByHash(hash string) (PasswordToken, error) {
 	var token PasswordToken
 
@@ -83,10 +84,10 @@ func (r *PasswordTokenRepository) FindByHash(hash string) (PasswordToken, error)
 	return token, nil
 }
 
-// MarkUsed marca el enlace como usado: un enlace, un uso.
+// MarkUsed marks the link as used: one link, one use.
 //
-// Sólo marca si seguía sin usar, así que dos peticiones con el mismo token a la vez no pueden usarlo
-// las dos: la segunda no toca ninguna fila y se entera.
+// It only marks it if it was still unused, so two requests with the same token at the same time
+// cannot both use it: the second one touches no row and finds out.
 func (r *PasswordTokenRepository) MarkUsed(id int64, now time.Time) (bool, error) {
 	result := r.db.Model(&PasswordToken{}).
 		Where("id = ? AND used_at IS NULL", id).
@@ -99,8 +100,8 @@ func (r *PasswordTokenRepository) MarkUsed(id int64, now time.Time) (bool, error
 	return result.RowsAffected == 1, nil
 }
 
-// DeleteFor borra los enlaces de una cuenta y un propósito. Se usa cuando la contraseña ya se ha
-// establecido: los enlaces que quedaran abiertos dejan de tener sentido.
+// DeleteFor deletes the links for an account and a purpose. It is used once the password has been
+// set: any links left open no longer make sense.
 func (r *PasswordTokenRepository) DeleteFor(userID int64, purpose string) error {
 	return r.db.Where("user_id = ? AND purpose = ?", userID, purpose).
 		Delete(&PasswordToken{}).Error

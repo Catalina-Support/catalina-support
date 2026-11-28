@@ -8,78 +8,78 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// cuentasStub es un `Accounts` de mentira para probar las menciones sin base de datos: sólo contesta
-// lo que estas pruebas preguntan.
-type cuentasStub map[int64]auth.Account
+// accountsStub is a fake `Accounts` for testing mentions without a database: it only answers
+// what these tests ask.
+type accountsStub map[int64]auth.Account
 
-func (c cuentasStub) ByID(id int64) (auth.Account, error) {
-	if cuenta, hay := c[id]; hay {
-		return cuenta, nil
+func (c accountsStub) ByID(id int64) (auth.Account, error) {
+	if account, there_is := c[id]; there_is {
+		return account, nil
 	}
 
 	return auth.Account{}, errors.New("no está")
 }
 
-func (c cuentasStub) ByEmail(email string) (auth.Account, error) {
-	for _, cuenta := range c {
-		if strings.EqualFold(cuenta.Email, email) {
-			return cuenta, nil
+func (c accountsStub) ByEmail(email string) (auth.Account, error) {
+	for _, account := range c {
+		if strings.EqualFold(account.Email, email) {
+			return account, nil
 		}
 	}
 
 	return auth.Account{}, errors.New("no está")
 }
 
-func (c cuentasStub) ByIDs(ids []int64) (map[int64]auth.Account, error) {
-	cuentas := map[int64]auth.Account{}
+func (c accountsStub) ByIDs(ids []int64) (map[int64]auth.Account, error) {
+	accounts := map[int64]auth.Account{}
 	for _, id := range ids {
-		if cuenta, hay := c[id]; hay {
-			cuentas[id] = cuenta
+		if account, there_is := c[id]; there_is {
+			accounts[id] = account
 		}
 	}
 
-	return cuentas, nil
+	return accounts, nil
 }
 
-func (c cuentasStub) ActiveByRole(role string) ([]auth.Account, error) {
-	var cuentas []auth.Account
-	for _, cuenta := range c {
-		if cuenta.IsActive && cuenta.Role == role {
-			cuentas = append(cuentas, cuenta)
+func (c accountsStub) ActiveByRole(role string) ([]auth.Account, error) {
+	var accounts []auth.Account
+	for _, account := range c {
+		if account.IsActive && account.Role == role {
+			accounts = append(accounts, account)
 		}
 	}
 
-	return cuentas, nil
+	return accounts, nil
 }
 
-func (c cuentasStub) EnsureRequester(email, _name, _lastName string, _ auth.Identity) (auth.Account, bool, error) {
-	cuenta, err := c.ByEmail(email)
+func (c accountsStub) EnsureRequester(email, _name, _lastName string, _ auth.Identity) (auth.Account, bool, error) {
+	account, err := c.ByEmail(email)
 	if err != nil {
 		return auth.Account{}, false, auth.ErrRequesterNotInDirectory
 	}
 
-	return cuenta, false, nil
+	return account, false, nil
 }
 
-// TestMencionesDelCuerpo: se extraen los identificadores de las personas etiquetadas —una vez cada
-// una, aunque se repitan, y en el orden en que aparecen—, y un cuerpo sin menciones no devuelve nada.
-func TestMencionesDelCuerpo(t *testing.T) {
-	sinMenciones := []string{
+// TestMentionsOfBody: the identifiers of the tagged people are extracted —once each,
+// even if repeated, and in the order they appear—, and a body without mentions returns nothing.
+func TestMentionsOfBody(t *testing.T) {
+	withoutMenciones := []string{
 		``,
 		`<p>Hola, mi PC no funciona</p>`,
 		`<img data-adjunto="captura.png">`,
-		// Un `data-mencion` que no vale no es una mención, aunque el saneador no lo haya dejado pasar.
+		// A `data-mencion` that is not valid is not a mention, even if the sanitizer let it through.
 		`<span data-mencion="0">x</span>`,
 	}
-	for _, cuerpo := range sinMenciones {
-		if ids := MencionesDelCuerpo(cuerpo); len(ids) != 0 {
-			t.Fatalf("%q no tiene menciones y salieron %v", cuerpo, ids)
+	for _, body := range withoutMenciones {
+		if ids := MencionesOfBody(body); len(ids) != 0 {
+			t.Fatalf("%q no tiene menciones y salieron %v", body, ids)
 		}
 	}
 
-	cuerpo := `<p><span data-mencion="12">María</span> mira esto, y tú <span data-mencion="7">Juan</span> también.</p><p>Otra vez <span data-mencion="12">María</span>.</p>`
+	body := `<p><span data-mencion="12">María</span> mira esto, y tú <span data-mencion="7">Juan</span> también.</p><p>Otra vez <span data-mencion="12">María</span>.</p>`
 
-	ids := MencionesDelCuerpo(cuerpo)
+	ids := MencionesOfBody(body)
 	quiere := []int64{12, 7}
 
 	if len(ids) != len(quiere) {
@@ -92,78 +92,78 @@ func TestMencionesDelCuerpo(t *testing.T) {
 	}
 }
 
-// TestDiferencia: las menciones **nuevas** son las que no estaban antes en ese mismo cuerpo, y son
-// las únicas que vuelven a poner a alguien como observador (docs/modules/tickets.md, decisión 63).
-func TestDiferencia(t *testing.T) {
-	casos := []struct {
-		nuevos     []int64
-		anteriores []int64
-		quiere     []int64
+// TestDifference: the **new** mentions are those that were not present before in that same body, and they are
+// the only ones that put someone back as an observer (docs/modules/tickets.md, decision 63).
+func TestDifference(t *testing.T) {
+	cases := []struct {
+		nuevos    []int64
+		previouss []int64
+		quiere    []int64
 	}{
-		// Un comentario nuevo: todas sus menciones son nuevas.
+		// A new comment: all its mentions are new.
 		{[]int64{12, 7}, nil, []int64{12, 7}},
-		// Editarlo sin tocar la mención no la vuelve a añadir.
+		// Editing it without touching the mention does not add it again.
 		{[]int64{12}, []int64{12}, nil},
-		// Quitar una mención no añade nada.
+		// Removing a mention adds nothing.
 		{[]int64{12}, []int64{12, 7}, nil},
-		// Añadir una sí.
+		// Adding one does.
 		{[]int64{12, 7}, []int64{12}, []int64{7}},
 	}
 
-	for _, caso := range casos {
-		salida := diferencia(caso.nuevos, caso.anteriores)
-		if len(salida) != len(caso.quiere) {
-			t.Fatalf("diferencia(%v, %v) = %v, se esperaba %v", caso.nuevos, caso.anteriores, salida, caso.quiere)
+	for _, caso := range cases {
+		output := diferencia(caso.nuevos, caso.previouss)
+		if len(output) != len(caso.quiere) {
+			t.Fatalf("diferencia(%v, %v) = %v, se esperaba %v", caso.nuevos, caso.previouss, output, caso.quiere)
 		}
 		for i := range caso.quiere {
-			if salida[i] != caso.quiere[i] {
-				t.Fatalf("diferencia(%v, %v) = %v, se esperaba %v", caso.nuevos, caso.anteriores, salida, caso.quiere)
+			if output[i] != caso.quiere[i] {
+				t.Fatalf("diferencia(%v, %v) = %v, se esperaba %v", caso.nuevos, caso.previouss, output, caso.quiere)
 			}
 		}
 	}
 }
 
-// TestValidarMenciones: etiquetan Soporte y Desarrollo, y sólo a técnicos y desarrolladores activos;
-// una mención que no vale rechaza el cuerpo entero con `tickets.mention.notAllowed` (decisión 59).
-func TestValidarMenciones(t *testing.T) {
-	servicio := &Service{accounts: cuentasStub{
-		2: {ID: 2, Role: auth.RoleDesarrollo, IsActive: true},
-		5: {ID: 5, Role: auth.RoleSoporte, IsActive: false},
-		6: {ID: 6, Role: auth.RoleUsuario, IsActive: true},
+// TestValidateMentions: Support and Development tag, and only active technicians and developers;
+// an invalid mention rejects the whole body with `tickets.mention.notAllowed` (decision 59).
+func TestValidateMentions(t *testing.T) {
+	servicio := &Service{accounts: accountsStub{
+		2: {ID: 2, Role: auth.RoleDevelopment, IsActive: true},
+		5: {ID: 5, Role: auth.RoleSupport, IsActive: false},
+		6: {ID: 6, Role: auth.RoleUser, IsActive: true},
 	}}
 
-	casos := []struct {
-		quien      auth.Identity
-		menciones  []int64
-		anteriores []int64
-		esperado   bool
+	cases := []struct {
+		who       auth.Identity
+		menciones []int64
+		previouss []int64
+		expected  bool
 	}{
-		// Soporte y Desarrollo etiquetan a un compañero activo.
-		{soporte, []int64{2}, nil, true},
-		{desarrollo, []int64{2}, nil, true},
-		// Un usuario y el Administrador no etiquetan.
-		{usuario, []int64{2}, nil, false},
-		{administrador, []int64{2}, nil, false},
-		// A una cuenta inactiva, a un usuario o a quien no existe, tampoco.
-		{soporte, []int64{5}, nil, false},
-		{soporte, []int64{6}, nil, false},
-		{soporte, []int64{99}, nil, false},
-		// Y un cuerpo sin menciones no comprueba nada: un usuario comenta como siempre.
-		{usuario, nil, nil, true},
-		// **Un usuario puede conservar una mención que no puso él** (2026-09-27): si el texto ya la
-		// llevaba, guardarlo no es etiquetar a nadie. Lo que no puede es estrenar una.
-		{usuario, []int64{2}, []int64{2}, true},
-		{usuario, []int64{2, 7}, []int64{2}, false},
+		// Support and Development tag an active colleague.
+		{support, []int64{2}, nil, true},
+		{development, []int64{2}, nil, true},
+		// A user and the Administrator do not tag.
+		{user, []int64{2}, nil, false},
+		{administrator, []int64{2}, nil, false},
+		// An inactive account, a user, or someone who does not exist, either.
+		{support, []int64{5}, nil, false},
+		{support, []int64{6}, nil, false},
+		{support, []int64{99}, nil, false},
+		// And a body without mentions checks nothing: a user comments as usual.
+		{user, nil, nil, true},
+		// **A user can keep a mention they did not add** (2026-09-27): if the text already
+		// carried it, saving it is not tagging anyone. What they cannot do is introduce a new one.
+		{user, []int64{2}, []int64{2}, true},
+		{user, []int64{2, 7}, []int64{2}, false},
 	}
 
-	for _, caso := range casos {
-		err := servicio.validarMenciones(caso.menciones, caso.anteriores, caso.quien)
+	for _, caso := range cases {
+		err := servicio.validateMenciones(caso.menciones, caso.previouss, caso.who)
 
-		if caso.esperado && err != nil {
-			t.Fatalf("el papel %s con %v (antes %v) debería valer y salió %v", caso.quien.Role, caso.menciones, caso.anteriores, err)
+		if caso.expected && err != nil {
+			t.Fatalf("el papel %s con %v (antes %v) debería valer y salió %v", caso.who.Role, caso.menciones, caso.previouss, err)
 		}
-		if !caso.esperado && !errors.Is(err, ErrMentionNotAllowed) {
-			t.Fatalf("el papel %s con %v debería rechazarse con %v y salió %v", caso.quien.Role, caso.menciones, ErrMentionNotAllowed, err)
+		if !caso.expected && !errors.Is(err, ErrMentionNotAllowed) {
+			t.Fatalf("el papel %s con %v debería rechazarse con %v y salió %v", caso.who.Role, caso.menciones, ErrMentionNotAllowed, err)
 		}
 	}
 }

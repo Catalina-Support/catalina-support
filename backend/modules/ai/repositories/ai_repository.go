@@ -1,8 +1,8 @@
-// Package repositories es el acceso a datos del módulo ai: la tabla de los dos resúmenes que redacta
-// el motor de IA (docs/modules/ai.md, sección 4).
+// Package repositories provides data access for the ai module: the table of the two summaries
+// written by the AI engine (docs/modules/ai.md, section 4).
 //
-// **Sólo se escribe en `ai_insights`**: este módulo no escribe en las tablas de nadie más y nadie
-// escribe en la suya (docs/modules/ai.md, sección 5).
+// **It only writes to `ai_insights`**: this module does not write to anyone else's tables and no
+// one writes to its own (docs/modules/ai.md, section 5).
 package repositories
 
 import (
@@ -12,11 +12,11 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Los dos campos que se le piden al motor. Son un valor cerrado y viven aquí para que la base y el
-// código digan lo mismo, como los estados de un ticket.
+// The two fields requested from the engine. They are a closed value and live here so that the
+// database and the code say the same thing, like ticket states.
 const (
-	KindSummary      = "summary"
-	KindUltimaAccion = "ultima_accion"
+	KindSummary    = "summary"
+	KindLastAction = "last_action"
 )
 
 const (
@@ -31,36 +31,38 @@ func contextVersion(kind string) int {
 	return LastActionContextVersion
 }
 
-// Los cuatro estados de un campo.
+// The four states of a field.
 //
-// **Los dos fallos están separados a propósito**: `error` es una respuesta que no valía —culpa del
-// modelo— y `sin_motor` es que hay motor configurado pero no contesta. No significan lo mismo ni se
-// arreglan igual, así que no pueden compartir estado (docs/modules/ai.md, decisión 8).
+// **The two failures are separate on purpose**: `error` is a response that was not valid —the
+// model's fault— and `no_engine` means an engine is configured but does not answer. They do not
+// mean the same thing and are not fixed the same way, so they cannot share a state
+// (docs/modules/ai.md, decision 8).
 const (
-	StatePendiente = "pendiente"
-	StateListo     = "listo"
-	StateError     = "error"
-	StateSinMotor  = "sin_motor"
+	StatePending       = "pending"
+	StateReady         = "ready"
+	StateError         = "error"
+	StateWithoutEngine = "no_engine"
 )
 
-// AIInsight es una fila de `ai_insights`: **un campo de un ticket**, con sus dos redacciones.
+// AIInsight is a row of `ai_insights`: **one field of one ticket**, with its two texts.
 //
-// Las columnas que la base admite nulas van con puntero, como en el resto del proyecto: así se
-// distingue «no hay texto» de «el texto está vacío», y un campo `pendiente` se lee como lo que es.
+// Columns the database allows to be null use a pointer, as in the rest of the project: that
+// distinguishes "there is no text" from "the text is empty", and a `pending` field reads as what
+// it is.
 type AIInsight struct {
 	ID           int64  `gorm:"primaryKey"`
 	TicketNumber string `gorm:"column:ticket_number"`
 	Kind         string `gorm:"column:kind"`
 	State        string `gorm:"column:state"`
-	// Las dos redacciones, en la misma fila: el motor las devuelve juntas (decisión 3).
-	TextEs   *string `gorm:"column:text_es"`
-	TextEn   *string `gorm:"column:text_en"`
+	// The two texts, in the same row: the engine returns them together (decision 3).
+	TextIs   *string `gorm:"column:text_es"`
+	TextIn   *string `gorm:"column:text_en"`
 	Text     *string `gorm:"column:text"`
 	Language *string `gorm:"column:language"`
 	Provider *string `gorm:"column:provider"`
-	// La clave del error (`ai.unavailable` o `ai.invalid`) cuando el estado no es `listo`.
+	// The error key (`ai.unavailable` or `ai.invalid`) when the state is not `ready`.
 	ErrorKey *string `gorm:"column:error_key"`
-	// El modelo que lo escribió: dice con qué se generó.
+	// The model that wrote it: it says what it was generated with.
 	Model          *string    `gorm:"column:model"`
 	Attempts       int        `gorm:"column:attempts"`
 	RequestedAt    time.Time  `gorm:"column:requested_at"`
@@ -71,45 +73,46 @@ type AIInsight struct {
 	RetryAt        *time.Time `gorm:"column:retry_at"`
 }
 
-func (r *AIRepository) GuardarResultadoGlobal(numero, tipo, text, language, provider, model string, generatedAt time.Time) error {
-	version := contextVersion(tipo)
-	row := AIInsight{TicketNumber: numero, Kind: tipo, State: StateListo, Text: &text, Language: &language, Provider: &provider, Model: &model, RequestedAt: generatedAt, GeneratedAt: &generatedAt, ContextVersion: version}
+func (r *AIRepository) SaveResultGlobal(number, kind, text, language, provider, model string, generatedAt time.Time) error {
+	version := contextVersion(kind)
+	row := AIInsight{TicketNumber: number, Kind: kind, State: StateReady, Text: &text, Language: &language, Provider: &provider, Model: &model, RequestedAt: generatedAt, GeneratedAt: &generatedAt, ContextVersion: version}
 	return r.db.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "ticket_number"}, {Name: "kind"}}, DoUpdates: clause.Assignments(map[string]any{
-		"state": StateListo, "text": text, "language": language, "provider": provider, "text_es": nil, "text_en": nil, "error_key": nil, "model": model, "generated_at": generatedAt, "context_version": version,
+		"state": StateReady, "text": text, "language": language, "provider": provider, "text_es": nil, "text_en": nil, "error_key": nil, "model": model, "generated_at": generatedAt, "context_version": version,
 	})}).Create(&row).Error
 }
 
-// TableName fija el nombre de la tabla, que no se deduce del tipo.
+// TableName fixes the table name, which is not inferred from the type.
 func (AIInsight) TableName() string { return "ai_insights" }
 
-// AIRepository lee y escribe los resúmenes del motor.
+// AIRepository reads and writes the engine summaries.
 type AIRepository struct {
 	db *gorm.DB
 }
 
-// NewAIRepository construye el repositorio.
+// NewAIRepository builds the repository.
 func NewAIRepository(db *gorm.DB) *AIRepository {
 	return &AIRepository{db: db}
 }
 
-// MarcarPendiente deja el campo apuntado como `pendiente` antes de encolarlo.
+// MarkPending records the field as `pending` before queueing it.
 //
-// Es un `INSERT ... ON CONFLICT`, y no un `UPDATE`: la fila del campo puede no existir todavía —es la
-// primera vez que se pide para ese ticket— y volver a pedirlo **reescribe la misma fila** en lugar de
-// acumular historial, que es lo que fija la clave única `(ticket_number, kind)` (sección 4).
+// It is an `INSERT ... ON CONFLICT`, not an `UPDATE`: the field row may not exist yet —this is the
+// first time it is requested for that ticket— and requesting it again **rewrites the same row**
+// instead of accumulating history, which is what the unique key `(ticket_number, kind)` fixes
+// (section 4).
 //
-// El texto anterior puede conservarse en la fila como dato diagnóstico, pero deja de ser vigente:
-// la API no lo entrega mientras el estado sea pendiente ni después de un error.
-func (r *AIRepository) MarcarPendiente(numero, tipo string) error {
-	_, err := r.MarcarPendienteConGeneracion(numero, tipo)
+// The previous text may be kept in the row as diagnostic data, but it stops being current: the API
+// does not deliver it while the state is pending or after an error.
+func (r *AIRepository) MarkPending(number, kind string) error {
+	_, err := r.MarkPendingWithGeneracion(number, kind)
 	return err
 }
 
-// MarcarPendienteConGeneracion abre una revisión nueva y devuelve su número. El incremento ocurre
-// en la misma escritura que marca el campo pendiente, por lo que dos peticiones concurrentes no
-// pueden recibir la misma revisión.
-func (r *AIRepository) MarcarPendienteConGeneracion(numero, tipo string) (int64, error) {
-	ahora := time.Now()
+// MarkPendingWithGeneracion opens a new revision and returns its number. The increment happens in
+// the same write that marks the field pending, so two concurrent requests cannot receive the same
+// revision.
+func (r *AIRepository) MarkPendingWithGeneracion(number, kind string) (int64, error) {
+	now := time.Now()
 	var generacion int64
 	err := r.db.Raw(`
 		INSERT INTO ai_insights (ticket_number, kind, state, requested_at, generation, recovery_count)
@@ -123,148 +126,150 @@ func (r *AIRepository) MarcarPendienteConGeneracion(numero, tipo string) (int64,
 			recovery_count = 0,
 			retry_at = NULL
 		RETURNING generation
-	`, numero, tipo, StatePendiente, ahora).Scan(&generacion).Error
+	`, number, kind, StatePending, now).Scan(&generacion).Error
 	return generacion, err
 }
 
-// PrepararRecuperacion abre el único ciclo diferido, sólo si la revisión que falló sigue vigente.
-func (r *AIRepository) PrepararRecuperacion(numero, tipo string, generacion int64, noAntes time.Time) (int64, bool, error) {
+// PrepararRecuperacion opens the single deferred cycle, only if the revision that failed is still
+// current.
+func (r *AIRepository) PrepararRecuperacion(number, kind string, generacion int64, noBefore time.Time) (int64, bool, error) {
 	var nueva int64
-	resultado := r.db.Raw(`
+	result := r.db.Raw(`
 		UPDATE ai_insights SET
 			state = ?, error_key = NULL, attempts = 0, requested_at = now(),
 			generation = generation + 1, recovery_count = 1, retry_at = ?
 		WHERE ticket_number = ? AND kind = ? AND generation = ? AND recovery_count = 0
 		RETURNING generation
-	`, StatePendiente, noAntes, numero, tipo, generacion).Scan(&nueva)
-	return nueva, resultado.RowsAffected == 1, resultado.Error
+	`, StatePending, noBefore, number, kind, generacion).Scan(&nueva)
+	return nueva, result.RowsAffected == 1, result.Error
 }
 
-// ErroresParaRecuperar devuelve únicamente errores del contrato anterior que todavía no recibieron
-// el ciclo adicional. PrepararRecuperacion decide de forma atómica cuál sigue vigente.
-func (r *AIRepository) ErroresParaRecuperar(limite int) ([]AIInsight, error) {
+// ErroresToRecuperar returns only errors from the previous contract that have not yet received the
+// additional cycle. PrepararRecuperacion atomically decides which one is still current.
+func (r *AIRepository) ErrorsToRecover(limit int) ([]AIInsight, error) {
 	var filas []AIInsight
-	err := r.db.Where("state IN ? AND recovery_count = 0", []string{StateError, StateSinMotor}).
-		Order("requested_at ASC").Limit(limite).Find(&filas).Error
+	err := r.db.Where("state IN ? AND recovery_count = 0", []string{StateError, StateWithoutEngine}).
+		Order("requested_at ASC").Limit(limit).Find(&filas).Error
 	return filas, err
 }
 
-// GuardarResultado guarda las dos redacciones y deja el campo en `listo`.
+// SaveResult stores the two texts and leaves the field in `ready`.
 //
-// Los intentos **no se tocan** aquí: los lleva `SubirIntentos`, que es quien cuenta las llamadas al
-// motor, y dejarlos a cero al guardar borraría esa cuenta.
-func (r *AIRepository) GuardarResultado(numero, tipo, es, en, modelo string, generadoEn time.Time) error {
+// Attempts **are not touched** here: `UploadIntentos` handles them, since it is what counts calls to
+// the engine, and resetting them to zero on save would erase that count.
+func (r *AIRepository) SaveResult(number, kind, is, in, modelo string, generadoIn time.Time) error {
 	fila := AIInsight{
-		TicketNumber:   numero,
-		Kind:           tipo,
-		State:          StateListo,
-		TextEs:         &es,
-		TextEn:         &en,
+		TicketNumber:   number,
+		Kind:           kind,
+		State:          StateReady,
+		TextIs:         &is,
+		TextIn:         &in,
 		Model:          &modelo,
-		RequestedAt:    generadoEn,
-		GeneratedAt:    &generadoEn,
-		ContextVersion: contextVersion(tipo),
+		RequestedAt:    generadoIn,
+		GeneratedAt:    &generadoIn,
+		ContextVersion: contextVersion(kind),
 	}
 
 	return r.db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "ticket_number"}, {Name: "kind"}},
 		DoUpdates: clause.Assignments(map[string]any{
-			"state":           StateListo,
-			"text_es":         es,
-			"text_en":         en,
+			"state":           StateReady,
+			"text_es":         is,
+			"text_en":         in,
 			"error_key":       nil,
 			"model":           modelo,
-			"generated_at":    generadoEn,
-			"context_version": contextVersion(tipo),
+			"generated_at":    generadoIn,
+			"context_version": contextVersion(kind),
 		}),
 	}).Create(&fila).Error
 }
 
-func (r *AIRepository) GuardarResultadoSiVigente(numero, tipo string, generacion int64, es, en, modelo string, generadoEn time.Time) (bool, error) {
-	resultado := r.db.Model(&AIInsight{}).Where("ticket_number = ? AND kind = ? AND generation = ?", numero, tipo, generacion).
-		Updates(map[string]any{"state": StateListo, "text_es": es, "text_en": en, "error_key": nil, "model": modelo, "generated_at": generadoEn, "context_version": contextVersion(tipo), "retry_at": nil})
-	return resultado.RowsAffected == 1, resultado.Error
+func (r *AIRepository) SaveResultIfCurrent(number, kind string, generacion int64, is, in, modelo string, generadoIn time.Time) (bool, error) {
+	result := r.db.Model(&AIInsight{}).Where("ticket_number = ? AND kind = ? AND generation = ?", number, kind, generacion).
+		Updates(map[string]any{"state": StateReady, "text_es": is, "text_en": in, "error_key": nil, "model": modelo, "generated_at": generadoIn, "context_version": contextVersion(kind), "retry_at": nil})
+	return result.RowsAffected == 1, result.Error
 }
 
-func (r *AIRepository) GuardarResultadoGlobalSiVigente(numero, tipo string, generacion int64, text, language, provider, model string, generatedAt time.Time) (bool, error) {
-	resultado := r.db.Model(&AIInsight{}).Where("ticket_number = ? AND kind = ? AND generation = ?", numero, tipo, generacion).
-		Updates(map[string]any{"state": StateListo, "text": text, "language": language, "provider": provider, "text_es": nil, "text_en": nil, "error_key": nil, "model": model, "generated_at": generatedAt, "context_version": contextVersion(tipo), "retry_at": nil})
-	return resultado.RowsAffected == 1, resultado.Error
+func (r *AIRepository) SaveResultGlobalSiVigente(number, kind string, generacion int64, text, language, provider, model string, generatedAt time.Time) (bool, error) {
+	result := r.db.Model(&AIInsight{}).Where("ticket_number = ? AND kind = ? AND generation = ?", number, kind, generacion).
+		Updates(map[string]any{"state": StateReady, "text": text, "language": language, "provider": provider, "text_es": nil, "text_en": nil, "error_key": nil, "model": model, "generated_at": generatedAt, "context_version": contextVersion(kind), "retry_at": nil})
+	return result.RowsAffected == 1, result.Error
 }
 
-// MarcarError deja el campo en `error`: el motor contestó, pero lo que contestó no vale.
-func (r *AIRepository) MarcarError(numero, tipo, clave string) error {
-	return r.marcarFallo(numero, tipo, StateError, clave)
+// MarkError leaves the field in `error`: the engine answered, but what it answered is not valid.
+func (r *AIRepository) MarkError(number, kind, key string) error {
+	return r.markFailure(number, kind, StateError, key)
 }
 
-// MarcarSinMotor deja el campo en `sin_motor`: hay motor configurado pero no contesta. Es el estado
-// de una instalación sin motor y el de un contenedor caído, que para quien lee son lo mismo.
-func (r *AIRepository) MarcarSinMotor(numero, tipo, clave string) error {
-	return r.marcarFallo(numero, tipo, StateSinMotor, clave)
+// MarkWithoutEngine leaves the field in `no_engine`: an engine is configured but does not answer.
+// It is the state of an installation without an engine and of a downed container, which look the
+// same to the reader.
+func (r *AIRepository) MarkWithoutEngine(number, kind, key string) error {
+	return r.markFailure(number, kind, StateWithoutEngine, key)
 }
 
-// SubirIntentos suma uno al contador del campo.
+// UploadIntentos adds one to the field counter.
 //
-// Es lo que corta el reintento infinito: sin este número, un contenedor caído se reintentaría para
-// siempre cada vez que el backend arranca (decisión 8).
-func (r *AIRepository) SubirIntentos(numero, tipo string) error {
+// It is what stops infinite retries: without this number, a downed container would be retried
+// forever every time the backend starts (decision 8).
+func (r *AIRepository) UploadIntentos(number, kind string) error {
 	return r.db.Model(&AIInsight{}).
-		Where("ticket_number = ? AND kind = ?", numero, tipo).
+		Where("ticket_number = ? AND kind = ?", number, kind).
 		UpdateColumn("attempts", gorm.Expr("attempts + 1")).Error
 }
 
-func (r *AIRepository) SubirIntentosSiVigente(numero, tipo string, generacion int64) (bool, error) {
-	resultado := r.db.Model(&AIInsight{}).
-		Where("ticket_number = ? AND kind = ? AND generation = ?", numero, tipo, generacion).
+func (r *AIRepository) UploadAttemptsIfCurrent(number, kind string, generacion int64) (bool, error) {
+	result := r.db.Model(&AIInsight{}).
+		Where("ticket_number = ? AND kind = ? AND generation = ?", number, kind, generacion).
 		UpdateColumn("attempts", gorm.Expr("attempts + 1"))
-	return resultado.RowsAffected == 1, resultado.Error
+	return result.RowsAffected == 1, result.Error
 }
 
-func (r *AIRepository) MarcarFalloSiVigente(numero, tipo string, generacion int64, estado, clave string) (bool, error) {
-	resultado := r.db.Model(&AIInsight{}).
-		Where("ticket_number = ? AND kind = ? AND generation = ?", numero, tipo, generacion).
-		Updates(map[string]any{"state": estado, "error_key": clave, "retry_at": nil})
-	return resultado.RowsAffected == 1, resultado.Error
+func (r *AIRepository) MarkFailureIfCurrent(number, kind string, generacion int64, state, key string) (bool, error) {
+	result := r.db.Model(&AIInsight{}).
+		Where("ticket_number = ? AND kind = ? AND generation = ?", number, kind, generacion).
+		Updates(map[string]any{"state": state, "error_key": key, "retry_at": nil})
+	return result.RowsAffected == 1, result.Error
 }
 
-func (r *AIRepository) GeneracionVigente(numero, tipo string, generacion int64) (bool, error) {
+func (r *AIRepository) CurrentGeneration(number, kind string, generacion int64) (bool, error) {
 	var total int64
 	err := r.db.Model(&AIInsight{}).
-		Where("ticket_number = ? AND kind = ? AND generation = ?", numero, tipo, generacion).
+		Where("ticket_number = ? AND kind = ? AND generation = ?", number, kind, generacion).
 		Count(&total).Error
 	return total == 1, err
 }
 
-// PorNumeros trae los resúmenes de varios tickets **de una vez**: es lo que hace que la lista se
-// pinte con una sola consulta y no con una por fila (decisión 9).
-func (r *AIRepository) PorNumeros(numeros []string) ([]AIInsight, error) {
-	if len(numeros) == 0 {
+// ByNumbers fetches the summaries of several tickets **at once**: that is what makes the list render
+// with a single query instead of one per row (decision 9).
+func (r *AIRepository) ByNumbers(numbers []string) ([]AIInsight, error) {
+	if len(numbers) == 0 {
 		return nil, nil
 	}
 
 	var filas []AIInsight
-	if err := r.db.Where("ticket_number IN ?", numeros).Find(&filas).Error; err != nil {
+	if err := r.db.Where("ticket_number IN ?", numbers).Find(&filas).Error; err != nil {
 		return nil, err
 	}
 
 	return filas, nil
 }
 
-// Pendientes son los campos que quedaron a medias y se pueden volver a pedir: los `pendiente` de una
-// cola que se perdió al reiniciar el backend y los `sin_motor` que **no han agotado sus intentos**
-// (decisión 10).
+// Pending returns the fields left unfinished that can be requested again: the `pending` ones from a
+// queue lost when the backend restarted, and the `no_engine` ones that **have not exhausted their
+// attempts** (decision 10).
 //
-// Los errores no salen de aquí: su único ciclo adicional se selecciona aparte mediante
-// `ErroresParaRecuperar`, que persiste `recovery_count` y evita reintentos infinitos.
+// Errors do not come out of here: their single additional cycle is selected separately through
+// `ErroresToRecuperar`, which persists `recovery_count` and prevents infinite retries.
 //
-// El orden es por `requested_at`: lo que lleva más tiempo esperando se retoma primero.
-func (r *AIRepository) Pendientes(maxIntentos int) ([]AIInsight, error) {
+// The order is by `requested_at`: what has been waiting longest is resumed first.
+func (r *AIRepository) Pending(maxIntentos int) ([]AIInsight, error) {
 	var filas []AIInsight
 
 	err := r.db.
 		Where(
 			"state = ? OR (state = ? AND attempts < ?)",
-			StatePendiente, StateSinMotor, maxIntentos,
+			StatePending, StateWithoutEngine, maxIntentos,
 		).
 		Order("requested_at ASC").
 		Find(&filas).Error
@@ -275,40 +280,41 @@ func (r *AIRepository) Pendientes(maxIntentos int) ([]AIInsight, error) {
 	return filas, nil
 }
 
-// UltimasAccionesDesactualizadas devuelve un lote persistente de resultados creados con un
-// contrato de contexto anterior. La versión cambia sólo al guardar el resultado nuevo, de modo que
-// un reinicio vuelve a recoger lo que no alcanzó a terminar.
-func (r *AIRepository) UltimasAccionesDesactualizadas(version, limite int) ([]AIInsight, error) {
+// LastsActionsDesactualizadas returns a persistent batch of results created with a previous context
+// contract. The version changes only when the new result is saved, so a restart picks up again what
+// did not finish.
+func (r *AIRepository) LastsActionsDesactualizadas(version, limit int) ([]AIInsight, error) {
 	var filas []AIInsight
-	err := r.db.Where("kind = ? AND context_version < ?", KindUltimaAccion, version).
-		Order("requested_at ASC").Limit(limite).Find(&filas).Error
+	err := r.db.Where("kind = ? AND context_version < ?", KindLastAction, version).
+		Order("requested_at ASC").Limit(limit).Find(&filas).Error
 	return filas, err
 }
 
-func (r *AIRepository) NumerosConInsightVigente(kind string, version int) ([]string, error) {
-	var numeros []string
+func (r *AIRepository) NumbersWithCurrentInsight(kind string, version int) ([]string, error) {
+	var numbers []string
 	err := r.db.Model(&AIInsight{}).
 		Where("kind = ? AND context_version >= ?", kind, version).
-		Pluck("ticket_number", &numeros).Error
-	return numeros, err
+		Pluck("ticket_number", &numbers).Error
+	return numbers, err
 }
 
-// marcarFallo apunta el estado y su clave conservando el último texto válido. El estado deja claro
-// que está desactualizado y permite reintentar sin sustituir información útil por un error.
-func (r *AIRepository) marcarFallo(numero, tipo, estado, clave string) error {
+// markFailure records the state and its key while preserving the last valid text. The state makes
+// clear that it is out of date and allows a retry without replacing useful information with an
+// error.
+func (r *AIRepository) markFailure(number, kind, state, key string) error {
 	fila := AIInsight{
-		TicketNumber: numero,
-		Kind:         tipo,
-		State:        estado,
-		ErrorKey:     &clave,
+		TicketNumber: number,
+		Kind:         kind,
+		State:        state,
+		ErrorKey:     &key,
 		RequestedAt:  time.Now(),
 	}
 
 	return r.db.Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "ticket_number"}, {Name: "kind"}},
 		DoUpdates: clause.Assignments(map[string]any{
-			"state":     estado,
-			"error_key": clave,
+			"state":     state,
+			"error_key": key,
 		}),
 	}).Create(&fila).Error
 }

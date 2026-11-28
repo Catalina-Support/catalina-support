@@ -1,1166 +1,1157 @@
-# Prueba local: instalación vacía, ejemplos y verificación aislada
+# Local test: empty installation, examples and isolated verification
 
-> **Estado:** as-built
-> **Última actualización:** 2026-11-05
->
-> **Ampliación verificada el 2026-11-05.** La sección 24 ya no deja la GPU pendiente: la variante
-> NVIDIA se probó en Docker Desktop WSL2 con una RTX A2000 12 GB, modo efectivo `nvidia`, modelo
-> activo y resúmenes reales. Linux con NVIDIA Container Toolkit sigue siendo el otro camino; no se
-> usan contenedores Windows nativos.
->
-> **Limpieza integral de Playwright aprobada, implementada y verificada el 2026-10-24.** La sección
-> 30 elimina contratos y fallos históricos: cada caso comprueba exclusivamente el producto actual,
-> crea sus propios datos y usa un motor de IA falso determinista para resúmenes y redacción. El
-> responsable decidió 1A–4A y aprobó el documento. La pasada final terminó con 198 casos ejecutados
-> correctamente y 30 omisiones exclusivas de los perfiles AD, Keycloak y diagnóstico.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-22:** la sección 28 define la equivalencia y la comprobación real
-> de los dos juegos de ejemplos.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 27 verifica la
-> actualización autosuficiente y las migraciones versionadas. El responsable cerró y aprobó las
-> decisiones 1A–25A. No se tocó producción.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20: validar el envío SMTP de prueba.** La sección 26
-> cubre destinatario efímero, `From:` real, datos sin guardar, secreto persistido, idioma, límite y
-> exactitud del resultado. El responsable cerró y aprobó 1A–14A; las pruebas focalizadas y las 248
-> del frontend pasaron, igual que fronteras y compilación.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19: matriz de transporte SMTP.** La
-> sección 25 verifica los tres modos, la ausencia de degradación y el límite privado del modo sin
-> cifrar. El responsable cerró y aprobó 1A–10A; Mailpit, regresiones y relay real quedaron
-> comprobados.
->
-> **Aprobado e implementado el 2026-10-18.** La sección 24 registra la verificación portable de CPU,
-> detección NVIDIA, respaldo Auto y restauración transaccional sin tocar producción.
->
-> **Implementado y verificado el 2026-10-18.** La sección 23 añade la verificación del Dashboard,
-> sus cálculos, permisos, CSV y responsive.
->
-> **Enmienda implementada y verificada el 2026-10-17: README bilingüe y capturas públicas.** La
-> sección 22 registra la comprobación del recorrido reordenado y de su equivalencia en español. Se
-> restauraron los datos locales, la marca de fábrica y se verificaron visualmente la vista doble y
-> el panel de IA. No se tocó ningún entorno público.
->
-> **Enmienda implementada para 1.0.0, 2026-10-14.** La sección 21 añade la comprobación local de las
-> cuatro prioridades, orden, filtros, historial y aviso crítico no bloqueante. No se modifica código
-> antes de implementarla. El responsable la aprobó explícitamente.
->
-> **Cuarta pasada pública completada, 2026-10-13.** La sección 20 registra el recorrido íntegro
-> desde `main`: instalación vacía, modelo local real, correo, cuentas, ticket, IA, datos de ejemplo,
-> AD, Keycloak y regreso a local. La inspección terminó sin falsos errores ni hallazgos abiertos y
-> todos los recursos desechables fueron retirados; producción permaneció intacta.
->
-> **Tercera reanudación aprobada, 2026-10-13.** El recorrido completó instalación, IA, correo,
-> ejemplos, AD y Keycloak, pero la revisión final encontró falsos errores `record not found` en
-> búsquedas cuya ausencia es normal. La sección 19 conserva la evidencia y exige una cuarta pasada
-> completa después de la corrección. El responsable eligió y aprobó 1A–4A; la corrección ya pasó
-> contra PostgreSQL real y falta integrarla en `main`.
->
-> **Segunda reanudación aprobada el 2026-10-13.** El bloque 8 se detuvo antes de `/setup` porque `migrate` recibió `connection refused` después de un healthcheck por socket prematuro. La sección 18 registra tiempos, limpieza y repetición completa desde otro `main` corregido. El responsable aprobó la corrección y el plan; falta publicar y ejecutar la repetición completa.
->
->
-> **Hallazgo del bloque 8 y reanudación propuesta, 2026-10-13.** La primera ejecución se detuvo al
-> obtener un «Motivo» en español en un despliegue inglés. La sección 17 conserva la evidencia,
-> remite la corrección a los documentos de IA y tickets y exige repetir el recorrido completo desde
-> `main`. El responsable eligió 1A–12A, con 10B, y aprobó explícitamente esta enmienda el 2026-10-13.
->
-> **Propuesta del bloque 8, 2026-10-12: recorrido público desde cero.** La sección 16 valida la
-> experiencia de una persona externa desde un clon de `main`, usando exclusivamente el README, una
-> instalación vacía, el modelo local real, los seeders opcionales y los tres métodos de entrada. El
-> responsable cerró 1A–15B y aprobó explícitamente la propuesta el 2026-10-12. Producción, dominio
-> y la etiqueta `v1.0.0` siguen fuera.
->
-> **Enmienda implementada y verificada el 2026-10-08 (bloque 6).** La sección 15 añade el recorrido reproducible del
-> repaso visual completo. Lo existente continúa as-built y la propuesta requiere aprobación antes
-> de modificar frontend o pruebas; el responsable la aprobó explícitamente el 2026-10-08.
->
-> **Enmienda implementada y verificada el 2026-10-08 (bloque 5).** La sección 14 contiene el recorrido manual aislado
-> para validar los tres modelos reales, `/setup` y `/settings`, sin tocar desarrollo. El responsable
-> cerró las decisiones 1A–14A. Lo existente continúa as-built; no se descargan modelos ni se cambia
-> código hasta recibir aprobación explícita, concedida por el responsable el 2026-10-08.
->
-> **Enmendado el 2026-10-06**, aprobado explícitamente por el responsable, implementado y verificado
-> en el mismo trabajo. Al repetir la suite aislada se encontró que Docker no podía
-> montar `backend_tmp:/app/tmp` dentro del bind `./backend:/app:ro`: intenta crear el punto de montaje
-> bajo un padre de sólo lectura y el backend no llegaba a arrancar. El backend de `tests.yml` ejecuta
-> ahora `go run .` una sola vez, conserva `/app:ro` y elimina ese volumen. La ejecución canónica sin
-> servicios opcionales terminó con 177 casos aprobados y 39 omitidos, y la limpieza retiró todos los
-> recursos de la instancia.
->
-> **Enmendado el 2026-10-04**, aprobado explícitamente por el responsable e implementado en el mismo
-> trabajo. Corrige el ruido de una base nueva —el backend consulta tablas antes de aplicar el
-> esquema—, hace que el primer arranque
-> empiece en inglés y que su selector traduzca toda la interfaz al instante, y precarga en desarrollo
-> los valores editables de Mailpit. Las tres decisiones fueron confirmadas por el responsable antes
-> de escribir esta propuesta. El repaso quedó cerrado y la aprobación «Lo apruebo» habilita su
-> implementación.
->
-> **Propuesta del 2026-10-03, aprobada explícitamente por el responsable.** Reúne las decisiones del
-> responsable de las dos tandas de preguntas. La primera eligió local primero, esquema con un
-> comando de Docker, pruebas locales y Keycloak opcional en localhost. La segunda eligió separar
-> direcciones pública e interna de Keycloak, aislar las pruebas y conservar la configuración al
-> cargar ejemplos. **Corrección previa del responsable:** la instalación vacía es el recorrido
-> principal; el agente había sugerido comenzar con ejemplos. Esta propuesta mantiene esa corrección.
-> Aprobación recibida después del repaso: «Lo apruebo». Implementado y verificado;
-> la enmienda §5.1.b también recibió aprobación explícita.
+## 1. Problem and expected result
 
-## 1. Problema y resultado esperado
+Anyone who downloads the project must be able to follow the README without the domain, nginx, certificates or prior data from this machine. First they bring up an empty installation, apply the schema with one command, complete the wizard and enter with the factory account. They can create their own accounts and tickets, load examples if they want and try AD or Keycloak as optional services.
 
-Quien descarga el proyecto debe poder seguir el README sin el dominio, nginx, certificados ni datos
-previos de esta máquina. Primero levanta una instalación vacía, aplica el esquema con un comando,
-completa el asistente y entra con la cuenta de fábrica. Puede crear cuentas y tickets propios,
-cargar ejemplos si los quiere y probar AD o Keycloak como servicios opcionales.
+The automated tests run against a separate installation. They do not change the accounts, tickets, configuration, mail or attachments of the installation that person is using.
 
-Las pruebas automáticas se ejecutan contra una instalación separada. No cambian las cuentas,
-tickets, configuración, correo ni adjuntos de la instalación que está usando esa persona.
+This proposal covers **development and local evaluation**. It does not enable deploying production.
 
-Esta propuesta cubre **desarrollo y evaluación local**. No habilita desplegar producción.
+## 2. Findings that motivate the proposal
 
-## 2. Hallazgos que motivan la propuesta
-
-| Hallazgo | Evidencia actual | Cambio propuesto |
+| Finding | Current evidence | Proposed change |
 | --- | --- | --- |
-| Aplicar sólo el esquema exige copiar SQL y llamar a `psql` manualmente | README y `dev.yml` | Servicio de un solo uso para el esquema |
-| Playwright apunta al dominio del proyecto | `dev.yml`, `playwright.config.ts` y preparación | Compose propio y direcciones de su red |
-| Angular rechaza el nombre `frontend` | `frontend/angular.json` y comprobación del 2026-10-02 | Admitir explícitamente ese host de desarrollo |
-| Los ejemplos sustituyen los ajustes del usuario | Últimos bloques de `v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql` | Separar datos de ejemplo y configuración |
-| Keycloak anuncia el dominio original | `keycloak.yml` y reino importado | Dirección pública local y conexión interna independiente |
-| El cliente OIDC no lee ni comprueba `issuer` en descubrimiento | `backend/modules/auth/services/keycloak.go` | Comprobar el emisor público antes de utilizar los endpoints |
+| Applying only the schema requires copying SQL and calling `psql` manually | README and `dev.yml` | Single-use service for the schema |
+| Playwright points to the project domain | `dev.yml`, `playwright.config.ts` and preparation | Its own Compose and addresses on its network |
+| Angular rejects the name `frontend` | `frontend/angular.json` and check of 2026-10-02 | Explicitly allow that development host |
+| The examples replace the user's settings | Last blocks of `v1.0_dev_en.sql` or `v1.0_dev_es.sql` | Separate example data and configuration |
+| Keycloak advertises the original domain | `keycloak.yml` and imported realm | Local public address and independent internal connection |
+| The OIDC client does not read or check `issuer` during discovery | `backend/modules/auth/services/keycloak.go` | Check the public issuer before using the endpoints |
 
-Los límites del script de producción ya reportados permanecen fuera de alcance. No se ejecuta
-`prod-build.sh`, no se abre el dominio ni se crea la etiqueta de versión.
+The limits of the production script already reported remain out of scope. `prod-build.sh` is not run, the domain is not opened and the version tag is not created.
 
-## 3. Recorrido principal: sin ejemplos
+## 3. Main path: without examples
 
-Comandos vigentes, desde la raíz del repositorio, iguales en PowerShell, CMD y bash:
+Current commands, from the repository root, the same in PowerShell, CMD and bash:
 
 ```text
 docker compose -f dev.yml up -d --build
 docker compose -f dev.yml run --rm migrate
 ```
 
-`migrate` es el nombre aprobado para el servicio que sólo aplica el esquema vigente:
+`migrate` is the approved name for the service that only applies the current schema:
 
-- Tiene perfil propio y no arranca con `up -d`.
-- Espera a PostgreSQL saludable, monta la migración en sólo lectura y usa el cliente de PostgreSQL
-  dentro del contenedor. No necesita Docker, Go, Node ni `psql` en la máquina.
-- Usa `ON_ERROR_STOP=1`, conserva la transacción e idempotencia del SQL y falla con código distinto
-  de cero si la migración falla. El mensaje de éxito sólo aparece tras completarla.
-- No carga ejemplos, no borra datos, no configura SMTP y no sella una base nueva.
-- Repetirlo no reabre una instalación sellada ni altera sus ajustes.
-- Mientras la 1.0.0 siga abierta aplica `v1.0.0.sql`; no introduce un sistema general de migraciones.
+- It has its own profile and does not start with `up -d`.
+- It waits for a healthy PostgreSQL, mounts the migration read-only and uses the PostgreSQL client
+  inside the container. It does not need Docker, Go, Node or `psql` on the machine.
+- It uses `ON_ERROR_STOP=1`, keeps the SQL transaction and idempotence and fails with a non-zero
+  code if the migration fails. The success message only appears after completing it.
+- It does not load examples, does not delete data, does not configure SMTP and does not seal a new database.
+- Repeating it does not reopen a sealed installation or alter its settings.
+- While 1.0.0 remains open it applies `v1.0.sql`; it does not introduce a general migration system.
 
-Al abrir `http://127.0.0.1:11001`, una base nueva enseña `/setup`. El README indica los cinco pasos,
-el método local, los valores de Mailpit (`mail`, `1025`, sin TLS ni credenciales) y la IA, con sus pruebas.
-Después de terminar se entra con `admin` / `admin`, se crean cuentas y se abren sus enlaces en
-`http://127.0.0.1:11004`. La contraseña de producción sigue siendo `ADMIN_PASSWORD` del entorno.
+When opening `http://127.0.0.1:11001`, a new database shows `/setup`. The README states the five steps, the local method, the Mailpit values (`mail`, `1025`, without TLS or credentials) and the AI, with its tests.
+After finishing, one enters with `admin` / `admin`, creates accounts and opens their links at
+`http://127.0.0.1:11004`. The production password remains `ADMIN_PASSWORD` from the environment.
 
-No se cambia el flujo del asistente ni se añade un acceso que lo salte.
+The wizard flow is not changed and no access that bypasses it is added.
 
-## 4. Ejemplos opcionales que conservan la configuración
+## 4. Optional examples that preserve the configuration
 
-El comando sigue siendo `docker compose -f dev.yml run --rm seed-en|seed-es`.
+The command remains `docker compose -f dev.yml run --rm seed-en|seed-es`.
 
-En una instalación **sellada**, no modifica `installation_settings`, `directory_settings`,
-`keycloak_settings` ni `ticket_settings`: conserva nombre, idioma, marca, región, dirección,
-SMTP, método de entrada, directorios, IA, prefijo y reparto. Conserva el sello.
+On a **sealed** installation, it does not modify `installation_settings`, `directory_settings`,
+`keycloak_settings` or `ticket_settings`: it preserves name, language, branding, region, address,
+SMTP, entry method, directories, AI, prefix and assignment. It preserves the seal.
 
-En una base **sin sellar**, completa la preparación local de los ejemplos con valores de demo:
-entrada local, dirección `http://127.0.0.1:11001`, SMTP de Mailpit y ajustes necesarios para las
-cuentas y tickets de ejemplo; deja la demo sellada. El README advierte que, en este caso, el seeder
-sustituye el recorrido del asistente y puede reemplazar sus pasos todavía incompletos.
+On an **unsealed** database, it completes the local preparation of the examples with demo values:
+local entry, address `http://127.0.0.1:11001`, Mailpit SMTP and settings needed for the example
+accounts and tickets; it leaves the demo sealed. The README warns that, in this case, the seeder
+replaces the wizard path and may replace its still incomplete steps.
 
-Se mantiene la semántica destructiva de los datos de ejemplo: se recrean tickets, categorías,
-etiquetas, contadores, cuentas `@demo.com` y archivos adjuntos de desarrollo; se preserva la marca.
-Conservar configuración **no** significa conservar esos datos. El aviso debe aparecer antes del
-comando, tanto en el README como en su salida.
+The destructive semantics of the example data are maintained: tickets, categories,
+tags, counters, `@demo.com` accounts and development attachment files are recreated; branding is preserved.
+Preserving configuration does **not** mean preserving that data. The notice must appear before the
+command, both in the README and in its output.
 
-Las once cuentas mantienen sus credenciales de demo. Si la instalación conservada usa AD o
-Keycloak, las cuentas locales de ejemplo no entran hasta volver a Local con la cuenta de fábrica.
-No se cambia el método para hacerlas entrar automáticamente.
+The eleven accounts keep their demo credentials. If the preserved installation uses AD or
+Keycloak, the local example accounts do not enter until returning to Local with the factory account.
+The method is not changed to make them enter automatically.
 
-## 5. Keycloak: identidad pública y conexión interna
+## 5. Keycloak: public identity and internal connection
 
-### 5.1 Configuración
+### 5.1 Configuration
 
-Se añade una dirección interna **opcional** al bloque de Keycloak, tanto en Configuración como en
-el paso de entrada del asistente. Vive en `keycloak_settings`, con migración idempotente dentro de
-la versión abierta, y viaja en los DTO de settings y en `config.OIDC`.
+An **optional** internal address is added to the Keycloak block, both in Settings and in
+the wizard's entry step. It lives in `keycloak_settings`, with an idempotent migration inside
+the open version, and travels in the settings DTOs and in `config.OIDC`.
 
-Nombre de contrato aprobado: `internalIssuer` en JSON, `internal_issuer` en PostgreSQL. Es una URL
-completa del mismo reino, no otro emisor ni un secreto. Vacía significa usar las direcciones
-públicas, conservando las instalaciones que ya funcionan. No se añaden variables de entorno para
-sustituir una configuración que vive en la base.
+Approved contract name: `internalIssuer` in JSON, `internal_issuer` in PostgreSQL. It is a complete URL of the same realm, not another issuer nor a secret. Empty means using the public
+addresses, preserving installations that already work. No environment variables are added to
+replace a configuration that lives in the database.
 
-| Dato | Local en el navegador de la máquina |
+| Data | Local in the machine's browser |
 | --- | --- |
-| Aplicación y dirección pública | `http://127.0.0.1:11001` |
-| Emisor público | `http://127.0.0.1:11006/sso/realms/catalina-support` |
-| Dirección interna del mismo reino | `http://keycloak:8080/sso/realms/catalina-support` |
-| Vuelta | `http://127.0.0.1:11001/api/auth/keycloak/callback` |
-| Cliente y secreto de pruebas | Los del reino versionado, documentados como credenciales locales |
+| Application and public address | `http://127.0.0.1:11001` |
+| Public issuer | `http://127.0.0.1:11006/sso/realms/catalina-support` |
+| Internal address of the same realm | `http://keycloak:8080/sso/realms/catalina-support` |
+| Return | `http://127.0.0.1:11001/api/auth/keycloak/callback` |
+| Test client and secret | Those of the versioned realm, documented as local credentials |
 
-Keycloak sigue en su compose propio y en la red del entorno. El navegador llega directamente al
-puerto 11006; no se necesita añadir `/sso` al proxy de Angular ni instalar nginx.
-El reino permite la vuelta local exacta. No se añaden comodines de redirección.
-La dirección anunciada por el contenedor debe poder configurarse para el entorno aislado de pruebas;
-no se obliga a editar el reino ni a tener un archivo de hosts en la máquina.
+Keycloak remains in its own compose and on the environment network. The browser reaches the
+11006 port directly; there is no need to add `/sso` to the Angular proxy or to install nginx.
+The realm allows the exact local return. No redirect wildcards are added.
+The address announced by the container must be configurable for the isolated test environment;
+editing the realm or having a hosts file on the machine is not required.
 
-### 5.1.b Enmienda aprobada: configurar un método todavía vacío
+### 5.1.b Approved amendment: configuring a method that is still empty
 
-**Estado de esta enmienda: aprobada explícitamente por el responsable el 2026-10-03 («Lo apruebo»).** Hallazgo al verificar
-Keycloak desde una instalación vacía: Configuración deshabilita AD y Keycloak si sus campos están
-vacíos, pero los campos sólo se muestran al elegir ese método. No hay forma de rellenarlos por la
-interfaz. El asistente ya permite esa elección provisional.
+**Status of this amendment: explicitly approved by the project owner on 2026-10-03 ("I approve it").** Finding when verifying
+Keycloak from an empty installation: Settings disables AD and Keycloak if their fields are
+empty, but the fields are only shown when choosing that method. There is no way to fill them through the
+interface. The wizard already allows that provisional choice.
 
-Se permite elegir AD o Keycloak en el formulario de Configuración aunque sus datos estén
-vacíos. Elegir sólo muestra los campos; **el método en funcionamiento no cambia hasta guardar**.
-El backend conserva su validación: guardar un método incompleto devuelve 422. Se conserva la cuenta
-de fábrica. No se añaden pantallas, endpoints ni permisos. Se verificó que una instalación local
-vacía permite rellenar y probar los dos métodos sin cargar ejemplos y que un guardado incompleto
-no cambia el método persistido. La aprobación habilita el cambio del selector y su prueba de regresión.
+Choosing AD or Keycloak is allowed in the Settings form even if its data is
+empty. Choosing only shows the fields; **the working method does not change until saving**.
+The backend keeps its validation: saving an incomplete method returns 422. The factory account
+is preserved. No screens, endpoints or permissions are added. It was verified that an empty local
+installation allows filling in and testing both methods without loading examples and that an incomplete save
+does not change the persisted method. The approval enables the selector change and its regression test.
 
-### 5.2 Reglas de conexión y validación
+### 5.2 Connection and validation rules
 
-- El descubrimiento se obtiene desde `internalIssuer`, si está configurado; en caso contrario,
-  desde el emisor público.
-- El `issuer` anunciado debe coincidir con el emisor público configurado. Ausente o distinto:
-  la prueba y el acceso fallan con una clave traducida, antes de canjear credenciales.
-- La URL de autorización enviada al navegador permanece pública.
-- Sólo para peticiones del backend se sustituye el prefijo público del reino por el interno:
-  descubrimiento, canje del código y lectura de UserInfo. Se conserva el resto de la ruta y consulta.
-- La sustitución debe comparar URLs analizadas y límites de ruta, no reemplazar texto arbitrario.
-  Los endpoints deben pertenecer al mismo origen y reino esperado; no se transforma un host o
-  prefijo parecido ni se sigue una redirección a otro origen con secretos o tokens.
-- Se admiten HTTP y HTTPS, puertos y rutas de reino; se rechazan credenciales incrustadas,
-  fragmentos y consultas en las dos direcciones de configuración. No se desactiva la validación TLS.
-- Vaciar la dirección interna restaura la conexión pública. Cambiar los ajustes invalida el
-  descubrimiento recordado, como corresponde a una configuración leída en cada intento.
-- Se mantienen el cliente confidencial, el `state` firmado y la sesión en el fragmento de vuelta.
-  No se añade PKCE ni una nueva validación de ID tokens en este trabajo.
+- Discovery is obtained from `internalIssuer`, if configured; otherwise,
+  from the public issuer.
+- The advertised `issuer` must match the configured public issuer. Missing or different:
+  the test and the access fail with a translated key, before redeeming credentials.
+- The authorization URL sent to the browser remains public.
+- Only for backend requests is the public prefix of the realm replaced by the internal one:
+  discovery, code exchange and UserInfo reading. The rest of the path and query is preserved.
+- The substitution must compare parsed URLs and path boundaries, not replace arbitrary text.
+  The endpoints must belong to the same origin and expected realm; a similar host or
+  prefix is not transformed nor is a redirect to another origin followed with secrets or tokens.
+- HTTP and HTTPS, ports and realm paths are allowed; embedded credentials,
+  fragments and queries are rejected in both configuration addresses. TLS validation is not disabled.
+- Emptying the internal address restores the public connection. Changing the settings invalidates the
+  remembered discovery, as corresponds to a configuration read on every attempt.
+- The confidential client, the signed `state` and the session in the return fragment are maintained.
+  No PKCE or new ID token validation is added in this work.
 
-Ambos campos se explican con texto sencillo y ejemplos, en español e inglés. No se muestra la
-URL interna al usuario que entra por Keycloak; el administrador es quien la configura.
+Both fields are explained with simple text and examples, in Spanish and English. The internal
+URL is not shown to the user who enters through Keycloak; the administrator is the one who configures it.
 
-## 6. Pruebas en una instalación aislada
+## 6. Tests in an isolated installation
 
-Se implementa `tests.yml` en la raíz, con proyecto distinto del de desarrollo y producción:
+`tests.yml` is implemented at the root, with a different project from the development and production ones:
 
-- Contenedores, redes y volúmenes propios, sin nombres globales que coincidan con los actuales.
-- Fuente montada sólo para construir o ejecutar; adjuntos, logs, dependencias y base en volúmenes
-  propios. No monta `_files/`, `_logs/` ni los volúmenes de la instalación local.
-- Frontend, backend, PostgreSQL y Mailpit sin puertos publicados en la máquina.
-- LDAP y Keycloak opcionales mediante un perfil de pruebas de directorio, dentro de esta red.
-  No reutilizan los servicios ni el reino de la instalación local.
-- No entra en la red del motor local ni descarga modelos. Usa `ai-test`, un servidor compatible falso
-  dentro de su propia red, para completar y probar la IA obligatoria sin proveedores reales.
-- El navegador usa `http://frontend.localhost:11001`, permitido explícitamente en Angular. Los enlaces de
-  correo usan esa misma base en la configuración exclusiva de pruebas.
-- El Keycloak aislado anuncia `http://keycloak:8080/sso`; cliente, emisor, URL interna y vuelta
-  coinciden con las direcciones accesibles al navegador del contenedor.
-- Chromium resuelve `frontend.localhost` al servicio `frontend` sólo dentro del navegador de pruebas
-  aisladas; el sufijo localhost proporciona un contexto seguro, para ejercer el portapapeles real como en localhost. No se simula la API ni se cambia
-  la seguridad de la aplicación.
-- Todas las utilidades de Playwright comparten el mismo origen; no quedan respaldos divergentes
-  entre configuración, preparación y limpieza.
+- Its own containers, networks and volumes, without global names that match the current ones.
+- Source mounted only to build or run; attachments, logs, dependencies and database in
+  their own volumes. It does not mount `_files/`, `_logs/` or the local installation volumes.
+- Frontend, backend, PostgreSQL and Mailpit without ports published on the machine.
+- LDAP and Keycloak optional through a directory test profile, inside this network.
+  They do not reuse the services or realm of the local installation.
+- It does not enter the local engine network or download models. It uses `ai-test`, a fake compatible server
+  inside its own network, to complete and test the mandatory AI without real providers.
+- The browser uses `http://frontend.localhost:11001`, explicitly allowed in Angular. Mail links
+  use that same base in the exclusive test configuration.
+- The isolated Keycloak advertises `http://keycloak:8080/sso`; client, issuer, internal URL and return
+  match the addresses accessible to the container's browser.
+- Chromium resolves `frontend.localhost` to the `frontend` service only inside the isolated test
+  browser; the localhost suffix provides a secure context, to exercise the real clipboard as on localhost. The API is not simulated nor is the
+  application's security changed.
+- All Playwright utilities share the same origin; no divergent fallbacks
+  remain between configuration, preparation and cleanup.
 
-El README muestra un recorrido de comandos Docker: preparar una instancia de pruebas nueva,
-arrancar sus servicios, ejecutar Playwright y retirar **sólo** sus recursos. Las dependencias se
-instalan en contenedores; el fallo del runner conserva su código de salida. El comando predeterminado
-no utiliza una dirección externa ni convierte `BASE_URL` en una forma implícita de tocar la instalación
-local. Un destino externo es una opción avanzada explícita y no forma parte de este recorrido.
+The README shows a Docker command path: prepare a new test instance,
+start its services, run Playwright and remove **only** its resources. Dependencies are
+installed in containers; the runner failure keeps its exit code. The default command
+does not use an external address nor turn `BASE_URL` into an implicit way of touching the local
+installation. An external destination is an explicit advanced option and is not part of this path.
 
-La preparación parte del esquema y configura por la API sólo la instalación aislada. Incluye un
-caso de navegador de los cinco pasos desde vacío **antes de sellarla**, seguido de la suite usual.
-Las pruebas crean sus cuentas y fixtures, sin exigir el seeder opcional del usuario. Los endpoints
-requieren la misma protección que en el producto, sin puertas exclusivas para pruebas.
+The preparation starts from the schema and configures through the API only the isolated installation. It includes a
+browser case of the five steps from empty **before sealing it**, followed by the usual suite.
+The tests create their accounts and fixtures, without requiring the user's optional seeder. The endpoints
+require the same protection as in the product, without doors exclusive to tests.
 
-Los informes, trazas y capturas se conservan en una carpeta de resultados identificada como de
-pruebas; retirar la base desechable no borra esas evidencias. No se promete ejecución simultánea de
-varias suites en este alcance. Una pasada nueva comienza con base y archivos de prueba nuevos,
-también después de una pasada interrumpida; la limpieza nunca busca recursos por un prefijo amplio.
+The reports, traces and screenshots are kept in a results folder identified as test
+results; removing the disposable database does not delete those evidences. Simultaneous execution of
+several suites is not promised in this scope. A new pass begins with a new database and test files,
+also after an interrupted pass; cleanup never searches for resources by a broad prefix.
 
-## 7. Documentos y archivos afectados
+## 7. Documents and files affected
 
-Este documento coordina el cambio; las normas de cada área siguen en su documento actual.
-Las enmiendas específicas quedan registradas en los documentos afectados y describen la implementación.
+This document coordinates the change; the rules of each area remain in its current document.
+The specific amendments are recorded in the affected documents and describe the implementation.
 
-| Documento actualizado | Qué decide o refleja | Archivos afectados |
+| Updated document | What it decides or reflects | Affected files |
 | --- | --- | --- |
-| `docs/ambientes.md` | Esquema con un comando, seeder conservando configuración y suite desechable | `dev.yml`, `tests.yml`, `scripts/dev-seed-en.sh` o `scripts/dev-seed-es.sh`, migraciones y `tests/e2e/**` |
-| `docs/arquitectura.md` | Red y volúmenes aislados, hosts admitidos y separación OIDC | Compose, `frontend/angular.json`, cableado del backend |
-| `docs/modules/auth.md` | Descubrimiento, emisor público y conexión interna de Keycloak | `backend/modules/auth/**`, `backend/shared/config/**`, `keycloak.yml`, `config/keycloak/**` |
-| `docs/modules/settings.md` | Nuevo campo interno, lectura, escritura y prueba de conexión | `backend/modules/settings/**`, migración de `keycloak_settings`, pantalla de Configuración |
-| `docs/primer-arranque.md` | Campo interno opcional en el paso de entrada y cobertura desde cero | DTO y servicios de setup, `setup-page.*`, caso Playwright |
-| `docs/interfaz-y-experiencia.md` | Campo y ayudas de Keycloak en las dos pantallas, textos en ambos idiomas | Configuración, asistente y diccionarios de i18n |
-| `README.md` | Recorrido vacío, ejemplos opcionales y pruebas locales reproducibles | Instrucciones y ejemplos de comandos |
-| `docs/README.md` y `AGENTS.md` | Estado as-built y correspondencia documental | Índice y tabla de cobertura |
+| `docs/ambientes.md` | Schema with one command, seeder preserving configuration and disposable suite | `dev.yml`, `tests.yml`, `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`, migrations and `tests/e2e/**` |
+| `docs/arquitectura.md` | Isolated network and volumes, allowed hosts and OIDC separation | Compose, `frontend/angular.json`, backend wiring |
+| `docs/modules/auth.md` | Discovery, public issuer and internal connection of Keycloak | `backend/modules/auth/**`, `backend/shared/config/**`, `keycloak.yml`, `config/keycloak/**` |
+| `docs/modules/settings.md` | New internal field, reading, writing and connection test | `backend/modules/settings/**`, migration of `keycloak_settings`, Settings screen |
+| `docs/primer-arranque.md` | Optional internal field in the entry step and coverage from scratch | Setup DTO and services, `setup-page.*`, Playwright case |
+| `docs/interfaz-y-experiencia.md` | Keycloak field and helps on both screens, texts in both languages | Settings, wizard and i18n dictionaries |
+| `README.md` | Empty path, optional examples and reproducible local tests | Instructions and command examples |
+| `docs/README.md` and `AGENTS.md` | as-built status and documentary correspondence | Index and coverage table |
 
-Los documentos afectados se actualizaron en este trabajo, con la enmienda fechada en su cabecera.
+The affected documents were updated in this work, with the amendment dated in their header.
 
-## 8. Criterios de aceptación
+## 8. Acceptance criteria
 
-1. Desde base nueva: `up` y `run --rm migrate` dejan cero cuentas y cero tickets; el navegador
-   muestra el asistente y al terminar se puede entrar con `admin` / `admin`.
-2. El comando de esquema se puede repetir: conserva datos, ajustes y sello. SQL inválido hace
-   fallar el comando y no se anuncia éxito.
-3. Alta local: el correo llega a Mailpit, su enlace abre esta instalación y permite establecer
-   contraseña e iniciar sesión con la cuenta nueva.
-4. Seeder sobre instalación sellada: compara antes y después las cinco tablas de configuración
-   y la marca; se conservan mientras se recrean los ejemplos previstos y sus adjuntos.
-5. Seeder sobre base nueva o asistente incompleto: deja una demo local utilizable y sellada, sin
-   dominio externo; repetirlo no vuelve a cambiar la configuración de la demo ya sellada.
-6. Keycloak local: contenedor opcional, prueba de conexión, entrada con una persona del reino,
-   vuelta exacta y fragmento borrado. Sin contenedor, Local y la cuenta de fábrica siguen funcionando.
-7. OIDC: emisor incorrecto, reino equivocado, endpoints fuera del prefijo y redirecciones externas
-   se rechazan; se demuestra que el backend usa la dirección interna y el navegador la pública.
-8. Suite aislada: asistente desde vacío, cuentas locales y correos en PC y móvil; LDAP y Keycloak
-   cuando se solicita el perfil. Servicios opcionales ausentes se indican como casos omitidos.
-9. Una pasada fallida o interrumpida no cambia la instalación del usuario y no deja datos de
-   pruebas que contaminen la siguiente. Los informes se conservan y los fallos no se convierten en éxito.
-10. Comandos y montajes se prueban en Linux. Si no hay máquinas Windows o macOS disponibles,
-    se declara esa limitación y no se afirma haber verificado esos sistemas.
+1. From a new database: `up` and `run --rm migrate` leave zero accounts and zero tickets; the browser
+   shows the wizard and on finishing one can enter with `admin` / `admin`.
+2. The schema command can be repeated: it preserves data, settings and seal. Invalid SQL makes
+   the command fail and no success is announced.
+3. Local sign-up: the mail reaches Mailpit, its link opens this installation and allows setting
+   a password and signing in with the new account.
+4. Seeder on a sealed installation: compares the five configuration tables before and after
+   and the branding; they are preserved while the expected examples and their attachments are recreated.
+5. Seeder on a new database or incomplete wizard: leaves a usable and sealed local demo, without
+   external domain; repeating it does not change the configuration of the already sealed demo again.
+6. Local Keycloak: optional container, connection test, entry with a person from the realm,
+   exact return and deleted fragment. Without the container, Local and the factory account keep working.
+7. OIDC: incorrect issuer, wrong realm, endpoints outside the prefix and external redirects
+   are rejected; it is demonstrated that the backend uses the internal address and the browser the public one.
+8. Isolated suite: wizard from empty, local accounts and mail on PC and mobile; LDAP and Keycloak
+   when the profile is requested. Missing optional services are indicated as omitted cases.
+9. A failed or interrupted pass does not change the user's installation and does not leave test
+   data that contaminates the next one. Reports are preserved and failures do not become success.
+10. Commands and mounts are tested on Linux. If no Windows or macOS machines are available,
+    that limitation is stated and those systems are not claimed to have been verified.
 
-## 9. Fuera de alcance
+## 9. Out of scope
 
-Producción y su script, publicación del dominio, etiqueta de versión, cambios de roles o del flujo
-de tickets, migraciones de versiones futuras, sustitución del motor de IA, PKCE, gestión de cuentas
-de servicio de Keycloak y ejecución concurrente de suites. Tampoco se cambia la contraseña de fábrica
-ni se obliga a instalar Go o Node en la máquina.
+Production and its script, publishing the domain, version tag, changes to roles or the ticket
+flow, migrations of future versions, replacement of the AI engine, PKCE, Keycloak service account
+management and concurrent execution of suites. Nor is the factory password changed
+nor is installing Go or Node on the machine required.
 
-## 10. Registro del repaso
+## 10. Review record
 
-El responsable respondió **1A, 2A, 3A** al repaso del documento:
+The project owner answered **1A, 2A, 3A** to the document review:
 
-1. **Seeder:** completa y sella la demo cuando la base es nueva o el asistente está incompleto.
-   Se aceptó para poder probar inmediatamente, con el aviso de que sustituye los pasos incompletos.
-   En una instalación sellada conserva la configuración, como fija la sección 4.
-2. **Keycloak:** la dirección interna es opcional y visible tanto en Configuración como en el
-   asistente. Se aceptó poder configurarla sin editar archivos y rechazar el descubrimiento si
-   el `issuer` falta o no coincide, como fija la sección 5.
-3. **Suite:** retira exclusivamente los datos y recursos de su instancia desechable, conserva
-   los informes y permite incluir LDAP y Keycloak mediante un perfil opcional. Se eligió que
-   cada pasada comience limpia, como fija la sección 6.
+1. **Seeder:** completes and seals the demo when the database is new or the wizard is incomplete.
+   It was accepted in order to test immediately, with the notice that it replaces the incomplete steps.
+   On a sealed installation it preserves the configuration, as section 4 fixes.
+2. **Keycloak:** the internal address is optional and visible both in Settings and in the
+   wizard. Configuring it without editing files was accepted, as was rejecting discovery if
+   the `issuer` is missing or does not match, as section 5 fixes.
+3. **Suite:** removes exclusively the data and resources of its disposable instance, preserves
+   the reports and allows including LDAP and Keycloak through an optional profile. It was chosen that
+   each pass begins clean, as section 6 fixes.
 
-No quedan decisiones de diseño abiertas. Después del repaso, el responsable aprobó explícitamente
-el documento con «Lo apruebo». La implementación y su verificación quedaron completas, y el documento se cierra como `as-built`.
+No design decisions remain open. After the review, the project owner explicitly approved
+the document with "I approve it". The implementation and its verification were completed, and the document is closed as `as-built`.
 
-## 11. Verificación de la implementación
+## 11. Verification of the implementation
 
-Comprobaciones realizadas en copias aisladas de Linux, sin modificar datos de desarrollo o producción:
+Checks made on isolated Linux copies, without modifying development or production data:
 
-- Esquema desde cero: 0 cuentas, 0 tickets y sello nulo. Repetir la migración conserva las
-  11 cuentas, los 25 tickets y el hash de las cinco tablas de configuración. SQL inválido
-  devuelve código 3 y no imprime el mensaje de éxito.
-- Asistente, SMTP de Mailpit, admin/admin, alta local, enlace de contraseña y entrada real
-  desde localhost verificados en navegador. La API del asistente sellado devuelve 409.
-- Seeder sobre instalación sellada: los cinco ajustes conservan exactamente el mismo hash
-  antes y después; se recrean 11 cuentas, 25 tickets y 5 adjuntos. Sobre base nueva y sello nulo
-  deja método local, URL localhost y sello puesto.
-- Keycloak real: autorización pública en localhost, tráfico interno del backend, prueba y
-  guardado desde Configuración, acceso de una persona del reino y fragmento eliminado al volver.
-- Selector vacío, campos visibles y rechazo 422 sin cambiar el método local verificados en
-  PC y móvil. Las 220 pruebas de unidad del frontend pasan. Go: `go test ./...` y `go vet ./...` pasan.
-- Suite con directorios: 214 casos, 193 aprobados, 20 omitidos y uno interrumpido por una
-  recarga de Angular durante un ajuste de formato. Se conserva su informe, con salida 1.
-  En una instalación nueva y estable, el caso interrumpido pasó en PC y móvil: 2 aprobados
-  y 24 de directorio omitidos correctamente al no levantar los servicios. Entre ambas
-  comprobaciones quedan 194 casos distintos verificados y 20 omisiones previstas en la suite completa.
-  No se oculta ni se convierte en éxito la salida fallida de la primera pasada.
-- LDAP presente: el mismo endpoint de detección devuelve 200; sin servicio los casos se omiten.
-- Las pasadas nuevas comienzan con `down -v` exclusivo de `tests.yml`; la retirada de los
-  contenedores y volúmenes conserva los informes y capturas. Las fuentes no reciben escrituras
-  del runner y no se usan volúmenes, adjuntos ni correos del entorno del usuario.
+- Schema from scratch: 0 accounts, 0 tickets and null seal. Repeating the migration preserves the
+  11 accounts, the 25 tickets and the hash of the five configuration tables. Invalid SQL
+  returns code 3 and does not print the success message.
+- Wizard, Mailpit SMTP, admin/admin, local sign-up, password link and real entry
+  from localhost verified in the browser. The sealed wizard's API returns 409.
+- Seeder on a sealed installation: the five settings preserve exactly the same hash
+  before and after; 11 accounts, 25 tickets and 5 attachments are recreated. On a new database and null seal
+  it leaves the local method, localhost URL and seal set.
+- Real Keycloak: public authorization on localhost, backend internal traffic, test and
+  save from Settings, access by a person from the realm and fragment removed on return.
+- Empty selector, visible fields and 422 rejection without changing the local method verified on
+  PC and mobile. The 220 frontend unit tests pass. Rust: `cargo test --all-targets` passes.
+- Suite with directories: 214 cases, 193 approved, 20 omitted and one interrupted by an
+  Angular reload during a formatting adjustment. Its report is kept, with exit 1.
+  On a new and stable installation, the interrupted case passed on PC and mobile: 2 approved
+  and 24 directory ones correctly omitted when the services were not started. Between both
+  checks there remain 194 distinct cases verified and 20 foreseen omissions in the full suite.
+  The failed output of the first pass is neither hidden nor turned into success.
+- LDAP present: the same detection endpoint returns 200; without the service the cases are omitted.
+- New passes begin with `down -v` exclusive to `tests.yml`; removing the
+  containers and volumes preserves the reports and screenshots. The sources receive no writes
+  from the runner and no volumes, attachments or mail from the user's environment are used.
 
-No se han ejecutado estas comprobaciones en Windows o macOS. Producción permanece fuera de alcance.
+These checks have not been run on Windows or macOS. Production remains out of scope.
 
-Hallazgo durante la verificación sin servicios opcionales: `directorio.spec.ts` declaraba
-`respondeElDirectorio`, pero no lo utilizaba antes de ejecutar sus casos. La documentación
-prometía omitirlos cuando LDAP estuviera ausente. Se aplica la detección en `beforeAll`,
-conforme al comportamiento ya aprobado en las secciones 6 y 8; no cambia el producto.
+Finding during verification without optional services: `directorio.spec.ts` declared
+`respondeElDirectorio`, but did not use it before running its cases. The documentation
+promised to omit them when LDAP was absent. Detection is applied in `beforeAll`,
+in accordance with the behavior already approved in sections 6 and 8; the product does not change.
 
-## 12. Arranque limpio y valores iniciales del asistente
+## 12. Clean start and initial wizard values
 
-### 12.1 Hallazgos
+### 12.1 Findings
 
-1. En una base nueva, `backend` espera a que PostgreSQL esté saludable, pero no a que exista el
-   esquema. Por eso alcanza a consultar `installation_settings` y `ai_insights`, escribe errores
-   `42P01` y queda escuchando aunque `/setup` todavía no puede funcionar.
-2. El formulario de `/setup` inicializa el idioma en `es` y la fila nueva de
-   `installation_settings` también nace con `language = 'es'`. Elegir otro idioma sólo cambia el
-   valor que se guardará: no cambia los textos del asistente ni los demás textos de la aplicación.
-3. Mailpit forma parte de `dev.yml`, pero una instalación vacía recibe los campos SMTP vacíos. El
-   README obliga a copiar a mano los valores locales que el entorno ya conoce.
+1. On a new database, `backend` waits for PostgreSQL to be healthy, but not for the
+   schema to exist. That is why it manages to query `installation_settings` and `ai_insights`, writes `42P01`
+   errors and remains listening even though `/setup` cannot work yet.
+2. The `/setup` form initializes the language as `es` and the new `installation_settings`
+   row is also born with `language = 'es'`. Choosing another language only changes the
+   value that will be saved: it does not change the wizard texts or the other application texts.
+3. Mailpit is part of `dev.yml`, but an empty installation receives empty SMTP fields. The
+   README requires manually copying the local values that the environment already knows.
 
-### 12.2 Arranque de desarrollo
+### 12.2 Development start
 
-`docker compose -f dev.yml up -d --build` aplica automáticamente `v1.0.0.sql` antes de iniciar el
-backend. El servicio `migrate` deja de estar oculto tras un perfil; espera a la base saludable,
-termina con éxito y sólo entonces habilita el arranque de `backend` mediante
+`docker compose -f dev.yml up -d --build` automatically applies `v1.0.sql` before starting the
+backend. The `migrate` service is no longer hidden behind a profile; it waits for the database to be healthy,
+finishes successfully and only then enables the start of `backend` through
 `service_completed_successfully`.
 
-La migración sigue siendo transaccional e idempotente. Se puede repetir con
-`docker compose -f dev.yml run --rm migrate`, pero deja de ser un paso obligatorio del recorrido
-normal. Si falla, `backend` no arranca y el error queda en `migrate`; no aparece un backend saludable
-que en realidad carece de tablas. Esto se aplica sólo a `dev.yml`: no cambia el despliegue ni las
-migraciones de producción. `seed` continúa separado, explícito, opcional y con la misma semántica
-destructiva para los datos de ejemplo.
+The migration remains transactional and idempotent. It can be repeated with
+`docker compose -f dev.yml run --rm migrate`, but it is no longer a mandatory step of the normal
+path. If it fails, `backend` does not start and the error remains in `migrate`; a healthy backend
+that actually lacks tables does not appear. This applies only to `dev.yml`: it does not change the deployment or the
+production migrations. `seed` remains separate, explicit, optional and with the same destructive
+semantics for the example data.
 
-### 12.3 Idioma del primer arranque
+### 12.3 Language of the first start
 
-Una instalación nueva nace con inglés como idioma de instalación. Al entrar por primera vez a
-`/setup`, toda esa pantalla se presenta en inglés, aunque el navegador prefiera español o conserve
-una elección anterior de otra instalación.
+A new installation is born with English as the installation language. On entering `/setup`
+for the first time, that whole screen is presented in English, even if the browser prefers Spanish or keeps
+a previous choice from another installation.
 
-El selector **The installation language** sigue ofreciendo English y Español. Cambiarlo actualiza
-inmediatamente todos los textos de la aplicación, incluidos los cinco pasos, ayudas, botones,
-avisos y resumen de `/setup`; también actualiza `html[lang]` y recuerda la elección en el navegador.
-Al guardar el primer paso, el mismo valor queda persistido como idioma global de la instalación. Si
-se vuelve a un asistente empezado, manda el idioma ya
-guardado en esa instalación.
+The **The installation language** selector still offers English and Español. Changing it updates
+immediately all the application texts, including the five steps, helps, buttons,
+notices and summary of `/setup`; it also updates `html[lang]` and remembers the choice in the browser.
+On saving the first step, the same value is persisted as the installation's global language. If
+one returns to a started wizard, the language already
+saved in that installation prevails.
 
-El cambio del valor inicial de `installation_settings.language` de `es` a `en` afecta a bases nuevas.
-No modifica automáticamente el idioma global de instalaciones existentes.
+The change of the initial value of `installation_settings.language` from `es` to `en` affects new databases.
+It does not automatically modify the global language of existing installations.
 
-### 12.4 Valores editables de Mailpit en desarrollo
+### 12.4 Editable Mailpit values in development
 
-Mientras la instalación no esté sellada y no haya correo guardado, la API de `/api/setup` puede
-devolver valores iniciales procedentes del entorno, exclusivos del formulario de primer arranque.
-`dev.yml` declara:
+While the installation is not sealed and there is no saved mail, the `/api/setup` API can
+return initial values coming from the environment, exclusive to the first-start form.
+`dev.yml` declares:
 
-| Campo | Valor inicial de desarrollo |
+| Field | Development initial value |
 | --- | --- |
-| Servidor | `mail` |
-| Puerto | `1025` |
+| Server | `mail` |
+| Port | `1025` |
 | TLS | no |
-| Usuario y contraseña | vacíos |
-| Nombre del remitente | `Catalina Support` |
-| Correo del remitente | `no-responder@catalina-support.local` |
+| User and password | empty |
+| Sender name | `Catalina Support` |
+| Sender email | `no-responder@catalina-support.local` |
 
-Son sugerencias editables: el usuario puede cambiar cualquier campo antes de probar o guardar. Sólo
-se persisten al guardar el paso 4. No son un segundo mecanismo de configuración SMTP ni un respaldo
-para enviar correo después de instalar: el módulo `mail` continúa leyendo exclusivamente la
-configuración guardada. En producción estas variables no se declaran y el formulario permanece
-vacío. Si el asistente ya tiene correo guardado, siempre se devuelve lo guardado y no los valores
-iniciales.
+They are editable suggestions: the user can change any field before testing or saving. They are only
+persisted on saving step 4. They are not a second SMTP configuration mechanism nor a fallback
+for sending mail after installing: the `mail` module continues to read exclusively the
+saved configuration. In production these variables are not declared and the form remains
+empty. If the wizard already has saved mail, the saved values are always returned and not the
+initial ones.
 
-### 12.5 Documentos y código de la implementación
+### 12.5 Documents and code of the implementation
 
-| Documento | Cambio al cerrar como `as-built` |
+| Document | Change on closing as `as-built` |
 | --- | --- |
-| `docs/prueba-local.md` | Un solo comando de arranque, seeders opcionales y valores locales iniciales |
-| `docs/ambientes.md` y `docs/arquitectura.md` | Orden real de servicios y fallo de migración |
-| `docs/primer-arranque.md` | Inglés inicial, traducción inmediata y valores editables de Mailpit |
-| `docs/interfaz-y-experiencia.md` | Comportamiento del selector de idioma durante `/setup` |
-| `README.md` | Quitar el segundo comando obligatorio y explicar que Mailpit ya aparece precargado |
-| `docs/README.md` y `AGENTS.md` | Estado y recuento de las enmiendas afectadas |
+| `docs/prueba-local.md` | A single start command, optional seeders and initial local values |
+| `docs/ambientes.md` and `docs/arquitectura.md` | Real order of services and migration failure |
+| `docs/primer-arranque.md` | Initial English, immediate translation and editable Mailpit values |
+| `docs/interfaz-y-experiencia.md` | Behavior of the language selector during `/setup` |
+| `README.md` | Remove the second mandatory command and explain that Mailpit already appears preloaded |
+| `docs/README.md` and `AGENTS.md` | Status and count of the affected amendments |
 
-El código implementado se limita a `dev.yml`, la carga de configuración del backend y el servicio de
-primer arranque, el valor inicial de la migración, `setup-page.*` y sus pruebas. No cambia los
-seeders, los métodos de acceso, el correo de producción, el flujo posterior al asistente ni el
-despliegue de producción.
+The implemented code is limited to `dev.yml`, the backend configuration load and the first-start
+service, the initial value of the migration, `setup-page.*` and its tests. It does not change the
+seeders, the access methods, production mail, the flow after the wizard or the
+production deployment.
 
-### 12.6 Criterios de aceptación
+### 12.6 Acceptance criteria
 
-1. Con un volumen nuevo, `docker compose -f dev.yml up -d --build` aplica el esquema y después
-   arranca `backend`; sus logs no contienen consultas a tablas inexistentes.
-2. Si la migración falla, `backend` no arranca. Repetirla sobre una base preparada conserva datos,
-   ajustes y sello. No se cargan ejemplos.
-3. Una base nueva abre `/setup` en inglés y muestra English seleccionado. Elegir Español traduce en
-   el acto toda la pantalla, cambia `html[lang]` y se conserva al avanzar, recargar y volver.
-4. Una instalación o cuenta existente conserva su idioma. Reanudar un asistente empezado usa el
-   idioma que ya se guardó.
-5. En desarrollo, el paso 4 muestra los seis valores de Mailpit de la tabla; todos se pueden editar,
-   probar y guardar. Una edición reaparece al recargar.
-6. En producción, y en cualquier entorno sin valores iniciales, el correo empieza vacío. Los valores
-   iniciales nunca sustituyen una configuración guardada ni se usan directamente para enviar.
-7. El README se comprueba desde una base nueva. Las pruebas de backend, frontend y el recorrido de
-   `/setup` en PC y móvil pasan dentro de contenedores.
+1. With a new volume, `docker compose -f dev.yml up -d --build` applies the schema and then
+   starts `backend`; its logs contain no queries to nonexistent tables.
+2. If the migration fails, `backend` does not start. Repeating it on a prepared database preserves data,
+   settings and seal. No examples are loaded.
+3. A new database opens `/setup` in English and shows English selected. Choosing Español translates
+   the whole screen at once, changes `html[lang]` and is preserved when advancing, reloading and returning.
+4. An existing installation or account preserves its language. Resuming a started wizard uses the
+   language that was already saved.
+5. In development, step 4 shows the six Mailpit values from the table; all can be edited,
+   tested and saved. An edit reappears on reload.
+6. In production, and in any environment without initial values, mail starts empty. The initial
+   values never replace a saved configuration nor are they used directly to send.
+7. The README is checked from a new database. The backend, frontend and `/setup` path tests on PC and
+   mobile pass inside containers.
 
-### 12.7 Decisiones registradas antes de escribir
+### 12.7 Decisions recorded before writing
 
-El responsable confirmó el 2026-10-04:
+The project owner confirmed on 2026-10-04:
 
-1. El esquema se aplica automáticamente al levantar desarrollo y `backend` espera su terminación.
-2. `/setup` empieza enteramente en inglés; cambiar el selector traduce toda la aplicación de
-   inmediato y recuerda la elección.
-3. Desarrollo precarga todos los valores locales de Mailpit. Son valores por defecto y el usuario
-   puede modificarlos.
+1. The schema is applied automatically when starting development and `backend` waits for its completion.
+2. `/setup` begins entirely in English; changing the selector translates the whole application
+   immediately and remembers the choice.
+3. Development preloads all the local Mailpit values. They are default values and the user
+   can modify them.
 
-### 12.8 Registro del repaso
+### 12.8 Review record
 
-1. **Fallo de la migración:** el responsable confirmó que `backend` debe permanecer detenido hasta
-   que `migrate` termine correctamente. `database`, `frontend` y Mailpit pueden quedar levantados
-   para diagnosticar el fallo y repetir la migración; no se presenta el backend como saludable.
-2. **Idioma al reanudar:** el responsable confirmó que, después de guardar el primer paso, manda el
-   idioma guardado en esa instalación aunque el navegador recuerde otro. `/setup` lo aplica a toda
-   la interfaz en cuanto carga el estado.
-3. **Correo al reanudar:** el responsable confirmó que los valores iniciales de Mailpit sólo llenan
-   un correo todavía vacío. Después de guardar el paso 4, siempre mandan los valores persistidos por
-   el usuario y los valores iniciales de desarrollo no vuelven a restaurarse.
+1. **Migration failure:** the project owner confirmed that `backend` must remain stopped until
+   `migrate` finishes correctly. `database`, `frontend` and Mailpit may stay up
+   to diagnose the failure and repeat the migration; the backend is not presented as healthy.
+2. **Language on resuming:** the project owner confirmed that, after saving the first step, the
+   language saved in that installation prevails even if the browser remembers another. `/setup` applies it to the whole
+   interface as soon as it loads the state.
+3. **Mail on resuming:** the project owner confirmed that the Mailpit initial values only fill
+   still empty mail. After saving step 4, the values persisted by
+   the user always prevail and the development initial values are not restored again.
 
-El repaso no deja decisiones de diseño abiertas. El responsable aprobó explícitamente la enmienda
-con «Lo apruebo». Implementada y verificada, esta sección y el documento quedan `as-built`.
+The review leaves no design decisions open. The project owner explicitly approved the amendment
+with "I approve it". Implemented and verified, this section and the document remain `as-built`.
 
-### 12.9 Verificación de la implementación
+### 12.9 Verification of the implementation
 
-Verificado el 2026-10-04 en Linux:
+Verified on 2026-10-04 on Linux:
 
-- Una copia aislada de `dev.yml`, con volumen nuevo, ejecutó `migrate`, esperó su salida correcta y
-  arrancó después el backend. Sus logs no contienen `42P01`: leyó las dos tablas y quedó escuchando.
-- `GET /api/setup` devolvió `language: "en"` y los valores de Mailpit aprobados. La base tenía cero
-  usuarios y cero tickets; `installed_at` seguía nulo. Repetir `migrate` terminó correctamente,
-  conservó esos datos y dejó el valor por defecto de la columna en `'en'`.
-- `go test ./...` pasó en todos los paquetes; `go vet ./...` y `gofmt -d` no informaron problemas.
-- El frontend pasó sus 220 pruebas en 21 ficheros.
-- La instalación desechable de Playwright recorrió `/setup` en PC y móvil antes de sellar. Comprobó
-  inglés aunque el navegador pidiera español, traducción inmediata al elegir Español y prioridad
-  del idioma guardado al reanudar. La suite sin servicios opcionales terminó con 175 casos en verde
-  y 39 omitidos.
+- An isolated copy of `dev.yml`, with a new volume, ran `migrate`, waited for its correct output and
+  then started the backend. Its logs contain no `42P01`: it read both tables and remained listening.
+- `GET /api/setup` returned `language: "en"` and the approved Mailpit values. The database had zero
+  users and zero tickets; `installed_at` was still null. Repeating `migrate` finished correctly,
+  preserved that data and left the column's default value at `'en'`.
+- `cargo test --all-targets` passed; `cargo fmt --check` reported no problems.
+- The frontend passed its 220 tests in 21 files.
+- The disposable Playwright installation went through `/setup` on PC and mobile before sealing. It checked
+  English even if the browser requested Spanish, immediate translation when choosing Español and priority
+  of the saved language on resuming. The suite without optional services ended with 175 cases green
+  and 39 omitted.
 
-## 13. Backend escribible fuera del código en la suite aislada
+## 13. Writable backend outside the code tree in the isolated suite
 
-### 13.1 Hallazgo reproducido
+### 13.1 Reproduced finding
 
-Con una instancia nueva, `docker compose -f tests.yml run --rm e2e` se detiene antes de Playwright:
+With a new instance, `docker compose -f tests.yml run --rm e2e` stops before Playwright:
 
 ```text
 error mounting ... backend_tmp ... to /app/tmp:
 create mountpoint for /app/tmp: read-only file system
 ```
 
-`tests.yml` monta el código como `./backend:/app:ro` y después intenta montar un volumen hijo en
-`/app/tmp`. En este runtime OCI el segundo montaje necesita crear su punto dentro de `/app`, que ya
-es de sólo lectura. La suite no alcanza el backend ni el navegador.
+`tests.yml` mounts the code as `./backend:/app:ro` and then tries to mount a child volume at
+`/app/tmp`. In this OCI runtime the second mount needs to create its point inside `/app`, which is already
+read-only. The suite does not reach the backend or the browser.
 
-El volumen existe sólo para Air: `.air.toml` compila `./tmp/server`. La suite aislada no necesita
-recarga en caliente porque el código no cambia durante una pasada.
+The volume exists only for Air: `.air.toml` compiles `./tmp/server`. The isolated suite does not need
+hot reload because the code does not change during a pass.
 
-### 13.2 Solución propuesta
+### 13.2 Proposed solution
 
-El servicio `backend` de `tests.yml`:
+The `backend` service of `tests.yml`:
 
-- conserva `./backend:/app:ro`;
-- define `command: ["go", "run", "."]`, de modo que compila y ejecuta una vez sin Air;
-- elimina `backend_tmp:/app/tmp` y la declaración `backend_tmp` de los volúmenes;
-- conserva `backend_go_mod` y `backend_go_build`, que guardan dependencias y caché fuera de `/app`;
-- conserva los volúmenes de logs, adjuntos y los demás servicios de la suite.
+- keeps `./backend:/app:ro`;
+- defines `command: ["go", "run", "."]`, so that it compiles and runs once without Air;
+- removes `backend_tmp:/app/tmp` and the `backend_tmp` declaration from the volumes;
+- keeps `rust_cargo_registry` and `rust_target`, which store dependencies and cache outside `/app`;
+- keeps the logs, attachments and the other suite service volumes.
 
-`go run` escribe su binario temporal fuera del árbol de código. El backend sigue esperando la
-migración completada y el runner sigue esperando su salud antes de instalar y probar.
+`go run` writes its temporary binary outside the code tree. The backend continues to wait for the
+completed migration and the runner continues to wait for its health before installing and testing.
 
-### 13.3 Alcance
+### 13.3 Scope
 
-Cambian `tests.yml` y la descripción de la suite en `docs/prueba-local.md`, `docs/ambientes.md`,
-`docs/arquitectura.md`, `docs/README.md` y `AGENTS.md`.
+`tests.yml` and the description of the suite change in `docs/prueba-local.md`, `docs/ambientes.md`,
+`docs/arquitectura.md`, `docs/README.md` and `AGENTS.md`.
 
-Quedan fuera `dev.yml`, `.air.toml`, las imágenes, producción, el código Go, las pruebas y sus datos.
-Desarrollo continúa usando Air para recargar; la suite aislada arranca el backend una sola vez.
+Out are `dev.yml`, `.air.toml`, the images, production, the Go code, the tests and their data.
+Development continues to use Air to reload; the isolated suite starts the backend only once.
 
-### 13.4 Criterios de aceptación
-
-1. `docker compose -f tests.yml down -v` seguido de la suite crea el backend sin errores de montaje.
-2. El bind `/app` permanece de sólo lectura y no existe un volumen con destino `/app/tmp`.
-3. El backend espera `migrate`, compila con `go run .`, conecta con la base y responde salud.
-4. La preparación recorre la instalación vacía y Playwright comienza sus casos.
-5. Al terminar, `down -v` elimina todos los volúmenes de la instancia, sin dejar `backend_tmp`.
+### 13.4 Acceptance criteria
+
+1. `docker compose -f tests.yml down -v` followed by the suite creates the backend without mount errors.
+2. The `/app` bind remains read-only and there is no volume with destination `/app/tmp`.
+3. The backend waits for `migrate`, compiles with `cargo run --bin catalina-support`, connects to the database and responds healthy.
+4. The preparation goes through the empty installation and Playwright begins its cases.
+5. At the end, `down -v` removes all volumes of the instance, leaving no `backend_tmp`.
 
-### 13.5 Decisión registrada y registro del repaso
+### 13.5 Recorded decision and review record
 
-El responsable confirmó el 2026-10-06 proponer `go run .`, conservar el código de sólo lectura y
-retirar `backend_tmp`, sin cambiar desarrollo ni producción.
+The project owner confirmed on 2026-10-06 to propose `cargo run --bin catalina-support`, keep the code read-only and
+remove `backend_tmp`, without changing development or production.
 
-En el repaso del mismo día confirmó que:
+In the review of the same day they confirmed that:
 
-1. la suite no necesita recarga con Air: compila y arranca una sola vez;
-2. `backend_go_mod` y `backend_go_build` son las únicas cachés de Go que se conservan;
-3. `down -v` no debe dejar ningún recurso adicional.
-
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente los tres
-documentos con «Apruebo» el 2026-10-06; esa aprobación habilitó modificar `tests.yml`.
+1. the suite does not need reload with Air: it compiles and starts only once;
+2. `rust_cargo_registry` and `rust_target` are the only Go caches that are kept;
+3. `down -v` must not leave any additional resource.
 
-### 13.6 Verificación de la implementación
+The review is closed with no open decisions. The project owner explicitly approved the three
+documents with "I approve" on 2026-10-06; that approval enabled modifying `tests.yml`.
 
-Verificado el 2026-10-06 en Linux, directamente con el `tests.yml` definitivo y sin archivos de
-sobreescritura:
+### 13.6 Verification of the implementation
 
-- `docker compose -f tests.yml --profile directory down -v` dejó una instancia limpia y
-  `docker compose -f tests.yml up -d --build database backend frontend mail` creó y arrancó el
-  backend sin el error OCI de `/app/tmp`;
-- la configuración resuelta conserva `/app` como sólo lectura, usa `command: [go, run, .]` y no
-  declara ningún montaje ni volumen `backend_tmp`;
-- la migración terminó antes del backend, el backend conectó con PostgreSQL y el runner alcanzó su
-  comprobación de salud, preparó una instalación vacía y comenzó Playwright en PC y móvil;
-- `docker compose -f tests.yml run --rm e2e` terminó con salida 0: 177 casos aprobados y 39 omitidos
-  por los servicios y perfiles opcionales ausentes, en 13,3 minutos;
-- el `down -v` final eliminó los contenedores, la red y todos los volúmenes de la instancia; un
-  `docker compose -f tests.yml ps -a` posterior quedó vacío.
+Verified on 2026-10-06 on Linux, directly with the final `tests.yml` and without overwrite
+files:
 
-La enmienda y el documento quedan `as-built`.
+- `docker compose -f tests.yml --profile directory down -v` left a clean instance and
+  `docker compose -f tests.yml up -d --build database backend frontend mail` created and started the
+  backend without the OCI error of `/app/tmp`;
+- the resolved configuration keeps `/app` as read-only, uses `command: [go, run, .]` and does not
+  declare any `backend_tmp` mount or volume;
+- the migration finished before the backend, the backend connected to PostgreSQL and the runner reached its
+  health check, prepared an empty installation and began Playwright on PC and mobile;
+- `docker compose -f tests.yml run --rm e2e` ended with exit 0: 177 cases approved and 39 omitted
+  due to the missing optional services and profiles, in 13.3 minutes;
+- the final `down -v` removed the containers, the network and all volumes of the instance; a
+  subsequent `docker compose -f tests.yml ps -a` was empty.
 
-## 14. Recorrido manual aislado del catálogo real
+The amendment and the document remain `as-built`.
 
-### 14.1 Preparación y evidencia
+## 14. Isolated manual path of the real catalog
 
-El recorrido parte de una instalación vacía y recursos Compose con nombres exclusivos. Antes de
-descargar se anotan memoria y disco disponibles y se contrastan los metadatos del catálogo con la
-fuente oficial. El informe incluye los comandos exactos, versiones de Docker e imagen, tiempos,
-memoria, checksums y resultados del navegador; no incluye credenciales ni binarios.
+### 14.1 Preparation and evidence
 
-### 14.2 Secuencia
+The path starts from an empty installation and Compose resources with exclusive names. Before
+downloading, available memory and disk are noted and the catalog metadata is compared with the
+official source. The report includes the exact commands, Docker and image versions, timings,
+memory, checksums and browser results; it does not include credentials or binaries.
 
-1. Crear el entorno desechable, aplicar la migración y levantar el administrador local vacío.
-2. Recorrer `/setup` en PC y móvil hasta el quinto paso.
-3. Descargar, activar y probar 1.5B; sellar la instalación y verificar una generación en español y
-   otra en inglés.
-4. Abrir `/settings`, descargar y activar 3B y repetir tres generaciones por idioma.
-5. Terminar sólo `llama-server` con cada modelo activo y medir la recuperación, hasta cinco minutos.
-6. Descargar y verificar 7B sin activarlo; comprobar que la falta de RAM se explica en la interfaz.
-7. Volver a 1.5B, borrar 3B y 7B desde la aplicación cuando proceda y ejecutar la limpieza total del
-   proyecto desechable.
+### 14.2 Sequence
 
-### 14.3 Criterios de aceptación
+1. Create the disposable environment, apply the migration and bring up the empty local administrator.
+2. Go through `/setup` on PC and mobile up to the fifth step.
+3. Download, activate and test 1.5B; seal the installation and verify one generation in Spanish and
+   another in English.
+4. Open `/settings`, download and activate 3B and repeat three generations per language.
+5. Terminate only `llama-server` with each active model and measure recovery, up to five minutes.
+6. Download and verify 7B without activating it; check that the lack of RAM is explained in the interface.
+7. Return to 1.5B, delete 3B and 7B from the application when appropriate and run the full cleanup of the
+   disposable project.
 
-- Los tres archivos coinciden con los metadatos oficiales y su checksum; una discrepancia detiene
-  ese modelo y abre una enmienda.
-- 1.5B y 3B quedan activos y sanos, generan tres respuestas válidas por entrada y recuperan salud en
-  cinco minutos o menos después de terminar el hijo.
-- Cada respuesta cumple el contrato objetivo de JSON, campos, idioma y longitud.
-- `/setup` y `/settings` comunican descarga, activación, salud, recursos y errores en PC y móvil.
-- El 7B se valida sin forzar swap ni intentar activarlo con memoria insuficiente.
-- La limpieza no deja contenedores, redes, volúmenes, bases ni modelos del entorno temporal.
+### 14.3 Acceptance criteria
 
-### 14.4 Alcance y decisiones
-
-Este bloque valida lo ya construido. No prueba GPU, servicios externos ni producción y no conserva
-modelos reales. Cualquier defecto que requiera código vuelve primero al ciclo documental dentro del
-bloque 5. El responsable eligió 1A–4A y 5A–9A; el repaso eligió 10A–14A. No quedan decisiones
-abiertas.
-
-### 14.5 Resultado
-
-El recorrido terminó con los tres checksums oficiales, 1.5B y 3B sanos y 24 respuestas válidas. La
-recuperación tardó aproximadamente 4 s y 9 s respectivamente. El rechazo seguro del 7B y su toast se
-comprobaron en PC y móvil. Se usaron exclusivamente los proyectos
-`catalina-support-block5` y `catalina-support-ai-block5`; al cerrar se eliminaron también su volumen
-de modelos, base, cachés, archivos y red.
+- The three files match the official metadata and their checksum; a discrepancy stops
+  that model and opens an amendment.
+- 1.5B and 3B remain active and healthy, generate three valid responses per entry and recover health in
+  five minutes or less after terminating the child.
+- Each response meets the target contract of JSON, fields, language and length.
+- `/setup` and `/settings` communicate download, activation, health, resources and errors on PC and mobile.
+- 7B is validated without forcing swap or trying to activate it with insufficient memory.
+- Cleanup leaves no containers, networks, volumes, databases or models of the temporary environment.
 
-## 15. Recorrido de formato y accesibilidad
+### 14.4 Scope and decisions
 
-1. Levantar una instalación vacía y recorrer `/setup` en español e inglés, claro y oscuro, en PC,
-   tableta y móvil.
-2. Reiniciar la instancia desechable, aplicar el seeder opcional y entrar con los papeles necesarios
-   para alcanzar sesión, armazón, configuración, correo, usuarios y todas las vistas de tickets.
-3. Registrar cada hallazgo con prioridad, contexto, reproducción y una medida observable; completar
-   el inventario antes de corregir.
-4. Corregir primero en el componente compartido cuando el patrón se repita y ejecutar las pruebas de
-   todos sus consumidores.
-5. Repetir ambas lenguas, los dos temas de fábrica y las tres resoluciones sobre cada pantalla
-   afectada; ejecutar las pruebas comunes de contraste para los ocho temas.
-6. Cerrar sólo cuando no quede ningún hallazgo abierto, pasen las pruebas y la limpieza deje vacío el
-   proyecto temporal.
+This block validates what is already built. It does not test GPU, external services or production and does not keep
+real models. Any defect that requires code returns first to the documentary cycle within
+block 5. The project owner chose 1A–4A and 5A–9A; the review chose 10A–14A. No decisions remain
+open.
+
+### 14.5 Result
+
+The path ended with the three official checksums, 1.5B and 3B healthy and 24 valid responses. Recovery
+took approximately 4 s and 9 s respectively. The safe rejection of 7B and its toast were
+checked on PC and mobile. Only the projects
+`catalina-support-block5` and `catalina-support-ai-block5` were used; on closing, their model volume, database, caches, files and network were also removed.
 
-El recorrido aplica WCAG 2.2 AA donde corresponde: teclado y foco, estructura semántica, nombre y
-estado accesibles, contraste y objetivos táctiles. No conserva capturas base, no añade navegadores,
-no altera flujos ni toca producción.
+## 15. Format and accessibility path
 
-### 15.1 Resultado
+1. Bring up an empty installation and go through `/setup` in Spanish and English, light and dark, on PC,
+   tablet and mobile.
+2. Restart the disposable instance, apply the optional seeder and enter with the roles needed
+   to reach session, shell, settings, mail, users and all ticket views.
+3. Record each finding with priority, context, reproduction and an observable measure; complete
+   the inventory before correcting.
+4. Correct first in the shared component when the pattern repeats and run the tests of
+   all its consumers.
+5. Repeat both languages, the two factory themes and the three resolutions on each affected
+   screen; run the common contrast tests for the eight themes.
+6. Close only when no finding remains open, the tests pass and the cleanup leaves the
+   temporary project empty.
 
-El recorrido de `/setup` completó 48 combinaciones. Tras aplicar el seeder se revisaron, por cada
-idioma, 150 vistas autenticadas de los cuatro papeles y 18 vistas públicas. El único hallazgo real
-fue el desbordamiento del filtro de papeles de `/users` en inglés y móvil; la corrección compartida
-pasó PC, tableta y móvil, claro y oscuro, con Administrador y Soporte.
-
-Pasaron 220 pruebas unitarias, 18 casos afectados con 4 omisiones previstas y la suite canónica con
-180 casos aprobados y 38 omisiones previstas. No quedó ningún hallazgo abierto. La instancia
-`catalina-support-block6` se eliminó con sus contenedores, red y volúmenes; desarrollo y producción
-no participaron en el recorrido.
+The path applies WCAG 2.2 AA where applicable: keyboard and focus, semantic structure, accessible name and
+state, contrast and touch targets. It does not keep baseline screenshots, does not add browsers,
+does not alter flows or touch production.
 
-## 16. Propuesta del bloque 8: incorporación desde el repositorio público
+### 15.1 Result
 
-### 16.1 Objetivo y fuente de verdad
-
-El recorrido representa a una persona que llega por primera vez al repositorio público. Parte de un
-clon nuevo de la rama predeterminada `main` y usa únicamente los comandos, direcciones, cuentas y
-explicaciones del README que contiene ese clon. No usa este documento, conocimiento interno, el
-árbol de `dev` ni comandos improvisados para completar un paso.
-
-Una instrucción ausente, incorrecta o que exija conocimiento no publicado es un hallazgo, aunque el
-equipo sepa cómo continuar. Se puede investigar después de registrar el punto exacto, pero no se
-cuenta el recorrido como aprobado mediante ese atajo.
+The `/setup` path completed 48 combinations. After applying the seeder, 150 authenticated views
+of the four roles and 18 public views were reviewed per language. The only real finding
+was the overflow of the `/users` role filter in English and mobile; the shared correction
+passed PC, tablet and mobile, light and dark, with Administrator and Support.
 
-La ejecución real se hace en Linux o en Windows con Docker Desktop WSL2, con Docker y Docker Compose.
-macOS no se simula y no se presenta como verificado. La dirección principal es
-`http://127.0.0.1:11001`; nginx, TLS y el dominio local no forman parte del camino de primera prueba.
-
-### 16.2 Preparación limpia y datos desechables
-
-Los datos de desarrollo actuales fueron declarados desechables por el responsable (15B). Antes del
-clon se detienen los compose de desarrollo, IA, directorio y Keycloak y se eliminan sus contenedores,
-redes y volúmenes, incluido el volumen de modelos. También se limpian `_files` y `_logs` de
-desarrollo. No se crea una copia de respaldo de esos recursos.
-
-Se eliminan las imágenes construidas específicamente para Catalina Support, para que `--build`
-demuestre una construcción nueva. No se purgan imágenes base compartidas, cachés globales de Docker
-ni recursos ajenos al proyecto. El repositorio de trabajo y su historial no se borran ni se usan
-como fuente del clon público.
-
-El clon vive en una carpeta temporal fuera del repositorio de trabajo. Al terminar se eliminan sus
-contenedores, redes, volúmenes, modelo, adjuntos, logs, imágenes propias y la carpeta temporal. Un
-inventario final debe demostrar que no quedan recursos de Catalina Support creados por el recorrido.
-Producción no se detiene, modifica ni consulta.
-
-### 16.3 Recorrido vacío con correo e IA reales
-
-Se sigue el README desde el clon: comprobación de requisitos, construcción y arranque. Una base
-nueva debe llevar a `/setup` sin seeders. Se completan sus cinco pasos con entrada local, región y
-dirección local, Mailpit y el modelo local predeterminado.
-
-El modelo se descarga desde la interfaz, se activa y se prueba de verdad. El criterio no compara una
-frase exacta: exige que el motor quede sano, que Catalina Support obtenga un resumen válido y que
-«Mejorar con IA» devuelva un borrador revisable. Una respuesta vacía, un error oculto o una conexión
-que sólo pasa salud no cumplen.
+220 unit tests passed, 18 affected cases with 4 foreseen omissions and the canonical suite with
+180 cases approved and 38 foreseen omissions. No finding remained open. The instance
+`catalina-support-block6` was removed with its containers, network and volumes; development and production
+did not take part in the path.
 
-Tras sellar la instalación se entra con `admin` / `admin`, se crea una cuenta local usando el flujo
-documentado, se abre su correo real en Mailpit y se establece su contraseña. Con esa cuenta se crea
-un ticket; Soporte o Desarrollo ejercita el resumen y la mejora de redacción según sus permisos.
-El recorrido comprueba que `/setup` ya no se puede reabrir.
-
-### 16.4 Seeders y métodos de entrada opcionales
-
-Después del recorrido vacío se ejecuta exactamente el comando opcional del README. Debe terminar
-correctamente, conservar sello, correo, IA y los demás ajustes de la instalación, y dejar once
-cuentas de ejemplo, veinticinco tickets y cinco adjuntos utilizables. Se comprueba una entrada de
-Usuario, Soporte y Desarrollo con las credenciales publicadas.
-
-AD y Keycloak se levantan después, uno por uno, con sus comandos documentados. Desde Configuración
-se prueba y activa AD, entra una persona del directorio y se confirma la creación o actualización de
-su cuenta al primer acceso. Después se prueba y activa Keycloak y entra una persona del reino. La
-cuenta de fábrica debe poder entrar durante ambos métodos. Al terminar se restaura el método local y
-se comprueba de nuevo una cuenta local.
-
-### 16.5 Tiempos y evidencia
-
-El informe separa:
-
-- **tiempo activo**, dedicado a leer, escribir, elegir opciones y corregir datos;
-- **esperas automáticas**, construcción de imágenes, arranque, descarga del modelo y generación.
-
-Se anotan sistema, arquitectura, versiones de Docker y Compose, commit público probado, comandos
-copiados del README, resultado de cada hito y consumo final de disco del modelo. No se registran
-tokens, contraseñas nuevas, cuerpos privados, cabeceras ni contenido completo de tickets. Las
-capturas o logs temporales se conservan sólo mientras sirvan para diagnosticar un hallazgo y se
-eliminan con el entorno.
-
-No hay un límite de minutos que convierta por sí solo el recorrido en fallo: los tiempos sirven para
-detectar esperas mal explicadas y comparar mejoras futuras. Un proceso detenido sin progreso o sin
-mensaje sí es un hallazgo.
-
-### 16.6 Criterios de cierre y tratamiento de hallazgos
-
-El bloque se cierra sólo si:
-
-1. un clon de `main` completa el camino sin instrucciones externas al README;
-2. la instalación comienza vacía y `/setup` termina y queda sellado;
-3. Mailpit completa el alta local y el modelo real ejecuta resumen y mejora de redacción;
-4. el seeder conserva la configuración y deja 11 cuentas, 25 tickets y 5 adjuntos;
-5. local, AD y Keycloak permiten sus entradas y al final vuelve a funcionar local;
-6. los tiempos quedan separados y la limpieza final no deja recursos del recorrido;
-7. no queda ningún hallazgo abierto.
-
-Una errata o instrucción documental se corrige en el documento que la contiene y se repite desde el
-punto anterior estable. Un hallazgo de comportamiento, interfaz, API, datos, permisos o flujo se
-reporta y vuelve al ciclo de propuesta y aprobación antes de cambiar código. No se agrupan arreglos
-no aprobados dentro de esta auditoría.
-
-### 16.7 Decisiones y exclusiones
-
-El responsable eligió 1A–5A: instalación pública, recursos nuevos, vacío antes de ejemplos, modelo
-local real y métodos opcionales después de local. Eligió 6A–10A: `main`, sólo README, recorrido
-funcional completo, tiempos separados y tratamiento documental estricto de hallazgos. En el repaso
-eligió 11A–14A y 15B: puerto 11001, generación real sin texto fijo, conteos y conservación tras el
-seeder, AD seguido de Keycloak y datos actuales desechables sin respaldo. No quedan decisiones
-abiertas.
-
-Quedan fuera producción, nginx, TLS, dominio, etiqueta `v1.0.0`, proveedores externos, costos,
-GPU, rendimiento comparativo, Windows, macOS y cambios funcionales no aprobados.
-
-## 17. Propuesta de reanudación después del hallazgo de idioma
-
-La primera ejecución pública probó el commit
-`afeae10190a87b0df92941f53d356bfc013453f4` sobre Docker 29.5.2 y Compose 5.1.4. El clon tardó
-0,95 s, el entorno se construyó en 40,14 s y el administrador de IA en 4,14 s. `/setup` comenzó en
-inglés, Mailpit apareció como `mail:1025` y su prueba respondió 200. El modelo predeterminado mostró
-licencia, checksum y requisitos; descargó 1,04 GiB en 55,98 s, ocupó 1,1 GB, quedó sano y completó
-la generación del asistente en 3,91 s.
-
-El recorrido selló la instalación, entró con la cuenta de fábrica, creó por correos reales de
-Mailpit una cuenta de Usuario y otra de Soporte y abrió `CS-2026-0001` desde la interfaz. Los dos
-resúmenes quedaron listos en 16,37 s. «Última acción» salió en inglés; «Motivo» salió en español aun
-cuando el contrato de API decía `language: "en"`. La consulta repetida del detalle también produjo
-logs GORM `record not found` para el interno inexistente. Conforme a 16.6 se detuvo antes de seeders,
-AD y Keycloak y no se modificó código.
-
-El entorno se limpió por completo: contenedores, redes, volúmenes, modelo, imágenes construidas,
-clon y herramientas temporales. El inventario final conservó únicamente recursos previos, incluidas
-las imágenes y contenedores detenidos de producción, que no se tocaron.
-
-Tras implementar y verificar `docs/modules/ai.md`, sección 15, y `docs/modules/tickets.md`, sección
-14, no se continúa desde un punto intermedio. Se publica primero la corrección en `main` y se repite
-todo el bloque 8 desde una clonación y recursos nuevos: instalación vacía, IA local real, alta por
-Mailpit, resúmenes y redacción, seeders, AD, Keycloak, retorno a local, tiempos y limpieza. El cierre
-sigue exigiendo cero hallazgos abiertos.
-
-## 18. Propuesta de reanudación después del hallazgo de disponibilidad TCP
-
-La segunda ejecución pública probó el commit `80e01a75c7bc3b284778bcd214850efb0690714b` con Docker 29.5.2 y Compose 5.1.4. El clon terminó en 2,21 s. El primer `up -d --build` tardó 63,87 s y falló antes del backend: `database` figuró saludable, pero `migrate` recibió `connection refused` al conectar por TCP a `database:11003`. No se inició IA ni se alcanzó `/setup`.
-
-El fallo se atribuye al healthcheck por socket durante la transición entre el servidor temporal de inicialización de PostgreSQL y el servidor definitivo. Se detuvo conforme a 16.6 y se retiraron contenedores, redes, volúmenes, imágenes propias y clon; producción no se consultó ni modificó.
-
-Después de implementar y verificar las secciones nuevas de `docs/ambientes.md` y `docs/arquitectura.md`, la corrección se publicará primero en `main`. Entonces se repetirá nuevamente todo el bloque 8 desde recursos y clon nuevos; no se continúa desde el fallo. Además de los criterios existentes, la pasada comprobará que una base nueva no presenta la carrera, que desarrollo y pruebas migran automáticamente, y que la salud distingue en una comprobación aislada el esquema pendiente de una base inaccesible.
-
-Antes de la repetición pública pasan las pruebas automatizadas de los tres estados de salud y una
-ejecución desechable del servicio manual de producción. En el repaso el responsable eligió 14A–18A:
-publicar y montar las migraciones, permitir que el comando manual levante la base, devolver JSON
-estable, cubrir los tres estados con pruebas y explicar el orden también en el README. Se conservan
-6B, 7A, 8A y 9A, junto con 10A–13A. No quedan decisiones abiertas; falta aprobar explícitamente la
-propuesta antes de modificar código o configuración.
-
-## 19. Reanudación aprobada después del hallazgo de logs
-
-La tercera ejecución pública probó el commit
-`2f7c6468555fdf23efec08716d42755ccefa8b31` con Docker 29.5.2 y Compose 5.1.4. El clon tardó 1,30 s,
-el entorno 47,87 s y el administrador de IA 4,15 s. Desarrollo migró automáticamente sin errores de
-tablas; `/setup` comenzó vacío, en inglés y con Mailpit precargado. El modelo 1.5B descargó
-1.117.320.736 bytes en 49,25 s, quedó sano en 14,62 s y completó la prueba del asistente en 3,04 s.
-
-Se selló la instalación, se completaron altas locales mediante correos reales, se creó
-`CS-2026-0001`, la mejora de redacción devolvió texto y los dos resúmenes quedaron listos con
-`language=en`. El seeder conservó configuración e IA y dejó 11 cuentas, 25 tickets y 5 adjuntos.
-Entraron cuentas de Usuario, Soporte y Desarrollo; después funcionaron AD con creación automática,
-Keycloak mediante su vuelta OIDC real, la cuenta de fábrica y el retorno final al método local.
-
-La inspección final encontró `record not found` con nivel de error al buscar la categoría
-normalizada antes de crearla y al buscar por correo e identidad externa antes de crear cuentas de
-AD y Keycloak. Los resultados funcionales eran correctos, pero contradicen el requisito de una
-operación sin ruido. Se detuvo el cierre y se limpió por completo el entorno, incluido el modelo de
-1,1 GB; producción permaneció intacta.
-
-Tras aprobar, implementar, probar e integrar las secciones propuestas de arquitectura, usuarios y
-tickets, se repetirá todo el bloque 8 desde otro clon público de `main`. Además de los siete
-criterios de 16.6, el examen de logs debe mostrar cero falsos errores por ausencias esperadas y las
-pruebas deben demostrar que un error SQL real conserva su nivel. El responsable eligió 1A–4A; no
-quedan decisiones abiertas.
-
-## 20. Cuarta pasada pública completada
-
-La repetición final probó desde un clon limpio el commit público de `main`
-`b0898922f6d584d9b3349f2de82adc6046e82315`, con Docker 29.5.2 y Compose 5.1.4. El comando exacto
-del README, `docker compose -f dev.yml up -d --build`, construyó y levantó una base nueva en
-29,13 s. La migración automática terminó correctamente y la salud respondió con base disponible.
-`/setup` comenzó sin sello, en inglés, con entrada local y los valores editables de Mailpit.
-
-El administrador de IA levantó en 3,36 s. Desde el asistente se descargó el modelo predeterminado
-`qwen2.5-1.5b-instruct`: 1.117.320.736 bytes en 42,8 s, con checksum válido. La activación tardó
-5,06 s y la generación obligatoria del asistente, 2,49 s. La instalación quedó sellada con inglés,
-`Europe/Berlin`, dirección local, Mailpit y el motor local sano.
-
-La cuenta de fábrica entró y creó por el flujo normal una cuenta de Usuario y una de Soporte. Los
-dos correos de invitación llegaron a Mailpit, sus enlaces permitieron establecer las contraseñas y
-ambas cuentas iniciaron sesión. Se creó `CS-2026-0001`; «Mejorar con IA» devolvió un borrador en
-12,22 s y los resúmenes «Motivo» y «Última acción» llegaron a `listo` en inglés.
-
-El seeder opcional se ejecutó exactamente como indica el README y tardó 4,69 s. Conservó el sello,
-el idioma, la región, la dirección, el correo y la IA; dejó sus 11 cuentas, 25 tickets y 5 adjuntos.
-Entraron las cuentas publicadas de Usuario, Soporte y Desarrollo. Las dos cuentas creadas antes del
-seeder también se conservaron.
-
-Después se levantaron los servicios opcionales. AD respondió a su prueba, se activó y autenticó a
-una persona del directorio, que se aprovisionó al entrar. Keycloak importó el reino, respondió a su
-prueba y completó la vuelta OIDC real con el token en el fragmento; su persona también se
-aprovisionó. La cuenta de fábrica entró durante ambos métodos. Por último se restauró `local` y una
-cuenta local volvió a entrar. El conteo final fue de 15 cuentas —11 del seeder, 2 locales creadas en
-el recorrido y 2 aprovisionadas por AD y Keycloak—, 25 tickets y 5 adjuntos.
-
-La inspección completa de los logs del backend no encontró `ERROR:`, `record not found`, nivel
-`[error]`, pánicos ni errores fatales. La interfaz se abrió además con Chromium en un viewport móvil:
-la instalación sellada redirigió `/setup` a la entrada, conservó `lang=en` y la cuenta local llegó a
-`/tickets`. No se editaron archivos dentro del clon.
-
-Al terminar se bajaron `keycloak.yml`, `active-directory.yml`, `ai.yml` y `dev.yml` con sus
-volúmenes. Se retiraron la base, el modelo de 1,1 GB, cachés, redes, contenedores, clon y herramientas
-temporales del recorrido. Los contenedores detenidos de producción se conservaron sin iniciarlos ni
-modificarlos. Con cero hallazgos abiertos, el bloque 8 queda cerrado.
-
-## 21. Recorrido de prioridades
-
-Sobre una instalación desechable se crea un ticket sin cambiar la selección y se comprueba `medium`.
-Después se crean o modifican casos de los cuatro niveles, se verifica que principal e interno lean
-el mismo valor y que los permisos coincidan con la matriz. Las bandejas se prueban en PC y móvil con
-filtro múltiple, URL recargable y orden crítica→baja con antigüedad como desempate.
-
-El recorrido marca un ticket como crítico y confirma un único correo a todo Soporte activo, con los
-campos mínimos y el idioma global. Luego baja y vuelve a subir la prioridad y comprueba que no haya
-otro correo. Finalmente interrumpe SMTP, cambia otro ticket a crítico y confirma prioridad e
-historial guardados junto al aviso visible de que el correo falló. El seeder debe mostrar los cuatro
-niveles con una distribución realista.
-
-El recorrido automatizado del 2026-10-14 cubre en PC y móvil la corrección de prioridad, la
-persistencia de filtros y orden en la dirección, el historial, la lectura sin edición del Usuario y
-el único correo en Mailpit. El fallo de SMTP se comprueba en backend contra PostgreSQL real: la
-prioridad y su historial permanecen guardados y la respuesta lleva el aviso que presenta el toast.
-Dos aplicaciones consecutivas del seeder dejaron la misma distribución: 2 críticos, 6 altos, 11
-medios y 6 bajos.
-
-## 22. Verificación de la nueva portada
-
-Después de reescribir ambos README se comprobará que una persona puede seguir el camino principal
-en inglés y encontrar el equivalente completo en español; los comandos, puertos, credenciales y
-advertencias deben coincidir. Se verificarán todos los enlaces relativos y los enlaces públicos al
-sitio, la demo y Ko-fi, sin automatizar accesos ni pagos externos.
-
-Para la imagen pública se ejecutará conscientemente el seeder sobre el entorno local, aceptando su
-limpieza documentada de tickets, categorías, etiquetas, cuentas `@demo.com` y adjuntos de
-desarrollo. Antes de capturar se confirmarán marca de fábrica, tema con color institucional, vista
-doble, `Summary`, `Last action` y ausencia de información personal. La evidencia no mostrará la
-cuenta de fábrica, secretos, correos privados ni identificadores de infraestructura.
-
-La validación no tocó producción, `demo.catalina-support.com`, DNS, el sitio, Ko-fi ni el script
-externo de restauración. Todos los enlaces relativos existen, `git diff --check` terminó limpio y
-los Compose de desarrollo e IA son válidos. `prod.yml` confirmó su protección esperada: no puede
-evaluarse sin el archivo privado `config/env/prod.env`, requisito que el README explica en vez de
-ocultar.
-
-La interfaz comprobó en 1920 × 1200 el ticket principal y el interno completos, y en el detalle del
-mismo ticket mostró resultados reales en `Summary` y `Last action` junto a `Improve with AI`. La
-vista doble no renderiza ese panel lateral; se registró el desajuste respecto de la propuesta y se
-resolvió con dos capturas reales complementarias, sin componer ni maquillar la UI.
-
-## 23. Dashboard y reportería
-
-Una instalación desechable generará tickets principales e internos en límites de periodo y zona,
-con respuestas, resoluciones, reaperturas, cierres, prioridades y responsables variados. Las pruebas
-contrastarán los agregados con SQL conocido, el periodo anterior, los umbrales configurables y los
-valores pendientes. Recorrerán Soporte, Desarrollo, Administrador combinado, fábrica y Usuario
-rechazado.
-
-En PC y móvil comprobarán filtros persistentes en URL, gráficos accesibles, actualización manual,
-tabla progresiva, apertura de ticket y CSV completo con duraciones humana/minutos y celdas
-neutralizadas. Producción, dominio, correos y etiqueta `v1.0.0` quedan fuera.
-
-La verificación ejecutada usó PostgreSQL local y los usuarios del seeder. Soporte vio ambos tipos,
-Desarrollo sólo internos, Usuario recibió 403 y Administrador accedió a Dashboard y Configuración.
-Se comprobó un filtro recargable, apertura de fila, CSV completo, vista móvil y restauración de los
-umbrales. Las pruebas automatizadas cubren servicio, repositorio real, contrato HTTP frontend,
-fronteras y compilación. No se tocó producción ni el dominio.
-
-## 24. Aceleración del motor local
-
-La instalación desechable verifica migración y valor inicial Auto, ejecución CPU con el Compose
-normal, atribución de dispositivo, saludo, reinicio y persistencia. Simula capacidad NVIDIA para
-probar argumentos, ausencia, respaldo de Auto, rechazo explícito, bloqueo concurrente y rollback.
-La suite portable pasó en CPU. El manifiesto CUDA y el overlay se resolvieron correctamente. La
-pasada real se completó el 2026-11-05 en Docker Desktop WSL2: la GPU se expuso con `--gpus all`, el
-administrador detectó `NVIDIA RTX A2000 12GB`, el modelo quedó activo y saludable y generó los dos
-resúmenes de un ticket real. La suite E2E completa terminó con 200 aprobadas, 30 omitidas y 0 fallos.
-
-PC y móvil recorren `/setup` y `/settings` en ambos idiomas. Se inspecciona que API, toast y logs no
-expongan UUID, bus, memoria ni trazas. Al terminar se restaura Auto, se baja la variante opcional y
-se conserva el modelo compartido sólo durante el entorno de prueba. Producción, dominio y etiqueta
-siguen fuera.
-
-## 25. Verificación de los modos SMTP
-
-Las pruebas unitarias y de integración cubren: STARTTLS correcto y rechazo cuando no se anuncia;
-TLS directo correcto; `plain` rechazado sin aceptación; aceptación anulada al abandonar el modo;
-rechazo si una sola resolución es pública o IPv6; admisión de `10/8`, `172.16/12`, `192.168/16` y
-`127/8`; y conexión contra la dirección ya validada sin segunda resolución.
-
-La migración se prueba con `smtp_secure=true` y `false`, esperando respectivamente `tls_direct` y
-`starttls`. El entorno de desarrollo verifica aparte que Mailpit queda `plain`, sin usuario ni
-contraseña y con aceptación local explícita. Ninguna prueba autoriza esa excepción en producción.
-
-El recorrido del paso 4 comprueba los tres textos en español e inglés, la advertencia, la
-confirmación persistida mientras el modo siga activo, su borrado al cambiar y los toasts. La prueba
-SMTP continúa sin `MAIL FROM`, `RCPT TO` ni `DATA`. Una comprobación con relay falso reproduce
-`AUTH LOGIN` sin STARTTLS: STARTTLS debe rechazarlo y `plain` sólo debe aceptarlo con confirmación y
-destino privado. Usuario, contraseña y cuerpo no aparecen en API, logs ni capturas.
-
-La ejecución terminó con las regresiones focalizadas de `mail` y `settings` aprobadas, 247 pruebas
-Angular aprobadas, fronteras y compilación de producción correctas. La suite backend completa
-conserva un fallo ajeno y dependiente de datos sembrados en el repositorio de reportería; los
-paquetes afectados por SMTP pasaron. La prueba manual real autenticó contra el relay y confirmó en
-el toast que no se envió ningún correo.
-
-## 26. Verificación del correo real de prueba
-
-Las pruebas unitarias atraviesan la transacción SMTP completa (`MAIL FROM`, `RCPT TO` y `DATA`) y
-comprueban que el remitente y el destinatario son exactamente los escritos. Cubren texto fijo en
-español e inglés, secreto guardado cuando el campo está vacío, secreto temporal sin persistencia,
-rechazo del `From:`, rechazo del destinatario y fallo durante `DATA`.
-
-El endpoint público admite cinco intentos para una pareja IP–destinatario dentro de quince minutos,
-rechaza el sexto con `429`, separa otra IP u otro destinatario y vuelve a admitir al vencer la
-ventana. También se comprueban el `409` tras el sello y que una dirección inválida no inicia SMTP.
-La ruta de Configuración exige capacidad administrativa y no hereda el carácter público de `/setup`.
-
-En PC y móvil se verifica un único botón, el destino no persistido, el carácter opcional y el toast
-**El servidor aceptó el correo para {destinatario}**. Mailpit permite confirmar asunto, cuerpo,
-idioma y cabeceras sin salir del entorno. La comprobación manual contra el relay institucional debe
-usar un buzón controlado y registrar aceptación y recepción como hechos distintos. Los logs se revisan
-para asegurar que sólo contienen destinatario parcialmente oculto y ningún secreto o cuerpo.
-
-## 27. Verificación de actualizaciones y migraciones
-
-La implementación se verificará en instalaciones desechables, sin tocar producción, el dominio ni
-la base habitual. La matriz mínima cubre:
-
-1. Base nueva: crea el respaldo sólo al detectar trabajo, aplica `v1.0.0.sql`, registra checksum y
-   fecha, y arranca backend y frontend después del ejecutor.
-2. Base existente sin historial: reaplica idempotentemente `v1.0.0.sql`, conserva datos y registra
-   la versión sin duplicados.
-3. Reinicio sin pendientes: no ejecuta SQL, no crea respaldo nuevo y arranca normalmente.
-4. Actualización con dos versiones pendientes: las ordena por SemVer, crea un único respaldo y
-   confirma cada transacción en orden.
-5. Error SQL: revierte íntegramente sólo esa versión, no la registra y deja la aplicación detenida
-   con un mensaje que identifica el archivo sin exponer secretos.
-6. Respaldo inválido o imposible: no inicia ninguna migración ni aplicación.
-7. Dos ejecutores concurrentes: el segundo espera el advisory lock, vuelve a leer el historial y no
-   repite trabajo.
-8. Checksum cambiado: la versión actual se reaplica únicamente con `Development=true`; una versión
-   publicada o histórica bloquea el arranque.
-9. Archivo futuro, nombre inválido, versión duplicada o base más nueva que el código: todos se
-   rechazan antes de modificar el esquema.
-10. Archivo `*_dev.sql`: nunca lo descubre el ejecutor; continúa aplicándose sólo por el seeder.
-11. `update.sh`: exige `main`, árbol limpio y avance rápido; un fallo de descarga o compilación deja
-   sirviendo la instalación anterior y no modifica el despliegue activo.
-12. Recuperación: una migración compatible permite levantar temporalmente la versión anterior; no
-   se ejecuta restauración automática. Se valida aparte el procedimiento manual con una copia
-   desechable.
-
-También se comprueban retención de catorce días, nombre del respaldo con versiones, logs completos
-sin DSN ni credenciales, archivos SQL sin transacciones propias, compilación del comando Go,
-configuración resuelta de los tres Compose y las suites existentes. README, runbook y arquitectura
-quedan actualizados a `as-built`.
-
-Se verificaron los casos de base nueva, adopción existente, segundo arranque, rollback, checksum,
-nombres estrictos, exclusión `_dev` y rechazo de `update.sh` fuera de `main`. La exclusión mutua
-queda implementada con un advisory lock sobre una conexión exclusiva; el recorrido con varias
-versiones se ejercerá cuando el responsable abra la siguiente. La suite backend conserva únicamente
-el fallo ambiental conocido del informe sin tickets sembrados.
-
-## 28. Verificación de los ejemplos bilingües
-
-La prueba ejecuta `seed-en` y `seed-es` en bases desechables e independientes. Confirma en ambas las
-once cuentas, 25 tickets, 123 filas de historial, 27 comentarios, siete internos, cinco adjuntos y
-el mismo grafo de identificadores, estados, prioridades, fechas, relaciones y permisos. Verifica
-además nombres, asuntos, comentarios, categorías, etiquetas, motivos, nombres de archivo y contenido
-de adjuntos en el idioma elegido.
-
-Una base nueva adopta el idioma del seeder y queda sellada. Una base ya sellada conserva todos sus
-ajustes al reconstruir los ejemplos, incluso si se ejecuta el seeder del otro idioma. Cambiar el
-idioma de la plataforma sin ejecutar un seeder no modifica datos existentes.
-
-El recorrido en navegador abre las dos variantes con su interfaz correspondiente y comprueba que no
-aparezca contenido humano del idioma opuesto en las seis pantallas destinadas a la web. Las pruebas
-automáticas comparan cantidades y estructura entre idiomas, descargan los cinco adjuntos y validan
-sus bytes. También se resuelven los dos Compose, pasan las suites afectadas y se confirma que el
-ejecutor de producción ignora ambos archivos `*_dev_*.sql`.
-
-La regresión comprueba además que los dos scripts públicos recorren el mismo ejecutor interno y que
-el servicio genérico `seed` ya no forma parte de la configuración resuelta. El responsable cerró el
-repaso con 1A–5A y no quedan decisiones abiertas.
-
-La verificación real ejecutó ambos servicios sobre bases desechables. Cada variante produjo once
-cuentas, 25 tickets, 123 filas de historial, 27 comentarios, siete internos y cinco adjuntos. Una
-base nueva adoptó `en` con `seed-en` y `es` con `seed-es`; una instalación sellada conservó sus
-ajustes al cambiar de juego. La configuración resuelta de Compose contiene sólo `seed-en` y
-`seed-es`, y las pruebas del ejecutor confirman que ignora ambos archivos de desarrollo.
-
-## 29. Regresiones del recorrido efímero sin seeders
-
-> **Cambio coordinado aprobado, implementado y verificado el 2026-10-23.** El responsable eligió
-> 3A y 4A y cerró el repaso con 1A–5A. Las regresiones focalizadas pasaron; la ejecución integral
-> descubrió contratos históricos adicionales que se corrigen en la propuesta de la sección 30.
-
-El preparador oficial de Playwright usa el contrato vigente del paso 4: llena **Enviar prueba a**,
-selecciona SMTP sin cifrado para Mailpit, acepta expresamente ese transporte y pulsa **Enviar correo
-de prueba**. No conserva nombres ni supuestos de la antigua prueba de conexión.
-
-La suite añade regresiones para:
-
-1. abrir el paso 5 sin administrador local, mantener los demás modos y terminar con servidor propio;
-2. alternar Principales e Internos con respuestas fuera de orden sin mezclar sus filas;
-3. exponer un solo botón **Nueva cuenta** en PC y móvil;
-4. usar dos enlaces de contraseña consecutivos en la misma pestaña, corrigiendo el producto sólo si
-   la reproducción falla.
-
-La pasada final parte de volúmenes nuevos, no ejecuta seeders, recorre el preparador oficial y
-destruye contenedores y volúmenes. No toca desarrollo persistente, demo ni producción.
-
-Las regresiones focalizadas se ejecutan en PC y móvil. Después pasan las suites completas de
-frontend y E2E sobre volúmenes vacíos; una corrección no se considera cerrada si sólo pasa el caso
-que la descubrió.
-
-## 30. Limpieza integral de contratos E2E
-
-> **Aprobado, implementado y verificado el 2026-10-24.** El responsable eligió 1A–4A. No quedan
-> decisiones abiertas ni fallos conocidos en la suite vigente.
-
-### 30.1 Regla de vigencia
-
-Una prueba E2E describe únicamente el comportamiento que el producto tiene hoy. Se reescriben los
-casos que todavía esperan rutas, permisos, nombres, columnas, estados o flujos anteriores. No se
-conservan aserciones, omisiones ni fallos conocidos como memoria histórica: esa memoria pertenece a
-Git y al registro de decisiones, no a la suite ejecutable.
-
-No se elimina una prueba sólo porque su contrato haya cambiado. Si la funcionalidad sigue vigente,
-el caso se adapta al contrato actual y conserva cobertura de usuario. Sólo se retira un caso cuando
-la funcionalidad comprobada ya no existe o la misma garantía está cubierta de forma idéntica por
-otro recorrido.
-
-### 30.2 Aislamiento de datos
-
-La suite parte de una instalación vacía y no ejecuta `seed-en` ni `seed-es`. Cada caso crea mediante
-API o interfaz todas las cuentas, tickets, categorías, etiquetas y relaciones que necesita. No usa
-correos, identificadores, cantidades ni textos de la demo. Los datos generados llevan identificadores
-únicos para que el orden de ejecución no cambie el resultado.
-
-Los ayudantes reflejan el modelo actual: el papel operativo y la capacidad administrativa viajan por
-separado; entrar lleva al Dashboard cuando corresponda; y cada recorrido navega explícitamente a la
-pantalla que quiere probar. Ningún ayudante traduce silenciosamente un contrato antiguo.
-
-### 30.3 Motor de IA falso determinista
-
-El servidor estático de nginx se sustituye por un servicio falso pequeño y determinista. Reconoce
-el tipo de solicitud sin depender del orden de las pruebas y devuelve:
-
-1. salud compatible para las pruebas de conexión;
-2. JSON válido y estable para **Motivo** y **Última acción**;
-3. texto profesional válido para **Mejorar con IA**;
-4. respuestas de error controlables cuando un caso necesita comprobar indisponibilidad o rechazo.
-
-El falso no llama a Internet, no descarga modelos y no comparte estado mutable entre pruebas. Los
-recorridos ejercen frontend, backend y adaptador real hasta esa frontera; no interceptan la API del
-producto desde Playwright para fabricar un éxito.
-
-### 30.4 Criterio de cierre
-
-La limpieza termina cuando las **228 pruebas actuales** pasan en PC y móvil desde volúmenes nuevos.
-Las únicas omisiones admitidas son las que requieren un perfil explícito de Active Directory,
-Keycloak o diagnóstico; cada una debe declarar esa dependencia en el propio caso. No quedan
-omisiones por deuda, pruebas marcadas con fallos conocidos ni comentarios que justifiquen una
-expectativa obsoleta.
-
-La verificación incluye `--list`, las pruebas Angular, fronteras, compilación de producción y la suite
-E2E completa sobre una instalación vacía. Al terminar se destruyen contenedores y volúmenes. Demo,
-desarrollo persistente, producción, dominio y publicación quedan fuera de alcance.
-
-La verificación final ejecutó los 228 casos declarados en PC y móvil: 198 pasaron y los 30 omitidos
-pertenecen únicamente a los perfiles explícitos de Active Directory, Keycloak y diagnóstico. Las
-255 pruebas Angular y las fronteras del frontend pasaron. La suite no ejecutó seeders y el servicio
-`ai-test` atendió de forma determinista la prueba de conexión, los resúmenes y la redacción asistida.
-La suite Go completa pasó también. Sus pruebas de reactivación por comentarios crean dentro de una
-transacción sus propias cuentas y tickets, configuran explícitamente el doble de identidades y
-revierten esos datos al terminar; no dependen de contratos que hubiera dejado otro recorrido.
+## 16. Block 8 proposal: onboarding from the public repository
+
+### 16.1 Objective and source of truth
+
+The path represents a person arriving for the first time at the public repository. It starts from a
+new clone of the default branch `main` and uses only the commands, addresses, accounts and
+explanations of the README contained in that clone. It does not use this document, internal knowledge, the
+`dev` tree or improvised commands to complete a step.
+
+A missing, incorrect instruction or one that requires unpublished knowledge is a finding, even if the
+team knows how to continue. It can be investigated after recording the exact point, but the
+path is not counted as approved through that shortcut.
+
+The actual execution is done on Linux or on Windows with Docker Desktop WSL2, with Docker and Docker Compose.
+macOS is not simulated and is not presented as verified. The main address is
+`http://127.0.0.1:11001`; nginx, TLS and the local domain are not part of the first-test path.
+
+### 16.2 Clean preparation and disposable data
+
+The current development data were declared disposable by the project owner (15B). Before the
+clone, the development, AI, directory and Keycloak composes are stopped and their containers,
+networks and volumes are removed, including the model volume. The development `_files` and `_logs` are also
+cleaned. No backup copy of those resources is created.
+
+The images built specifically for Catalina Support are removed, so that `--build` demonstrates a
+new build. Shared base images, global Docker caches and resources outside the project are not purged.
+The working repository and its history are not deleted nor used as the source of the public clone.
+
+The clone lives in a temporary folder outside the working repository. At the end its
+containers, networks, volumes, model, attachments, logs, own images and the temporary folder are removed. A
+final inventory must demonstrate that no Catalina Support resources created by the path remain.
+Production is not stopped, modified or queried.
+
+### 16.3 Empty path with real mail and AI
+
+The README is followed from the clone: requirements check, build and start. A new database
+must lead to `/setup` without seeders. Its five steps are completed with local entry, region and
+local address, Mailpit and the default local model.
+
+The model is downloaded from the interface, activated and truly tested. The criterion does not compare an exact
+phrase: it requires the engine to remain healthy, that Catalina Support obtains a valid summary and that
+"Mejorar con IA" returns a reviewable draft. An empty response, a hidden error or a connection
+that only passes health do not comply.
+
+After sealing the installation one enters with `admin` / `admin`, creates a local account using the documented
+flow, opens its real mail in Mailpit and sets its password. With that account a ticket is created;
+Support or Development exercises the summary and the writing improvement according to their permissions.
+The path checks that `/setup` can no longer be reopened.
+
+### 16.4 Seeders and optional entry methods
+
+After the empty path, exactly the optional command of the README is run. It must finish
+correctly, preserve seal, mail, AI and the other installation settings, and leave eleven
+example accounts, twenty-five tickets and five usable attachments. An entry of
+User, Support and Development is checked with the published credentials.
+
+AD and Keycloak are brought up afterwards, one by one, with their documented commands. From Settings
+AD is tested and activated, a person from the directory enters and the creation or update of
+their account on first access is confirmed. Then Keycloak is tested and activated and a person from the realm enters. The
+factory account must be able to enter during both methods. At the end the local method is restored and
+a local account is checked again.
+
+### 16.5 Timings and evidence
+
+The report separates:
+
+- **active time**, dedicated to reading, writing, choosing options and correcting data;
+- **automatic waits**, image build, start, model download and generation.
+
+System, architecture, Docker and Compose versions, public commit tested, commands
+copied from the README, result of each milestone and final disk consumption of the model are noted. No
+tokens, new passwords, private bodies, headers or complete ticket content are recorded. The
+screenshots or temporary logs are kept only while they serve to diagnose a finding and are
+removed with the environment.
+
+There is no minute limit that by itself turns the path into a failure: the timings serve to
+detect poorly explained waits and compare future improvements. A process stopped without progress or without
+a message is a finding.
+
+### 16.6 Closing criteria and handling of findings
+
+The block is closed only if:
+
+1. a clone of `main` completes the path without instructions external to the README;
+2. the installation begins empty and `/setup` finishes and remains sealed;
+3. Mailpit completes the local sign-up and the real model executes summary and writing improvement;
+4. the seeder preserves the configuration and leaves 11 accounts, 25 tickets and 5 attachments;
+5. local, AD and Keycloak allow their entries and at the end local works again;
+6. the timings remain separated and the final cleanup leaves no resources of the path;
+7. no finding remains open.
+
+A typo or documentary instruction is corrected in the document that contains it and is repeated from the
+previous stable point. A finding of behavior, interface, API, data, permissions or flow is
+reported and returns to the proposal and approval cycle before changing code. Unapproved fixes
+are not grouped within this audit.
+
+### 16.7 Decisions and exclusions
+
+The project owner chose 1A–5A: public installation, new resources, empty before examples, real local
+model and optional methods after local. They chose 6A–10A: `main`, README only, complete functional
+path, separated timings and strict documentary handling of findings. In the review
+they chose 11A–14A and 15B: port 11001, real generation without fixed text, counts and preservation after the
+seeder, AD followed by Keycloak and current data disposable without backup. No decisions remain
+open.
+
+Out are production, nginx, TLS, domain, the `v1.0` tag, external providers, costs,
+GPU, comparative performance, Windows, macOS and unapproved functional changes.
+
+## 17. Resumption proposal after the language finding
+
+The first public execution tested commit
+`afeae10190a87b0df92941f53d356bfc013453f4` on Docker 29.5.2 and Compose 5.1.4. The clone took
+0.95 s, the environment was built in 40.14 s and the AI manager in 4.14 s. `/setup` began in
+English, Mailpit appeared as `mail:1025` and its test responded 200. The default model showed
+license, checksum and requirements; it downloaded 1.04 GiB in 55.98 s, occupied 1.1 GB, remained healthy and completed
+the wizard generation in 3.91 s.
+
+The path sealed the installation, entered with the factory account, created through real Mailpit
+mails a User account and a Support account and opened `CS-2026-0001` from the interface. The two
+summaries were ready in 16.37 s. "Última acción" came out in English; "Motivo" came out in Spanish even
+though the API contract said `language: "en"`. The repeated query of the detail also produced
+GORM `record not found` logs for the nonexistent internal. In accordance with 16.6 it stopped before seeders,
+AD and Keycloak and no code was modified.
+
+The environment was cleaned completely: containers, networks, volumes, model, built images,
+clone and temporary tools. The final inventory kept only previous resources, including
+the stopped production images and containers, which were not touched.
+
+After implementing and verifying `docs/modules/ai.md`, section 15, and `docs/modules/tickets.md`, section
+14, one does not continue from an intermediate point. The correction is published first in `main` and the whole
+block 8 is repeated from a new clone and new resources: empty installation, real local AI, sign-up through
+Mailpit, summaries and writing, seeders, AD, Keycloak, return to local, timings and cleanup. Closure
+still requires zero open findings.
+
+## 18. Resumption proposal after the TCP availability finding
+
+The second public execution tested commit `80e01a75c7bc3b284778bcd214850efb0690714b` with Docker 29.5.2 and Compose 5.1.4. The clone finished in 2.21 s. The first `up -d --build` took 63.87 s and failed before the backend: `database` appeared healthy, but `migrate` received `connection refused` when connecting by TCP to `database:11003`. AI was not started nor was `/setup` reached.
+
+The failure is attributed to the socket healthcheck during the transition between PostgreSQL's temporary initialization server and the final server. It stopped in accordance with 16.6 and containers, networks, volumes, own images and clone were removed; production was neither queried nor modified.
+
+After implementing and verifying the new sections of `docs/ambientes.md` and `docs/arquitectura.md`, the correction will be published first in `main`. Then the whole block 8 will be repeated again from new resources and clone; one does not continue from the failure. In addition to the existing criteria, the pass will check that a new database does not present the race, that development and tests migrate automatically, and that health distinguishes in an isolated check the pending schema from an inaccessible database.
+
+Before the public repetition, the automated tests of the three health states pass and a
+disposable execution of the manual production service. In the review the project owner chose 14A–18A:
+publish and mount the migrations, allow the manual command to bring up the database, return stable
+JSON, cover the three states with tests and explain the order also in the README. 6B, 7A, 8A and 9A are kept,
+together with 10A–13A. No decisions remain open; the proposal remains to be explicitly approved
+before modifying code or configuration.
+
+## 19. Approved resumption after the logs finding
+
+The third public execution tested commit
+`2f7c6468555fdf23efec08716d42755ccefa8b31` with Docker 29.5.2 and Compose 5.1.4. The clone took 1.30 s,
+the environment 47.87 s and the AI manager 4.15 s. Development migrated automatically without table
+errors; `/setup` began empty, in English and with Mailpit preloaded. The 1.5B model downloaded
+1,117,320,736 bytes in 49.25 s, remained healthy in 14.62 s and completed the wizard test in 3.04 s.
+
+The installation was sealed, local sign-ups were completed through real mails, `CS-2026-0001` was created,
+the writing improvement returned text and the two summaries were ready with
+`language=en`. The seeder preserved configuration and AI and left 11 accounts, 25 tickets and 5 attachments.
+User, Support and Development accounts entered; afterwards AD worked with automatic creation,
+Keycloak through its real OIDC return, the factory account and the final return to the local method.
+
+The final inspection found `record not found` with error level when looking for the normalized category
+before creating it and when searching by email and external identity before creating AD
+and Keycloak accounts. The functional results were correct, but they contradict the requirement of an
+operation without noise. Closing was stopped and the environment was cleaned completely, including the 1.1 GB
+model; production remained untouched.
+
+After approving, implementing, testing and integrating the proposed sections of architecture, users and
+tickets, the whole block 8 will be repeated from another public clone of `main`. In addition to the seven
+criteria of 16.6, the log examination must show zero false errors for expected absences and the
+tests must demonstrate that a real SQL error keeps its level. The project owner chose 1A–4A; no
+decisions remain open.
+
+## 20. Fourth public pass completed
+
+The final repetition tested from a clean clone the public commit of `main`
+`b0898922f6d584d9b3349f2de82adc6046e82315`, with Docker 29.5.2 and Compose 5.1.4. The exact command
+of the README, `docker compose -f dev.yml up -d --build`, built and brought up a new database in
+29.13 s. The automatic migration finished correctly and health responded with the database available.
+`/setup` began without a seal, in English, with local entry and the editable Mailpit values.
+
+The AI manager came up in 3.36 s. From the wizard the default model
+`qwen2.5-1.5b-instruct` was downloaded: 1,117,320,736 bytes in 42.8 s, with a valid checksum. Activation took
+5.06 s and the mandatory wizard generation, 2.49 s. The installation was sealed with English,
+`Europe/Berlin`, local address, Mailpit and the healthy local engine.
+
+The factory account entered and created through the normal flow a User account and a Support one. The
+two invitation mails reached Mailpit, their links allowed setting the passwords and
+both accounts signed in. `CS-2026-0001` was created; "Mejorar con IA" returned a draft in
+12.22 s and the "Motivo" and "Última acción" summaries reached `listo` in English.
+
+The optional seeder was run exactly as the README indicates and took 4.69 s. It preserved the seal,
+the language, the region, the address, the mail and the AI; it left its 11 accounts, 25 tickets and 5 attachments.
+The published accounts of User, Support and Development entered. The two accounts created before the
+seeder were also preserved.
+
+Afterwards the optional services were brought up. AD responded to its test, was activated and authenticated
+a person from the directory, who was provisioned on entering. Keycloak imported the realm, responded to its
+test and completed the real OIDC return with the token in the fragment; its person was also
+provisioned. The factory account entered during both methods. Finally `local` was restored and a
+local account entered again. The final count was 15 accounts —11 from the seeder, 2 local ones created in
+the path and 2 provisioned by AD and Keycloak—, 25 tickets and 5 attachments.
+
+The complete inspection of the backend logs found no `ERROR:`, `record not found`, `[error]` level,
+panics or fatal errors. The interface was also opened with Chromium in a mobile viewport:
+the sealed installation redirected `/setup` to the entry, kept `lang=en` and the local account reached
+`/tickets`. No files inside the clone were edited.
+
+At the end `keycloak.yml`, `active-directory.yml`, `ai.yml` and `dev.yml` were brought down with their
+volumes. The database, the 1.1 GB model, caches, networks, containers, clone and temporary tools of the
+path were removed. The stopped production containers were preserved without starting or
+modifying them. With zero open findings, block 8 is closed.
+
+## 21. Priority path
+
+On a disposable installation a ticket is created without changing the selection and `medium` is checked.
+Then cases of the four levels are created or modified, it is verified that main and internal read
+the same value and that the permissions match the matrix. The inboxes are tested on PC and mobile with
+multiple filter, reloadable URL and critical→low order with age as tiebreaker.
+
+The path marks a ticket as critical and confirms a single email to all active Support, with the
+minimum fields and the global language. Then it lowers and raises the priority again and checks that there is no
+other email. Finally it interrupts SMTP, changes another ticket to critical and confirms priority and
+history saved along with the visible notice that the email failed. The seeder must show the four
+levels with a realistic distribution.
+
+The automated path of 2026-10-14 covers on PC and mobile the priority correction, the
+persistence of filters and order in the address, the history, the User's read without editing and
+the single email in Mailpit. The SMTP failure is checked in the backend against real PostgreSQL: the
+priority and its history remain saved and the response carries the notice that the toast presents.
+Two consecutive applications of the seeder left the same distribution: 2 critical, 6 high, 11
+medium and 6 low.
+
+## 22. Verification of the new cover
+
+After rewriting both READMEs it will be checked that a person can follow the main path
+in English and find the complete equivalent in Spanish; the commands, ports, credentials and
+warnings must match. All relative links and the public links to the
+site, the demo and Ko-fi will be verified, without automating external accesses or payments.
+
+For the public image the seeder will be consciously run on the local environment, accepting its
+documented cleanup of tickets, categories, tags, `@demo.com` accounts and development
+attachments. Before capturing, factory branding, theme with institutional color, double
+view, `Summary`, `Last action` and absence of personal information will be confirmed. The evidence will not show the
+factory account, secrets, private emails or infrastructure identifiers.
+
+The validation did not touch production, `demo.catalina-support.com`, DNS, the site, Ko-fi or the external
+restoration script. All relative links exist, `git diff --check` ended clean and
+the development and AI Compose files are valid. `prod.yml` confirmed its expected protection: it cannot
+be evaluated without the private file `config/env/prod.env`, a requirement that the README explains instead of
+hiding.
+
+The interface checked at 1920 × 1200 the main ticket and the complete internal one, and in the detail of the
+same ticket showed real results in `Summary` and `Last action` next to `Improve with AI`. The
+double view does not render that side panel; the mismatch with the proposal was recorded and
+resolved with two complementary real screenshots, without composing or dressing up the UI.
+
+## 23. Dashboard and reporting
+
+A disposable installation will generate main and internal tickets at period and zone boundaries,
+with varied responses, resolutions, reopenings, closings, priorities and assignees. The tests
+will compare the aggregates with known SQL, the previous period, the configurable thresholds and the
+pending values. They will go through Support, Development, combined Administrator, factory and rejected
+User.
+
+On PC and mobile they will check filters persisted in the URL, accessible charts, manual refresh,
+progressive table, ticket opening and complete CSV with human/minutes durations and
+neutralized cells. Production, domain, mail and the `v1.0` tag remain out.
+
+The verification executed used local PostgreSQL and the seeder users. Support saw both types,
+Development only internal ones, User received 403 and Administrator accessed Dashboard and Settings.
+A reloadable filter, row opening, complete CSV, mobile view and restoration of the
+thresholds were checked. The automated tests cover service, real repository, frontend HTTP contract,
+boundaries and build. Production and the domain were not touched.
+
+## 24. Local engine acceleration
+
+The disposable installation verifies migration and initial Auto value, CPU execution with the normal
+Compose, device attribution, greeting, restart and persistence. It simulates NVIDIA capacity to
+test arguments, absence, Auto fallback, explicit rejection, concurrent locking and rollback.
+The portable suite passed on CPU. The CUDA manifest and the overlay resolved correctly. The
+real pass was completed on 2026-11-05 on Docker Desktop WSL2: the GPU was exposed with `--gpus all`, the
+manager detected `NVIDIA RTX A2000 12GB`, the model remained active and healthy and generated the two
+summaries of a real ticket. The full E2E suite ended with 200 approved, 30 omitted and 0 failures.
+
+PC and mobile go through `/setup` and `/settings` in both languages. It is inspected that API, toast and logs do not
+expose UUID, bus, memory or traces. At the end Auto is restored, the optional variant is brought down and
+the shared model is kept only during the test environment. Production, domain and tag
+remain out.
+
+## 25. Verification of the SMTP modes
+
+The unit and integration tests cover: correct STARTTLS and rejection when it is not advertised;
+correct direct TLS; `plain` rejected without acceptance; acceptance cancelled when leaving the mode;
+rejection if a single resolution is public or IPv6; admission of `10/8`, `172.16/12`, `192.168/16` and
+`127/8`; and connection against the already validated address without a second resolution.
+
+The migration is tested with `smtp_secure=true` and `false`, expecting `tls_direct` and
+`starttls` respectively. The development environment separately verifies that Mailpit remains `plain`, without user or
+password and with explicit local acceptance. No test authorizes that exception in production.
+
+The step 4 path checks the three texts in Spanish and English, the warning, the
+confirmation persisted while the mode remains active, its deletion on changing and the toasts. The SMTP test
+continues without `MAIL FROM`, `RCPT TO` or `DATA`. A check with a fake relay reproduces
+`AUTH LOGIN` without STARTTLS: STARTTLS must reject it and `plain` must only accept it with confirmation and
+private destination. User, password and body do not appear in API, logs or screenshots.
+
+The execution ended with the focused regressions of `mail` and `settings` approved, 247
+Angular tests approved, boundaries and production build correct. The full backend suite
+keeps a failure unrelated and dependent on data seeded in the reporting repository; the
+packages affected by SMTP passed. The real manual test authenticated against the relay and confirmed in
+the toast that no email was sent.
+
+## 26. Verification of the real test email
+
+The unit tests go through the complete SMTP transaction (`MAIL FROM`, `RCPT TO` and `DATA`) and
+check that the sender and the recipient are exactly those written. They cover fixed text in
+Spanish and English, secret saved when the field is empty, temporary secret without persistence,
+rejection of the `From:`, rejection of the recipient and failure during `DATA`.
+
+The public endpoint admits five attempts for an IP–recipient pair within fifteen minutes,
+rejects the sixth with `429`, separates another IP or another recipient and admits again when the
+window expires. The `409` after the seal and the fact that an invalid address does not start SMTP are also checked.
+The Settings route requires administrative capability and does not inherit the public character of `/setup`.
+
+On PC and mobile a single button, the non-persisted destination, the optional character and the toast
+**El servidor aceptó el correo para {destinatario}** are verified. Mailpit allows confirming subject, body,
+language and headers without leaving the environment. The manual check against the institutional relay must
+use a controlled mailbox and record acceptance and reception as distinct facts. The logs are reviewed
+to ensure that they only contain a partially hidden recipient and no secret or body.
+
+## 27. Verification of updates and migrations
+
+The implementation will be verified on disposable installations, without touching production, the domain or
+the usual database. The minimum matrix covers:
+
+1. New database: creates the backup only on detecting work, applies `v1.0.sql`, records checksum and
+   date, and starts backend and frontend after the runner.
+2. Existing database without history: idempotently reapplies `v1.0.sql`, preserves data and records
+   the version without duplicates.
+3. Restart without pending work: does not run SQL, does not create a new backup and starts normally.
+4. Update with two pending versions: orders them by SemVer, creates a single backup and
+   confirms each transaction in order.
+5. SQL error: fully reverts only that version, does not record it and leaves the application stopped
+   with a message that identifies the file without exposing secrets.
+6. Invalid or impossible backup: starts no migration or application.
+7. Two concurrent runners: the second waits for the advisory lock, reads the history again and does not
+   repeat work.
+8. Changed checksum: the current version is reapplied only with `Development=true`; a published or
+   historical version blocks startup.
+9. Future file, invalid name, duplicate version or database newer than the code: all are
+   rejected before modifying the schema.
+10. `*_dev.sql` file: the runner never discovers it; it continues to be applied only by the seeder.
+11. `update.sh`: requires `main`, clean tree and fast-forward; a download or build failure leaves
+   the previous installation serving and does not modify the active deployment.
+12. Recovery: a compatible migration allows temporarily bringing up the previous version; no
+   automatic restore is run. The manual procedure with a disposable copy is validated separately.
+
+Fourteen-day retention, backup name with versions, complete logs
+without DSN or credentials, SQL files without their own transactions, build of the Go command,
+resolved configuration of the three Compose files and the existing suites are also checked. README, runbook and architecture
+remain updated to `as-built`.
+
+The cases of new database, existing adoption, second start, rollback, checksum,
+strict names, `_dev` exclusion and rejection of `update.sh` outside `main` were verified. Mutual exclusion
+is implemented with an advisory lock on an exclusive connection; the path with several
+versions will be exercised when the project owner opens the next one. The backend suite keeps only
+the known environmental failure of the report without seeded tickets.
+
+## 28. Verification of the bilingual examples
+
+The test runs `seed-en` and `seed-es` on disposable and independent databases. It confirms in both the
+eleven accounts, 25 tickets, 123 history rows, 27 comments, seven internal tickets, five attachments and
+the same graph of identifiers, states, priorities, dates, relations and permissions. It also verifies
+names, subjects, comments, categories, tags, reasons, file names and content
+of attachments in the chosen language.
+
+A new database adopts the seeder's language and remains sealed. An already sealed database preserves all its
+settings when rebuilding the examples, even if the seeder of the other language is run. Changing the
+platform language without running a seeder does not modify existing data.
+
+The browser path opens both variants with their corresponding interface and checks that no
+human content of the opposite language appears in the six screens intended for the web. The automated
+tests compare quantities and structure between languages, download the five attachments and validate
+their bytes. The two Compose files are also resolved, the affected suites pass and it is confirmed that the
+production runner ignores both `*_dev_*.sql` files.
+
+The regression also checks that the two public scripts go through the same internal runner and that
+the generic `seed` service is no longer part of the resolved configuration. The project owner closed the
+review with 1A–5A and no decisions remain open.
+
+The real verification ran both services on disposable databases. Each variant produced eleven
+accounts, 25 tickets, 123 history rows, 27 comments, seven internal tickets and five attachments. A
+new database adopted `en` with `seed-en` and `es` with `seed-es`; a sealed installation preserved its
+settings when changing sets. The resolved Compose configuration contains only `seed-en` and
+`seed-es`, and the runner tests confirm that it ignores both development files.
+
+## 29. Regressions of the ephemeral path without seeders
+
+> **Coordinated change approved, implemented and verified on 2026-10-23.** The project owner chose
+> 3A and 4A and closed the review with 1A–5A. The focused regressions passed; the full execution
+> discovered additional historical contracts that are corrected in the proposal of section 30.
+
+Playwright's official preparer uses the current step 4 contract: it fills **Enviar prueba a**,
+selects SMTP without encryption for Mailpit, expressly accepts that transport and presses **Enviar correo
+de prueba**. It keeps no names or assumptions from the old connection test.
+
+The suite adds regressions to:
+
+1. open step 5 without a local administrator, keep the other modes and finish with a self-hosted server;
+2. alternate Main and Internal with out-of-order responses without mixing their rows;
+3. expose a single **Nueva cuenta** button on PC and mobile;
+4. use two consecutive password links in the same tab, correcting the product only if
+   the reproduction fails.
+
+The final pass starts from new volumes, does not run seeders, goes through the official preparer and
+destroys containers and volumes. It does not touch persistent development, demo or production.
+
+The focused regressions are run on PC and mobile. Then the full frontend and E2E suites pass
+on empty volumes; a correction is not considered closed if only the case
+that discovered it passes.
+
+## 30. Full cleanup of E2E contracts
+
+> **Approved, implemented and verified on 2026-10-24.** The project owner chose 1A–4A. No decisions
+> remain open and there are no known failures in the current suite.
+
+### 30.1 Validity rule
+
+An E2E test describes only the behavior the product has today. The cases that still expect
+previous routes, permissions, names, columns, states or flows are rewritten. Assertions, omissions and known failures
+are not kept as historical memory: that memory belongs to Git and to the decision record, not to the executable suite.
+
+A test is not removed only because its contract has changed. If the functionality is still current,
+the case is adapted to the current contract and keeps user coverage. A case is only removed when
+the functionality checked no longer exists or the same guarantee is covered identically by
+another path.
+
+### 30.2 Data isolation
+
+The suite starts from an empty installation and does not run `seed-en` or `seed-es`. Each case creates through
+API or interface all the accounts, tickets, categories, tags and relations it needs. It uses no
+mail, identifiers, quantities or texts from the demo. The generated data carry unique
+identifiers so that the execution order does not change the result.
+
+The helpers reflect the current model: the operational role and the administrative capability travel
+separately; entering leads to the Dashboard when appropriate; and each path navigates explicitly to the
+screen it wants to test. No helper silently translates an old contract.
+
+### 30.3 Deterministic fake AI engine
+
+The static nginx server is replaced by a small and deterministic fake service. It recognizes
+the request type without depending on the order of the tests and returns:
+
+1. compatible health for the connection tests;
+2. valid and stable JSON for **Motivo** and **Última acción**;
+3. valid professional text for **Mejorar con IA**;
+4. controllable error responses when a case needs to check unavailability or rejection.
+
+The fake does not call the Internet, does not download models and does not share mutable state between tests. The
+paths exercise frontend, backend and real adapter up to that boundary; they do not intercept the product
+API from Playwright to fabricate a success.
+
+### 30.4 Closing criterion
+
+The cleanup ends when the **228 current tests** pass on PC and mobile from new volumes.
+The only admitted omissions are those that require an explicit profile of Active Directory,
+Keycloak or diagnostics; each one must declare that dependency in the case itself. No
+omissions for debt remain, no tests marked with known failures and no comments that justify an
+obsolete expectation.
+
+The verification includes `--list`, the Angular tests, boundaries, production build and the full
+E2E suite on an empty installation. At the end containers and volumes are destroyed. Demo,
+persistent development, production, domain and publishing remain out of scope.
+
+The final verification ran the 228 declared cases on PC and mobile: 198 passed and the 30 omitted
+belong only to the explicit profiles of Active Directory, Keycloak and diagnostics. The
+255 Angular tests and the frontend boundaries passed. The suite did not run seeders and the service
+`ai-test` deterministically handled the connection test, the summaries and the assisted writing.
+The full Go suite also passed. Its reactivation-by-comments tests create their own accounts and
+tickets inside a transaction, explicitly configure the identity double and
+revert that data at the end; they do not depend on contracts that another path might have left.
+
+## Document control
+
+> **State:** as-built
+> **Last updated:** 2026-11-05
+>
+> **Expansion verified on 2026-11-05.** Section 24 no longer leaves the GPU pending: the NVIDIA
+> variant was tested on Docker Desktop WSL2 with an RTX A2000 12 GB, effective mode `nvidia`, active
+> model and real summaries. Linux with the NVIDIA Container Toolkit remains the other path; native
+> Windows containers are not used.
+>
+> **Full Playwright cleanup approved, implemented and verified on 2026-10-24.** Section
+> 30 removes historical contracts and failures: every case exclusively checks the current product,
+> creates its own data and uses a deterministic fake AI engine for summaries and writing. The
+> project owner chose 1A–4A and approved the document. The final pass ended with 198 cases executed
+> correctly and 30 omissions exclusive to the AD, Keycloak and diagnostic profiles.
+>
+> **Amendment approved, implemented and verified on 2026-10-22:** section 28 defines the equivalence and the real
+> check of the two example sets.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** Section 27 verifies the
+> self-sufficient update and the versioned migrations. The project owner closed and approved
+> decisions 1A–25A. Production was not touched.
+>
+> **Amendment approved, implemented and verified on 2026-10-20: validating the test SMTP send.** Section 26
+> covers ephemeral recipient, real `From:`, unsaved data, persisted secret, language, limit and
+> accuracy of the result. The project owner closed and approved 1A–14A; the focused tests and the 248
+> frontend tests passed, as did boundaries and build.
+>
+> **Amendment approved, implemented and verified on 2026-10-19: SMTP transport matrix.** Section
+> 25 verifies the three modes, the absence of degradation and the private limit of the unencrypted
+> mode. The project owner closed and approved 1A–10A; Mailpit, regressions and a real relay were
+> checked.
+>
+> **Approved and implemented on 2026-10-18.** Section 24 records the portable verification of CPU,
+> NVIDIA detection, Auto fallback and transactional restore without touching production.
+>
+> **Implemented and verified on 2026-10-18.** Section 23 adds verification of the Dashboard,
+> its calculations, permissions, CSV and responsive behavior.
+>
+> **Amendment implemented and verified on 2026-10-17: bilingual README and public screenshots.** Section
+> 22 records the check of the reordered path and of its Spanish equivalence. Local data and the
+> factory branding were restored, and the double view and the AI panel were visually verified. No
+> public environment was touched.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** Section 21 adds the local check of the
+> four priorities, order, filters, history and the non-blocking critical notice. No code is modified
+> before implementing it. The project owner explicitly approved it.
+>
+> **Fourth public pass completed, 2026-10-13.** Section 20 records the complete path
+> from `main`: empty installation, real local model, mail, accounts, ticket, AI, example data,
+> AD, Keycloak and return to local. The inspection ended with no false errors or open findings and
+> all disposable resources were removed; production remained untouched.
+>
+> **Third resumption approved, 2026-10-13.** The path completed installation, AI, mail,
+> examples, AD and Keycloak, but the final review found false `record not found` errors in
+> searches whose absence is normal. Section 19 keeps the evidence and requires a fourth full pass
+> after the correction. The project owner chose and approved 1A–4A; the correction has already passed
+> against real PostgreSQL and remains to be integrated into `main`.
+>
+> **Second resumption approved on 2026-10-13.** Block 8 stopped before `/setup` because `migrate` received `connection refused` after a premature socket healthcheck. Section 18 records timings, cleanup and a full repetition from another corrected `main`. The project owner approved the correction and the plan; the repetition remains to be published and run.
+>
+>
+> **Finding from block 8 and proposed resumption, 2026-10-13.** The first execution stopped on
+> getting a "Motivo" in Spanish on an English deployment. Section 17 keeps the evidence,
+> refers the correction to the AI and tickets documents and requires repeating the full path from
+> `main`. The project owner chose 1A–12A, with 10B, and explicitly approved this amendment on 2026-10-13.
+>
+> **Block 8 proposal, 2026-10-12: public path from scratch.** Section 16 validates the
+> experience of an external person from a clone of `main`, using exclusively the README, an
+> empty installation, the real local model, the optional seeders and the three entry methods. The
+> project owner closed 1A–15B and explicitly approved the proposal on 2026-10-12. Production, domain
+> and the `v1.0` tag remain out.
+>
+> **Amendment implemented and verified on 2026-10-08 (block 6).** Section 15 adds the reproducible path of the
+> full visual review. What exists continues as-built and the proposal requires approval before
+> modifying frontend or tests; the project owner explicitly approved it on 2026-10-08.
+>
+> **Amendment implemented and verified on 2026-10-08 (block 5).** Section 14 contains the isolated manual path
+> to validate the three real models, `/setup` and `/settings`, without touching development. The project owner
+> closed decisions 1A–14A. What exists continues as-built; no models are downloaded and no code is changed
+> until explicit approval is received, granted by the project owner on 2026-10-08.
+>
+> **Amended on 2026-10-06**, explicitly approved by the project owner, implemented and verified
+> in the same work. On repeating the isolated suite it was found that Docker could not
+> mount `backend_tmp:/app/tmp` inside the `./backend:/app:ro` bind: it tries to create the mount point
+> under a read-only parent and the backend did not manage to start. The `tests.yml` backend now runs
+> `cargo run --bin catalina-support` once, keeps `/app:ro` and removes that volume. The canonical execution without
+> optional services ended with 177 cases approved and 39 omitted, and the cleanup removed all
+> resources of the instance.
+>
+> **Amended on 2026-10-04**, explicitly approved by the project owner and implemented in the same
+> work. It corrects the noise of a new database —the backend queries tables before applying the
+> schema—, makes the first start
+> begin in English and its selector translate the whole interface instantly, and preloads in development
+> the editable values of Mailpit. The three decisions were confirmed by the project owner before
+> writing this proposal. The review was closed and the approval "I approve it" enables its
+> implementation.
+>
+> **Proposal of 2026-10-03, explicitly approved by the project owner.** It gathers the project owner's
+> decisions from the two rounds of questions. The first chose local first, schema with a Docker
+> command, local tests and optional Keycloak on localhost. The second chose separating the public
+> and internal addresses of Keycloak, isolating the tests and preserving the configuration when
+> loading examples. **Previous correction by the project owner:** the empty installation is the main
+> path; the agent had suggested starting with examples. This proposal keeps that correction.
+> Approval received after the review: "I approve it". Implemented and verified;
+> amendment §5.1.b also received explicit approval.

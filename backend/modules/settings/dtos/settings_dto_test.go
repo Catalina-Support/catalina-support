@@ -8,14 +8,14 @@ import (
 	"catalina-support/backend/shared/version"
 )
 
-// La marca pública lleva **la versión del sistema**, y llega al JSON con ese nombre
-// (docs/modules/settings.md, sección 5.9).
+// The public brand carries **the system version**, and it reaches the JSON with that name
+// (docs/modules/settings.md, section 5.9).
 //
-// Se prueba aquí, en la traducción, porque es donde puede romperse en silencio: el dato sale del
-// servicio y se queda por el camino si nadie lo copia al DTO. Lo que la instalación tenga en su base
-// da igual para esto, y por eso no hace falta un repositorio.
-func TestLaMarcaPublicaLlevaLaVersion(t *testing.T) {
-	respuesta := NewBrandResponse(services.Public{
+// It is tested here, in the translation, because this is where it can break silently: the data leaves the
+// service and gets lost on the way if no one copies it to the DTO. What the installation has in its database
+// does not matter for this, and that is why a repository is not needed.
+func TestTheBrandPublicCarriesTheVersion(t *testing.T) {
+	response := NewBrandResponse(services.Public{
 		Name:        "Mesa de ayuda de Acme",
 		Version:     version.Version,
 		License:     version.License,
@@ -23,18 +23,18 @@ func TestLaMarcaPublicaLlevaLaVersion(t *testing.T) {
 		Development: version.Development,
 	})
 
-	if respuesta.Version != version.Version {
-		t.Fatalf("la marca debería llevar la versión %q y llevó %q", version.Version, respuesta.Version)
+	if response.Version != version.Version {
+		t.Fatalf("la marca debería llevar la versión %q y llevó %q", version.Version, response.Version)
 	}
 
-	// Y en el JSON va como `version`, que es lo que lee el frontend.
-	datos, err := json.Marshal(respuesta)
+	// And in the JSON it goes as `version`, which is what the frontend reads.
+	data, err := json.Marshal(response)
 	if err != nil {
 		t.Fatalf("no se pudo serializar la marca: %v", err)
 	}
 
 	var suelto map[string]any
-	if err := json.Unmarshal(datos, &suelto); err != nil {
+	if err := json.Unmarshal(data, &suelto); err != nil {
 		t.Fatalf("no se pudo leer lo serializado: %v", err)
 	}
 	if suelto["version"] != version.Version {
@@ -48,12 +48,12 @@ func TestLaMarcaPublicaLlevaLaVersion(t *testing.T) {
 	}
 }
 
-// Y sin versión —una marca que no la trae— el campo va vacío y no se inventa nada: la pantalla
-// entonces no enseña ningún número.
-func TestLaMarcaPublicaSinVersionNoInventaNada(t *testing.T) {
-	respuesta := NewBrandResponse(services.Public{Name: "Catalina Support"})
+// And without a version —a brand that does not carry it— the field is empty and nothing is invented: the screen
+// then shows no number.
+func TestTheBrandPublicWithoutVersionInventsNothing(t *testing.T) {
+	response := NewBrandResponse(services.Public{Name: "Catalina Support"})
 
-	if respuesta.Version != "" {
-		t.Fatalf("sin versión el campo debería ir vacío y llevó %q", respuesta.Version)
+	if response.Version != "" {
+		t.Fatalf("sin versión el campo debería ir vacío y llevó %q", response.Version)
 	}
 }

@@ -1,6 +1,6 @@
 name: catalina-support-tests
 
-# Instancia desechable. No publica puertos ni comparte datos con dev.yml o prod.yml.
+# Disposable instance. It publishes no ports and shares no data with dev.yml or prod.yml.
 services:
   database:
     image: postgres:18-alpine
@@ -14,7 +14,7 @@ services:
   migrate:
     build:
       context: .
-      dockerfile: config/dockerfiles/backend.Dockerfile
+      dockerfile: config/dockerfiles/backend_tools.Dockerfile
     env_file: [./config/env/dev.env]
     environment:
       MIGRATIONS_DIR: /migrations
@@ -22,25 +22,18 @@ services:
     depends_on:
       database: {condition: service_healthy}
     volumes:
-      - ./backend:/app:ro
       - ./backend/migrations:/migrations:ro
       - backups:/backups
-      - backend_go_mod:/go/pkg/mod
-      - backend_go_build:/root/.cache/go-build
-    command: [go, run, ./cmd/migrate]
+    command: [catalina-migrate]
   mail:
     image: axllent/mailpit:latest
     environment:
       MP_SMTP_AUTH_ACCEPT_ANY: '1'
       MP_SMTP_AUTH_ALLOW_INSECURE: '1'
   ai-test:
-    build:
-      context: .
-      dockerfile: config/dockerfiles/backend.Dockerfile
+    image: golang:1.27-alpine
     volumes:
       - ./tests/ai-fake:/ai-fake:ro
-      - backend_go_mod:/go/pkg/mod
-      - backend_go_build:/root/.cache/go-build
     command: [go, run, /ai-fake/main.go]
   frontend:
     networks:
@@ -60,8 +53,6 @@ services:
     build:
       context: .
       dockerfile: config/dockerfiles/backend.Dockerfile
-    # La suite es inmutable durante una pasada: no necesita la recarga de Air. `go run` compila una
-    # vez usando las cachés montadas fuera de /app y permite conservar el código en sólo lectura.
     command: [go, run, .]
     env_file: [./config/env/dev.env]
     environment:
@@ -75,8 +66,7 @@ services:
       ai-test: {condition: service_started}
     volumes:
       - ./backend:/app:ro
-      - backend_go_mod:/go/pkg/mod
-      - backend_go_build:/root/.cache/go-build
+      - go_mod:/go/pkg/mod
       - logs:/logs
       - files:/files
   ldap:
@@ -86,10 +76,9 @@ services:
       LDAP_ORGANISATION: Catalina Support
       LDAP_DOMAIN: ejemplo.com
       LDAP_ADMIN_PASSWORD: admin-directorio
-      LDAP_SEED_INTERNAL_LDIF_PATH: /ldifs
-      LDAP_REMOVE_CONFIG_AFTER_SETUP: 'true'
+      LDAP_REMOVE_CONFIG_AFTER_SETUP: 'false'
       LDAP_NOFILE: '1024'
-    volumes: [./config/ldap:/ldifs:ro]
+    volumes: [./config/ldap:/container/service/slapd/assets/config/bootstrap/ldif/custom]
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     profiles: [directory]
@@ -124,8 +113,7 @@ volumes:
   database:
   frontend_node_modules:
   frontend_cache:
-  backend_go_mod:
-  backend_go_build:
+  go_mod:
   files:
   logs:
   backups:

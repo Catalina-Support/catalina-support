@@ -12,219 +12,219 @@ import (
 	"catalina-support/backend/shared/database"
 )
 
-// Estas pruebas van **contra la base de datos de verdad**, porque añadir un observador escribe dos
-// tablas —`ticket_observers` y `ticket_history`— y lo que hay que comprobar es justo eso: que la
-// segunda vez no deja fila ni historial nuevos, y que el interno guarda los suyos aparte. Todo se
-// hace **dentro de una transacción que se deshace al terminar**, así que no queda nada en la base, y
-// sin base de datos a mano las pruebas **se saltan**: `go test ./...` tiene que seguir sirviendo para
-// lo que no necesita contenedores.
+// These tests run **against the real database**, because adding an observer writes two
+// tables —`ticket_observers` and `ticket_history`— and what must be checked is exactly that: that the
+// second time leaves no new row or history entry, and that the internal ticket keeps its own separately. Everything is
+// done **inside a transaction that is undone at the end**, so nothing remains in the database, and
+// without a database at hand the tests **are skipped**: `go test ./...` must keep serving what
+// does not need containers.
 
-// TestAnadirObservador es la prueba del encargo: se añade a un desarrollador a un principal, queda en
-// la lista, y **añadirlo otra vez no es un error ni deja rastro de más** —ni fila duplicada ni una
-// segunda entrada en el historial— (docs/modules/tickets.md, secciones 2.3.1 y 5, decisión 74).
-func TestAnadirObservador(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestAddObserver is the assignment's test: a developer is added to a main ticket, they appear in
+// the list, and **adding them again is not an error nor does it leave extra traces** —neither a duplicate row nor a
+// second history entry— (docs/modules/tickets.md, sections 2.3.1 and 5, decision 74).
+func TestAddObserver(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	principal := primerNumeroDePrincipal(t, tx)
-	desarrollo1 := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	soporte1 := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
+	main := primerNumberOfMain(t, tx)
+	development1 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	support1 := accountOfTheBase(t, tx, auth.RoleSupport, true)
 
-	// El servicio sólo ve cuentas por su interfaz: el doble lleva las dos que hacen falta.
-	servicio.SetAccounts(cuentasStub{desarrollo1.ID: desarrollo1, soporte1.ID: soporte1})
+	// The service only sees accounts through its interface: the double carries the two that are needed.
+	servicio.SetAccounts(accountsStub{development1.ID: development1, support1.ID: support1})
 
-	// La prueba empieza de cero para ese ticket: se le quitan los observadores que trajera.
-	limpiarObservadores(t, tx, "ticket_id", idDelPrincipal(t, tx, principal))
+	// The test starts from zero for that ticket: observers it brought are removed.
+	cleanObservers(t, tx, "ticket_id", idOfMain(t, tx, main))
 
-	actor := auth.Identity{ID: soporte1.ID, Role: auth.RoleSoporte}
+	actor := auth.Identity{ID: support1.ID, Role: auth.RoleSupport}
 
-	detalle, err := servicio.AddObserver(principal, desarrollo1.ID, actor)
+	detail, err := servicio.AddObserver(main, development1.ID, actor)
 	if err != nil {
 		t.Fatalf("AddObserver falló: %v", err)
 	}
-	if detalle.Ticket.Number != principal || detalle.Ticket.Internal {
-		t.Fatalf("la ficha devuelta no es el principal %q: %+v", principal, detalle.Ticket)
+	if detail.Ticket.Number != main || detail.Ticket.Internal {
+		t.Fatalf("la ficha devuelta no es el principal %q: %+v", main, detail.Ticket)
 	}
-	if !tieneObservador(detalle, desarrollo1.ID) {
-		t.Fatalf("el desarrollador %d no aparece en los observadores: %+v", desarrollo1.ID, detalle.Observers)
+	if !hasObserver(detail, development1.ID) {
+		t.Fatalf("el desarrollador %d no aparece en los observadores: %+v", development1.ID, detail.Observers)
 	}
 
-	// **Otra vez**: contesta igual, la lista queda igual y no se apunta nada de más.
-	repetido, err := servicio.AddObserver(principal, desarrollo1.ID, actor)
+	// **Again**: it responds the same, the list stays the same, and nothing extra is recorded.
+	repetido, err := servicio.AddObserver(main, development1.ID, actor)
 	if err != nil {
 		t.Fatalf("añadir a quien ya observa no debería fallar: %v", err)
 	}
-	if !tieneObservador(repetido, desarrollo1.ID) {
+	if !hasObserver(repetido, development1.ID) {
 		t.Fatal("la lista perdió al observador al añadirlo otra vez")
 	}
-	if filas := contarObservadores(t, tx, "ticket_id", idDelPrincipal(t, tx, principal)); filas != 1 {
+	if filas := countObservers(t, tx, "ticket_id", idOfMain(t, tx, main)); filas != 1 {
 		t.Fatalf("se esperaba una sola fila de observador y hay %d", filas)
 	}
-	if entradas := contarHistorial(t, tx, "ticket_id", idDelPrincipal(t, tx, principal)); entradas != 1 {
-		t.Fatalf("se esperaba una sola entrada de historial y hay %d", entradas)
+	if inputs := countHistory(t, tx, "ticket_id", idOfMain(t, tx, main)); inputs != 1 {
+		t.Fatalf("se esperaba una sola entrada de historial y hay %d", inputs)
 	}
 }
 
-// TestAnadirObservadorPermisos: añadir es de **Soporte y Desarrollo**, como quitar; el usuario y el
-// Administrador reciben `tickets.forbidden` (docs/modules/tickets.md, decisión 63).
+// TestAddObserverPermissions: adding is for **Support and Development**, like removing; the user and the
+// Administrator receive `tickets.forbidden` (docs/modules/tickets.md, decision 63).
 //
-// Estas dos se comprueban sin base de datos: el permiso se decide **antes** de tocar el ticket, así
-// que no hay nada que leer.
-func TestAnadirObservadorPermisos(t *testing.T) {
+// These two are checked without a database: the permission is decided **before** touching the ticket, so
+// there is nothing to read.
+func TestAddObserverPermissions(t *testing.T) {
 	servicio := &Service{}
 
-	if _, err := servicio.AddObserver("CS-2026-0001", 2, usuario); !errors.Is(err, ErrForbidden) {
+	if _, err := servicio.AddObserver("CS-2026-0001", 2, user); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("el usuario debería recibir %v y recibió %v", ErrForbidden, err)
 	}
-	if _, err := servicio.AddObserver("CS-2026-0001", 2, administrador); !errors.Is(err, ErrForbidden) {
+	if _, err := servicio.AddObserver("CS-2026-0001", 2, administrator); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("el administrador debería recibir %v y recibió %v", ErrForbidden, err)
 	}
 }
 
-// TestAnadirObservadorQueNoVale: la cuenta que se añade tiene que ser un **técnico o un desarrollador
-// activo**, que es la regla del etiquetado (decisión 59). Una cuenta de usuario, una desactivada y
-// una que no existe se rechazan con la **misma clave** (`tickets.mention.notAllowed`), porque es la
-// misma regla.
-func TestAnadirObservadorQueNoVale(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestAddObserverThatIsNotValid: the account being added must be an **active technician or developer**,
+// which is the tagging rule (decision 59). A user account, a deactivated one, and
+// one that does not exist are rejected with the **same key** (`tickets.mention.notAllowed`), because it is the
+// same rule.
+func TestAddObserverThatIsNotValid(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	principal := primerNumeroDePrincipal(t, tx)
-	soporte1 := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
-	unUsuario := cuentaDeLaBase(t, tx, auth.RoleUsuario, true)
-	unDesactivado := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
+	main := primerNumberOfMain(t, tx)
+	support1 := accountOfTheBase(t, tx, auth.RoleSupport, true)
+	aUser := accountOfTheBase(t, tx, auth.RoleUser, true)
+	aDesactivado := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
 
-	// Se desactiva dentro de la transacción —y se deshace al terminar—: así la prueba distingue «no
-	// vale por el papel» de «no vale porque está apagada».
-	if err := tx.Exec(`UPDATE users SET is_active = false WHERE id = ?`, unDesactivado.ID).Error; err != nil {
+	// It is deactivated inside the transaction —and undone at the end—: that way the test distinguishes “not
+	// valid because of the role” from “not valid because it is disabled”.
+	if err := tx.Exec(`UPDATE users SET is_active = false WHERE id = ?`, aDesactivado.ID).Error; err != nil {
 		t.Fatalf("no se pudo desactivar la cuenta de prueba: %v", err)
 	}
-	unDesactivado.IsActive = false
+	aDesactivado.IsActive = false
 
-	// El doble de cuentas devuelve lo que hay en la base, ya desactivada la tercera.
-	servicio.SetAccounts(cuentasStub{
-		soporte1.ID:      soporte1,
-		unUsuario.ID:     unUsuario,
-		unDesactivado.ID: unDesactivado,
+	// The accounts double returns what is in the database, with the third one already deactivated.
+	servicio.SetAccounts(accountsStub{
+		support1.ID:     support1,
+		aUser.ID:        aUser,
+		aDesactivado.ID: aDesactivado,
 	})
 
-	actor := auth.Identity{ID: soporte1.ID, Role: auth.RoleSoporte}
+	actor := auth.Identity{ID: support1.ID, Role: auth.RoleSupport}
 
-	casos := []struct {
-		nombre    string
+	cases := []struct {
+		name      string
 		accountID int64
 	}{
-		{"una cuenta de usuario", unUsuario.ID},
-		{"una cuenta desactivada", unDesactivado.ID},
+		{"una cuenta de usuario", aUser.ID},
+		{"una cuenta desactivada", aDesactivado.ID},
 		{"una cuenta que no existe", 999999999},
 	}
 
-	for _, caso := range casos {
-		if _, err := servicio.AddObserver(principal, caso.accountID, actor); !errors.Is(err, ErrMentionNotAllowed) {
-			t.Fatalf("%s debería rechazarse con %v y salió %v", caso.nombre, ErrMentionNotAllowed, err)
+	for _, caso := range cases {
+		if _, err := servicio.AddObserver(main, caso.accountID, actor); !errors.Is(err, ErrMentionNotAllowed) {
+			t.Fatalf("%s debería rechazarse con %v y salió %v", caso.name, ErrMentionNotAllowed, err)
 		}
 	}
 }
 
-// TestAnadirObservadorAUnInterno: el ticket puede ser un **interno**, y sus observadores son los del
-// interno —no los del principal— (docs/modules/tickets.md, sección 2.3.1). Lo puede hacer también
-// Desarrollo, que es el otro papel que observa.
-func TestAnadirObservadorAUnInterno(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
+// TestAddObserverToAnInternal: the ticket can be an **internal** one, and its observers are the
+// internal ticket's —not the main ticket's— (docs/modules/tickets.md, section 2.3.1). Development can also do it,
+// which is the other role that observes.
+func TestAddObserverToAnInternal(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
 
-	interno, principal := unInterno(t, tx)
-	dev1 := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	dev2 := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	soporte1 := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
+	internal, main := aInternal(t, tx)
+	dev1 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	dev2 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	support1 := accountOfTheBase(t, tx, auth.RoleSupport, true)
 
-	servicio.SetAccounts(cuentasStub{dev2.ID: dev2, soporte1.ID: soporte1})
+	servicio.SetAccounts(accountsStub{dev2.ID: dev2, support1.ID: support1})
 
-	limpiarObservadores(t, tx, "internal_ticket_id", interno.ID)
-	antesDelPrincipal := contarObservadores(t, tx, "ticket_id", principal.ID)
+	cleanObservers(t, tx, "internal_ticket_id", internal.ID)
+	beforeOfMain := countObservers(t, tx, "ticket_id", main.ID)
 
-	detalle, err := servicio.AddObserver(interno.Number, dev2.ID, auth.Identity{ID: dev1.ID, Role: auth.RoleDesarrollo})
+	detail, err := servicio.AddObserver(internal.Number, dev2.ID, auth.Identity{ID: dev1.ID, Role: auth.RoleDevelopment})
 	if err != nil {
 		t.Fatalf("AddObserver sobre un interno falló: %v", err)
 	}
-	if !detalle.Ticket.Internal || detalle.Ticket.Number != interno.Number {
-		t.Fatalf("la ficha devuelta no es el interno %q: %+v", interno.Number, detalle.Ticket)
+	if !detail.Ticket.Internal || detail.Ticket.Number != internal.Number {
+		t.Fatalf("la ficha devuelta no es el interno %q: %+v", internal.Number, detail.Ticket)
 	}
-	if !tieneObservador(detalle, dev2.ID) {
-		t.Fatalf("el observador %d no aparece en la ficha del interno: %+v", dev2.ID, detalle.Observers)
+	if !hasObserver(detail, dev2.ID) {
+		t.Fatalf("el observador %d no aparece en la ficha del interno: %+v", dev2.ID, detail.Observers)
 	}
 
-	// La fila es del interno, no del principal, y la lista del principal no se ha tocado.
-	var delInterno int64
+	// The row belongs to the internal ticket, not the main ticket, and the main ticket's list has not been touched.
+	var ofInternal int64
 	if err := tx.Raw(`SELECT count(*) FROM ticket_observers WHERE internal_ticket_id = ? AND account_id = ?`,
-		interno.ID, dev2.ID).Scan(&delInterno).Error; err != nil {
+		internal.ID, dev2.ID).Scan(&ofInternal).Error; err != nil {
 		t.Fatalf("no se pudo leer la fila del interno: %v", err)
 	}
-	if delInterno != 1 {
-		t.Fatalf("se esperaba una fila del observador en el interno y hay %d", delInterno)
+	if ofInternal != 1 {
+		t.Fatalf("se esperaba una fila del observador en el interno y hay %d", ofInternal)
 	}
-	if despues := contarObservadores(t, tx, "ticket_id", principal.ID); despues != antesDelPrincipal {
-		t.Fatalf("los observadores del principal cambiaron: %d antes y %d después", antesDelPrincipal, despues)
+	if after := countObservers(t, tx, "ticket_id", main.ID); after != beforeOfMain {
+		t.Fatalf("los observadores del principal cambiaron: %d antes y %d después", beforeOfMain, after)
 	}
 }
 
-// TestMisTicketsSigueAsignacionYObservacionActual comprueba la pertenencia estricta aprobada:
-// solicitar el ticket no basta; asignarlo u observarlo sí, y retirar la observación lo quita de la
-// bandeja cuando ya no está asignado (docs/modules/tickets.md, sección 29).
-func TestMisTicketsSigueAsignacionYObservacionActual(t *testing.T) {
-	_, tx, _ := servicioDeObservadores(t)
+// TestMyTicketsFollowsCurrentAssignmentAndObservation checks the approved strict membership:
+// requesting the ticket is not enough; assigning or observing it is, and removing the observation takes it out of the
+// inbox when it is no longer assigned (docs/modules/tickets.md, section 29).
+func TestMyTicketsFollowsCurrentAssignmentAndObservation(t *testing.T) {
+	_, tx, _ := servicioOfObservers(t)
 	repo := repositories.NewTicketRepository(tx)
-	numero := primerNumeroDePrincipal(t, tx)
-	ticketID := idDelPrincipal(t, tx, numero)
-	cuenta := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
+	number := primerNumberOfMain(t, tx)
+	ticketID := idOfMain(t, tx, number)
+	account := accountOfTheBase(t, tx, auth.RoleSupport, true)
 
-	limpiarObservadores(t, tx, "ticket_id", ticketID)
-	if err := tx.Exec(`UPDATE tickets SET requester_id = ?, assignee_id = NULL WHERE id = ?`, cuenta.ID, ticketID).Error; err != nil {
+	cleanObservers(t, tx, "ticket_id", ticketID)
+	if err := tx.Exec(`UPDATE tickets SET requester_id = ?, assignee_id = NULL WHERE id = ?`, account.ID, ticketID).Error; err != nil {
 		t.Fatalf("no se pudo preparar el ticket: %v", err)
 	}
 
-	listar := func() bool {
-		filas, _, err := repo.List(repositories.Filtros{Mine: &cuenta.ID, Page: 1, PerPage: 100})
+	list := func() bool {
+		filas, _, err := repo.List(repositories.Filters{Mine: &account.ID, Page: 1, PerPage: 100})
 		if err != nil {
 			t.Fatalf("no se pudo listar Mis tickets: %v", err)
 		}
 		for _, fila := range filas {
-			if fila.Number == numero {
+			if fila.Number == number {
 				return true
 			}
 		}
 		return false
 	}
 
-	if listar() {
+	if list() {
 		t.Fatal("ser solicitante no debe incorporar el ticket a Mis tickets")
 	}
-	if err := tx.Exec(`UPDATE tickets SET assignee_id = ? WHERE id = ?`, cuenta.ID, ticketID).Error; err != nil {
+	if err := tx.Exec(`UPDATE tickets SET assignee_id = ? WHERE id = ?`, account.ID, ticketID).Error; err != nil {
 		t.Fatalf("no se pudo asignar el ticket: %v", err)
 	}
-	if !listar() {
+	if !list() {
 		t.Fatal("el ticket asignado debe aparecer en Mis tickets")
 	}
 	if err := tx.Exec(`UPDATE tickets SET assignee_id = NULL WHERE id = ?`, ticketID).Error; err != nil {
 		t.Fatalf("no se pudo desasignar el ticket: %v", err)
 	}
-	if err := tx.Exec(`INSERT INTO ticket_observers (ticket_id, account_id, added_by_id) VALUES (?, ?, ?)`, ticketID, cuenta.ID, cuenta.ID).Error; err != nil {
+	if err := tx.Exec(`INSERT INTO ticket_observers (ticket_id, account_id, added_by_id) VALUES (?, ?, ?)`, ticketID, account.ID, account.ID).Error; err != nil {
 		t.Fatalf("no se pudo añadir el observador: %v", err)
 	}
-	if !listar() {
+	if !list() {
 		t.Fatal("el ticket observado debe aparecer en Mis tickets")
 	}
-	limpiarObservadores(t, tx, "ticket_id", ticketID)
-	if listar() {
+	cleanObservers(t, tx, "ticket_id", ticketID)
+	if list() {
 		t.Fatal("al dejar de observar un ticket no asignado debe desaparecer de Mis tickets")
 	}
 }
 
 // ============================================================================
-// Utilidades
+// Utilities
 // ============================================================================
 
-// servicioDeObservadores monta el servicio sobre una transacción de la base **de verdad** y deja un
-// doble de cuentas vacío, que cada prueba rellena con lo que necesita. Sin base de datos a mano, se
-// salta.
-func servicioDeObservadores(t *testing.T) (*Service, *gorm.DB, cuentasStub) {
+// servicioOfObservers assembles the service over a **real** database transaction and leaves an
+// empty accounts double, which each test fills with what it needs. Without a database at hand, it
+// skips.
+func servicioOfObservers(t *testing.T) (*Service, *gorm.DB, accountsStub) {
 	t.Helper()
 
 	cfg, err := config.Load()
@@ -245,7 +245,7 @@ func servicioDeObservadores(t *testing.T) (*Service, *gorm.DB, cuentasStub) {
 	if !tx.Migrator().HasTable(&repositories.TicketObserver{}) ||
 		!tx.Migrator().HasTable(&repositories.HistoryEntry{}) {
 		_ = tx.Rollback()
-		t.Skip("faltan ticket_observers o ticket_history: aplica backend/migrations/v1.0.0.sql")
+		t.Skip("faltan ticket_observers o ticket_history: aplica backend/migrations/v1.0.sql")
 	}
 
 	t.Cleanup(func() {
@@ -256,88 +256,88 @@ func servicioDeObservadores(t *testing.T) (*Service, *gorm.DB, cuentasStub) {
 		}
 	})
 
-	cuentas := cuentasStub{}
+	accounts := accountsStub{}
 	servicio := NewService(
 		repositories.NewTicketRepository(tx),
 		repositories.NewConversationRepository(tx),
 		repositories.NewCategoryRepository(tx),
 		"",
 	)
-	servicio.SetAccounts(cuentas)
+	servicio.SetAccounts(accounts)
 
-	return servicio, tx, cuentas
+	return servicio, tx, accounts
 }
 
-// cuentaDeLaBase lee una cuenta real con ese papel y ese estado. `users` es de otro módulo y no se
-// importa: la prueba se limita a traer los datos que el servicio vería por su interfaz. Sin ninguna
-// cuenta que cumpla, se salta.
-func cuentaDeLaBase(t *testing.T, tx *gorm.DB, rol string, activa bool) auth.Account {
+// accountOfTheBase reads a real account with that role and that state. `users` belongs to another module and is not
+// imported: the test limits itself to bringing the data the service would see through its interface. Without any
+// account that matches, it skips.
+func accountOfTheBase(t *testing.T, tx *gorm.DB, rol string, active bool) auth.Account {
 	t.Helper()
 
-	var cuenta auth.Account
+	var account auth.Account
 	if err := tx.Raw(
 		`SELECT id, name, last_name, email, role, is_active FROM users
-		 WHERE role = ? AND is_active = ? ORDER BY id LIMIT 1`, rol, activa,
-	).Scan(&cuenta).Error; err != nil {
+		 WHERE role = ? AND is_active = ? ORDER BY id LIMIT 1`, rol, active,
+	).Scan(&account).Error; err != nil {
 		t.Fatalf("no se pudo leer una cuenta %s: %v", rol, err)
 	}
-	if cuenta.ID == 0 {
-		t.Skipf("no hay ninguna cuenta %s activa=%v: aplica backend/migrations/v1.0.0_dev.sql", rol, activa)
+	if account.ID == 0 {
+		t.Skipf("no hay ninguna cuenta %s activa=%v: aplica backend/migrations/v1.0_dev_es.sql", rol, active)
 	}
 
-	return cuenta
+	return account
 }
 
-// primerNumeroDePrincipal devuelve el número del primer ticket principal de la base.
-func primerNumeroDePrincipal(t *testing.T, tx *gorm.DB) string {
+// primerNumberOfMain returns the number of the first main ticket in the database.
+func primerNumberOfMain(t *testing.T, tx *gorm.DB) string {
 	t.Helper()
 
-	var numero string
-	if err := tx.Raw(`SELECT number FROM tickets ORDER BY id LIMIT 1`).Scan(&numero).Error; err != nil {
+	var number string
+	if err := tx.Raw(`SELECT number FROM tickets ORDER BY id LIMIT 1`).Scan(&number).Error; err != nil {
 		t.Fatalf("no se pudo leer un ticket: %v", err)
 	}
-	if numero == "" {
-		t.Skip("no hay ningún ticket: aplica backend/migrations/v1.0.0_dev.sql")
+	if number == "" {
+		t.Skip("no hay ningún ticket: aplica backend/migrations/v1.0_dev_es.sql")
 	}
 
-	return numero
+	return number
 }
 
-// idDelPrincipal traduce el número a su identificador, que es lo que usan las tablas que cuelgan.
-func idDelPrincipal(t *testing.T, tx *gorm.DB, numero string) int64 {
+// idOfMain translates the number to its identifier, which is what the hanging tables use.
+func idOfMain(t *testing.T, tx *gorm.DB, number string) int64 {
 	t.Helper()
 
 	var id int64
-	if err := tx.Raw(`SELECT id FROM tickets WHERE number = ?`, numero).Scan(&id).Error; err != nil {
-		t.Fatalf("no se pudo leer el identificador de %q: %v", numero, err)
+	if err := tx.Raw(`SELECT id FROM tickets WHERE number = ?`, number).Scan(&id).Error; err != nil {
+		t.Fatalf("no se pudo leer el identificador de %q: %v", number, err)
 	}
 
 	return id
 }
 
-// unInterno devuelve un interno de la base con su principal. Sin ninguno, se salta.
-func unInterno(t *testing.T, tx *gorm.DB) (repositories.InternalTicket, repositories.Ticket) {
+// aInternal returns an internal ticket from the database with its main ticket. Without any, it skips.
+func aInternal(t *testing.T, tx *gorm.DB) (repositories.InternalTicket, repositories.Ticket) {
 	t.Helper()
 
-	var interno repositories.InternalTicket
-	if err := tx.Raw(`SELECT id, ticket_id, number FROM internal_tickets ORDER BY id LIMIT 1`).Scan(&interno).Error; err != nil {
+	var internal repositories.InternalTicket
+	if err := tx.Raw(`SELECT id, ticket_id, number FROM internal_tickets ORDER BY id LIMIT 1`).Scan(&internal).Error; err != nil {
 		t.Fatalf("no se pudo leer un interno: %v", err)
 	}
-	if interno.ID == 0 {
-		t.Skip("no hay ningún ticket interno: aplica backend/migrations/v1.0.0_dev.sql")
+	if internal.ID == 0 {
+		t.Skip("no hay ningún ticket interno: aplica backend/migrations/v1.0_dev_es.sql")
 	}
 
-	var principal repositories.Ticket
-	if err := tx.Raw(`SELECT id, number FROM tickets WHERE id = ?`, interno.TicketID).Scan(&principal).Error; err != nil {
+	var main repositories.Ticket
+	if err := tx.Raw(`SELECT id, number FROM tickets WHERE id = ?`, internal.TicketID).Scan(&main).Error; err != nil {
 		t.Fatalf("no se pudo leer el principal del interno: %v", err)
 	}
 
-	return interno, principal
+	return internal, main
 }
 
-// limpiarObservadores deja el hilo sin observadores dentro de la transacción, para que la prueba
-// cuente desde cero. La columna es `ticket_id` o `internal_ticket_id`.
-func limpiarObservadores(t *testing.T, tx *gorm.DB, columna string, id int64) {
+// cleanObservers leaves the thread without observers inside the transaction, so that the test
+// counts from zero. The column is `ticket_id` or `internal_ticket_id`.
+func cleanObservers(t *testing.T, tx *gorm.DB, columna string, id int64) {
 	t.Helper()
 
 	if err := tx.Exec("DELETE FROM ticket_observers WHERE "+columna+" = ?", id).Error; err != nil {
@@ -345,8 +345,8 @@ func limpiarObservadores(t *testing.T, tx *gorm.DB, columna string, id int64) {
 	}
 }
 
-// contarObservadores cuenta las filas de un hilo.
-func contarObservadores(t *testing.T, tx *gorm.DB, columna string, id int64) int64 {
+// countObservers counts the rows of a thread.
+func countObservers(t *testing.T, tx *gorm.DB, columna string, id int64) int64 {
 	t.Helper()
 
 	var total int64
@@ -357,13 +357,13 @@ func contarObservadores(t *testing.T, tx *gorm.DB, columna string, id int64) int
 	return total
 }
 
-// contarHistorial cuenta las entradas de «observador añadido» de un hilo: es lo que tiene que salir
-// **una sola vez** aunque se añada dos veces.
-func contarHistorial(t *testing.T, tx *gorm.DB, columna string, id int64) int64 {
+// countHistory counts the “observer added” entries of a thread: it is what must come out
+// **only once** even if the observer is added twice.
+func countHistory(t *testing.T, tx *gorm.DB, columna string, id int64) int64 {
 	t.Helper()
 
 	var total int64
-	if err := tx.Raw("SELECT count(*) FROM ticket_history WHERE "+columna+" = ? AND event = 'observador_anadido'", id).
+	if err := tx.Raw("SELECT count(*) FROM ticket_history WHERE "+columna+" = ? AND event = 'observer_added'", id).
 		Scan(&total).Error; err != nil {
 		t.Fatalf("no se pudo contar el historial: %v", err)
 	}
@@ -371,10 +371,10 @@ func contarHistorial(t *testing.T, tx *gorm.DB, columna string, id int64) int64 
 	return total
 }
 
-// tieneObservador dice si esa cuenta está en la lista de la ficha.
-func tieneObservador(detalle Detail, accountID int64) bool {
-	for _, observador := range detalle.Observers {
-		if observador.Account != nil && observador.Account.ID == accountID {
+// hasObserver says whether that account is in the ticket view's list.
+func hasObserver(detail Detail, accountID int64) bool {
+	for _, observer := range detail.Observers {
+		if observer.Account != nil && observer.Account.ID == accountID {
 			return true
 		}
 	}

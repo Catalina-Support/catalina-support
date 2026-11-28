@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Explicit English development sample data.
+# Development sample data in English; the real seeder is Go.
 set -euo pipefail
 PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
-exec "$PROJECT/scripts/dev-seed-runner.sh" en
+cd "$PROJECT"
+exec docker compose -f dev.yml run --rm seed-en

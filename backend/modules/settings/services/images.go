@@ -10,63 +10,63 @@ import (
 	"path/filepath"
 	"strings"
 
-	// Los decodificadores se registran solos: son los que permiten leer el tamaño de la imagen sin
-	// dependencias externas más allá del WebP, que no viene en la biblioteca estándar.
+	// The decoders register themselves: they are what allows reading the image size without
+	// external dependencies beyond WebP, which is not in the standard library.
 	_ "image/jpeg"
 	_ "image/png"
 
 	_ "golang.org/x/image/webp"
 )
 
-// Los límites del logo (docs/modules/settings.md, sección 5.2). Un logo se enseña a 96 px de alto
-// como mucho: más de esto no aporta nada y engorda cada copia de seguridad.
+// The logo limits (docs/modules/settings.md, section 5.2). A logo is shown at 96 px high
+// at most: more than this adds nothing and bloats every backup.
 const (
 	MaxLogoBytes = 1 << 20 // 1 MB
 	MaxLogoLado  = 2000    // píxeles
 )
 
-// Los formatos que se aceptan, con su extensión y su tipo.
-var formatos = map[string]string{
+// The accepted formats, with their extension and type.
+var formats = map[string]string{
 	"image/png":  ".png",
 	"image/jpeg": ".jpg",
 	"image/webp": ".webp",
-	// El SVG no es un mapa de bits: va aparte y se mide de otra forma.
+	// SVG is not a bitmap: it goes separately and is measured differently.
 	"image/svg+xml": ".svg",
 }
 
-// ErrLogoFormat se devuelve cuando el archivo no es de ninguno de los formatos aceptados.
+// ErrLogoFormat is returned when the file is not in any of the accepted formats.
 var ErrLogoFormat = errors.New("settings.logo.format")
 
-// ErrLogoInvalid se devuelve cuando el contenido no es una imagen válida o pasa del lado máximo.
+// ErrLogoInvalid is returned when the content is not a valid image or exceeds the maximum side.
 var ErrLogoInvalid = errors.New("settings.logo.invalid")
 
-// ErrLogoTooBig se devuelve cuando el archivo pesa más de lo permitido.
+// ErrLogoTooBig is returned when the file weighs more than allowed.
 var ErrLogoTooBig = errors.New("settings.logo.tooBig")
 
-// ErrSiteIconTooSmall evita favicons que el navegador tendría que ampliar hasta volver borrosos.
+// ErrSiteIconTooSmall avoids favicons the browser would have to enlarge until they become blurry.
 var ErrSiteIconTooSmall = errors.New("settings.siteIcon.tooSmall")
 
-// Logo es un archivo de logo ya validado, listo para guardar.
+// Logo is an already validated logo file, ready to save.
 type Logo struct {
-	// Bytes son los primeros bytes del archivo, que es lo que decide el formato de verdad.
+	// Bytes are the first bytes of the file, which is what really decides the format.
 	Bytes []byte
-	// ContentType es el tipo real, deducido del contenido y no de la extensión.
+	// ContentType is the real type, inferred from the content and not from the extension.
 	ContentType string
-	// Extension es la que se le pone al archivo guardado, según el tipo real.
+	// Extension is the one given to the saved file, according to the real type.
 	Extension string
-	// Width y Height son las medidas. En un SVG son las de su `viewBox` o sus atributos.
+	// Width and Height are the measurements. In an SVG they are those of its `viewBox` or its attributes.
 	Width  int
 	Height int
 }
 
-// InspectLogo lee el principio del archivo y dice si vale, qué es y de qué tamaño.
+// InspectLogo reads the beginning of the file and says whether it is valid, what it is and how big it is.
 //
-// **Se mira el contenido, no la extensión**: un `.png` que por dentro es otra cosa se rechaza. Y se
-// mira el tamaño: un archivo que pasa del límite se corta antes de leerlo entero, para no gastar
-// memoria en algo que se va a rechazar.
-func InspectLogo(entrada io.Reader) (Logo, error) {
-	// Un byte de más que el límite: si llega hasta ahí, es que se pasa.
-	cabeza, err := io.ReadAll(io.LimitReader(entrada, MaxLogoBytes+1))
+// **The content is checked, not the extension**: a `.png` that is something else inside is rejected. And
+// the size is checked: a file over the limit is cut off before reading it whole, so as not to spend
+// memory on something that is going to be rejected.
+func InspectLogo(input io.Reader) (Logo, error) {
+	// One byte more than the limit: if it reaches that far, it exceeds it.
+	cabeza, err := io.ReadAll(io.LimitReader(input, MaxLogoBytes+1))
 	if err != nil {
 		return Logo{}, ErrLogoInvalid
 	}
@@ -78,14 +78,14 @@ func InspectLogo(entrada io.Reader) (Logo, error) {
 		return Logo{}, ErrLogoInvalid
 	}
 
-	tipo := tipoDeContenido(cabeza)
+	kind := kindOfContent(cabeza)
 
-	extension, aceptado := formatos[tipo]
+	extension, aceptado := formats[kind]
 	if !aceptado {
 		return Logo{}, ErrLogoFormat
 	}
 
-	ancho, alto, err := medidas(tipo, cabeza)
+	ancho, alto, err := medidas(kind, cabeza)
 	if err != nil {
 		return Logo{}, err
 	}
@@ -96,53 +96,53 @@ func InspectLogo(entrada io.Reader) (Logo, error) {
 
 	return Logo{
 		Bytes:       cabeza,
-		ContentType: tipo,
+		ContentType: kind,
 		Extension:   extension,
 		Width:       ancho,
 		Height:      alto,
 	}, nil
 }
 
-// InspectSiteIcon aplica las reglas de imagen de la marca y exige 32 píxeles en ambos lados.
-func InspectSiteIcon(entrada io.Reader) (Logo, error) {
-	icono, err := InspectLogo(entrada)
+// InspectSiteIcon applies the brand image rules and requires 32 pixels on both sides.
+func InspectSiteIcon(input io.Reader) (Logo, error) {
+	icon, err := InspectLogo(input)
 	if err != nil {
 		return Logo{}, err
 	}
-	if icono.Width < 32 || icono.Height < 32 {
-		return Logo{}, fmt.Errorf("%w: %dx%d", ErrSiteIconTooSmall, icono.Width, icono.Height)
+	if icon.Width < 32 || icon.Height < 32 {
+		return Logo{}, fmt.Errorf("%w: %dx%d", ErrSiteIconTooSmall, icon.Width, icon.Height)
 	}
-	return icono, nil
+	return icon, nil
 }
 
-// tipoDeContenido mira los primeros bytes, que es lo único que no se puede falsear.
-func tipoDeContenido(datos []byte) string {
+// kindOfContent looks at the first bytes, which is the only thing that cannot be faked.
+func kindOfContent(data []byte) string {
 	switch {
-	case bytes.HasPrefix(datos, []byte("\x89PNG\r\n\x1a\n")):
+	case bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n")):
 		return "image/png"
-	case bytes.HasPrefix(datos, []byte("\xff\xd8\xff")):
+	case bytes.HasPrefix(data, []byte("\xff\xd8\xff")):
 		return "image/jpeg"
-	case len(datos) > 12 && bytes.Equal(datos[0:4], []byte("RIFF")) && bytes.Equal(datos[8:12], []byte("WEBP")):
+	case len(data) > 12 && bytes.Equal(data[0:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WEBP")):
 		return "image/webp"
-	case pareceSVG(datos):
+	case pareceSVG(data):
 		return "image/svg+xml"
 	default:
 		return ""
 	}
 }
 
-// pareceSVG busca la etiqueta `<svg` en el principio del archivo, saltándose la declaración XML, los
-// comentarios y los espacios. No se valida el XML entero: no hace falta, porque el SVG **no se
-// interpreta en el servidor** —se sirve aislado y el navegador lo usa como imagen—.
-func pareceSVG(datos []byte) bool {
-	texto := strings.ToLower(string(datos))
-	indice := strings.Index(texto, "<svg")
+// pareceSVG looks for the `<svg` tag at the beginning of the file, skipping the XML declaration,
+// comments and whitespace. The whole XML is not validated: not needed, because the SVG **is not
+// interpreted on the server** —it is served isolated and the browser uses it as an image—.
+func pareceSVG(data []byte) bool {
+	text := strings.ToLower(string(data))
+	indice := strings.Index(text, "<svg")
 	if indice < 0 {
 		return false
 	}
 
-	// Sólo vale si antes de la etiqueta no hay nada más que la declaración, comentarios o espacios.
-	prefijo := strings.TrimSpace(texto[:indice])
+	// It is only valid if before the tag there is nothing but the declaration, comments or whitespace.
+	prefijo := strings.TrimSpace(text[:indice])
 	if prefijo == "" {
 		return true
 	}
@@ -154,33 +154,33 @@ func pareceSVG(datos []byte) bool {
 	return strings.HasPrefix(prefijo, "<!--") && strings.HasSuffix(prefijo, "-->")
 }
 
-// medidas saca el tamaño de la imagen. Para los mapas de bits lo lee el decodificador; para el SVG,
-// sus atributos o su `viewBox`.
-func medidas(tipo string, cabeza []byte) (int, int, error) {
-	if tipo == "image/svg+xml" {
-		return medidasDelSVG(cabeza)
+// medidas gets the image size. For bitmaps the decoder reads it; for SVG,
+// its attributes or its `viewBox`.
+func medidas(kind string, cabeza []byte) (int, int, error) {
+	if kind == "image/svg+xml" {
+		return medidasOfSVG(cabeza)
 	}
 
-	configuracion, _, err := image.DecodeConfig(bytes.NewReader(cabeza))
+	settings, _, err := image.DecodeConfig(bytes.NewReader(cabeza))
 	if err != nil {
 		return 0, 0, fmt.Errorf("%w: no se pudo leer la imagen", ErrLogoInvalid)
 	}
 
-	return configuracion.Width, configuracion.Height, nil
+	return settings.Width, settings.Height, nil
 }
 
-// svgRaiz son los atributos del `<svg>` que dicen el tamaño.
+// svgRaiz are the attributes of the `<svg>` that state the size.
 type svgRaiz struct {
 	Width   string `xml:"width,attr"`
 	Height  string `xml:"height,attr"`
 	ViewBox string `xml:"viewBox,attr"`
 }
 
-// medidasDelSVG lee el ancho y el alto del `<svg>`. Si no los trae, usa el `viewBox`, que es lo que
-// define el sistema de coordenadas.
-func medidasDelSVG(datos []byte) (int, int, error) {
+// medidasOfSVG reads the width and height of the `<svg>`. If it does not have them, it uses the `viewBox`, which is what
+// defines the coordinate system.
+func medidasOfSVG(data []byte) (int, int, error) {
 	var raiz svgRaiz
-	decodificador := xml.NewDecoder(bytes.NewReader(datos))
+	decodificador := xml.NewDecoder(bytes.NewReader(data))
 
 	for {
 		token, err := decodificador.Token()
@@ -188,9 +188,9 @@ func medidasDelSVG(datos []byte) (int, int, error) {
 			return 0, 0, fmt.Errorf("%w: el SVG no se pudo leer", ErrLogoInvalid)
 		}
 
-		if inicio, ok := token.(xml.StartElement); ok {
-			if strings.EqualFold(inicio.Name.Local, "svg") {
-				if err := decodificador.DecodeElement(&raiz, &inicio); err != nil {
+		if start, ok := token.(xml.StartElement); ok {
+			if strings.EqualFold(start.Name.Local, "svg") {
+				if err := decodificador.DecodeElement(&raiz, &start); err != nil {
 					return 0, 0, fmt.Errorf("%w: el SVG no se pudo leer", ErrLogoInvalid)
 				}
 				break
@@ -198,63 +198,63 @@ func medidasDelSVG(datos []byte) (int, int, error) {
 		}
 	}
 
-	ancho, alto := numero(raiz.Width), numero(raiz.Height)
+	ancho, alto := number(raiz.Width), number(raiz.Height)
 	if ancho > 0 && alto > 0 {
 		return ancho, alto, nil
 	}
 
-	// `viewBox="0 0 120 40"`: el tercero y el cuarto son el ancho y el alto.
-	campos := strings.Fields(raiz.ViewBox)
-	if len(campos) == 4 {
-		ancho, alto = numero(campos[2]), numero(campos[3])
+	// `viewBox="0 0 120 40"`: the third and fourth are the width and height.
+	fields := strings.Fields(raiz.ViewBox)
+	if len(fields) == 4 {
+		ancho, alto = number(fields[2]), number(fields[3])
 		if ancho > 0 && alto > 0 {
 			return ancho, alto, nil
 		}
 	}
 
-	// Un SVG sin medidas ni `viewBox` es un SVG al que no se le puede poner un límite de tamaño: se
-	// acepta, porque se enseña a un alto máximo y no rompe nada.
+	// An SVG without measurements or `viewBox` is an SVG to which no size limit can be applied: it is
+	// accepted, because it is shown at a maximum height and breaks nothing.
 	return 1, 1, nil
 }
 
-// numero lee un número que puede venir con unidades («120px», «12.5»), y devuelve 0 si no lo es.
-func numero(valor string) int {
-	valor = strings.TrimSpace(valor)
-	if valor == "" {
+// number reads a number that may come with units ("120px", "12.5"), and returns 0 if it is not one.
+func number(value string) int {
+	value = strings.TrimSpace(value)
+	if value == "" {
 		return 0
 	}
 
-	corte := len(valor)
-	for i, letra := range valor {
+	corte := len(value)
+	for i, letra := range value {
 		if (letra < '0' || letra > '9') && letra != '.' {
 			corte = i
 			break
 		}
 	}
 
-	var resultado float64
-	if _, err := fmt.Sscanf(valor[:corte], "%f", &resultado); err != nil {
+	var result float64
+	if _, err := fmt.Sscanf(value[:corte], "%f", &result); err != nil {
 		return 0
 	}
 
-	return int(resultado)
+	return int(result)
 }
 
-// ExtensionDe es la extensión que le toca a ese tipo, o cadena vacía si no lo conocemos.
-func ExtensionDe(tipo string) string {
-	return formatos[tipo]
+// ExtensionOf is the extension for that type, or an empty string if it is unknown.
+func ExtensionOf(kind string) string {
+	return formats[kind]
 }
 
-// NombreDeLogo arma el nombre del archivo guardado. **Lo pone la aplicación, no quien sube**:
-// así no hay dos archivos con el mismo nombre, no se puede colar una ruta y se sabe de cuándo es.
-func NombreDeLogo(variante, marca string, extension string) string {
-	return fmt.Sprintf("logo-%s-%s%s", variante, marca, extension)
+// NameOfLogo builds the name of the saved file. **The application sets it, not the uploader**:
+// that way no two files share a name, a path cannot be smuggled in, and it is known when it is from.
+func NameOfLogo(variante, brand string, extension string) string {
+	return fmt.Sprintf("logo-%s-%s%s", variante, brand, extension)
 }
 
-// TipoDeLogo deduce el tipo por la extensión del archivo guardado, que es de fiar porque **la puso
-// la aplicación después de validar el contenido**.
-func TipoDeLogo(nombre string) string {
-	switch strings.ToLower(filepath.Ext(nombre)) {
+// KindOfLogo infers the type from the extension of the saved file, which is trustworthy because **the
+// application set it after validating the content**.
+func KindOfLogo(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
 	case ".png":
 		return "image/png"
 	case ".jpg", ".jpeg":
