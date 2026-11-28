@@ -1,13 +1,13 @@
-import type { Textos } from './es';
+import type { Texts } from './es';
 
 /**
- * Los mismos textos, en inglés.
+ * The same texts, in English.
  *
- * Está tipado con `Textos`, que sale del diccionario español: si aquí falta una clave, o sobra
- * una que allí no está, **no compila**. Es lo que hace imposible que una pantalla enseñe una
- * clave sin traducir (docs/modules/auth.md, decisión 26).
+ * It is typed with `Textos`, which comes from the Spanish dictionary: if a key is missing here, or
+ * there is an extra one that is not there, **it does not compile**. This is what makes it impossible
+ * for a screen to show an untranslated key (docs/modules/auth.md, decision 26).
  */
-export const EN: Textos = {
+export const EN: Texts = {
   idioma: {
     nombre: 'English',
     cambiar: 'Change language',
@@ -27,10 +27,10 @@ export const EN: Textos = {
     marca: 'The brand',
     marcaAyuda:
       'The logo and the colour of the institution. The logo is shown on the sign-in screen and in the menu, and the colour tints the two factory themes.',
-    logoClaro: 'Logo for light themes',
-    logoClaroAyuda: 'Shown in Light, Paper, Mist and High contrast.',
-    logoOscuro: 'Logo for dark themes',
-    logoOscuroAyuda:
+    lightLogo: 'Logo for light themes',
+    lightLogoAyuda: 'Shown in Light, Paper, Mist and High contrast.',
+    darkLogo: 'Logo for dark themes',
+    darkLogoAyuda:
       'Shown in Dark, Graphite, Night and Sepia. If you do not set one, the other is used.',
     vistaPrevia: 'Preview',
     logoPuesto: 'You have a logo of your own in place.',
@@ -65,7 +65,7 @@ export const EN: Textos = {
       'The language of the whole installation: interface, dates, emails, and AI-generated text.',
     traduccionTitulo: 'Review language change',
     traduccionAyuda:
-      'Review and correct all fourteen templates before applying the language to the whole installation.',
+      'Review and correct all seventeen templates before applying the language to the whole installation.',
     traduccionCosto:
       'The external provider may charge for 22 requests: a conservative estimate of 12,000 input tokens and 8,000 output tokens. You can accept or edit the templates manually.',
     traducirConfirmando: 'Accept cost and translate',
@@ -76,7 +76,7 @@ export const EN: Textos = {
     aplicarIdioma: 'Apply language',
     correos: 'The emails',
     correosAyuda:
-      'The fourteen emails the application sends, in both languages, are edited on their own screen: it belongs to the mail module, and from here you only get to it.',
+      'The seventeen emails the application sends, in both languages, are edited on their own screen: it belongs to the mail module, and from here you only get to it.',
     editarCorreos: 'Edit the emails',
     region: 'Time zone',
     regionAyuda:
@@ -220,6 +220,39 @@ export const EN: Textos = {
       'Where Keycloak comes back to: this application’s callback route. It has to be registered in the realm.',
     probarKeycloak: 'Test the connection',
     keycloakOk: 'The realm answered and says where its sign-in screen is.',
+    tiposDeSolicitud: 'Request types',
+    tiposDeSolicitudAyuda: 'Enable the available flows, their prefix and the type offered when opening a ticket.',
+    tipoIncidente: 'Incident',
+    tipoDesarrollo: 'Development',
+    tipoIncidenteInfo: 'Use this type of ticket to report a system failure or to request support.',
+    tipoDesarrolloInfo: 'Use this type of ticket to request a new feature or the development of a new system.',
+    sistema: 'System',
+    sistemaAyuda: 'Choose the system where the development will be done.',
+    elegirSistema: 'Choose a system',
+    sinSistemasActivos: 'There are no active systems. An Administrator or Developer must create one.',
+    sistemas: 'Systems',
+    sistemasDescripcion: 'Systems and their tags are the catalogue for the Development flow.',
+    sistemasLista: 'Systems',
+    sistemasAyuda: 'Only offered when creating a Development ticket while active.',
+    nombreDeSistema: 'System name',
+    nuevoSistema: 'New system',
+    renombrarSistema: 'Rename system',
+    sinSistemas: 'There are no systems yet.',
+    activarSistema: 'Activate',
+    retirarSistema: 'Retire',
+    etiquetasDelSistema: 'System tags',
+    etiquetasDelSistemaAyuda: 'These tags are only offered on tickets of this system.',
+    etiquetasGlobalesDesarrollo: 'Global Development tags',
+    etiquetasGlobalesDesarrolloAyuda: 'Available to all Development systems, in addition to each system’s own tags.',
+    sinEtiquetasGlobalesDesarrollo: 'There are no global Development tags yet.',
+    sinEtiquetasSistema: 'This system has no tags yet.',
+    sistemaCreado: 'System created.',
+    tipoActivo: 'Active',
+    prefijoTipo: 'Prefix',
+    tipoPredeterminado: 'Default type',
+    tiposGuardados: 'Request types saved.',
+    tiposAviso: 'Disabling a type does not hide its existing tickets or change their numbers.',
+    guardarTipos: 'Save types',
     numeracion: 'Numbering and how tickets are shared out',
     numeracionAyuda:
       'The prefix of ticket numbers and how new ones are shared out. The installation language arrives with account creation.',
@@ -238,14 +271,17 @@ export const EN: Textos = {
     avisoAlAsignado: 'The assignee',
     guardarNumeracion: 'Save the numbering and the sharing out',
     numeracionGuardada: 'The numbering and the sharing out are saved.',
-    reporteria: 'Reporting',
-    reporteriaAyuda: 'Operational thresholds in calendar hours. They are not a contractual SLA.',
-    criticaHoras: 'Critical (hours)',
-    altaHoras: 'High (hours)',
-    mediaHoras: 'Medium (hours)',
-    bajaHoras: 'Low (hours)',
+    reporteria: 'SLA and notices',
+    reporteriaAyuda: 'Total SLA time and advance notices by priority. The clock pauses when resolved or closed.',
+    slaHoras: 'SLA (hours)',
+    slaAviso1: 'Notice 1 (hours before)',
+    slaAviso2: 'Notice 2 (hours before)',
+    criticaHoras: 'Critical',
+    altaHoras: 'High',
+    mediaHoras: 'Medium',
+    bajaHoras: 'Low',
     guardarReporteria: 'Save reporting',
-    reporteriaGuardada: 'Reporting thresholds have been saved.',
+    reporteriaGuardada: 'SLA and notices have been saved.',
   },
 
   // The first-start view: what is asked for **before the installation has a door**
@@ -314,6 +350,7 @@ export const EN: Textos = {
     ticketsPrincipales: 'Main tickets',
     ticketsInternos: 'Internal tickets',
     categorias: 'Classification',
+    sistemas: 'Systems',
     usuarios: 'Users',
     configuracion: 'Settings',
     opciones: 'Options',
@@ -343,8 +380,12 @@ export const EN: Textos = {
     overdue: 'Overdue',
     firstResponse: 'First response',
     unanswered: 'unanswered',
+    requestType: 'Request type',
+    incident: 'Incidents',
+    development: 'Development',
     resolution: 'Resolution',
     reopens: 'Reopens',
+    returnedToSupport: 'returned to Support',
     category: 'Category',
     assignee: 'Assignee',
     ticket: 'Ticket',
@@ -374,10 +415,10 @@ export const EN: Textos = {
   },
 
   papeles: {
-    usuario: 'User',
-    soporte: 'Technical support',
-    desarrollo: 'Development',
-    administrador: 'Administrator',
+    user: 'User',
+    support: 'Technical support',
+    development: 'Development',
+    administrator: 'Administrator',
   },
 
   origenes: {
@@ -387,21 +428,21 @@ export const EN: Textos = {
   },
 
   estados: {
-    nuevo: 'New',
-    'en progreso': 'In progress',
-    'en espera': 'Waiting',
-    escalado: 'Escalated',
-    resuelto: 'Resolved',
-    cerrado: 'Closed',
+    new: 'New',
+    'in_progress': 'In progress',
+    'waiting': 'Waiting',
+    escalated: 'Escalated',
+    resolved: 'Resolved',
+    closed: 'Closed',
   },
 
   estadosDelUsuario: {
-    nuevo: 'Received',
-    'en progreso': 'In progress',
-    'en espera': 'Waiting for you',
-    escalado: 'In progress',
-    resuelto: 'Resolved',
-    cerrado: 'Closed',
+    new: 'Received',
+    'in_progress': 'In progress',
+    'waiting': 'Waiting for you',
+    escalated: 'In progress',
+    resolved: 'Resolved',
+    closed: 'Closed',
   },
 
   historial: {
@@ -413,9 +454,9 @@ export const EN: Textos = {
     estadoSistema: 'The ticket went back to “{estado}”',
     estadoAlEquipo: '{quien} moved the ticket to the technical team',
     estadoAlEquipoSistema: 'The ticket moved to the technical team',
-    escalado: '{quien} escalated it to Development',
-    resuelto: '{quien} marked it as resolved',
-    cerrado: '{quien} closed it',
+    escalated: '{quien} escalated it to Development',
+    resolved: '{quien} marked it as resolved',
+    closed: '{quien} closed it',
     reabierto: '{quien} reopened it',
     observador: '{quien} removed {detalle} from the watchers',
     observador_anadido: '{quien} added {detalle} to the watchers',
@@ -432,7 +473,7 @@ export const EN: Textos = {
     nueva: 'New account',
     buscar: 'Search by name or email',
     buscarEtiqueta: 'Search',
-    filtroPapel: 'Role',
+    roleFilter: 'Role',
     filtroOrigen: 'Origin',
     filtroEstado: 'State',
     todos: 'All',
@@ -440,7 +481,7 @@ export const EN: Textos = {
     desactivadas: 'Deactivated',
     limpiar: 'Clear the filters',
     columnaCuenta: 'Account',
-    columnaPapel: 'Role',
+    roleColumn: 'Role',
     columnaOrigen: 'Origin',
     columnaEstado: 'State',
     columnaUltimaEntrada: 'Last sign-in',
@@ -470,7 +511,7 @@ export const EN: Textos = {
     altaAyuda:
       'The account is created here and, if it is local, the person receives a link to set their password.',
     correo: 'Email',
-    papel: 'Role',
+    role: 'Role',
     origen: 'Origin',
     idioma: 'Language of the emails',
     origenNota:
@@ -539,8 +580,8 @@ export const EN: Textos = {
     apellidos: 'Last name',
     correo: 'Email',
     correoAyuda: 'Your email is what you sign in with, and an Administrator changes it.',
-    papel: 'Role',
-    papelAyuda: 'An Administrator changes your role.',
+    role: 'Role',
+    roleHelp: 'An Administrator changes your role.',
     idioma: 'Language of the emails',
     idiomaAyuda: 'It is the language of your emails, and the one the application is shown in.',
     guardar: 'Save',
@@ -553,7 +594,7 @@ export const EN: Textos = {
   correos: {
     titulo: 'The emails',
     descripcion:
-      'The fourteen emails the application sends, in both languages. The text is the voice of the institution, and whoever is in charge changes it.',
+      'The seventeen emails the application sends, in both languages. The text is the voice of the institution, and whoever is in charge changes it.',
     queCorreo: 'Which email',
     editado: 'This email has your text, not the factory one.',
     deFabrica: 'This email carries the factory text.',
@@ -601,6 +642,9 @@ export const EN: Textos = {
     'ticket.mentioned': 'You were mentioned in a ticket',
     'ticket.priorityCritical': 'Critical priority, to Support',
     'ticket.privateComment': 'Private comment for the team',
+    'ticket.slaNotice1': 'SLA approaching, to the assignee',
+    'ticket.slaNotice2': 'SLA approaching, to the team',
+    'ticket.slaExpired': 'SLA expired, to the team',
     'auth.invitation': 'Account creation',
     'auth.recovery': 'Password recovery',
     'auth.passwordChanged': 'Password changed',
@@ -608,14 +652,13 @@ export const EN: Textos = {
 
   tickets: {
     tipo: 'Ticket type',
-    nuevo: 'New ticket',
+    new: 'New ticket',
     buscar: 'Search by number, subject or text',
     buscarEtiqueta: 'Search',
     filtroEstado: 'State',
     filtroTipo: 'Type',
     filtroPrioridad: 'Priority',
     prioridad: 'Priority',
-    prioridadAyuda: 'Set the initial urgency. Support can correct it while handling the ticket.',
     cambiarPrioridad: 'Change priority',
     prioridadBaja: 'Low',
     prioridadMedia: 'Medium',
@@ -637,11 +680,16 @@ export const EN: Textos = {
     columnaEstado: 'State',
     columnaSolicitante: 'Requested by',
     columnaResponsable: 'Assignee',
-    columnaActualizado: 'Update date',
+    columnaActualizado: 'Last updated',
     columnaAccion: 'Action',
+    slaRestante: 'SLA remaining',
+    slaCaducado: 'SLA expired',
+    slaCaducadoHace: 'SLA expired',
+    slaEnPausa: 'SLA paused',
     summary: 'Summary',
     resumenes: 'What the ticket is about',
     columnaUltimaAccion: 'Last action',
+    abrirTicket: 'Open ticket',
 
     resumenPendiente: 'Generating…',
     resumenSinMotor: 'No AI engine',
@@ -707,13 +755,45 @@ export const EN: Textos = {
     verVideo: 'View the video larger',
     tarjetaAsignado: 'Assignee',
 
+    reclasificar: 'Reclassify',
+    reclasificarAyuda: 'Closes this ticket as reclassified and creates a new one of the other type with a new number.',
+    tipoDestino: 'Target type',
+    motivoReclasificacion: 'Reason',
+    confirmarReclasificacion: 'Reclassify',
+    sinTiposDestino: 'There is no other active type to reclassify to.',
+    reclasificado: 'Ticket reclassified. The new one has been created.',
+    ticketAnterior: 'Previous ticket',
+    reclasificadoA: 'Reclassified to',
+    tipoSolicitud: 'Request type',
+    tipoIncidente: 'Incident',
+    tipoDesarrollo: 'Development',
+    tipoIncidenteInfo: 'Use this type of ticket to report a system failure or to request support.',
+    tipoDesarrolloInfo: 'Use this type of ticket to request a new feature or the development of a new system.',
+    sistema: 'System',
+    sistemaAyuda: 'Choose the system where the development will be done.',
+    elegirSistema: 'Choose a system',
+    sinSistemasActivos: 'There are no active systems. An Administrator or Developer must create one.',
+    sistemas: 'Systems',
+    sistemasDescripcion: 'Systems and their tags are the catalogue for the Development flow.',
+    sistemasLista: 'Systems',
+    sistemasAyuda: 'Only offered when creating a Development ticket while active.',
+    nombreDeSistema: 'System name',
+    nuevoSistema: 'New system',
+    renombrarSistema: 'Rename system',
+    sinSistemas: 'There are no systems yet.',
+    activarSistema: 'Activate',
+    retirarSistema: 'Retire',
+    etiquetasDelSistema: 'System tags',
+    etiquetasDelSistemaAyuda: 'These tags are only offered on tickets of this system.',
+    etiquetasGlobalesDesarrollo: 'Global Development tags',
+    etiquetasGlobalesDesarrolloAyuda: 'Available to all Development systems, in addition to each system’s own tags.',
+    sinEtiquetasGlobalesDesarrollo: 'There are no global Development tags yet.',
+    sinEtiquetasSistema: 'This system has no tags yet.',
+    sistemaCreado: 'System created.',
     nuevoTitulo: 'New ticket',
-    nuevoAyuda:
-      'Tell us what is happening, with as much detail as you can. Attach a screenshot if you have one.',
     asunto: 'Subject',
     campoDescripcion: 'Description',
-    camposDescripcionAyuda:
-      'Write with formatting and put the files where you want them to show: they are shown right here.',
+    campoDescripcionJustificacion: 'Description/Justification',
     archivoRechazado: 'These files were not added:',
     paraQuien: 'Who is the ticket for?',
     paraQuienAyuda: 'Support can create a ticket on behalf of someone else.',
@@ -737,7 +817,6 @@ export const EN: Textos = {
     // The new-ticket screen introduces the classification: **the category is required** —there is no
     // ticket without one— and the tags are optional and normalise themselves as they are typed.
     elegirCategoria: 'Choose a category',
-    categoriaAyuda: 'Every ticket is classified: Support and Development group by this.',
     elegirSubcategoria: 'Choose a subcategory',
     subcategoriaAyuda:
       'This category groups by subcategory: choose the one that best describes the case.',
@@ -839,6 +918,11 @@ export const EN: Textos = {
     escalando: 'Escalating…',
     pedirAlgo: 'I need something from Support',
     devolver: 'This is not a code change',
+    resultadoResolucion: 'Outcome',
+    resultadoTrabajo: 'Work completed',
+    resultadoDevuelto: 'Not a code change',
+    cierreBloqueado: 'The internal ticket must be resolved before closing.',
+    devueltoASoporte: 'This internal ticket was returned to Support: it is not a code change.',
     devolverPregunta: 'Send the case back to Support?',
     devolverConsecuencia:
       'The main ticket goes back to the Support inbox, which is who talks to the user, and they are told.',
@@ -963,13 +1047,13 @@ export const EN: Textos = {
 
   tema: {
     etiqueta: 'Theme',
-    claro: 'Light',
-    oscuro: 'Dark',
-    papel: 'Paper',
-    niebla: 'Mist',
-    contraste: 'High contrast',
-    grafito: 'Graphite',
-    noche: 'Night',
+    light: 'Light',
+    dark: 'Dark',
+    paper: 'Paper',
+    fog: 'Mist',
+    contrast: 'High contrast',
+    graphite: 'Graphite',
+    night: 'Night',
     sepia: 'Sepia',
     claros: 'Light',
     oscuros: 'Dark',
@@ -978,6 +1062,7 @@ export const EN: Textos = {
   entrada: {
     titulo: 'Sign in',
     descripcion: 'Catalina Support',
+    acceso: 'Sign in with your account to continue.',
     correo: 'Email address',
     correoAyuda: 'Use the address your account was created with.',
     contrasena: 'Password',
@@ -985,8 +1070,8 @@ export const EN: Textos = {
     entrando: 'Signing in…',
     olvidada: 'I have forgotten my password',
     obligatorios: 'Enter your email address and your password.',
-    // El camino de Keycloak: el botón se enseña **sólo si esta instalación lo tiene**, y lo dice el
-    // backend (docs/modules/auth.md, decisión 27).
+    // The Keycloak path: the button is shown **only if this installation has it**, and the
+    // backend says so (docs/modules/auth.md, decision 27).
     oCon: 'Or sign in with your organization account',
     conKeycloak: 'Sign in with Keycloak',
     // With the method in AD the form **is the same** —email and password—, but the password is not
@@ -1071,16 +1156,17 @@ export const EN: Textos = {
 
   errores: {
     'error interno': 'Something failed on our side. Please try again in a moment.',
+    'settings.reporting.notice.invalid': 'Each notice must be shorter than the SLA and greater than zero; notice 1 must be greater than notice 2.',
     'rateLimit.exceeded': 'You have reached the temporary usage limit. Try again later.',
 
     'ai.unavailable': 'The summary engine is not available. Tickets work just the same.',
     'ai.invalid': 'The summary engine answered something we cannot read.',
     'mail.translation.costConfirmationRequired':
       'Confirm the possible provider cost or edit the templates manually.',
-    'mail.translation.incomplete': 'Review all fourteen templates before applying the language.',
+    'mail.translation.incomplete': 'Review all seventeen templates before applying the language.',
     'mail.translation.protectedChanged':
       'The translation changed HTML or a marker. Correct that template manually.',
-    'settings.language.reviewRequired': 'Review all fourteen templates before applying the language.',
+    'settings.language.reviewRequired': 'Review all seventeen templates before applying the language.',
     'tickets.mention.notAllowed': 'You cannot mention anyone in this ticket.',
 
     'auth.invalidCredentials': 'The email address or the password is not correct.',
@@ -1205,6 +1291,9 @@ export const EN: Textos = {
     'tickets.reason.required':
       'Write why it is escalated: without the reason, Development does not know what is needed.',
     'tickets.comment.required': 'Write a comment.',
+    'tickets.close.internalPending': 'The internal ticket must be resolved before closing.',
+    'tickets.devolution.commentRequired': 'Explain why the case returns to Support.',
+    'tickets.resolution.unknown': 'The resolution outcome is not valid.',
     'tickets.state.unknown': 'That state does not exist.',
     'tickets.priority.unknown': 'That priority does not exist.',
     'tickets.priority.notificationFailed':
@@ -1236,6 +1325,12 @@ export const EN: Textos = {
 
     // The category and tag keys (docs/modules/tickets.md, section 2.3.2).
     'tickets.category.required': 'A category is required: there is no ticket without one.',
+    'tickets.system.required': 'Choose a system for the Development ticket.',
+    'tickets.system.inactive': 'That system is retired. Choose another one.',
+    'systems.notFound': 'That system does not exist.',
+    'systems.forbidden': 'You do not have permission to maintain systems.',
+    'systems.duplicate': 'A system with that name already exists.',
+    'systems.name.required': 'Write a name for the system.',
     'tickets.category.notFound': 'That category does not exist.',
     'tickets.category.inactive':
       'That category is retired: choose another one to classify the ticket.',
@@ -1267,7 +1362,7 @@ export const EN: Textos = {
     'tickets.tag.tooLong': 'A tag cannot be longer than 32 characters.',
 
     'mail.template.notFound': 'That template does not exist.',
-    'mail.template.unknownKey': 'That is not one of the fourteen emails.',
+    'mail.template.unknownKey': 'That is not one of the seventeen emails.',
     'mail.language.unknown': 'That language does not exist.',
     'mail.subject.required': 'The subject cannot be empty.',
     'mail.body.required': 'The body cannot be empty.',

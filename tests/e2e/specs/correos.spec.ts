@@ -3,40 +3,41 @@ import { expect, test } from '@playwright/test';
 import { crearCuentaLista, entrarComo, esperarMensaje, vaciarBuzon } from '../ayudas';
 
 /**
- * El editor de los correos: la pantalla del módulo `mail` a la que Configuración enlaza
- * (`docs/modules/mail.md`, decisión 15, y `docs/interfaz-y-experiencia.md`, sección 3.8).
+ * The email editor: the `mail` module screen that Configuración links to
+ * (`docs/modules/mail.md`, decision 15, and `docs/interfaz-y-experiencia.md`, section 3.8).
  *
- * El recorrido es el de verdad: se entra como Administrador, se llega desde Configuración, se cambia
- * el texto, **se ve la vista previa que renderiza el backend** y se manda una prueba que se lee en el
- * buzón. Y se deja el texto como estaba, porque las plantillas son de la instalación y no de la
- * prueba.
+ * The journey is the real one: sign in as Administrator, arrive from Configuración, change the text,
+ * **see the preview rendered by the backend** and send a test that is read in the mailbox. And the
+ * text is left as it was, because templates belong to the installation and not to the test.
  */
 
-/** La marca única de esta pasada: en desarrollo, las plantillas se comparten entre ejecuciones. */
+/** The unique mark of this run: in development, templates are shared between runs. */
 const marca = () => Date.now().toString(36);
 
-test.describe('El editor de los correos', () => {
+test.describe('The email editor', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-  test('el Administrador llega desde Configuración, edita, ve la vista previa y se manda una prueba', async ({
+  test('the Administrator arrives from Settings, edits, sees the preview and sends a test', async ({
     page,
     request,
   }, info) => {
-    // **Una cuenta de administrador y no la de fábrica**: la prueba se manda al correo de quien la
-    // pide, y la cuenta de fábrica es la única sin correo (responde `mail.test.noEmail`).
-    const jefa = await crearCuentaLista(request, { role: 'soporte', isAdmin: true });
+    // **An administrator account and not the factory one**: the test is sent to the email of whoever
+    // requests it, and the factory account is the only one without an email (it answers
+    // `mail.test.noEmail`).
+    const jefa = await crearCuentaLista(request, { role: 'support', isAdmin: true });
     await vaciarBuzon(request);
 
     await entrarComo(page, jefa.email);
 
-    // Se llega desde Configuración, que es donde vive el enlace: la pantalla es de otro módulo.
+    // It is reached from Configuración, which is where the link lives: the screen belongs to another
+    // module.
     await page.goto('/settings');
     await page.getByRole('link', { name: 'Editar los correos' }).click();
     await expect(page).toHaveURL(/\/mail$/);
     await expect(page.getByRole('heading', { name: 'Los correos' })).toBeVisible();
 
-    // **Y la vuelta a Configuración es el botón de atrás** (decisión del responsable, 2026-09-29): la
-    // flecha a la izquierda, como en las listas de tickets, con su nombre accesible.
+    // **And going back to Configuración is the back button** (owner's decision, 2026-09-29): the
+    // arrow on the left, as in the ticket lists, with its accessible name.
     const volver = page.getByRole('link', { name: 'Volver' });
     const titulo = page.getByRole('heading', { name: 'Los correos' });
     await expect(volver).toBeVisible();
@@ -55,44 +56,46 @@ test.describe('El editor de los correos', () => {
     await page.getByRole('link', { name: 'Editar los correos' }).click();
     await expect(page).toHaveURL(/\/mail$/);
 
-    // Los **catorce** correos, incluida la plantilla de comentarios privados, y los dos idiomas del elegido.
-    await expect(page.getByRole('navigation', { name: 'Qué correo' }).getByRole('button')).toHaveCount(14);
+    // The **seventeen** emails, including the private comments template, and both languages of the
+    // chosen one.
+    await expect(page.getByRole('navigation', { name: 'Qué correo' }).getByRole('button')).toHaveCount(17);
 
     const texto = marca();
-    const asunto = `Aviso de prueba ${texto}: {{numero}}`;
-    const cuerpo = `<p>Hola {{nombre}}, esto es una prueba ${texto}.</p>`;
+    const asunto = `Aviso de prueba ${texto}: {{number}}`;
+    const cuerpo = `<p>Hola {{name}}, esto es una prueba ${texto}.</p>`;
 
-    // Se elige el correo de «Ticket resuelto» y se escriben las dos cosas.
+    // The «Ticket resuelto» email is chosen and both things are written.
     await page.getByRole('button', { name: 'Ticket resuelto, al usuario' }).click();
     await page.getByLabel('Asunto').first().fill(asunto);
     await page.getByLabel('Cuerpo').first().fill(cuerpo);
 
-    // Los marcadores se insertan **al pulsarlos**, en el punto donde está el cursor.
-    await page.getByRole('button', { name: '{{enlace}}' }).first().click();
+    // Markers are inserted **when pressed**, at the point where the cursor is.
+    await page.getByRole('button', { name: '{{link}}' }).first().click();
 
-    // La vista previa la renderiza el backend: enseña el texto con los datos de ejemplo ya puestos.
+    // The preview is rendered by the backend: it shows the text with the sample data already in
+    // place.
     await expect(page.getByText(`esto es una prueba ${texto}`)).toBeVisible();
     await expect(page.getByText('Ana', { exact: false }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Guardar' }).first().click();
     await expect(page.getByText('Guardado. La vista previa ya enseña el texto nuevo.')).toBeVisible();
 
-    // Y la prueba sale de verdad: se lee en el buzón, con el asunto de prueba delante.
+    // And the test really goes out: it is read in the mailbox, with the test subject in front.
     await page.getByRole('button', { name: 'Enviarme una prueba' }).first().click();
     await expect(page.getByText(`Prueba enviada a ${jefa.email}`)).toBeVisible();
 
     const correo = await esperarMensaje(request, jefa.email, `[prueba] Aviso de prueba ${texto}: ACME-2026-0042`);
     expect(correo).toContain(`esto es una prueba ${texto}`);
-    // El enlace del marcador va compuesto por el backend, no escrito en el texto.
+    // The marker link is composed by the backend, not written in the text.
     expect(correo).toContain('http');
 
-    // Y se deja como estaba: las plantillas son de la instalación, no de la prueba.
+    // And it is left as it was: templates belong to the installation, not to the test.
     await page.getByRole('button', { name: 'Volver al de fábrica' }).first().click();
     await expect(page.getByText('¿Volver al texto de fábrica?')).toBeVisible();
     await page.getByRole('button', { name: 'Sí, volver' }).click();
     await expect(page.getByText('Este correo ha vuelto al texto de fábrica.')).toBeVisible();
 
-    // Las dos columnas: al lado en PC y apiladas en móvil, que es lo que dice la sección 3.8.
+    // The two columns: side by side on PC and stacked on mobile, which is what section 3.8 says.
     const espanol = await page.getByRole('region', { name: 'Español' }).boundingBox();
     const ingles = await page.getByRole('region', { name: 'English' }).boundingBox();
 
@@ -106,23 +109,23 @@ test.describe('El editor de los correos', () => {
     }
   });
 
-  test('un marcador que ese correo no admite se avisa **antes** de guardar', async ({
+  test('a marker that email does not support is reported **before** saving', async ({
     page,
     request,
   }) => {
-    const jefa = await crearCuentaLista(request, { role: 'soporte', isAdmin: true });
+    const jefa = await crearCuentaLista(request, { role: 'support', isAdmin: true });
     await entrarComo(page, jefa.email);
     await page.goto('/mail');
 
     await page.getByRole('button', { name: 'Ticket resuelto, al usuario' }).click();
 
-    // El marcador que no existe: la vista previa lo dice con la clave traducida, sin haber guardado
-    // nada (docs/modules/mail.md, sección 4).
+    // The marker that does not exist: the preview reports it with the translated key, without having
+    // saved anything (docs/modules/mail.md, section 4).
     await page.getByLabel('Cuerpo').first().fill('<p>Hola {{inventado}}</p>');
 
     await expect(page.getByText('El texto usa un marcador que ese correo no admite.')).toBeVisible();
 
-    // Y no se ha guardado: el texto del backend sigue siendo el que estaba.
+    // And nothing was saved: the backend text is still the one that was there.
     const plantilla = await request.get('/api/mail/templates', {
       headers: { Authorization: `Bearer ${await tokenDe(request, jefa.email)}` },
     });
@@ -135,7 +138,7 @@ test.describe('El editor de los correos', () => {
   });
 });
 
-/** El token de una cuenta, para comprobar por la API lo que la pantalla ha hecho. */
+/** An account's token, to check through the API what the screen has done. */
 async function tokenDe(
   request: Parameters<typeof crearCuentaLista>[0],
   email: string,

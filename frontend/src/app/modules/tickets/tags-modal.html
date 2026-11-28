@@ -1,0 +1,66 @@
+<app-dialog [title]="t().tickets.etiquetas" [open]="open()" (closed)="close()">
+  <div class="flex flex-col gap-4">
+    @if (loading()) {
+      <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
+    } @else if (error()) {
+      <app-notice variant="error" [text]="error()" />
+    } @else {
+      <!--
+        The search box filters **by name** while typing, without going to the server: the catalog is already
+        whole in the window.
+      -->
+      <app-field
+        [identificador]="'buscar-etiqueta-' + number()"
+        [label]="t().tickets.buscarPorEtiqueta"
+        [value]="searching()"
+        (valueChange)="searching.set($event)"
+      />
+
+      @if (filtered().length) {
+        <ul class="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+          @for (label of filtered(); track label.tag) {
+            <li>
+              <label
+                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-superficie-suave"
+              >
+                <input
+                  type="checkbox"
+                  class="h-4 w-4 rounded border-borde-fuerte accent-primario"
+                  [checked]="marked().has(label.tag)"
+                  [attr.aria-label]="label.tag"
+                  (change)="toggle(label.tag, $any($event.target).checked)"
+                />
+                <span class="flex-1 text-sm text-texto">{{ label.tag }}</span>
+                <span class="text-xs text-apagado">
+                  @if (label.tickets) {
+                    {{ label.tickets }} {{ t().tickets.total }}
+                  } @else {
+                    {{ t().tickets.etiquetaSinTickets }}
+                  }
+                </span>
+              </label>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="text-sm text-apagado">{{ t().tickets.sinEtiquetasQueCoincidan }}</p>
+      }
+    }
+
+    <div class="flex flex-wrap justify-end gap-2">
+      <app-button
+        variant="secundario"
+        [text]="t().tickets.cancelar"
+        [disabled]="working()"
+        (clicked)="close()"
+      />
+      <app-button
+        [text]="t().tickets.guardar"
+        [textWorking]="t().tickets.guardandoEtiquetas"
+        [working]="working()"
+        [disabled]="loading() || !!error()"
+        (clicked)="saveTheMarked()"
+      />
+    </div>
+  </div>
+</app-dialog>

@@ -1,0 +1,442 @@
+<main class="mx-auto flex max-w-6xl flex-col gap-6">
+  <h1 class="text-xl font-semibold text-texto">{{ t().tickets.categoriasTitulo }}</h1>
+
+  @if (message(); as notice) {
+    <app-notice [variant]="notice.variant" [text]="notice.text" />
+  }
+
+  <!--
+    **The two halves, with the same weight** (decision 72): categories and tags, each with its
+    card, its description, its ticket count and its buttons. On desktop they go side by side, so that it is clear that
+    neither rules over the other; on mobile they stack.
+  -->
+  <div class="grid gap-6 lg:grid-cols-2">
+    <!--
+      The catalog: the name and **how many tickets each category has**, which is what is needed to
+      retire it with judgment. Renaming is done in the row, where the category is.
+    -->
+    <app-card
+      level="h2"
+      [title]="t().tickets.categoriasLista"
+      [description]="t().tickets.categoriasDescripcion"
+    >
+      <div class="mb-3 flex justify-end">
+        @if (isAdministrator()) {
+          <app-button [text]="t().tickets.nuevaCategoria" (clicked)="openCreation()" />
+        }
+      </div>
+
+      @if (loading()) {
+        <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
+      } @else if (!categories().length) {
+        <p class="text-sm text-apagado">{{ t().tickets.sinCategorias }}</p>
+      } @else {
+        <ul class="flex flex-col divide-y divide-borde">
+          @for (category of categories(); track category.id) {
+            <li class="py-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                @if (renaming() === category.id) {
+                  <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                    <app-field
+                      [identificador]="'categoria-' + category.id"
+                      [label]="t().tickets.nombreDeCategoria"
+                      [value]="nameEdited()"
+                      (valueChange)="nameEdited.set($event)"
+                    />
+
+                    <app-button
+                      [text]="t().tickets.guardar"
+                      [disabled]="working()"
+                      (clicked)="saveName(category)"
+                    />
+
+                    <app-button
+                      variant="secundario"
+                      [text]="t().tickets.cancelar"
+                      [disabled]="working()"
+                      (clicked)="cancelRenamed()"
+                    />
+                  </div>
+                } @else {
+                  <div class="flex flex-col gap-1">
+                    <span class="font-medium text-texto">{{ category.name }}</span>
+
+                    <span class="flex flex-wrap items-center gap-2 text-xs">
+                      <span class="text-apagado">
+                        {{ category.tickets }} {{ t().tickets.total }}
+                      </span>
+
+                      <!-- A retired one is still shown: it classifies tickets, and that must be visible. -->
+                      @if (category.active) {
+                        <span
+                          class="inline-flex items-center rounded border border-exito px-1.5 py-0.5 text-exito"
+                        >
+                          {{ t().tickets.categoriaActiva }}
+                        </span>
+                      } @else {
+                        <span
+                          class="inline-flex items-center rounded border border-borde px-1.5 py-0.5 text-apagado"
+                        >
+                          {{ t().tickets.categoriaRetirada }}
+                        </span>
+                      }
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2">
+                    @if (isAdministrator()) {
+                      <app-button
+                        variant="secundario"
+                        [text]="t().tickets.renombrarCategoria"
+                        [disabled]="working()"
+                        (clicked)="startRenamed(category)"
+                      />
+                    }
+
+                    <!--
+                      **The catalog is maintained only by the Administrator** (decision 83, which corrects 64 and
+                      73): create, rename and retire. They are not shown to Support —who does see the catalog, to
+                      use it—: the interface does not offer what the backend would reject.
+                    -->
+                    @if (isAdministrator()) {
+                      @if (category.active) {
+                        <app-button
+                          variant="secundario"
+                          [text]="t().tickets.retirarCategoria"
+                          [disabled]="working()"
+                          (clicked)="remove(category)"
+                        />
+                      } @else {
+                        <app-button
+                          variant="secundario"
+                          [text]="t().tickets.reactivarCategoria"
+                          [disabled]="working()"
+                          (clicked)="reactivate(category)"
+                        />
+                      }
+                    }
+                  </div>
+                }
+              </div>
+
+              <!--
+                **The subcategories, inside their category**: they read as what they are, the second level
+                of classification. An empty array is valid and is stated; ticket creation will not ask for
+                any.
+              -->
+              <div class="mt-2 border-l border-borde pl-4">
+                @if (!category.subcategories.length) {
+                  <p class="py-1 text-xs text-apagado">{{ t().tickets.sinSubcategorias }}</p>
+                } @else {
+                  <ul class="flex flex-col divide-y divide-borde">
+                    @for (subcategory of category.subcategories; track subcategory.id) {
+                      <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                        @if (renamingSubcategory() === subcategory.id) {
+                          <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                            <app-field
+                              [identificador]="'subcategoria-' + subcategory.id"
+                              [label]="t().tickets.nombreDeSubcategoria"
+                              [value]="nameEditedOfSubcategory()"
+                              (valueChange)="nameEditedOfSubcategory.set($event)"
+                            />
+
+                            <app-button
+                              [text]="t().tickets.guardar"
+                              [disabled]="working()"
+                              (clicked)="saveNameOfSubcategory(subcategory)"
+                            />
+
+                            <app-button
+                              variant="secundario"
+                              [text]="t().tickets.cancelar"
+                              [disabled]="working()"
+                              (clicked)="cancelRenamedOfSubcategory()"
+                            />
+                          </div>
+                        } @else {
+                          <div class="flex flex-col gap-1">
+                            <span class="text-sm text-texto">{{ subcategory.name }}</span>
+                            <span class="flex flex-wrap items-center gap-2 text-xs">
+                              <span class="text-apagado">
+                                {{ subcategory.tickets }} {{ t().tickets.total }}
+                              </span>
+                              @if (subcategory.active) {
+                                <span class="inline-flex items-center rounded border border-exito px-1.5 py-0.5 text-exito">
+                                  {{ t().tickets.subcategoriaActiva }}
+                                </span>
+                              } @else {
+                                <span class="inline-flex items-center rounded border border-borde px-1.5 py-0.5 text-apagado">
+                                  {{ t().tickets.subcategoriaRetirada }}
+                                </span>
+                              }
+                            </span>
+                          </div>
+
+                          <div class="flex flex-wrap gap-2">
+                            @if (isAdministrator()) {
+                              <app-button
+                                variant="secundario"
+                                [text]="t().tickets.renombrarSubcategoria"
+                                [disabled]="working()"
+                                (clicked)="startRenamedOfSubcategory(subcategory)"
+                              />
+                              @if (subcategory.active) {
+                                <app-button
+                                  variant="secundario"
+                                  [text]="t().tickets.retirarSubcategoria"
+                                  [disabled]="working()"
+                                  (clicked)="removeSubcategory(subcategory)"
+                                />
+                              } @else {
+                                <app-button
+                                  variant="secundario"
+                                  [text]="t().tickets.reactivarSubcategoria"
+                                  [disabled]="working()"
+                                  (clicked)="reactivateSubcategory(subcategory)"
+                                />
+                              }
+                            }
+                          </div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+
+                @if (isAdministrator()) {
+                  <div class="mt-2">
+                    <app-button
+                      variant="secundario"
+                      [text]="t().tickets.nuevaSubcategoria"
+                      [disabled]="working()"
+                      (clicked)="openCreationOfSubcategory(category)"
+                    />
+                  </div>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </app-card>
+
+    <!--
+      **The tags**, with their list, their count and their buttons, just like the categories. They are maintained
+      here (decision 72): create, rename —which applies to all tickets that carry it— and retire
+      —only the Administrator, and asking first—. Without `tickets`, the tag exists in the catalog
+      but nobody carries it.
+    -->
+    <app-card
+      level="h2"
+      [title]="t().tickets.etiquetas"
+      [description]="t().tickets.etiquetasDescripcion"
+    >
+      <div class="mb-3 flex justify-end">
+        @if (isAdministrator()) {
+          <app-button [text]="t().tickets.nuevaEtiqueta" (clicked)="openCreationOfLabel()" />
+        }
+      </div>
+
+      @if (loading()) {
+        <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
+      } @else if (!labels().length) {
+        <p class="text-sm text-apagado">{{ t().tickets.sinEtiquetasEnUso }}</p>
+      } @else {
+        <ul class="flex flex-col divide-y divide-borde">
+          @for (label of labels(); track label.tag) {
+            <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+              @if (renamingLabel() === label.tag) {
+                <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                  <app-field
+                    [identificador]="'etiqueta-' + label.tag"
+                    [label]="t().tickets.nombreDeEtiqueta"
+                    [value]="nameEditedOfLabel()"
+                    (valueChange)="nameEditedOfLabel.set($event)"
+                    [maximum]="limitOfLabel"
+                  />
+
+                  <app-button
+                    [text]="t().tickets.guardar"
+                    [disabled]="working()"
+                    (clicked)="saveNameOfLabel(label)"
+                  />
+
+                  <app-button
+                    variant="secundario"
+                    [text]="t().tickets.cancelar"
+                    [disabled]="working()"
+                    (clicked)="cancelRenamedOfLabel()"
+                  />
+                </div>
+              } @else {
+                <div class="flex flex-col gap-1">
+                  <span class="font-medium text-texto">{{ label.tag }}</span>
+
+                  <span class="flex flex-wrap items-center gap-2 text-xs">
+                    @if (label.tickets) {
+                      <span class="text-apagado">
+                        {{ label.tickets }} {{ t().tickets.total }}
+                      </span>
+                    } @else {
+                      <span class="text-apagado">{{ t().tickets.etiquetaSinTickets }}</span>
+                    }
+                  </span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  @if (isAdministrator()) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().tickets.renombrarEtiqueta"
+                      [disabled]="working()"
+                      (clicked)="startRenamedOfLabel(label)"
+                    />
+                  }
+
+                  <!--
+                    **Retiring a tag is only for the Administrator** (decision 83): it removes it from all
+                    tickets that carry it, and the button is not shown to Support.
+                  -->
+                  @if (isAdministrator()) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().tickets.retirarEtiqueta"
+                      [disabled]="working()"
+                      (clicked)="openRemovalOfLabel(label)"
+                    />
+                  }
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </app-card>
+  </div>
+
+  <!-- Creating a category: a name and a button, like creating an account. -->
+  <app-dialog
+    [title]="t().tickets.nuevaCategoria"
+    [open]="showingCreation()"
+    (closed)="closeCreation()"
+  >
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); create()">
+      <app-field
+        identificador="nueva-categoria"
+        [label]="t().tickets.nombreDeCategoria"
+        [value]="nameNew()"
+        (valueChange)="nameNew.set($event)"
+      />
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeCreation()"
+        />
+        <app-button
+          type="submit"
+          [text]="t().tickets.crearCategoria"
+          [textWorking]="t().tickets.creandoCategoria"
+          [working]="working()"
+        />
+      </div>
+    </form>
+  </app-dialog>
+
+  <!-- Creating a subcategory: it hangs from the category being viewed. -->
+  <app-dialog
+    [title]="t().tickets.nuevaSubcategoria"
+    [open]="showingCreationOfSubcategory()"
+    (closed)="closeCreationOfSubcategory()"
+  >
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); createTheSubcategory()">
+      <p class="text-sm text-apagado">
+        {{ categoryOfTheNewSubcategory()?.name }}
+      </p>
+      <app-field
+        identificador="nueva-subcategoria"
+        [label]="t().tickets.nombreDeSubcategoria"
+        [value]="nameNewSubcategory()"
+        (valueChange)="nameNewSubcategory.set($event)"
+      />
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeCreationOfSubcategory()"
+        />
+        <app-button
+          type="submit"
+          [text]="t().tickets.crearSubcategoria"
+          [textWorking]="t().tickets.creandoSubcategoria"
+          [working]="working()"
+        />
+      </div>
+    </form>
+  </app-dialog>
+
+  <!-- Creating a tag: the same dialog, with a single field, its name. -->
+  <app-dialog
+    [title]="t().tickets.nuevaEtiqueta"
+    [open]="showingCreationOfLabel()"
+    (closed)="closeCreationOfLabel()"
+  >
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); createTheLabel()">
+      <app-field
+        identificador="nueva-etiqueta"
+        [label]="t().tickets.nombreDeEtiqueta"
+        [value]="labelNew()"
+        (valueChange)="toWriteLabel($event)"
+        [maximum]="limitOfLabel"
+      />
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeCreationOfLabel()"
+        />
+        <app-button
+          type="submit"
+          [text]="t().tickets.crearEtiqueta"
+          [textWorking]="t().tickets.creandoEtiqueta"
+          [working]="working()"
+        />
+      </div>
+    </form>
+  </app-dialog>
+
+  <!--
+    **Retiring a tag asks first** (decision 72): it removes it from all tickets that carry it,
+    and the notice says how many are affected. The usual dialog is used, not a browser `confirm()`.
+  -->
+  <app-dialog
+    [title]="t().tickets.retirarEtiqueta"
+    [open]="removingLabel() !== null"
+    (closed)="closeRemovalOfLabel()"
+  >
+    <div class="flex flex-col gap-4">
+      <p class="text-sm text-apagado">{{ noticeOfRemovalOfLabel() }}</p>
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeRemovalOfLabel()"
+        />
+        <app-button
+          variant="peligro"
+          [text]="t().tickets.retirarEtiqueta"
+          [disabled]="working()"
+          (clicked)="removeTheLabel()"
+        />
+      </div>
+    </div>
+  </app-dialog>
+</main>

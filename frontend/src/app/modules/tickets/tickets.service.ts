@@ -2,8 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-/** Una cuenta, reducida a lo que se enseña dentro de un ticket. */
-export interface Persona {
+import type { System } from '../../shared/services/systems.service';
+
+/** An account, reduced to what is shown inside a ticket. */
+export interface Person {
   readonly id: number;
   readonly name: string;
   readonly lastName: string;
@@ -12,33 +14,33 @@ export interface Persona {
 }
 
 /**
- * Una categoría del catálogo: el **qué es** del ticket.
+ * A catalog category: the ticket's **what it is**.
  *
- * Va entera —con su nombre y su estado— porque la pantalla la enseña, la elige y, si es de quien
- * mantiene el catálogo, la edita. `tickets` es **cuántos tickets la usan**, que es lo que hace falta
- * para retirarla con criterio y para enseñarlo en «Categorías y etiquetas»
- * (`docs/modules/tickets.md`, sección 2.3.2).
+ * It comes whole —with its name and its status— because the screen shows it, chooses it and, if the
+ * viewer maintains the catalog, edits it. `tickets` is **how many tickets use it**, which is what is needed
+ * to retire it with judgment and to show it in "Categories and tags"
+ * (`docs/modules/tickets.md`, section 2.3.2).
  */
-export interface Categoria {
+export interface Category {
   readonly id: number;
   readonly name: string;
-  /** Si se sigue ofreciendo al crear un ticket. **Retirar es desactivar** (decisión 66). */
+  /** Whether it is still offered when creating a ticket. **Retiring is deactivating** (decision 66). */
   readonly active: boolean;
   readonly tickets: number;
   /**
-   * Las subcategorías que cuelgan de ella. **Un array vacío es un estado válido**: la categoría no
-   * tiene subcategorías y el ticket no está obligado a elegir ninguna.
+   * The subcategories that hang from it. **An empty array is a valid state**: the category has
+   * no subcategories and the ticket is not required to choose any.
    */
-  readonly subcategories: readonly Subcategoria[];
+  readonly subcategories: readonly Subcategory[];
 }
 
 /**
- * Una subcategoría del catálogo: el segundo nivel del «qué es» del ticket.
+ * A catalog subcategory: the second level of the ticket's "what it is".
  *
- * `tickets` es cuántos tickets principales la usan. Sólo se ofrece si está activa; los tickets que ya
- * la tenían la conservan aunque se retire.
+ * `tickets` is how many main tickets use it. It is only offered if it is active; tickets that already
+ * had it keep it even if it is retired.
  */
-export interface Subcategoria {
+export interface Subcategory {
   readonly id: number;
   readonly categoryId: number;
   readonly name: string;
@@ -47,9 +49,9 @@ export interface Subcategoria {
 }
 
 /**
- * La subcategoría **como viaja dentro de un ticket**: su identificador, su categoría y su nombre.
+ * The subcategory **as it travels inside a ticket**: its identifier, its category and its name.
  */
-export interface SubcategoriaDelTicket {
+export interface SubcategoryOfTicket {
   readonly id: number;
   readonly categoryId: number;
   readonly name: string;
@@ -57,119 +59,153 @@ export interface SubcategoriaDelTicket {
 }
 
 /**
- * La categoría **como viaja dentro de un ticket**: su identificador y su nombre.
+ * The category **as it travels inside a ticket**: its identifier and its name.
  *
- * No lleva el recuento de tickets —eso es del catálogo, que es quien lo cuenta— y sí lleva `active`,
- * que es lo que permite saber si la categoría del ticket está retirada sin pedir el catálogo entero.
+ * It does not carry the ticket count —that belongs to the catalog, which is what counts it— and it does carry `active`,
+ * which is what makes it possible to know whether the ticket's category is retired without requesting the whole catalog.
  */
-export interface CategoriaDelTicket {
+export interface CategoryOfTicket {
   readonly id: number;
   readonly name: string;
   readonly active?: boolean;
 }
 
 /**
- * Una etiqueta que ya existe y cuántos tickets la llevan.
+ * A tag that already exists and how many tickets carry it.
  *
- * No hay catálogo de etiquetas: esto es lo que se ha usado, y se enseña para sugerirlo mientras se
- * escribe (`docs/modules/tickets.md`, sección 2.3.2).
+ * There is no tag catalog: this is what has been used, and it is shown to suggest it while
+ * typing (`docs/modules/tickets.md`, section 2.3.2).
  */
-export interface Etiqueta {
+export interface Tag {
   readonly tag: string;
   readonly tickets: number;
 }
 
-/** Un ticket, principal o interno (`docs/modules/tickets.md`, sección 2.1). */
+/** A ticket, main or internal (`docs/modules/tickets.md`, section 2.1). */
 /**
- * Un cambio de estado del ticket.
+ * A ticket status change.
  *
- * **El estado se admite en `state` y en `to`** —el backend acepta los dos, y lo dice en su propio
- * comentario—: `state` es lo que mandaba la pantalla desde el principio y `to` es el nombre que fija la
- * tabla de endpoints del documento. `comment` es **obligatorio al cerrar** (decisión 81) y opcional en
- * los demás estados.
+ * **The status is accepted in `state` and in `to`** —the backend accepts both, and says so in its own
+ * comment—: `state` is what the screen sent from the start and `to` is the name set by the
+ * document's endpoint table. `comment` is **required when closing** (decision 81) and optional in
+ * the other statuses.
  */
-export interface CambioDeEstado {
+export interface ChangeOfState {
   readonly state?: string;
   readonly to?: string;
   readonly comment?: string;
+  /** Only when resolving an internal one: `work` or `returned`. */
+  readonly resolutionKind?: 'work' | 'returned';
+}
+
+export interface TicketLink {
+  readonly id: number;
+  readonly number: string;
+}
+
+export interface TicketType {
+  readonly code: 'incident' | 'development';
+  readonly prefix: string;
+  readonly active: boolean;
+  readonly isDefault: boolean;
+}
+
+export interface SLAStatus {
+  readonly totalSeconds: number;
+  readonly remainingSeconds: number;
+  readonly notice1Seconds: number;
+  readonly notice2Seconds: number;
+  readonly notice1Sent: boolean;
+  readonly notice2Sent: boolean;
+  readonly paused: boolean;
 }
 
 export interface Ticket {
   readonly number: string;
   readonly internal: boolean;
+  /** Request type. On an internal one it is read from the main one. */
+  readonly requestType?: 'incident' | 'development';
+  readonly previousTicket?: TicketLink;
+  readonly reclassifiedTo?: TicketLink;
   readonly subject: string;
   readonly description: string;
   readonly state: string;
-  readonly priority?: Prioridad;
+  readonly priority?: Priority;
   /**
-   * La **categoría** del caso: el *qué es* del ticket. Es obligatoria y la hereda el interno al
-   * leerse, así que aquí siempre viene —el backend no puede dejar un ticket sin clasificar—, pero se
-   * declara opcional por si una respuesta vieja no la trae (`docs/modules/tickets.md`, decisión 67).
+   * The case's **category**: the ticket's *what it is*. It is required and the internal one inherits it when
+   * read, so it always comes here —the backend cannot leave a ticket unclassified—, but it is
+   * declared optional in case an old response does not bring it (`docs/modules/tickets.md`, decision 67).
    */
-  readonly category?: CategoriaDelTicket;
+  readonly category?: CategoryOfTicket;
+  /** System of the Development ticket. */
+  readonly system?: System;
+  /** SLA visible only on Incident main tickets. */
+  readonly sla?: SLAStatus;
   /**
-   * La **subcategoría** del caso. Nula cuando la categoría no tiene subcategorías. La hereda el
-   * interno al leerse, igual que la categoría.
+   * The case's **subcategory**. Null when the category has no subcategories. The internal one inherits
+   * it when read, just like the category.
    */
-  readonly subcategory?: SubcategoriaDelTicket;
-  /** Las **etiquetas** del caso, ya normalizadas: minúsculas y con guiones (`red-wifi`). */
+  readonly subcategory?: SubcategoryOfTicket;
+  /** The case's **tags**, already normalized: lowercase and hyphenated (`red-wifi`). */
   readonly tags?: readonly string[];
-  /** El motivo del escalado. Sólo en los internos. */
+  /** The escalation reason. Only on internal ones. */
   readonly escalationReason?: string;
-  /** El número del principal, en los internos. */
+  /** The main ticket's number, on internal ones. */
   readonly parent?: string;
-  /** El número del interno, en los principales que lo tienen. */
+  /** The internal ticket's number, on main ones that have one. */
   readonly child?: string;
-  readonly requester?: Persona;
-  readonly createdBy?: Persona;
-  readonly assignee?: Persona;
+  readonly requester?: Person;
+  readonly createdBy?: Person;
+  readonly assignee?: Person;
   readonly subjectEditedAt?: string;
   readonly descriptionEditedAt?: string;
   readonly resolvedAt?: string;
   readonly closedAt?: string;
+  /** Result of resolving an internal one: work, returned or main_close. */
+  readonly resolutionKind?: 'work' | 'returned' | 'main_closure';
   readonly createdAt: string;
   readonly updatedAt: string;
 
   /**
-   * Los dos campos que redacta el motor de IA: **Summary** y **Last action**
-   * (`docs/modules/ai.md`). Viajan siempre, aunque estén vacíos: el estado dice si se están
-   * escribiendo, si el motor no está o si fallaron.
+   * The two fields the AI engine writes: **Summary** and **Last action**
+   * (`docs/modules/ai.md`). They always travel, even if empty: the status says whether they are being
+   * written, whether the engine is unavailable or whether they failed.
    */
   readonly insights?: Insights;
 }
 
 /**
- * Alguien que **observa** el ticket: la cuenta, quién la etiquetó y cuándo.
+ * Someone who **watches** the ticket: the account, who tagged it and when.
  *
- * La cuenta viene entera —y no sólo su nombre— porque es lo que hace falta para pintarla y para
- * quitarla: el aspa manda **el identificador de la cuenta**, que es de quien se habla.
+ * The account comes whole —and not only its name— because that is what is needed to paint it and to
+ * remove it: the cross sends **the account identifier**, which is of the person being talked about.
  */
-export interface Observador {
+export interface Observer {
   readonly id: number;
-  readonly account: Persona;
-  readonly addedBy?: Persona;
+  readonly account: Person;
+  readonly addedBy?: Person;
   readonly createdAt?: string;
 }
 
-/** Los dos insights de un ticket. */
+/** The two insights of a ticket. */
 export interface Insights {
-  readonly summary: Resumen;
-  readonly ultimaAccion: Resumen;
+  readonly summary: Summary;
+  readonly lastAction: Summary;
 }
 
-/** Un resumen del motor en el idioma global y la clave del error si no se pudo escribir. */
-export interface Resumen {
-  /** `pendiente`, `listo`, `error` o `sin_motor`. Vacío: de un ticket que nunca ha pedido resumen. */
+/** An engine summary in the global language and the error key if it could not be written. */
+export interface Summary {
+  /** `pending`, `ready`, `error` or `no_engine`. Empty: from a ticket that has never requested a summary. */
   readonly state: string;
   readonly text?: string;
   readonly language?: string;
   readonly errorKey?: string;
 }
 
-/** Un comentario de la conversación. */
-export interface Comentario {
+/** A comment in the conversation. */
+export interface Comment {
   readonly id: number;
-  readonly author?: Persona;
+  readonly author?: Person;
   readonly body: string;
   readonly visibility: 'public' | 'private';
   readonly edited: boolean;
@@ -177,94 +213,95 @@ export interface Comentario {
   readonly createdAt: string;
 }
 
-/** Un adjunto. El archivo no viaja aquí: esto es lo que la pantalla enseña. */
-export interface Adjunto {
+/** An attachment. The file does not travel here: this is what the screen shows. */
+export interface Attachment {
   readonly id: number;
   readonly filename: string;
   readonly contentType: string;
   readonly size: number;
   readonly commentId?: number;
-  readonly uploadedBy?: Persona;
+  readonly uploadedBy?: Person;
   readonly createdAt: string;
 }
 
-/** Lo que hizo el sistema, para la línea de tiempo. */
-export interface EntradaDeHistorial {
+/** What the system did, for the timeline. */
+export interface EntryOfHistory {
   readonly id: number;
   readonly event: string;
   readonly fromState?: string;
   readonly toState?: string;
   readonly detail?: string;
-  /** Nulo es «lo hizo el sistema». */
-  readonly actor?: Persona;
+  /** Null means "the system did it". */
+  readonly actor?: Person;
   readonly createdAt: string;
 }
 
-/** Un ticket con todo lo que cuelga de él. */
-export interface DetalleDeTicket {
+/** A ticket with everything that hangs from it. */
+export interface DetailOfTicket {
   readonly ticket: Ticket;
-  readonly comments: readonly Comentario[];
-  readonly attachments: readonly Adjunto[];
-  readonly history: readonly EntradaDeHistorial[];
+  readonly comments: readonly Comment[];
+  readonly attachments: readonly Attachment[];
+  readonly history: readonly EntryOfHistory[];
   readonly capabilities?: {
     readonly aiWriting: boolean;
   };
   /**
-   * Quiénes **observan** el ticket: los técnicos y desarrolladores a los que se ha etiquetado
-   * (`docs/modules/tickets.md`, sección 2.3.1). **No es lo mismo que el responsable**: el ticket tiene
-   * a lo sumo un responsable y muchos observadores.
+   * Who **watches** the ticket: the technicians and developers who have been tagged
+   * (`docs/modules/tickets.md`, section 2.3.1). **It is not the same as the assignee**: the ticket has
+   * at most one assignee and many watchers.
    *
-   * Va en la **raíz de la ficha**, al lado de los comentarios y del historial —que es lo que cuelga del
-   * ticket—, y **no** en las listas paginadas: ahí sería una consulta por página para un dato que no se
-   * usa.
+   * It goes in the **record root**, next to the comments and the history —which is what hangs from the
+   * ticket—, and **not** in the paginated lists: there it would be a query per page for data that is not
+   * used.
    */
-  readonly observers?: readonly Observador[];
+  readonly observers?: readonly Observer[];
 }
 
-/** Una página de la bandeja. */
-export interface PaginaDeTickets {
+/** A page of the inbox. */
+export interface PageOfTickets {
   readonly tickets: readonly Ticket[];
   readonly total: number;
   readonly page: number;
   readonly perPage: number;
 }
 
-/** Los filtros de la bandeja. Vacío quiere decir «sin filtrar». */
-export interface FiltrosDeBandeja {
-  /** `principal`, `interno` o vacío: los dos, que es lo que ve el Administrador. */
+/** The inbox filters. Empty means "no filter". */
+export interface FiltersOfInbox {
+  /** `principal`, `interno` or empty: both, which is what the Administrator sees. */
   readonly type: string;
   readonly state: string;
   readonly q: string;
   readonly page: number;
-  readonly priorities?: readonly Prioridad[];
+  readonly priorities?: readonly Priority[];
   readonly order?: 'priority' | 'updated';
   /**
-   * **La categoría** por la que se filtra, con su identificador en texto (los filtros viajan como
-   * cadenas). Vacío es «todas» (`docs/interfaz-y-experiencia.md`, sección 3.3).
+   * **The category** being filtered by, with its identifier as text (filters travel as
+   * strings). Empty is "all" (`docs/interfaz-y-experiencia.md`, section 3.3).
    */
   readonly category?: string;
+  readonly system?: string;
   /**
-   * **La subcategoría** por la que se filtra, con su identificador en texto. Se combina con la
-   * categoría; el alta de la lista la limpia cuando cambia la categoría.
+   * **The subcategory** being filtered by, with its identifier as text. It combines with the
+   * category; the list's creation form clears it when the category changes.
    */
   readonly subcategory?: string;
-  /** **La etiqueta** por la que se filtra, tal y como se escribe. Vacío es «todas». */
+  /** **The tag** being filtered by, as written. Empty is "all". */
   readonly tag?: string;
   /**
-   * **Sólo lo mío**: lo asignado a quien mira o donde figura actualmente como observador
-   * (`docs/modules/tickets.md`, sección 29). Es lo que hace que la bandeja sea personal.
+   * **Only mine**: what is assigned to the viewer or where they currently appear as a watcher
+   * (`docs/modules/tickets.md`, section 29). It is what makes the inbox personal.
    */
   readonly mine?: boolean;
   /**
-   * **Qué parte de «lo mío»**: `assigned` (lo que tengo asignado), `watching` (lo que observo) o vacío
-   * (todo lo mío). Sólo matiza cuando la lista es «lo mío» (`mine`), que es como lo sirve el backend
-   * (`docs/modules/tickets.md`, decisión 62).
+   * **Which part of "mine"**: `assigned` (what is assigned to me), `watching` (what I watch) or empty
+   * (all of mine). It only qualifies when the list is "mine" (`mine`), which is how the backend serves it
+   * (`docs/modules/tickets.md`, decision 62).
    */
   readonly view?: string;
 }
 
-/** Los filtros de partida. */
-export const FILTROS_VACIOS: FiltrosDeBandeja = {
+/** The starting filters. */
+export const FILTERS_EMPTY: FiltersOfInbox = {
   type: '',
   state: '',
   q: '',
@@ -272,114 +309,120 @@ export const FILTROS_VACIOS: FiltrosDeBandeja = {
   order: 'priority',
 };
 
-export type Prioridad = 'low' | 'medium' | 'high' | 'critical';
+export type Priority = 'low' | 'medium' | 'high' | 'critical';
 
-/** Lo que hace falta para dar de alta un ticket. */
-export interface AltaDeTicket {
+/** What is needed to create a ticket. */
+export interface CreationOfTicket {
+  readonly requestType?: 'incident' | 'development';
   readonly subject: string;
   readonly description: string;
-  readonly priority?: Prioridad;
+  readonly priority?: Priority;
   /**
-   * **La categoría**, obligatoria: no hay ticket sin clasificar (`docs/modules/tickets.md`, decisión
-   * 65). Se manda su identificador, no su nombre, para que renombrar la categoría no toque los tickets.
+   * **The category**, required: there is no unclassified ticket (`docs/modules/tickets.md`, decision
+   * 65). Its identifier is sent, not its name, so that renaming the category does not touch the tickets.
    */
-  readonly categoryId: number;
+  readonly categoryId?: number;
+  /** Required system in Development. */
+  readonly systemId?: number;
   /**
-   * **La subcategoría**, obligatoria sólo cuando la categoría elegida tiene subcategorías activas.
-   * Se manda su identificador, no su nombre.
+   * **The subcategory**, required only when the chosen category has active subcategories.
+   * Its identifier is sent, not its name.
    */
   readonly subcategoryId?: number;
-  /** Las etiquetas del ticket, ya normalizadas por la pantalla. Opcionales. */
+  /** The ticket's tags, already normalized by the screen. Optional. */
   readonly tags?: readonly string[];
-  /** Sólo Soporte: el ticket es de otra persona, y se identifica por su correo. */
+  /** Only Support: the ticket belongs to someone else, and is identified by their email. */
   readonly requesterEmail?: string;
-  /** Nombre y apellidos para cuando la cuenta del solicitante no existe y hay que crearla. */
+  /** First and last names for when the requester's account does not exist and has to be created. */
   readonly requesterName?: string;
   readonly requesterLastName?: string;
 }
 
-/** Lo que contestó el alta sobre la cuenta del solicitante (docs/modules/tickets.md, sección 35). */
-export interface AvisoDeCuentaCreada {
+/** What creation answered about the requester's account (docs/modules/tickets.md, section 35). */
+export interface NoticeOfAccountCreated {
   readonly created: boolean;
   readonly notified: boolean;
   readonly origin: string;
 }
 
-/** Los tipos de ticket, para el filtro. */
-export const TIPO_PRINCIPAL = 'principal';
-export const TIPO_INTERNO = 'interno';
+/** The ticket types, for the filter. */
+export const TYPE_MAIN = 'principal';
+export const TYPE_INTERNAL = 'interno';
 
-export type EditorDeRedaccion = 'description' | 'comment';
+export type EditorOfWriting = 'description' | 'comment';
 
 /**
- * El único servicio del módulo `tickets` del frontend.
+ * The only service of the frontend `tickets` module.
  *
- * **Todas las llamadas del módulo pasan por aquí**, y todas van a `/api/tickets/**`: es la regla dura
- * de modularidad (`docs/arquitectura.md`, sección 4). Los componentes no usan `HttpClient`
- * directamente, así que la forma de la API se cambia en un solo sitio.
+ * **All module calls go through here**, and they all go to `/api/tickets/**`: it is the hard modularity
+ * rule (`docs/arquitectura.md`, section 4). Components do not use `HttpClient`
+ * directly, so the API shape is changed in a single place.
  *
- * Los errores **no se traducen aquí**: viajan como claves y la pantalla las traduce
- * (`docs/interfaz-y-experiencia.md`, sección 8).
+ * Errors are **not translated here**: they travel as keys and the screen translates them
+ * (`docs/interfaz-y-experiencia.md`, section 8).
  */
 @Injectable({ providedIn: 'root' })
 export class TicketsService {
   private readonly http = inject(HttpClient);
 
-  /** La bandeja, con sus filtros y su paginación. */
-  listar(filtros: FiltrosDeBandeja): Promise<PaginaDeTickets> {
-    let parametros = new HttpParams()
-      .set('page', String(filtros.page))
-      // La pantalla carga bloques pequeños y estables al acercarse al final de lo ya visible.
+  /** The inbox, with its filters and its pagination. */
+  list(filters: FiltersOfInbox): Promise<PageOfTickets> {
+    let params = new HttpParams()
+      .set('page', String(filters.page))
+      // The screen loads small, stable blocks as it approaches the end of what is already visible.
       .set('perPage', '20');
 
-    if (filtros.type) {
-      parametros = parametros.set('type', filtros.type);
+    if (filters.type) {
+      params = params.set('type', filters.type);
     }
-    if (filtros.state) {
-      parametros = parametros.set('state', filtros.state);
+    if (filters.state) {
+      params = params.set('state', filters.state);
     }
-    if (filtros.q.trim()) {
-      parametros = parametros.set('q', filtros.q.trim());
+    if (filters.q.trim()) {
+      params = params.set('q', filters.q.trim());
     }
-    // **Los dos filtros nuevos viajan de verdad**, como la vista: cuando un filtro se queda en la
-    // pantalla y no en la petición, la lista enseña lo de siempre y nadie se entera
-    // (`docs/interfaz-y-experiencia.md`, sección 3.3).
-    if (filtros.category) {
-      parametros = parametros.set('category', filtros.category);
+    // **The two new filters really travel**, like the view: when a filter stays on the
+    // screen and not in the request, the list shows the same as always and nobody notices
+    // (`docs/interfaz-y-experiencia.md`, section 3.3).
+    if (filters.category) {
+      params = params.set('category', filters.category);
     }
-    if (filtros.subcategory) {
-      parametros = parametros.set('subcategory', filtros.subcategory);
+    if (filters.system) {
+      params = params.set('systemId', filters.system);
     }
-    if (filtros.tag?.trim()) {
-      parametros = parametros.set('tag', filtros.tag.trim());
+    if (filters.subcategory) {
+      params = params.set('subcategory', filters.subcategory);
     }
-    if (filtros.mine) {
-      parametros = parametros.set('mine', '1');
+    if (filters.tag?.trim()) {
+      params = params.set('tag', filters.tag.trim());
     }
-    // **La vista viaja de verdad**: sin esto el chip de «Asignados · Observo · Todos» cambiaba el
-    // filtro en la pantalla y pedía lo mismo de siempre. Lo encontró la prueba de interfaz.
-    if (filtros.view) {
-      parametros = parametros.set('view', filtros.view);
+    if (filters.mine) {
+      params = params.set('mine', '1');
     }
-    for (const prioridad of filtros.priorities ?? []) {
-      parametros = parametros.append('priority', prioridad);
+    // **The view really travels**: without this the "Assigned · Watching · All" chip changed the
+    // filter on the screen and requested the same as always. The interface test found it.
+    if (filters.view) {
+      params = params.set('view', filters.view);
     }
-    if (filtros.order) {
-      parametros = parametros.set('order', filtros.order);
+    for (const priority of filters.priorities ?? []) {
+      params = params.append('priority', priority);
+    }
+    if (filters.order) {
+      params = params.set('order', filters.order);
     }
 
-    return firstValueFrom(this.http.get<PaginaDeTickets>('/api/tickets', { params: parametros }));
+    return firstValueFrom(this.http.get<PageOfTickets>('/api/tickets', { params: params }));
   }
 
-  mejorarRedaccion(
-    numero: string,
-    editor: EditorDeRedaccion,
+  improveWriting(
+    number: string,
+    editor: EditorOfWriting,
     draft: string,
     previousSuggestion?: string,
   ): Promise<{ text: string }> {
     return firstValueFrom(
       this.http.post<{ text: string }>(
-        `/api/tickets/${numero}/writing/improve`,
+        `/api/tickets/${number}/writing/improve`,
         {
           editor,
           draft,
@@ -390,37 +433,62 @@ export class TicketsService {
   }
 
   /**
-   * Añade a alguien como observador **a mano**, sin necesidad de etiquetarlo en un comentario
-   * (decisión 74).
+   * Adds someone as a watcher **by hand**, without needing to tag them in a comment
+   * (decision 74).
    *
-   * Lo hacen Soporte y Desarrollo —los dos equipos— y sólo valen técnicos y desarrolladores activos,
-   * que es la misma regla que la del etiquetado. Quien se añade así **queda igual** que quien llegó por
-   * una mención: todos son observadores.
+   * Support and Development —both teams— do it, and only active technicians and developers count,
+   * which is the same rule as for tagging. Whoever is added this way **ends up the same** as whoever arrived through
+   * a mention: they are all watchers.
    */
-  anadirObservador(numero: string, cuenta: number): Promise<{ ticket: Ticket }> {
+  addObserver(number: string, account: number): Promise<{ ticket: Ticket }> {
     return firstValueFrom(
-      this.http.post<{ ticket: Ticket }>(`/api/tickets/${numero}/observers`, { accountId: cuenta }),
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/observers`, { accountId: account }),
     );
   }
 
   /**
-   * Quita a alguien de los observadores.
+   * Removes someone from the watchers.
    *
-   * Lo puede hacer **cualquier técnico o desarrollador**, no sólo quien lo etiquetó (decisión 63), y
-   * **quitar manda**: si el comentario que lo menciona se vuelve a guardar, no vuelve.
+   * **Any technician or developer** can do it, not only whoever tagged them (decision 63), and
+   * **removing wins**: if the comment that mentions them is saved again, they do not come back.
    */
-  quitarObservador(numero: string, cuenta: number): Promise<{ status: string }> {
-    // **Contesta `{"status":"ok"}`**, no la ficha: la pantalla recarga por su cuenta al terminar. Antes
-    // estaba tipado como si devolviera el ticket, y eso era mentira (lo encontró el que hizo el
-    // `POST` de al lado, comparando con el código).
+  removeObserver(number: string, account: number): Promise<{ status: string }> {
+    // **It answers `{"status":"ok"}`**, not the record: the screen reloads on its own when done. Before
+    // it was typed as if it returned the ticket, and that was a lie (found by whoever wrote the
+    // adjacent `POST`, comparing with the code).
     return firstValueFrom(
-      this.http.delete<{ status: string }>(`/api/tickets/${numero}/observers/${cuenta}`),
+      this.http.delete<{ status: string }>(`/api/tickets/${number}/observers/${account}`),
     );
   }
 
-  /** Crea un ticket. `requesterId` es de Soporte: lo crea en nombre de otra persona. */
-  crear(
-    alta: AltaDeTicket,
+  /** Creates a ticket. `requesterId` is for Support: it creates it on behalf of someone else. */
+  types(): Promise<{ types: readonly TicketType[] }> {
+    return firstValueFrom(this.http.get<{ types: readonly TicketType[] }>('/api/tickets/types'));
+  }
+
+  updateTypes(types: readonly TicketType[]): Promise<{ types: readonly TicketType[] }> {
+    return firstValueFrom(
+      this.http.put<{ types: readonly TicketType[] }>('/api/tickets/types', { types }),
+    );
+  }
+
+  reclassify(
+    number: string,
+    requestType: 'incident' | 'development',
+    reason: string,
+    options: { systemId?: number; categoryId?: number; subcategoryId?: number } = {},
+  ): Promise<{ ticket: Ticket }> {
+    return firstValueFrom(
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/reclassify`, {
+        requestType,
+        reason,
+        ...options,
+      }),
+    );
+  }
+
+  create(
+    creation: CreationOfTicket,
   ): Promise<{
     ticket: Ticket;
     warning?: string;
@@ -435,33 +503,33 @@ export class TicketsService {
         requesterCreated?: boolean;
         requesterNotified?: boolean;
         requesterOrigin?: string;
-      }>('/api/tickets', alta),
+      }>('/api/tickets', creation),
     );
   }
 
   /**
-   * El aviso de que el alta creó la cuenta del solicitante. Vive aquí para que la pantalla del alta
-   * lo deje y la del ticket lo recoja al navegar, sin pasarlo por la URL.
+   * The notice that creation made the requester's account. It lives here so that the creation screen
+   * leaves it and the ticket screen picks it up when navigating, without passing it through the URL.
    */
-  private readonly avisoCuenta = signal<AvisoDeCuentaCreada | null>(null);
+  private readonly noticeAccount = signal<NoticeOfAccountCreated | null>(null);
 
-  avisarCuentaCreada(aviso: AvisoDeCuentaCreada): void {
-    this.avisoCuenta.set(aviso);
+  notifyAccountCreated(notice: NoticeOfAccountCreated): void {
+    this.noticeAccount.set(notice);
   }
 
-  tomarAvisoDeCuentaCreada(): AvisoDeCuentaCreada | null {
-    const aviso = this.avisoCuenta();
-    this.avisoCuenta.set(null);
-    return aviso;
+  takeNoticeOfAccountCreated(): NoticeOfAccountCreated | null {
+    const notice = this.noticeAccount();
+    this.noticeAccount.set(null);
+    return notice;
   }
 
-  cambiarPrioridad(
-    numero: string,
-    priority: Prioridad,
+  changePriority(
+    number: string,
+    priority: Priority,
   ): Promise<{ ticket: Ticket; warning?: string }> {
     return firstValueFrom(
       this.http.patch<{ ticket: Ticket; warning?: string }>(
-        `/api/tickets/${numero}/actions/priority`,
+        `/api/tickets/${number}/actions/priority`,
         {
           priority,
         },
@@ -470,166 +538,165 @@ export class TicketsService {
   }
 
   /**
-   * Quién puede ser responsable, por tipo de ticket.
+   * Who can be the assignee, by ticket type.
    *
-   * Lo da **este módulo** y no `users`: la pantalla sólo puede hablar con su propia API
-   * (`docs/arquitectura.md`, sección 4).
+   * It is provided by **this module** and not by `users`: the screen can only talk to its own API
+   * (`docs/arquitectura.md`, section 4).
    */
-  responsables(): Promise<{ main: readonly Persona[]; internal: readonly Persona[] }> {
+  owners(): Promise<{ main: readonly Person[]; internal: readonly Person[] }> {
     return firstValueFrom(
-      this.http.get<{ main: readonly Persona[]; internal: readonly Persona[] }>(
+      this.http.get<{ main: readonly Person[]; internal: readonly Person[] }>(
         '/api/tickets/assignees',
       ),
     );
   }
 
-  /** La ficha de un ticket, con su conversación, sus adjuntos y su historial. */
-  ficha(numero: string): Promise<DetalleDeTicket> {
-    return firstValueFrom(this.http.get<DetalleDeTicket>(`/api/tickets/${numero}`));
+  /** A ticket's record, with its conversation, its attachments and its history. */
+  record(number: string): Promise<DetailOfTicket> {
+    return firstValueFrom(this.http.get<DetailOfTicket>(`/api/tickets/${number}`));
   }
 
-  // ------------------------------------------------------------------ el catálogo
+  // ------------------------------------------------------------------ the catalog
 
   /**
-   * El catálogo de categorías.
+   * The category catalog.
    *
-   * Las ve **cualquiera que haya entrado**: el alta las necesita para poder clasificar
-   * (`docs/modules/tickets.md`, sección 5). Las retiradas las devuelve el backend a quien mantiene el
-   * catálogo, y aquí no se distingue: la pantalla decide qué ofrece en cada sitio.
+   * **Anyone who has signed in** sees it: the creation form needs it to be able to classify
+   * (`docs/modules/tickets.md`, section 5). The backend returns retired ones to whoever maintains the
+   * catalog, and here no distinction is made: the screen decides what to offer in each place.
    */
-  categorias(): Promise<{ categories: readonly Categoria[] }> {
+  categories(): Promise<{ categories: readonly Category[] }> {
     return firstValueFrom(
-      this.http.get<{ categories: readonly Categoria[] }>('/api/tickets/categories'),
+      this.http.get<{ categories: readonly Category[] }>('/api/tickets/categories'),
     );
   }
 
-  /** Crea una categoría. La mantienen Soporte y el Administrador. */
-  crearCategoria(name: string): Promise<{ category: Categoria }> {
+  createCategory(name: string): Promise<{ category: Category }> {
     return firstValueFrom(
-      this.http.post<{ category: Categoria }>('/api/tickets/categories', { name }),
+      this.http.post<{ category: Category }>('/api/tickets/categories', { name }),
     );
   }
 
-  /** Renombra una categoría. La mantienen Soporte y el Administrador. */
-  renombrarCategoria(id: number, name: string): Promise<{ category: Categoria }> {
+  /** Renames a category. Support and the Administrator maintain it. */
+  renameCategory(id: number, name: string): Promise<{ category: Category }> {
     return firstValueFrom(
-      this.http.patch<{ category: Categoria }>(`/api/tickets/categories/${id}`, { name }),
+      this.http.patch<{ category: Category }>(`/api/tickets/categories/${id}`, { name }),
     );
   }
 
   /**
-   * Retira una categoría o la vuelve a poner.
+   * Retires a category or puts it back.
    *
-   * Va por su propia ruta y no por el `PATCH`, como el estado de una cuenta: **retirar es cosa sólo
-   * del Administrador** y mezclarlo con el nombre dejaría que Soporte lo hiciera de rebote
-   * (`docs/modules/tickets.md`, decisión 64).
+   * It goes through its own route and not the `PATCH`, like an account's status: **retiring is only
+   * the Administrator's business** and mixing it with the name would let Support do it by accident
+   * (`docs/modules/tickets.md`, decision 64).
    */
-  cambiarEstadoDeCategoria(id: number, active: boolean): Promise<{ category: Categoria }> {
+  changeStateOfCategory(id: number, active: boolean): Promise<{ category: Category }> {
     return firstValueFrom(
-      this.http.post<{ category: Categoria }>(`/api/tickets/categories/${id}/state`, { active }),
+      this.http.post<{ category: Category }>(`/api/tickets/categories/${id}/state`, { active }),
     );
   }
 
-  /** Crea una subcategoría dentro de una categoría. La mantiene sólo el Administrador. */
-  crearSubcategoria(categoryId: number, name: string): Promise<{ subcategory: Subcategoria }> {
+  /** Creates a subcategory inside a category. Only the Administrator maintains it. */
+  createSubcategory(categoryId: number, name: string): Promise<{ subcategory: Subcategory }> {
     return firstValueFrom(
-      this.http.post<{ subcategory: Subcategoria }>(
+      this.http.post<{ subcategory: Subcategory }>(
         `/api/tickets/categories/${categoryId}/subcategories`,
         { name },
       ),
     );
   }
 
-  /** Renombra una subcategoría. La mantiene sólo el Administrador. */
-  renombrarSubcategoria(id: number, name: string): Promise<{ subcategory: Subcategoria }> {
+  /** Renames a subcategory. Only the Administrator maintains it. */
+  renameSubcategory(id: number, name: string): Promise<{ subcategory: Subcategory }> {
     return firstValueFrom(
-      this.http.patch<{ subcategory: Subcategoria }>(`/api/tickets/subcategories/${id}`, { name }),
+      this.http.patch<{ subcategory: Subcategory }>(`/api/tickets/subcategories/${id}`, { name }),
     );
   }
 
   /**
-   * Retira una subcategoría o la vuelve a poner.
+   * Retires a subcategory or puts it back.
    *
-   * **Retirar es desactivarla**: deja de ofrecerse al crear un ticket, y los tickets que la tienen la
-   * conservan. Como las categorías, es sólo del Administrador.
+   * **Retiring is deactivating it**: it stops being offered when creating a ticket, and tickets that have it
+   * keep it. Like categories, it is only for the Administrator.
    */
-  cambiarEstadoDeSubcategoria(id: number, active: boolean): Promise<{ subcategory: Subcategoria }> {
+  changeStateOfSubcategory(id: number, active: boolean): Promise<{ subcategory: Subcategory }> {
     return firstValueFrom(
-      this.http.post<{ subcategory: Subcategoria }>(`/api/tickets/subcategories/${id}/state`, {
+      this.http.post<{ subcategory: Subcategory }>(`/api/tickets/subcategories/${id}/state`, {
         active,
       }),
     );
   }
 
   /**
-   * Las etiquetas que ya existen.
+   * The tags that already exist.
    *
-   * **Dos usos con dos listados** (decisión del responsable, 2026-09-27): el alta y la ficha las piden
-   * **para sugerirlas** mientras se escriben —sin `q`, las diez más usadas; con `q`, las que empiezan por
-   * lo que se escribe—, y **la pantalla del catálogo las pide enteras** (`catalogoCompleto`), porque si no
-   * **una etiqueta recién creada que no lleva ningún ticket no se vería**, que es justo lo que se pidió
-   * poder mantener. Sin el listado completo, el tope de diez la dejaba fuera.
+   * **Two uses with two listings** (owner's decision, 2026-09-27): the creation form and the record request them
+   * **to suggest them** while typing —without `q`, the ten most used; with `q`, those that start with
+   * what is being typed—, and **the catalog screen requests them whole** (`catalogoCompleto`), because otherwise
+   * **a newly created tag that carries no ticket would not be seen**, which is exactly what was asked to be
+   * able to maintain. Without the full listing, the limit of ten left it out.
    */
-  etiquetas(q = '', catalogoCompleto = false): Promise<{ tags: readonly Etiqueta[] }> {
-    let parametros = new HttpParams();
+  labels(q = '', catalogComplete = false): Promise<{ tags: readonly Tag[] }> {
+    let params = new HttpParams();
     if (q.trim()) {
-      parametros = parametros.set('q', q.trim());
+      params = params.set('q', q.trim());
     }
-    if (catalogoCompleto) {
-      parametros = parametros.set('all', '1');
+    if (catalogComplete) {
+      params = params.set('all', '1');
     }
 
     return firstValueFrom(
-      this.http.get<{ tags: readonly Etiqueta[] }>('/api/tickets/tags', { params: parametros }),
+      this.http.get<{ tags: readonly Tag[] }>('/api/tickets/tags', { params: params }),
     );
   }
 
   /**
-   * Crea una etiqueta en el catálogo.
+   * Creates a tag in the catalog.
    *
-   * **No hace falta para usarla** —escribirla en un ticket la crea—, pero sí para dejarla puesta y
-   * corregirla después (`docs/modules/tickets.md`, decisión 72).
+   * **It is not needed to use it** —writing it in a ticket creates it—, but it is to leave it set and
+   * correct it later (`docs/modules/tickets.md`, decision 72).
    */
-  crearEtiqueta(tag: string): Promise<{ tag: Etiqueta }> {
-    return firstValueFrom(this.http.post<{ tag: Etiqueta }>('/api/tickets/tags', { tag }));
+  createLabel(tag: string): Promise<{ tag: Tag }> {
+    return firstValueFrom(this.http.post<{ tag: Tag }>('/api/tickets/tags', { tag }));
   }
 
   /**
-   * Renombra una etiqueta **en todos los tickets que la llevan**.
+   * Renames a tag **in every ticket that carries it**.
    *
-   * Es lo que la hace mantenible: una etiqueta vive en muchos tickets, y cambiar una no puede cambiar
-   * sólo uno (decisión 72). La clave de la ruta es la etiqueta que hay que cambiar, no un identificador:
-   * es su nombre normalizado, que es único.
+   * That is what makes it maintainable: a tag lives in many tickets, and changing one cannot change
+   * only one (decision 72). The route key is the tag to change, not an identifier:
+   * it is its normalized name, which is unique.
    */
-  renombrarEtiqueta(tag: string, nuevo: string): Promise<{ tag: Etiqueta }> {
+  renameLabel(tag: string, newValue: string): Promise<{ tag: Tag }> {
     return firstValueFrom(
-      this.http.patch<{ tag: Etiqueta }>(`/api/tickets/tags/${encodeURIComponent(tag)}`, {
-        tag: nuevo,
+      this.http.patch<{ tag: Tag }>(`/api/tickets/tags/${encodeURIComponent(tag)}`, {
+        tag: newValue,
       }),
     );
   }
 
   /**
-   * Retira una etiqueta **y la quita de sus tickets**.
+   * Retires a tag **and removes it from its tickets**.
    *
-   * Sólo la puede retirar el Administrador, como retirar una categoría (decisión 73).
+   * Only the Administrator can retire it, as with retiring a category (decision 73).
    */
-  retirarEtiqueta(tag: string): Promise<{ status: string }> {
+  removeLabel(tag: string): Promise<{ status: string }> {
     return firstValueFrom(
       this.http.delete<{ status: string }>(`/api/tickets/tags/${encodeURIComponent(tag)}`),
     );
   }
 
   /**
-   * Cambia el asunto, la descripción, **la categoría o las etiquetas** del principal.
+   * Changes the main ticket's subject, description, **category or tags**.
    *
-   * Es el mismo `PATCH` para las cuatro cosas porque es la misma edición del ticket
-   * (`docs/modules/tickets.md`, sección 5): la ficha la usa para la clasificación y el formulario de
-   * edición para el texto.
+   * It is the same `PATCH` for the four things because it is the same ticket edit
+   * (`docs/modules/tickets.md`, section 5): the record uses it for classification and the edit form
+   * for the text.
    */
-  editar(
-    numero: string,
-    cambios: {
+  edit(
+    number: string,
+    changes: {
       subject?: string;
       description?: string;
       categoryId?: number;
@@ -637,86 +704,86 @@ export class TicketsService {
       tags?: readonly string[];
     },
   ): Promise<{ ticket: Ticket }> {
-    return firstValueFrom(this.http.patch<{ ticket: Ticket }>(`/api/tickets/${numero}`, cambios));
+    return firstValueFrom(this.http.patch<{ ticket: Ticket }>(`/api/tickets/${number}`, changes));
   }
 
-  /** Pone responsable. */
-  asignar(numero: string, assigneeId: number): Promise<{ ticket: Ticket }> {
+  /** Sets the assignee. */
+  assign(number: string, assigneeId: number): Promise<{ ticket: Ticket }> {
     return firstValueFrom(
-      this.http.post<{ ticket: Ticket }>(`/api/tickets/${numero}/assign`, { assigneeId }),
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/assign`, { assigneeId }),
     );
   }
 
   /**
-   * Mueve el estado: `en progreso`, `en espera`, `resuelto` o `cerrado`.
+   * Moves the status: `in_progress`, `waiting`, `resolved` or `closed`.
    *
-   * **Al cerrar, el comentario es obligatorio** (decisión 81): sin él el backend responde **422**, y con
-   * él **queda como un comentario de la conversación**, que es lo que se lee para saber por qué se
-   * cerró. En los demás estados es opcional.
+   * **When closing, the comment is required** (decision 81): without it the backend answers **422**, and with
+   * it **it remains as a conversation comment**, which is what is read to know why it was
+   * closed. In the other statuses it is optional.
    *
-   * **`escalado` y reabrir no van por aquí**: tienen su propia acción (`escalar` y `reabrir`), porque el
-   * backend no los admite como un movimiento de estado.
+   * **`escalated` and reopening do not go through here**: they have their own action (`escalar` and `reabrir`), because the
+   * backend does not accept them as a status move.
    */
-  moverEstado(numero: string, cambio: CambioDeEstado): Promise<{ ticket: Ticket }> {
+  moveState(number: string, change: ChangeOfState): Promise<{ ticket: Ticket }> {
     return firstValueFrom(
-      this.http.post<{ ticket: Ticket }>(`/api/tickets/${numero}/state`, cambio),
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/state`, change),
     );
   }
 
-  /** Escala a Desarrollo. La razón de escalado es obligatoria. */
-  escalar(numero: string, escalationReason: string): Promise<{ ticket: Ticket }> {
+  /** Escalates to Development. The escalation reason is required. */
+  escalate(number: string, escalationReason: string): Promise<{ ticket: Ticket }> {
     return firstValueFrom(
-      this.http.post<{ ticket: Ticket }>(`/api/tickets/${numero}/escalate`, { escalationReason }),
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/escalate`, { escalationReason }),
     );
   }
 
-  /** Reabre un ticket cerrado. */
-  reabrir(numero: string): Promise<{ ticket: Ticket }> {
-    return firstValueFrom(this.http.post<{ ticket: Ticket }>(`/api/tickets/${numero}/reopen`, {}));
+  /** Reopens a closed ticket. */
+  reopen(number: string): Promise<{ ticket: Ticket }> {
+    return firstValueFrom(this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/reopen`, {}));
   }
 
-  /** Escribe un comentario. */
-  comentar(numero: string, body: string, visibility: 'public' | 'private' = 'public'): Promise<{ comment: Comentario }> {
+  /** Writes a comment. */
+  comment(number: string, body: string, visibility: 'public' | 'private' = 'public'): Promise<{ comment: Comment }> {
     return firstValueFrom(
-      this.http.post<{ comment: Comentario }>(`/api/tickets/${numero}/comments`, { body, visibility }),
+      this.http.post<{ comment: Comment }>(`/api/tickets/${number}/comments`, { body, visibility }),
     );
   }
 
-  /** Cambia el texto de un comentario: sólo su autor. */
-  editarComentario(numero: string, id: number, body: string, visibility?: 'public' | 'private'): Promise<{ comment: Comentario }> {
+  /** Changes a comment's text: only its author. */
+  editComment(number: string, id: number, body: string, visibility?: 'public' | 'private'): Promise<{ comment: Comment }> {
     return firstValueFrom(
-      this.http.patch<{ comment: Comentario }>(`/api/tickets/${numero}/comments/${id}`, { body, visibility }),
+      this.http.patch<{ comment: Comment }>(`/api/tickets/${number}/comments/${id}`, { body, visibility }),
     );
   }
 
-  /** Borra un comentario: se vacía el texto y queda la marca. */
-  borrarComentario(numero: string, id: number): Promise<unknown> {
-    return firstValueFrom(this.http.delete(`/api/tickets/${numero}/comments/${id}`));
+  /** Deletes a comment: the text is emptied and the mark remains. */
+  removeComment(number: string, id: number): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/tickets/${number}/comments/${id}`));
   }
 
-  /** Sube un adjunto, con el comentario al que pertenece si lo hay. */
-  adjuntar(numero: string, archivo: File, commentId?: number): Promise<{ attachment: Adjunto }> {
-    const datos = new FormData();
-    datos.append('file', archivo, archivo.name);
+  /** Uploads an attachment, with the comment it belongs to if there is one. */
+  attach(number: string, file: File, commentId?: number): Promise<{ attachment: Attachment }> {
+    const data = new FormData();
+    data.append('file', file, file.name);
     if (commentId) {
-      datos.append('commentId', String(commentId));
+      data.append('commentId', String(commentId));
     }
 
     return firstValueFrom(
-      this.http.post<{ attachment: Adjunto }>(`/api/tickets/${numero}/attachments`, datos),
+      this.http.post<{ attachment: Attachment }>(`/api/tickets/${number}/attachments`, data),
     );
   }
 
   /**
-   * Se trae el archivo de un adjunto.
+   * Fetches an attachment's file.
    *
-   * **No se puede enlazar a la dirección del adjunto**: la descarga pasa por la comprobación de
-   * permisos y necesita la cabecera de la sesión, y un `<a href>` no la lleva. Así que el archivo se
-   * pide como datos y la pantalla decide si lo enseña o lo guarda.
+   * **You cannot link to the attachment's address**: the download goes through the permission
+   * check and needs the session header, and an `<a href>` does not carry it. So the file is
+   * requested as data and the screen decides whether to show it or save it.
    */
-  descargar(numero: string, id: number): Promise<Blob> {
+  download(number: string, id: number): Promise<Blob> {
     return firstValueFrom(
-      this.http.get(`/api/tickets/${numero}/attachments/${id}`, { responseType: 'blob' }),
+      this.http.get(`/api/tickets/${number}/attachments/${id}`, { responseType: 'blob' }),
     );
   }
 }

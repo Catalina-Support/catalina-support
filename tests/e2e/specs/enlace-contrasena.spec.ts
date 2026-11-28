@@ -12,14 +12,14 @@ import {
 } from '../ayudas';
 
 /**
- * El camino local entero, con el correo de verdad: **alta, enlace, contraseña y entrada**.
+ * The whole local path, with the real email: **sign-up, link, password and sign-in**.
  *
- * Es el recorrido que no se puede dar por bueno con pruebas de unidad: el enlace tiene que salir del
- * buzón de pruebas, el navegador tiene que abrirlo con su token en el fragmento, y la contraseña
- * tiene que servir para entrar después.
+ * It is the journey that cannot be taken for granted with unit tests: the link has to come out of the
+ * test mailbox, the browser has to open it with its token in the fragment, and the password has to
+ * work for signing in afterwards.
  */
-test.describe('El enlace del correo', () => {
-  test('el alta manda un enlace que sirve para establecer la contraseña y entrar', async ({
+test.describe('The email link', () => {
+  test('sign-up sends a link that works to set the password and sign in', async ({
     page,
     request,
   }) => {
@@ -27,8 +27,9 @@ test.describe('El enlace del correo', () => {
 
     await vaciarBuzon(request);
 
-    // El alta se pide a la API porque la pantalla de cuentas todavía no existe (le toca al módulo
-    // `users`): lo que aquí se prueba es el enlace y la pantalla, no el formulario de alta.
+    // The sign-up is requested through the API because the accounts screen does not exist yet (it
+    // belongs to the `users` module): what is tested here is the link and the screen, not the sign-up
+    // form.
     const entrarComoAdmin = await request.post('/api/auth/login', {
       data: { email: FABRICA.email, password: FABRICA.password },
     });
@@ -38,11 +39,12 @@ test.describe('El enlace del correo', () => {
     const cuenta = cuentaDePrueba();
     const alta = await request.post('/api/users', {
       headers: { Authorization: `Bearer ${token}` },
-      data: { ...cuenta, role: 'usuario', origin: 'local' },
+      data: { ...cuenta, role: 'user', origin: 'local' },
     });
     expect(alta.status(), await alta.text()).toBe(201);
 
-    // El correo llega al buzón de pruebas, y de ahí sale el enlace: es lo que haría una persona.
+    // The email arrives at the test mailbox, and the link comes out of there: that is what a person
+    // would do.
     const enlace = await esperarEnlaceDelCorreo(
       request,
       cuenta.email,
@@ -50,12 +52,13 @@ test.describe('El enlace del correo', () => {
     );
     expect(enlace).toContain('#token=');
 
-    // La pantalla lee el token del fragmento, lo borra de la dirección y pide la contraseña.
+    // The screen reads the token from the fragment, removes it from the address and asks for the
+    // password.
     await page.goto(enlace);
     await expect(page).toHaveURL(/\/set-password$/);
     await expect(page.getByRole('heading', { name: 'Establece tu contraseña' })).toBeVisible();
 
-    // El token no se queda escrito en la barra de direcciones.
+    // The token is not left written in the address bar.
     expect(page.url()).not.toContain('token');
 
     await page.getByLabel('Contraseña nueva').fill('una-contraseña-larga');
@@ -64,15 +67,15 @@ test.describe('El enlace del correo', () => {
 
     await expect(page.getByText('Tu contraseña ya está puesta. Entra con ella.')).toBeVisible();
 
-    // Y con esa contraseña se entra de verdad.
+    // And that password really signs in.
     await entrar(page, cuenta.email, 'una-contraseña-larga');
     await expect(page).toHaveURL(/\/my-tickets$/);
-    // Un usuario entra en sus tickets, y esta persona acaba de entrar: no tiene ninguno todavía.
+    // A user lands in their tickets, and this person has just signed in: they have none yet.
     await expect(page.getByRole('heading', { name: 'Mis tickets' })).toBeVisible();
     await expect(page.getByText('Todavía no hay ningún ticket.')).toBeVisible();
     expect(await tokenGuardado(page)).toBeTruthy();
 
-    // Con el mismo enlace no se puede volver a establecer: un enlace, un uso.
+    // The same link cannot be used to set it again: one link, one use.
     await page.goto(enlace);
     await expect(page.getByRole('heading', { name: 'Establece tu contraseña' })).toBeVisible();
     await page.getByLabel('Contraseña nueva').fill('otra-contraseña-larga');
@@ -81,7 +84,7 @@ test.describe('El enlace del correo', () => {
     await expect(page.getByText(/ya no vale/)).toBeVisible();
   });
 
-  test('las dos contraseñas tienen que coincidir', async ({ page }) => {
+  test('both passwords must match', async ({ page }) => {
     await page.goto('/set-password#token=un-token-cualquiera-de-cuarenta-y-tres-caracter');
 
     await page.getByLabel('Contraseña nueva').fill('una-contraseña-larga');
@@ -91,7 +94,7 @@ test.describe('El enlace del correo', () => {
     await expect(page.getByText('Las dos contraseñas no son iguales.')).toBeVisible();
   });
 
-  test('sin token en la dirección, la pantalla lo dice', async ({ page }) => {
+  test('without a token in the address, the screen says so', async ({ page }) => {
     await page.goto('/set-password');
 
     await expect(
@@ -99,23 +102,23 @@ test.describe('El enlace del correo', () => {
     ).toBeVisible();
   });
 
-  test('el buzón de pruebas está accesible desde las pruebas', async ({ request }) => {
-    // Sin esto, el resto de casos de este archivo no podrían leer ningún correo, y fallarían con un
-    // mensaje que no explica nada.
+  test('the test mailbox is reachable from the tests', async ({ request }) => {
+    // Without this, the rest of the cases in this file could not read any email, and would fail with
+    // a message that explains nothing.
     const respuesta = await request.get(`${BUZON}/api/v1/messages`);
     expect(respuesta.ok(), `El buzón no responde en ${BUZON}`).toBeTruthy();
   });
 
   /**
-   * **La política de contraseñas y el enlace, en el mismo caso**, porque van juntos: la contraseña
-   * tiene que llegar a **8 caracteres**, y **una que no llega no puede gastar el enlace**.
+   * **The password policy and the link, in the same case**, because they go together: the password
+   * has to reach **8 characters**, and **one that does not reach it cannot spend the link**.
    *
-   * Lo segundo se descubrió probando lo primero (2026-09-25): el enlace se gastaba antes de comprobar
-   * la contraseña, así que quien escribía una corta —y leía «al menos 8 caracteres»— se quedaba sin
-   * enlace y tenía que pedir otro. Un enlace de un solo uso que se gasta cuando la contraseña no vale
-   * deja a la persona en un bucle.
+   * The second was discovered while testing the first (2026-09-25): the link was spent before
+   * checking the password, so whoever typed a short one —and read «al menos 8 caracteres»— was left
+   * without a link and had to request another. A one-use link that is spent when the password is not
+   * valid leaves the person in a loop.
    */
-  test('una contraseña corta se rechaza y no gasta el enlace; una de ocho vale', async ({
+  test('a short password is rejected and does not spend the link; one of eight works', async ({
     page,
     request,
   }) => {
@@ -132,14 +135,14 @@ test.describe('El enlace del correo', () => {
     const cuenta = cuentaDePrueba();
     const alta = await request.post('/api/users', {
       headers: { Authorization: `Bearer ${token}` },
-      data: { ...cuenta, role: 'usuario', origin: 'local' },
+      data: { ...cuenta, role: 'user', origin: 'local' },
     });
     expect(alta.status(), await alta.text()).toBe(201);
 
     const enlace = await esperarEnlaceDelCorreo(request, cuenta.email, ASUNTO_DEL_ALTA);
     const delEnlace = enlace.split('#token=')[1];
 
-    // Siete caracteres: se rechaza, y la pantalla lo dice con el mínimo que toca.
+    // Seven characters: it is rejected, and the screen says so with the required minimum.
     await page.goto(`/set-password#token=${delEnlace}`);
     await page.getByLabel('Contraseña nueva').fill('1234567');
     await page.getByLabel('Repite la contraseña').fill('1234567');
@@ -148,22 +151,22 @@ test.describe('El enlace del correo', () => {
     await expect(page.getByText('La contraseña tiene que tener al menos 8 caracteres.')).toBeVisible();
     await expect(page).toHaveURL(/set-password/);
 
-    // **Y el enlace sigue sirviendo**: se establece la contraseña con ocho caracteres, en la misma
-    // pantalla y sin pedir otro correo. Es lo que antes no pasaba: el enlace se gastaba con el
-    // intento corto y había que empezar de nuevo.
+    // **And the link still works**: the password is set with eight characters, on the same screen
+    // and without requesting another email. That is what did not happen before: the link was spent
+    // on the short attempt and one had to start over.
     await page.getByLabel('Contraseña nueva').fill('12345678');
     await page.getByLabel('Repite la contraseña').fill('12345678');
     await page.getByRole('button', { name: 'Guardar la contraseña' }).click();
 
     await expect(page.getByText('Tu contraseña ya está puesta. Entra con ella.')).toBeVisible();
 
-    // Y esa contraseña entra de verdad.
+    // And that password really signs in.
     await entrar(page, cuenta.email, '12345678');
     await expect(page).toHaveURL(/\/my-tickets$/);
     expect(await tokenGuardado(page)).toBeTruthy();
   });
 
-  test('dos enlaces consecutivos en la misma pestaña no comparten estado', async ({ page, request }) => {
+  test('two consecutive links in the same tab do not share state', async ({ page, request }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede dar de alta nada');
     await vaciarBuzon(request);
 
@@ -179,7 +182,7 @@ test.describe('El enlace del correo', () => {
     for (const cuenta of cuentas) {
       const alta = await request.post('/api/users', {
         headers: { Authorization: `Bearer ${token}` },
-        data: { ...cuenta, role: 'usuario', origin: 'local' },
+        data: { ...cuenta, role: 'user', origin: 'local' },
       });
       expect(alta.status(), await alta.text()).toBe(201);
       enlaces.push(await esperarEnlaceDelCorreo(request, cuenta.email, ASUNTO_DEL_ALTA));

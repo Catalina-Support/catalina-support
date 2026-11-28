@@ -7,90 +7,90 @@
       <p class="text-sm text-apagado">{{ t().usuarios.descripcion }}</p>
     </div>
 
-    <app-boton [compacto]="true" [texto]="t().usuarios.nueva" (pulsado)="abrirAlta()" />
+    <app-button [compact]="true" [text]="t().usuarios.nueva" (clicked)="openCreation()" />
   </div>
 
-  @if (mensaje(); as aviso) {
-    <app-aviso [forma]="aviso.forma" [texto]="aviso.texto" />
+  @if (message(); as notice) {
+    <app-notice [variant]="notice.variant" [text]="notice.text" />
   }
 
   <!--
-    Los filtros: chips a la vista, no un formulario escondido (sección 3.3). El papel, el origen y el
-    estado son listas cortas, así que se ven enteras.
+    The filters: chips in sight, not a hidden form (section 3.3). Role, origin and
+    status are short lists, so they are shown whole.
   -->
   <section class="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
     <div class="flex flex-wrap items-end gap-4">
       <div class="flex min-w-56 flex-1 flex-col gap-1">
         <span class="text-xs font-medium text-apagado">{{ t().usuarios.buscarEtiqueta }}</span>
-        <app-campo
+        <app-field
           identificador="buscar-cuenta"
-          [etiqueta]="t().usuarios.buscar"
-          [valor]="buscador()"
-          (valorChange)="buscar($event)"
+          [label]="t().usuarios.buscar"
+          [value]="searchBox()"
+          (valueChange)="search($event)"
         />
       </div>
 
       <div class="flex flex-col gap-1">
-        <span class="text-xs font-medium text-apagado">{{ t().usuarios.filtroPapel }}</span>
-        <app-conmutador
-          [etiqueta]="t().usuarios.filtroPapel"
-          [opciones]="opcionesDePapel()"
-          [valor]="filtros().role"
-          (valorChange)="filtrar('role', $event)"
+        <span class="text-xs font-medium text-apagado">{{ t().usuarios.roleFilter }}</span>
+        <app-switch
+          [label]="t().usuarios.roleFilter"
+          [options]="optionsOfRole()"
+          [value]="filters().role"
+          (valueChange)="filter('role', $event)"
         />
       </div>
 
       <div class="flex flex-col gap-1">
         <span class="text-xs font-medium text-apagado">{{ t().usuarios.filtroOrigen }}</span>
-        <app-conmutador
-          [etiqueta]="t().usuarios.filtroOrigen"
-          [opciones]="opcionesDeOrigen()"
-          [valor]="filtros().origin"
-          (valorChange)="filtrar('origin', $event)"
+        <app-switch
+          [label]="t().usuarios.filtroOrigen"
+          [options]="optionsOfOrigin()"
+          [value]="filters().origin"
+          (valueChange)="filter('origin', $event)"
         />
       </div>
 
       <div class="flex flex-col gap-1">
         <span class="text-xs font-medium text-apagado">{{ t().usuarios.filtroEstado }}</span>
-        <app-conmutador
-          [etiqueta]="t().usuarios.filtroEstado"
-          [opciones]="opcionesDeEstado()"
-          [valor]="filtros().active"
-          (valorChange)="filtrar('active', $event)"
+        <app-switch
+          [label]="t().usuarios.filtroEstado"
+          [options]="optionsOfState()"
+          [value]="filters().active"
+          (valueChange)="filter('active', $event)"
         />
       </div>
 
-      @if (hayFiltros()) {
-        <app-boton forma="secundario" [texto]="t().usuarios.limpiar" (pulsado)="limpiarFiltros()" />
+      @if (thereAreFilters()) {
+        <app-button variant="secundario" [text]="t().usuarios.limpiar" (clicked)="cleanFilters()" />
       }
     </div>
   </section>
 
   <!--
-    La tabla en PC y las tarjetas en móvil. **Se pinta una sola de las dos**: tener las dos en el
-    documento duplicaría los identificadores de los campos de edición, y la etiqueta acabaría
-    apuntando al campo escondido.
+    The table on desktop and the cards on mobile. **Only one of the two is painted**: having both in the
+    document would duplicate the identifiers of the edit fields, and the label would end up
+    pointing at the hidden field.
   -->
   <section
     class="rounded-lg border border-borde bg-superficie md:min-h-60 md:flex-1 md:overflow-auto md:pb-4"
   >
-    @if (cargando()) {
+    @if (loading()) {
       <p class="px-4 py-6 text-sm text-apagado">{{ t().usuarios.cargando }}</p>
-    } @else if (!cuentas().length) {
+    } @else if (!accounts().length) {
       <div class="flex flex-col items-start gap-3 px-4 py-6">
         <p class="text-sm text-apagado">
-          {{ hayFiltros() ? t().usuarios.sinResultados : t().usuarios.sinCuentas }}
+          {{ thereAreFilters() ? t().usuarios.sinResultados : t().usuarios.sinCuentas }}
         </p>
 
-        @if (hayFiltros()) {
-          <app-boton
-            forma="secundario"
-            [texto]="t().usuarios.limpiar"
-            (pulsado)="limpiarFiltros()"
+        @if (thereAreFilters()) {
+          <app-button
+            variant="secundario"
+            [text]="t().usuarios.limpiar"
+            (clicked)="cleanFilters()"
           />
         }
       </div>
-    } @else if (esAncha()) {
+    } @else if (isWide()) {
       <table class="w-full border-collapse text-sm">
         <caption class="sr-only">
           {{
@@ -101,7 +101,7 @@
         <thead>
           <tr class="border-b border-borde text-left text-xs uppercase text-apagado">
             <th scope="col" class="px-4 py-2 font-medium">{{ t().usuarios.columnaCuenta }}</th>
-            <th scope="col" class="px-4 py-2 font-medium">{{ t().usuarios.columnaPapel }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ t().usuarios.roleColumn }}</th>
             <th scope="col" class="hidden px-4 py-2 font-medium xl:table-cell">
               {{ t().usuarios.columnaOrigen }}
             </th>
@@ -114,95 +114,95 @@
         </thead>
 
         <tbody>
-          @for (cuenta of cuentas(); track cuenta.id) {
+          @for (account of accounts(); track account.id) {
             <tr class="border-b border-borde align-top last:border-0">
               <td class="px-4 py-3">
-                <p class="font-medium text-texto">{{ nombreCompleto(cuenta) }}</p>
-                <p class="text-apagado">{{ cuenta.email }}</p>
+                <p class="font-medium text-texto">{{ nameComplete(account) }}</p>
+                <p class="text-apagado">{{ account.email }}</p>
               </td>
 
               <td class="px-4 py-3 text-texto">
                 <div class="flex flex-col items-start gap-1" data-user-role>
-                  <span>{{ papel(cuenta) }}</span>
-                  @if (cuenta.isAdmin) {
+                  <span>{{ role(account) }}</span>
+                  @if (account.isAdmin) {
                     <span
                       class="rounded-full border border-primary px-2 py-0.5 text-xs font-semibold text-primary"
                       data-admin-badge
                     >
-                      {{ t().papeles.administrador }}
+                      {{ t().papeles.administrator }}
                     </span>
                   }
                 </div>
               </td>
 
-              <td class="hidden px-4 py-3 text-texto xl:table-cell">{{ origen(cuenta) }}</td>
+              <td class="hidden px-4 py-3 text-texto xl:table-cell">{{ origin(account) }}</td>
 
               <td class="px-4 py-3">
-                <span [class]="cuenta.isActive ? 'text-exito' : 'text-apagado'">
-                  {{ cuenta.isActive ? t().usuarios.activa : t().usuarios.desactivada }}
+                <span [class]="account.isActive ? 'text-exito' : 'text-apagado'">
+                  {{ account.isActive ? t().usuarios.activa : t().usuarios.desactivada }}
                 </span>
               </td>
 
               <td class="hidden px-4 py-3 text-apagado xl:table-cell">
-                {{ ultimaEntrada(cuenta) }}
+                {{ lastEntry(account) }}
               </td>
 
               <td class="px-4 py-3">
-                @if (editando() === cuenta.id) {
+                @if (editing() === account.id) {
                   <ng-container
-                    [ngTemplateOutlet]="edicion"
-                    [ngTemplateOutletContext]="{ $implicit: cuenta }"
+                    [ngTemplateOutlet]="edit"
+                    [ngTemplateOutletContext]="{ $implicit: account }"
                   />
                 } @else {
                   <div class="flex flex-wrap gap-2">
-                    @if (esAdministrador()) {
+                    @if (isAdministrator()) {
                       <a
-                        [routerLink]="['/users', cuenta.id]"
+                        [routerLink]="['/users', account.id]"
                         class="inline-flex min-h-9 items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto hover:bg-superficie-suave"
                       >
                         {{ t().usuarios.abrir }}
                       </a>
                     }
 
-                    @if (esSoporte()) {
+                    @if (isSupport()) {
                       <button
                         type="button"
                         class="inline-flex min-h-9 items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto hover:bg-superficie-suave"
-                        (click)="empezarEdicion(cuenta)"
+                        (click)="startEdit(account)"
                       >
                         {{ t().usuarios.editar }}
                       </button>
                     }
 
-                    <!-- A nadie se le ofrece desactivarse a sí mismo (users.md, sección 7). -->
-                    @if (!esMiCuenta(cuenta)) {
-                      @if (cuenta.isActive) {
-                        <app-boton
-                          forma="secundario"
-                          [texto]="t().usuarios.desactivar"
-                          [deshabilitado]="trabajando()"
-                          (pulsado)="desactivar(cuenta)"
+                    <!-- No one is offered deactivating themselves (users.md, section 7). -->
+                    @if (!isMyAccount(account)) {
+                      @if (account.isActive) {
+                        <app-button
+                          variant="secundario"
+                          [text]="t().usuarios.desactivar"
+                          [disabled]="working()"
+                          (clicked)="deactivate(account)"
                         />
-                      } @else if (!seReactivaSola(cuenta)) {
-                        <app-boton
-                          forma="secundario"
-                          [texto]="t().usuarios.reactivar"
-                          [deshabilitado]="trabajando()"
-                          (pulsado)="reactivar(cuenta)"
+                      } @else if (!reactivatesItself(account)) {
+                        <app-button
+                          variant="secundario"
+                          [text]="t().usuarios.reactivar"
+                          [disabled]="working()"
+                          (clicked)="reactivate(account)"
                         />
                       }
 
                       <!--
-                        **Sólo en las cuentas locales** (decisión del responsable, 2026-09-29): con Active
-                        Directory o Keycloak la contraseña **no es nuestra** —la comprueba el directorio—,
-                        así que ofrecer cambiarla sería una promesa falsa.
+                        **Only on local accounts** (owner's decision, 2026-09-29): with Active
+                        Directory or Keycloak the password **is not ours** —the directory checks it—,
+                        so offering to change it would be a false promise.
                       -->
-                      @if (esLocal(cuenta)) {
-                        <app-boton
-                          forma="secundario"
-                          [texto]="t().usuarios.mandarEnlace"
-                          [deshabilitado]="trabajando() || !cuenta.isActive"
-                          (pulsado)="preguntarPorElEnlace(cuenta)"
+                      @if (isLocal(account)) {
+                        <app-button
+                          variant="secundario"
+                          [text]="t().usuarios.mandarEnlace"
+                          [disabled]="working() || !account.isActive"
+                          (clicked)="askByTheLink(account)"
                         />
                       }
                     }
@@ -215,84 +215,84 @@
       </table>
     } @else {
       <ul class="flex flex-col divide-y divide-borde">
-        @for (cuenta of cuentas(); track cuenta.id) {
+        @for (account of accounts(); track account.id) {
           <li class="flex flex-col gap-3 px-4 py-4">
             <div>
-              <p class="font-medium text-texto">{{ nombreCompleto(cuenta) }}</p>
-              <p class="text-sm text-apagado">{{ cuenta.email }}</p>
+              <p class="font-medium text-texto">{{ nameComplete(account) }}</p>
+              <p class="text-sm text-apagado">{{ account.email }}</p>
             </div>
 
             <div class="flex flex-col items-start gap-1 text-sm" data-user-role>
-              <span class="text-texto">{{ papel(cuenta) }}</span>
-              @if (cuenta.isAdmin) {
+              <span class="text-texto">{{ role(account) }}</span>
+              @if (account.isAdmin) {
                 <span
                   class="rounded-full border border-primary px-2 py-0.5 text-xs font-semibold text-primary"
                   data-admin-badge
                 >
-                  {{ t().papeles.administrador }}
+                  {{ t().papeles.administrator }}
                 </span>
               }
             </div>
 
             <p class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-apagado">
-              <span>{{ origen(cuenta) }}</span>
+              <span>{{ origin(account) }}</span>
               <span>·</span>
-              <span [class]="cuenta.isActive ? 'text-exito' : 'text-apagado'">
-                {{ cuenta.isActive ? t().usuarios.activa : t().usuarios.desactivada }}
+              <span [class]="account.isActive ? 'text-exito' : 'text-apagado'">
+                {{ account.isActive ? t().usuarios.activa : t().usuarios.desactivada }}
               </span>
             </p>
 
-            <p class="text-xs text-apagado">{{ ultimaEntrada(cuenta) }}</p>
+            <p class="text-xs text-apagado">{{ lastEntry(account) }}</p>
 
-            @if (editando() === cuenta.id) {
+            @if (editing() === account.id) {
               <ng-container
-                [ngTemplateOutlet]="edicion"
-                [ngTemplateOutletContext]="{ $implicit: cuenta }"
+                [ngTemplateOutlet]="edit"
+                [ngTemplateOutletContext]="{ $implicit: account }"
               />
             } @else {
               <div class="flex flex-wrap gap-2">
-                @if (esAdministrador()) {
+                @if (isAdministrator()) {
                   <a
-                    [routerLink]="['/users', cuenta.id]"
+                    [routerLink]="['/users', account.id]"
                     class="inline-flex min-h-11 items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto"
                   >
                     {{ t().usuarios.abrir }}
                   </a>
                 }
 
-                @if (esSoporte()) {
+                @if (isSupport()) {
                   <button
                     type="button"
                     class="inline-flex min-h-11 items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto"
-                    (click)="empezarEdicion(cuenta)"
+                    (click)="startEdit(account)"
                   >
                     {{ t().usuarios.editar }}
                   </button>
                 }
 
-                @if (!esMiCuenta(cuenta)) {
-                  @if (cuenta.isActive) {
-                    <app-boton
-                      forma="secundario"
-                      [texto]="t().usuarios.desactivar"
-                      [deshabilitado]="trabajando()"
-                      (pulsado)="desactivar(cuenta)"
+                @if (!isMyAccount(account)) {
+                  @if (account.isActive) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().usuarios.desactivar"
+                      [disabled]="working()"
+                      (clicked)="deactivate(account)"
                     />
-                  } @else if (!seReactivaSola(cuenta)) {
-                    <app-boton
-                      forma="secundario"
-                      [texto]="t().usuarios.reactivar"
-                      [deshabilitado]="trabajando()"
-                      (pulsado)="reactivar(cuenta)"
+                  } @else if (!reactivatesItself(account)) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().usuarios.reactivar"
+                      [disabled]="working()"
+                      (clicked)="reactivate(account)"
                     />
                   }
 
-                  @if (esLocal(cuenta)) {
-                    <app-boton
-                      forma="secundario"
-                      [texto]="t().usuarios.mandarEnlace"
-                      [deshabilitado]="trabajando() || !cuenta.isActive"
-                      (pulsado)="preguntarPorElEnlace(cuenta)"
+                  @if (isLocal(account)) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().usuarios.mandarEnlace"
+                      [disabled]="working() || !account.isActive"
+                      (clicked)="askByTheLink(account)"
                     />
                   }
                 }
@@ -303,157 +303,157 @@
       </ul>
     }
 
-    <!-- La paginación, con el total a la vista: es lo que dice cuánto hay y dónde se está. -->
-    @if (!cargando() && total() > 0) {
+    <!-- The pagination, with the total in sight: it is what says how much there is and where you are. -->
+    @if (!loading() && total() > 0) {
       <div
         class="flex flex-wrap items-center justify-between gap-3 border-t border-borde px-4 py-3"
       >
         <p class="text-sm text-apagado">
-          {{ total() }} {{ t().usuarios.total }} · {{ t().usuarios.pagina }} {{ filtros().page }} /
-          {{ paginas() }}
+          {{ total() }} {{ t().usuarios.total }} · {{ t().usuarios.pagina }} {{ filters().page }} /
+          {{ pages() }}
         </p>
 
         <div class="flex gap-2">
-          <app-boton
-            forma="secundario"
-            [texto]="t().usuarios.anterior"
-            [deshabilitado]="filtros().page <= 1 || trabajando()"
-            (pulsado)="irAPagina(filtros().page - 1)"
+          <app-button
+            variant="secundario"
+            [text]="t().usuarios.anterior"
+            [disabled]="filters().page <= 1 || working()"
+            (clicked)="goToPage(filters().page - 1)"
           />
-          <app-boton
-            forma="secundario"
-            [texto]="t().usuarios.siguiente"
-            [deshabilitado]="filtros().page >= paginas() || trabajando()"
-            (pulsado)="irAPagina(filtros().page + 1)"
+          <app-button
+            variant="secundario"
+            [text]="t().usuarios.siguiente"
+            [disabled]="filters().page >= pages() || working()"
+            (clicked)="goToPage(filters().page + 1)"
           />
         </div>
       </div>
     }
   </section>
 
-  <!-- Editar un nombre donde está: es lo único que Soporte puede cambiar de otra cuenta. -->
-  <ng-template #edicion let-cuenta>
+  <!-- Editing a name where it is: it is the only thing Support can change on another account. -->
+  <ng-template #edit let-account>
     <div class="flex max-w-md flex-col gap-3">
-      <app-campo
+      <app-field
         identificador="editar-nombre"
-        [etiqueta]="t().usuarios.nombre"
-        [valor]="nombreEditado()"
-        (valorChange)="nombreEditado.set($event)"
+        [label]="t().usuarios.nombre"
+        [value]="nameEdited()"
+        (valueChange)="nameEdited.set($event)"
       />
 
-      <app-campo
+      <app-field
         identificador="editar-apellidos"
-        [etiqueta]="t().usuarios.apellidos"
-        [valor]="apellidosEditados()"
-        (valorChange)="apellidosEditados.set($event)"
+        [label]="t().usuarios.apellidos"
+        [value]="lastNamesEdited()"
+        (valueChange)="lastNamesEdited.set($event)"
       />
 
       <div class="flex gap-2">
-        <app-boton
-          [texto]="t().usuarios.guardar"
-          [deshabilitado]="trabajando()"
-          (pulsado)="guardarNombre(cuenta)"
+        <app-button
+          [text]="t().usuarios.guardar"
+          [disabled]="working()"
+          (clicked)="saveName(account)"
         />
-        <app-boton
-          forma="secundario"
-          [texto]="t().usuarios.cancelar"
-          [deshabilitado]="trabajando()"
-          (pulsado)="cancelarEdicion()"
+        <app-button
+          variant="secundario"
+          [text]="t().usuarios.cancelar"
+          [disabled]="working()"
+          (clicked)="cancelEdit()"
         />
       </div>
     </div>
   </ng-template>
 
-  <!-- El alta: seis campos, y se vuelve a la lista en el sitio donde se estaba. -->
-  <app-dialogo
-    [titulo]="t().usuarios.altaTitulo"
-    [abierto]="mostrandoAlta()"
-    (cerrado)="cerrarAlta()"
+  <!-- The creation form: six fields, and it returns to the list where you were. -->
+  <app-dialog
+    [title]="t().usuarios.altaTitulo"
+    [open]="showingCreation()"
+    (closed)="closeCreation()"
   >
-    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); crear()">
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); create()">
       <p class="text-sm text-apagado">{{ t().usuarios.altaAyuda }}</p>
 
-      @if (alta().origin === 'local') {
-        <app-campo
+      @if (creation().origin === 'local') {
+        <app-field
           identificador="alta-nombre"
-          [etiqueta]="t().usuarios.nombre"
-          [valor]="alta().name"
-          (valorChange)="campoDelAlta('name', $event)"
+          [label]="t().usuarios.nombre"
+          [value]="creation().name"
+          (valueChange)="fieldOfCreation('name', $event)"
         />
 
-        <app-campo
+        <app-field
           identificador="alta-apellidos"
-          [etiqueta]="t().usuarios.apellidos"
-          [valor]="alta().lastName"
-          (valorChange)="campoDelAlta('lastName', $event)"
+          [label]="t().usuarios.apellidos"
+          [value]="creation().lastName"
+          (valueChange)="fieldOfCreation('lastName', $event)"
         />
 
-        <app-campo
+        <app-field
           identificador="alta-correo"
-          tipo="email"
-          [etiqueta]="t().usuarios.correo"
-          [valor]="alta().email"
-          (valorChange)="campoDelAlta('email', $event)"
+          type="email"
+          [label]="t().usuarios.correo"
+          [value]="creation().email"
+          (valueChange)="fieldOfCreation('email', $event)"
         />
       }
 
-      <app-selector
+      <app-select
         identificador="alta-papel"
-        [etiqueta]="t().usuarios.papel"
-        [opciones]="opcionesDePapelDelAlta()"
-        [valor]="alta().role"
-        (valorChange)="campoDelAltaElegido('role', $event)"
+        [label]="t().usuarios.role"
+        [options]="optionsOfRoleOfCreation()"
+        [value]="creation().role"
+        (valueChange)="fieldOfCreationChosen('role', $event)"
       />
 
-      @if (esAdministrador() && (alta().role === 'soporte' || alta().role === 'desarrollo')) {
+      @if (isAdministrator() && (creation().role === 'support' || creation().role === 'development')) {
         <label class="flex min-h-12 items-center gap-3 text-sm font-medium text-texto">
           <input
             type="checkbox"
             class="size-5 accent-primary"
-            [checked]="alta().isAdmin"
-            (change)="administradorDelAlta($any($event.target).checked)"
+            [checked]="creation().isAdmin"
+            (change)="administratorOfCreation($any($event.target).checked)"
           />
-          {{ t().papeles.administrador }}
+          {{ t().papeles.administrator }}
         </label>
       }
 
-      <app-selector
+      <app-select
         identificador="alta-origen"
-        [etiqueta]="t().usuarios.origen"
-        [opciones]="opcionesDeOrigenDelAlta()"
-        [ayuda]="t().usuarios.origenNota"
-        [valor]="alta().origin"
-        (valorChange)="campoDelAltaElegido('origin', $event)"
+        [label]="t().usuarios.origen"
+        [options]="optionsOfOriginOfCreation()"
+        [help]="t().usuarios.origenNota"
+        [value]="creation().origin"
+        (valueChange)="fieldOfCreationChosen('origin', $event)"
       />
 
-      @if (alta().origin === 'ad') {
-        <app-campo
+      @if (creation().origin === 'ad') {
+        <app-field
           identificador="alta-directorio"
-          [etiqueta]="t().usuarios.directorioBuscar"
-          [ayuda]="t().usuarios.directorioBuscarAyuda"
-          [valor]="consultaDirectorio()"
-          (valorChange)="buscarEnDirectorio($event)"
+          [label]="t().usuarios.directorioBuscar"
+          [help]="t().usuarios.directorioBuscarAyuda"
+          [value]="queryDirectory()"
+          (valueChange)="searchInDirectory($event)"
         />
-        @if (buscandoDirectorio()) {
+        @if (searchingDirectory()) {
           <p class="text-sm text-apagado">{{ t().usuarios.directorioBuscando }}</p>
-        } @else if (consultaDirectorio().trim().length >= 3 && !resultadosDirectorio().length) {
+        } @else if (queryDirectory().trim().length >= 3 && !resultsDirectory().length) {
           <p class="text-sm text-apagado">{{ t().usuarios.directorioSinResultados }}</p>
         }
-        @if (resultadosDirectorio().length) {
+        @if (resultsDirectory().length) {
           <ul class="max-h-64 overflow-auto rounded-md border border-borde">
-            @for (persona of resultadosDirectorio(); track persona.username) {
+            @for (person of resultsDirectory(); track person.username) {
               <li class="border-b border-borde last:border-0">
                 <button
                   type="button"
                   class="w-full px-3 py-3 text-left hover:bg-superficie-suave"
-                  [class.bg-superficie-suave]="personaDirectorio()?.username === persona.username"
-                  (click)="seleccionarPersona(persona)"
+                  [class.bg-superficie-suave]="personDirectory()?.username === person.username"
+                  (click)="selectPerson(person)"
                 >
                   <span class="block font-medium text-texto"
-                    >{{ persona.name }} {{ persona.lastName }}</span
+                    >{{ person.name }} {{ person.lastName }}</span
                   >
                   <span class="block text-sm text-apagado"
-                    >{{ persona.username }} · {{ persona.email }}</span
+                    >{{ person.username }} · {{ person.email }}</span
                   >
                 </button>
               </li>
@@ -462,68 +462,68 @@
         }
       }
 
-      <div class="flex flex-wrap gap-2">
-        <app-boton
-          tipo="submit"
-          [texto]="t().usuarios.crear"
-          [textoTrabajando]="t().usuarios.creando"
-          [trabajando]="trabajando()"
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().usuarios.cancelar"
+          [disabled]="working()"
+          (clicked)="closeCreation()"
         />
-        <app-boton
-          forma="secundario"
-          [texto]="t().usuarios.cancelar"
-          [deshabilitado]="trabajando()"
-          (pulsado)="cerrarAlta()"
+        <app-button
+          type="submit"
+          [text]="t().usuarios.crear"
+          [textWorking]="t().usuarios.creando"
+          [working]="working()"
         />
       </div>
     </form>
-  </app-dialogo>
-  <app-dialogo
-    [titulo]="t().usuarios.directorioVincularTitulo"
-    [abierto]="confirmandoVinculo()"
-    (cerrado)="confirmandoVinculo.set(false)"
+  </app-dialog>
+  <app-dialog
+    [title]="t().usuarios.directorioVincularTitulo"
+    [open]="confirmingLink()"
+    (closed)="confirmingLink.set(false)"
   >
     <p class="text-sm text-apagado">{{ t().usuarios.directorioVincularAviso }}</p>
-    <div class="mt-4 flex gap-2">
-      <app-boton
-        [texto]="t().usuarios.directorioVincular"
-        [trabajando]="trabajando()"
-        (pulsado)="confirmarVinculo()"
+    <div class="mt-4 flex flex-wrap justify-end gap-2">
+      <app-button
+        variant="secundario"
+        [text]="t().usuarios.cancelar"
+        (clicked)="confirmingLink.set(false)"
       />
-      <app-boton
-        forma="secundario"
-        [texto]="t().usuarios.cancelar"
-        (pulsado)="confirmandoVinculo.set(false)"
+      <app-button
+        [text]="t().usuarios.directorioVincular"
+        [working]="working()"
+        (clicked)="confirmLink()"
       />
     </div>
-  </app-dialogo>
+  </app-dialog>
   <!--
-    **Mandar el enlace pregunta antes** (decisión del responsable, 2026-09-28): para una cuenta que ya
-    tiene contraseña es **restablecerla**, y el aviso lo dice, que los dos enlaces caducan distinto.
+    **Sending the link asks first** (owner's decision, 2026-09-28): for an account that
+    already has a password it is **resetting it**, and the notice says so, since the two links expire differently.
   -->
-  @if (mandandoElEnlace(); as quien) {
-    <app-dialogo
-      [titulo]="t().usuarios.mandarEnlace"
-      [abierto]="true"
-      (cerrado)="cerrarLaConfirmacion()"
+  @if (sendingTheLink(); as who) {
+    <app-dialog
+      [title]="t().usuarios.mandarEnlace"
+      [open]="true"
+      (closed)="closeTheConfirmation()"
     >
       <div class="flex flex-col gap-4">
-        <p class="text-sm text-apagado">{{ avisoDelEnlace(quien) }}</p>
+        <p class="text-sm text-apagado">{{ noticeOfLink(who) }}</p>
 
-        <div class="flex flex-wrap gap-2">
-          <app-boton
-            [texto]="t().usuarios.mandarEnlace"
-            [deshabilitado]="trabajando()"
-            (pulsado)="mandarEnlace(quien)"
+        <div class="flex flex-wrap justify-end gap-2">
+          <app-button
+            variant="secundario"
+            [text]="t().usuarios.cancelar"
+            [disabled]="working()"
+            (clicked)="closeTheConfirmation()"
           />
-          <app-boton
-            forma="secundario"
-            [texto]="t().usuarios.cancelar"
-            [deshabilitado]="trabajando()"
-            (pulsado)="cerrarLaConfirmacion()"
+          <app-button
+            [text]="t().usuarios.mandarEnlace"
+            [disabled]="working()"
+            (clicked)="sendLink(who)"
           />
         </div>
       </div>
-    </app-dialogo>
+    </app-dialog>
   }
 </main>

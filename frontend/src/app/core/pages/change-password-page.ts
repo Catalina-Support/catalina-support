@@ -5,122 +5,122 @@ import { FormsModule } from '@angular/forms';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
 import { BrandService } from '../../core/services/brand.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Tarjeta } from '../../shared/components/tarjeta';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Card } from '../../shared/components/card';
 
 /**
- * Pantalla para cambiar la contraseña propia, desde dentro.
+ * Screen for changing your own password from inside the application.
  *
- * Exige la actual, que es lo que impide que alguien que se siente delante de un equipo desatendido
- * cambie la contraseña y se quede con la cuenta (docs/modules/auth.md, sección 4).
+ * It asks for the current one, which prevents someone sitting at an unattended computer from changing
+ * the password and keeping the account (docs/modules/auth.md, section 4).
  */
 @Component({
   selector: 'app-change-password-page',
-  imports: [FormsModule, Aviso, Boton, Campo, Tarjeta],
+  imports: [FormsModule, Notice, Button, Field, Card],
   template: `
     <main class="flex min-h-dvh items-center justify-center p-4">
       <div class="w-full max-w-sm">
-        <app-tarjeta [titulo]="t().cambio.titulo">
-          @if (entornoCompartido()) {
-            <app-aviso forma="informacion" [texto]="avisoCompartido()" />
+        <app-card [title]="t().cambio.titulo">
+          @if (environmentShared()) {
+            <app-notice variant="informacion" [text]="noticeShared()" />
           } @else {
-            <form class="flex flex-col gap-4" (ngSubmit)="cambiar()">
-              <app-campo
+            <form class="flex flex-col gap-4" (ngSubmit)="change()">
+              <app-field
                 identificador="actual"
-                tipo="password"
+                type="password"
                 autocomplete="current-password"
-                [etiqueta]="t().cambio.actual"
-                [(valor)]="actual"
+                [label]="t().cambio.actual"
+                [(value)]="current"
               />
 
-              <app-campo
+              <app-field
                 identificador="nueva-cambio"
-                tipo="password"
+                type="password"
                 autocomplete="new-password"
-                [etiqueta]="t().cambio.nueva"
-                [ayuda]="t().cambio.ayuda"
-                [(valor)]="nueva"
+                [label]="t().cambio.nueva"
+                [help]="t().cambio.ayuda"
+                [(value)]="newValue"
               />
 
-              <app-campo
+              <app-field
                 identificador="repetir-cambio"
-                tipo="password"
+                type="password"
                 autocomplete="new-password"
-                [etiqueta]="t().cambio.repetir"
-                [(valor)]="repetir"
+                [label]="t().cambio.repetir"
+                [(value)]="repeat"
               />
 
-              @if (mensajeError(); as error) {
-                <app-aviso forma="error" [texto]="error" />
+              @if (errorMessage(); as error) {
+                <app-notice variant="error" [text]="error" />
               }
 
-              @if (hecha()) {
-                <app-aviso forma="exito" [texto]="t().cambio.hecha" />
+              @if (done()) {
+                <app-notice variant="exito" [text]="t().cambio.hecha" />
               }
 
-              <app-boton
-                tipo="submit"
-                [ancho]="true"
-                [texto]="t().cambio.guardar"
-                [textoTrabajando]="t().cambio.guardando"
-                [trabajando]="cambiando()"
+              <app-button
+                type="submit"
+                [width]="true"
+                [text]="t().cambio.guardar"
+                [textWorking]="t().cambio.guardando"
+                [working]="changing()"
               />
             </form>
           }
-        </app-tarjeta>
+        </app-card>
       </div>
     </main>
   `,
 })
 export class ChangePasswordPage {
-  private readonly textos = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
-  private readonly marca = inject(BrandService);
-  protected readonly entornoCompartido = this.marca.entornoCompartido;
-  protected readonly avisoCompartido = this.marca.avisoCompartido;
+  private readonly texts = inject(TranslationService);
+  private readonly session = inject(SessionService);
+  private readonly brand = inject(BrandService);
+  protected readonly environmentShared = this.brand.environmentShared;
+  protected readonly noticeShared = this.brand.noticeShared;
 
-  protected readonly actual = signal('');
-  protected readonly nueva = signal('');
-  protected readonly repetir = signal('');
-  protected readonly cambiando = signal(false);
-  protected readonly hecha = signal(false);
-  protected readonly mensajeError = signal('');
+  protected readonly current = signal('');
+  protected readonly newValue = signal('');
+  protected readonly repeat = signal('');
+  protected readonly changing = signal(false);
+  protected readonly done = signal(false);
+  protected readonly errorMessage = signal('');
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected async cambiar(): Promise<void> {
-    this.mensajeError.set('');
-    this.hecha.set(false);
+  protected async change(): Promise<void> {
+    this.errorMessage.set('');
+    this.done.set(false);
 
-    // Lo único que se comprueba aquí es lo que el backend no puede saber: que las dos nuevas
-    // coincidan. El mínimo lo dice él, con su clave.
-    if (this.nueva() !== this.repetir()) {
-      this.mensajeError.set(this.t().cambio.noCoinciden);
+    // The only thing checked here is what the backend cannot know: that the two new
+    // passwords match. The backend states the minimum with its key.
+    if (this.newValue() !== this.repeat()) {
+      this.errorMessage.set(this.t().cambio.noCoinciden);
       return;
     }
 
-    this.cambiando.set(true);
+    this.changing.set(true);
     try {
-      await this.sesion.cambiarContrasena(this.actual(), this.nueva());
-      this.hecha.set(true);
-      this.actual.set('');
-      this.nueva.set('');
-      this.repetir.set('');
+      await this.session.changePassword(this.current(), this.newValue());
+      this.done.set(true);
+      this.current.set('');
+      this.newValue.set('');
+      this.repeat.set('');
     } catch (error) {
-      this.mensajeError.set(this.textoDelError(error));
+      this.errorMessage.set(this.errorText(error));
     } finally {
-      this.cambiando.set(false);
+      this.changing.set(false);
     }
   }
 
-  private textoDelError(error: unknown): string {
+  private errorText(error: unknown): string {
     if (error instanceof HttpErrorResponse && typeof error.error?.error === 'string') {
-      return this.textos.error(error.error.error);
+      return this.texts.error(error.error.error);
     }
-    return this.textos.error('error interno');
+    return this.texts.error('error interno');
   }
 }

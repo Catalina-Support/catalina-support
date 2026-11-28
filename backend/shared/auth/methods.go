@@ -1,25 +1,25 @@
 package auth
 
-// Los métodos de entrada de la instalación. **Uno a la vez**: el que está puesto es el único que se
-// ofrece, y los otros dos quedan apagados (docs/modules/settings.md, sección 5.8).
+// The installation entry methods. **One at a time**: the one that is set is the only one
+// offered, and the other two remain disabled (docs/modules/settings.md, section 5.8).
 //
-// Viven aquí, en `shared`, por la misma razón que los orígenes: los usa `settings` para guardarlos y
-// validarlos y los usa `auth` para entrar, y ninguno de los dos puede importar al otro. Son **un valor
-// cerrado que viaja**, no un texto suelto.
+// They live here, in `shared`, for the same reason as the origins: `settings` uses them to save and
+// validate them and `auth` uses them to sign in, and neither can import the other. They are **a
+// closed value that travels**, not a loose string.
 const (
-	// MethodLocal es el de fábrica: las cuentas viven en la base y se entra con correo y contraseña.
+	// MethodLocal is the factory one: accounts live in the database and email plus password are used to sign in.
 	MethodLocal = "local"
-	// MethodAD delega en el directorio de la organización: la contraseña es la de la empresa.
+	// MethodAD delegates to the organization directory: the password is the company one.
 	MethodAD = "ad"
-	// MethodKeycloak delega en Keycloak: se entra por su pantalla, y aquí no hay contraseña que
-	// comparar.
+	// MethodKeycloak delegates to Keycloak: sign-in happens on its screen, and here there is no password
+	// to compare.
 	MethodKeycloak = "keycloak"
 )
 
-// Methods devuelve los tres métodos, para validar lo que llega de fuera.
+// Methods returns the three methods, to validate what comes from outside.
 func Methods() []string { return []string{MethodLocal, MethodAD, MethodKeycloak} }
 
-// MethodIsValid dice si el método es uno de los tres.
+// MethodIsValid reports whether the method is one of the three.
 func MethodIsValid(method string) bool {
 	for _, known := range Methods() {
 		if method == known {

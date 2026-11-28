@@ -1,0 +1,924 @@
+<article class="flex flex-col gap-4">
+  <!--
+    The ticket header: the number, its status and the subject.
+
+    **The number and status are only painted here in the dual view** (`conCabecera`): with a single ticket
+    on screen the page header already paints them —with its copy button and the switch—, and
+    painting them again showed them **twice** (the owner found it on 2026-09-28). The subject
+    always stays: it is the only thing that says what the ticket is about.
+  -->
+  <header class="flex flex-col gap-1">
+    <div class="flex flex-wrap items-center gap-2">
+      @if (withHeader()) {
+        <h2 class="text-base font-semibold text-texto">{{ ticket().number }}</h2>
+        <app-status [state]="ticket().state" [text]="state(ticket().state)" />
+
+        <!--
+          **The status dropdown, in the column header** (decisions 78 and 80): with both
+          tickets in sight, each has its status and from a single control above it would not be known
+          which one is being changed. It is the same component as the page's top row.
+        -->
+        <app-ticket-actions
+          class="ml-auto"
+          [ticket]="ticket()"
+          [closureBlocked]="closureBlocked()"
+          (change)="notifyOfChange()"
+        />
+      }
+
+      @if (ticket().subjectEditedAt) {
+        <span class="text-xs text-apagado">· {{ t().tickets.comentarioEditado }}</span>
+      }
+    </div>
+
+    <!--
+      **The subject is edited where it is read** (decision 74): the pencil turns it in place into a field
+      with "Save" and "Cancel". Only whoever can edit the ticket sees it —the requester on their own and
+      Support—: the interface does not offer what the backend would reject.
+    -->
+    @if (editingSubject()) {
+      <div class="flex flex-col gap-2">
+        <app-field
+          [identificador]="'asunto-' + ticket().number"
+          [label]="t().tickets.asunto"
+          [value]="subjectEdited()"
+          (valueChange)="subjectEdited.set($event)"
+        />
+
+        <div class="flex flex-wrap gap-2">
+          <app-button
+            [text]="t().tickets.guardar"
+            [disabled]="working()"
+            (clicked)="saveSubject()"
+          />
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.cancelar"
+            [disabled]="working()"
+            (clicked)="editingSubject.set(false)"
+          />
+        </div>
+      </div>
+    } @else {
+      <div class="flex flex-wrap items-center gap-2">
+        <p class="text-sm text-texto">{{ ticket().subject }}</p>
+
+        @if (canEdit()) {
+          <app-button
+            variant="secundario"
+            [onlyIcon]="true"
+            iconName="editar"
+            [label]="t().tickets.editarElAsunto"
+            [disabled]="working()"
+            (clicked)="startEditOfSubject()"
+          />
+        }
+      </div>
+    }
+
+    @if (ticket().escalationReason) {
+      <p class="text-sm text-apagado">
+        <strong class="text-texto">{{ t().tickets.escalationReason }}:</strong>
+        {{ ticket().escalationReason }}
+      </p>
+    }
+  </header>
+
+  @if (ticket().sla; as sla) {
+    <app-sla-account [sla]="sla" />
+  }
+
+  <div
+    [class]="onlyTheConversation() ? 'grid grid-cols-1 gap-4' : 'grid gap-4 lg:grid-cols-[2fr_1fr]'"
+  >
+    <!-- ------------------------------------------------------- the conversation -->
+    <section class="flex flex-col gap-4">
+      <!--
+        The description, which is the ticket's first message. **With formatting and with its attachments inside**:
+        what the text names is seen in its place, and what it does not, in its list at the end.
+      -->
+      <div class="flex flex-col gap-2 rounded-lg border border-borde bg-superficie p-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-xs font-medium text-apagado">
+            {{ nameOf(ticket().requester) }} · {{ when(ticket().createdAt) }}
+          </p>
+
+          <!--
+            **The description is edited where it is read** (decision 74): the same pencil as the subject, and
+            pressing it makes the editor with formatting and attachments appear in its place. The editor is created **only
+            while editing**: having it always mounted would leave two "Description" fields on the screen, a
+            trap for whoever writes and for whoever reads with a screen reader.
+          -->
+          @if (canEdit() && !editingDescription()) {
+            <div class="ml-auto">
+              <app-button
+                variant="secundario"
+                [onlyIcon]="true"
+                iconName="editar"
+                [label]="t().tickets.editarLaDescripcion"
+                [disabled]="working()"
+                (clicked)="startEditOfTheDescription()"
+              />
+            </div>
+          }
+        </div>
+
+        @if (editingDescription()) {
+          <app-editor-with-attachments
+            #descriptionEditor
+            [identificador]="'descripcion-' + ticket().number"
+            [label]="t().tickets.campoDescripcion"
+            [texts]="editorTexts()"
+            [addresses]="addressesByName()"
+            [value]="descriptionEdited()"
+            (valueChange)="descriptionEdited.set($event)"
+          />
+
+          @if (canImproveWithIA()) {
+            <app-improve-writing
+              [number]="ticket().number"
+              editor="description"
+              [draft]="descriptionEditor.textPlain()"
+              (applied)="applyImprovementDescription($event)"
+              (failed)="showErrorOfWriting($event)"
+            />
+          }
+
+          <div class="flex flex-wrap gap-2">
+            <app-button
+              [text]="t().tickets.guardar"
+              [disabled]="working()"
+              (clicked)="saveDescription()"
+            />
+            <app-button
+              variant="secundario"
+              [text]="t().tickets.cancelar"
+              [disabled]="working()"
+              (clicked)="editingDescription.set(false)"
+            />
+          </div>
+        } @else {
+          @if (ticket().description) {
+            <div
+              class="cuerpo-con-adjuntos whitespace-pre-line text-sm text-texto"
+              [innerHTML]="bodyOfTheDescription()"
+              (click)="toClickTheText($event)"
+            ></div>
+          }
+
+          @if (attachmentsInitials().length) {
+            <div class="mt-1 flex flex-col gap-1">
+              @for (attachment of attachmentsInitials(); track attachment.id) {
+                <app-attachment
+                  [attachment]="attachment"
+                  [previewable]="canBeViewed(attachment)"
+                  [viewText]="t().tickets.ver"
+                  [downloadText]="t().tickets.descargar"
+                  (view)="fetch($event, true)"
+                  (download)="fetch($event, false)"
+                />
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <!-- The timeline: the comments and what the system did, in order. -->
+      @for (row of line(); track row.key) {
+        @if (row.comment; as comment) {
+          <div
+            class="flex flex-col gap-2 rounded-lg border p-4"
+            [class]="
+              comment.visibility === 'private'
+                ? 'border-borde-fuerte bg-superficie-suave'
+                : 'border-borde bg-superficie'
+            "
+          >
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-xs font-medium text-apagado">
+                {{ nameOf(comment.author) }} · {{ when(comment.createdAt) }}
+              </p>
+
+              @if (comment.edited) {
+                <span class="text-xs text-apagado">· {{ t().tickets.comentarioEditado }}</span>
+              }
+
+              @if (comment.visibility === 'private') {
+                <span
+                  class="rounded border border-borde-fuerte bg-superficie px-2 py-0.5 text-xs font-medium text-texto"
+                >
+                  {{ t().tickets.privado }}
+                </span>
+              }
+
+              @if (canTouchComment(comment)) {
+                <div class="ml-auto flex gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex min-h-8 items-center rounded-md border border-borde-fuerte px-2 text-xs text-texto hover:bg-superficie-suave"
+                    (click)="startEdit(comment)"
+                  >
+                    {{ t().tickets.editar }}
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex min-h-8 items-center rounded-md border border-borde-fuerte px-2 text-xs text-apagado hover:text-texto"
+                    (click)="open('borrarComentario', comment.id)"
+                  >
+                    {{ t().tickets.borrar }}
+                  </button>
+                </div>
+              }
+            </div>
+
+            @if (comment.deleted) {
+              <p class="text-sm italic text-apagado">{{ t().tickets.comentarioBorrado }}</p>
+            } @else if (editing() === comment.id) {
+              <!--
+                Editing a comment is writing again in the same editor: **with formatting and with its
+                attachments inside**, and with the image preview in sight, which is what makes
+                what is seen when writing the same as when reading.
+              -->
+              <app-editor-with-attachments
+                #editEditor
+                [identificador]="'editar-comentario-' + comment.id"
+                [label]="t().tickets.editar"
+                [texts]="editorTexts()"
+                [addresses]="addressesByName()"
+                [people]="peopleForTag()"
+                [canTag]="canTag()"
+                [value]="textEdited()"
+                (valueChange)="textEdited.set($event)"
+              />
+
+              @if (showSelectorOfVisibility()) {
+                <app-switch
+                  [label]="t().tickets.visibilidad"
+                  [options]="optionsOfVisibility()"
+                  [(value)]="visibilityEdited"
+                />
+              }
+
+              @if (canImproveWithIA()) {
+                <app-improve-writing
+                  [number]="ticket().number"
+                  editor="comment"
+                  [draft]="editEditor.textPlain()"
+                  (applied)="applyImprovementEdit($event)"
+                  (failed)="showErrorOfWriting($event)"
+                />
+              }
+
+              <div class="flex flex-wrap gap-2">
+                <app-button
+                  [text]="t().tickets.guardar"
+                  [disabled]="working()"
+                  (clicked)="saveEdit(comment)"
+                />
+                <app-button
+                  variant="secundario"
+                  [text]="t().tickets.cancelar"
+                  [disabled]="working()"
+                  (clicked)="editing.set(null)"
+                />
+              </div>
+            } @else {
+              <!--
+                **A comment may have no text**: it is a comment that only carries its files, and
+                then the empty slot is not painted, which would look like a screen failure
+                (docs/modules/tickets.md, decision 41).
+              -->
+              @if (comment.body) {
+                <div
+                  class="cuerpo-con-adjuntos whitespace-pre-line text-sm text-texto"
+                  [innerHTML]="bodyOf(comment)"
+                  (click)="toClickTheText($event)"
+                ></div>
+              }
+
+              @if (attachmentsOf(comment).length) {
+                <div class="flex flex-col gap-1">
+                  @for (attachment of attachmentsOf(comment); track attachment.id) {
+                    <app-attachment
+                      [attachment]="attachment"
+                      [previewable]="canBeViewed(attachment)"
+                      [viewText]="t().tickets.ver"
+                      [downloadText]="t().tickets.descargar"
+                      (view)="fetch($event, true)"
+                      (download)="fetch($event, false)"
+                    />
+                  }
+                </div>
+              }
+            }
+          </div>
+        } @else if (row.history; as entry) {
+          <!-- What the system did has the same visual weight as a notice, not as a message. -->
+          <p class="px-1 text-xs text-apagado">
+            {{ phrase(entry) }} · {{ when(entry.createdAt) }}
+          </p>
+        }
+      }
+
+      <!--
+        The comment box, always in sight: writing is the system's most frequent action. On
+        a closed ticket commenting is not possible, and the reopen button appears instead, explaining why.
+      -->
+      @if (canComment()) {
+        <div class="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4">
+          <!--
+            **The writing box is an editor with formatting and with attachments inside**
+            (docs/interfaz-y-experiencia.md, section 6.5): the three doors to attach —paste,
+            drag and the button— are inside the editor itself, which is what knows where the
+            cursor is, and pasting anywhere else on the screen adds nothing (decision 43).
+          -->
+          <app-editor-with-attachments
+            #commentEditor
+            [identificador]="'comentario-' + ticket().number"
+            [label]="labelOfComment()"
+            [texts]="editorTexts()"
+            [addresses]="addressesByName()"
+            [people]="peopleForTag()"
+            [canTag]="canTag()"
+            [disabled]="working()"
+            [value]="comment()"
+            (valueChange)="comment.set($event)"
+          />
+
+          @if (showSelectorOfVisibility()) {
+            <app-switch
+              [label]="t().tickets.visibilidad"
+              [options]="optionsOfVisibility()"
+              [(value)]="visibilityComment"
+            />
+          }
+
+          @if (canImproveWithIA()) {
+            <app-improve-writing
+              [number]="ticket().number"
+              editor="comment"
+              [draft]="commentEditor.textPlain()"
+              (applied)="applyImprovementComment($event)"
+              (failed)="showErrorOfWriting($event)"
+            />
+          }
+
+          <!--
+            **The comment is already published and a file did not upload**: it is said which one is missing and
+            it can be retried without writing anything again. The comment is not deleted —it is written and
+            whoever wrote it has seen it— and the box has been emptied, which is what avoids the duplicated
+            comment (docs/modules/tickets.md, decision 44). Its slot is also seen **in the text**,
+            marked, because the text names the file that did not arrive.
+          -->
+          @if (attachmentsThatMissing().length) {
+            <div class="flex flex-col items-start gap-3">
+              <app-notice
+                variant="error"
+                [text]="t().tickets.adjuntosQueFaltan + ' ' + namesThatMissing()"
+              />
+              <app-button
+                variant="secundario"
+                [text]="t().tickets.reintentarAdjuntos"
+                [textWorking]="t().tickets.enviando"
+                [working]="working()"
+                (clicked)="retryAttachments()"
+              />
+            </div>
+          }
+
+          <div>
+            <app-button
+              [text]="t().tickets.enviar"
+              [textWorking]="t().tickets.enviando"
+              [working]="working()"
+              (clicked)="sendComment()"
+            />
+          </div>
+        </div>
+      } @else if (closed()) {
+        <div
+          class="flex flex-col items-start gap-3 rounded-lg border border-borde bg-superficie p-4"
+        >
+          <!--
+            The reopen button used to live here. **It went to the actions dropdown** (decision 78), which is
+            the only control that moves the ticket; the explanation stays, which is what says why
+            it has to be reopened.
+          -->
+          <p class="text-sm text-apagado">{{ t().tickets.reabrirAyuda }}</p>
+        </div>
+      }
+    </section>
+
+    <!--
+      The record goes on the right on desktop and below on mobile. **It is not an `<aside>`**: the only
+      "complementary" in the application is the shell's sidebar, and adding more breaks what
+      anyone expects to find there —Playwright found it, looking for the menu and finding three—.
+    -->
+    @if (!onlyTheConversation()) {
+      <div class="flex flex-col gap-4">
+        <app-card level="h2" [title]="t().tickets.ficha">
+          <dl class="flex flex-col gap-2 text-sm">
+            <div class="flex flex-wrap gap-x-2">
+              <dt class="font-medium text-texto">{{ t().tickets.solicitante }}:</dt>
+              <dd class="text-texto">{{ nameOf(ticket().requester) }}</dd>
+            </div>
+
+            @if (ticket().createdBy && ticket().createdBy?.id !== ticket().requester?.id) {
+              <div class="flex flex-wrap gap-x-2">
+                <dt class="font-medium text-texto">{{ t().tickets.creadoPor }}:</dt>
+                <dd class="text-apagado">{{ nameOf(ticket().createdBy) }}</dd>
+              </div>
+            }
+
+            <!--
+              **The assignee is reassigned with a button next to their name** (fifth amendment of
+              2026-09-29, point 2): the loose "Assign to" field at the end of the actions card
+              disappears, and the pencil here opens the modal where another person is chosen. Who can
+              reassign does not change: `puedeAsignar()`.
+            -->
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <dt class="font-medium text-texto">{{ t().tickets.responsable }}:</dt>
+              <dd class="flex flex-wrap items-center gap-2 text-texto">
+                {{ ticket().assignee ? nameOf(ticket().assignee) : t().tickets.sinResponsable }}
+
+                @if (canAssign()) {
+                  <app-button
+                    variant="secundario"
+                    [onlyIcon]="true"
+                    iconName="editar"
+                    [label]="t().tickets.asignarA"
+                    [disabled]="working()"
+                    (clicked)="openAssignment()"
+                  />
+                }
+              </dd>
+            </div>
+
+            @if (ticket().requestType === 'development') {
+              <div class="flex flex-wrap items-center gap-x-2">
+                <dt class="font-medium text-texto">{{ t().tickets.sistema }}:</dt>
+                <dd class="text-texto">{{ ticket().system?.name ?? '—' }}</dd>
+              </div>
+            } @else {
+            <!--
+              **The category is changed on its own line** (decision 74): a dropdown with the catalog
+              that **saves when choosing**. Whoever cannot edit the ticket still sees it as text.
+            -->
+            <div class="flex flex-wrap items-center gap-x-2">
+              <dt class="font-medium text-texto">{{ t().tickets.categoria }}:</dt>
+              <dd class="text-texto">
+                @if (canEdit()) {
+                  <app-select
+                    [identificador]="'categoria-' + ticket().number"
+                    [label]="t().tickets.categoria"
+                    [labelVisible]="false"
+                    [options]="optionsOfCategoryOfTheRecord()"
+                    [value]="categoryChosen()"
+                    (valueChange)="changeCategory($event)"
+                  />
+                } @else {
+                  {{ ticket().category?.name ?? '—' }}
+                }
+              </dd>
+            </div>
+
+            <!--
+              **The subcategory is only shown when it exists**: if the category has none, the
+              ticket does not carry one and the row is unnecessary. If it has one, it is required when changing category.
+            -->
+            @if (subcategoryRequiredInTheRecord() || ticket().subcategory) {
+              <div class="flex flex-wrap items-center gap-x-2">
+                <dt class="font-medium text-texto">{{ t().tickets.subcategoria }}:</dt>
+                <dd class="text-texto">
+                  @if (canEdit()) {
+                    <app-select
+                      [identificador]="'subcategoria-' + ticket().number"
+                      [label]="t().tickets.subcategoria"
+                      [labelVisible]="false"
+                      [help]="subcategoryRequiredInTheRecord() ? t().tickets.subcategoriaAyuda : ''"
+                      [options]="optionsOfSubcategoryOfTheRecord()"
+                      [value]="subcategoryChosen()"
+                      (valueChange)="changeSubcategory($event)"
+                    />
+                  } @else {
+                    {{ ticket().subcategory?.name ?? '—' }}
+                  }
+                </dd>
+              </div>
+            }
+
+            }
+
+            <div class="flex flex-wrap items-center gap-x-2">
+              <dt class="font-medium text-texto">{{ t().tickets.prioridad }}:</dt>
+              <dd class="text-texto">
+                @if (canChangePriority() && editingPriority()) {
+                  <select
+                    #prioritySelect
+                    [id]="'prioridad-' + ticket().number"
+                    [attr.aria-label]="t().tickets.prioridad"
+                    (change)="changePriority($any($event.target).value)"
+                    class="h-[42px] rounded-md border border-borde-fuerte bg-superficie px-3 py-2 text-sm text-texto"
+                  >
+                    @for (option of optionsOfPriority(); track option.value) {
+                      <option [value]="option.value">
+                        {{ option.label }}
+                      </option>
+                    }
+                  </select>
+                  <span class="mt-2 flex flex-wrap gap-2">
+                    <app-button
+                      [text]="t().tickets.guardar"
+                      [disabled]="working()"
+                      (clicked)="savePriority(prioritySelect.value)"
+                    />
+                    <app-button
+                      variant="secundario"
+                      [text]="t().tickets.cancelar"
+                      [disabled]="working()"
+                      (clicked)="cancelPriority()"
+                    />
+                  </span>
+                } @else {
+                  {{
+                    priorityChosen() === 'low'
+                      ? t().tickets.prioridadBaja
+                      : priorityChosen() === 'high'
+                        ? t().tickets.prioridadAlta
+                        : priorityChosen() === 'critical'
+                          ? t().tickets.prioridadCritica
+                          : t().tickets.prioridadMedia
+                  }}
+                  @if (canChangePriority()) {
+                    <app-button
+                      variant="secundario"
+                      [onlyIcon]="true"
+                      iconName="editar"
+                      [label]="t().tickets.cambiarPrioridad"
+                      (clicked)="openPriority()"
+                    />
+                  }
+                }
+              </dd>
+            </div>
+
+            <!--
+              **Tags are not shown to the user** (owner's decision, 2026-09-29,
+              decision 82): tagging is Support and Development's business —classifying and filtering—, and the user
+              neither sets nor reads them. The **category** does: it is the one they chose when opening the ticket.
+
+              Those the ticket carries are seen at a glance, as read-only chips. The button that opens
+              the modal with the whole catalog, the search box and the checkboxes is carried by **each team on the
+              ticket it works on** (decision 85): Support on the main one and Development on the internal one.
+              Tags are **the main ticket's** and the internal one inherits them (decision 67), so the
+              ones seen and the ones saved are the same: the `PATCH` goes to the number being viewed and
+              the backend applies it to the main one. Where it cannot be done —a closed one, the user or the
+              Administrator— they are only read.
+            -->
+            @if (!isUser()) {
+              <div class="flex flex-col gap-1">
+                <dt class="font-medium text-texto">{{ t().tickets.etiquetas }}:</dt>
+                <dd class="flex flex-col gap-2 text-texto">
+                  @if (labels().length) {
+                    <div class="flex flex-wrap items-center gap-1">
+                      @for (label of labels(); track label) {
+                        <span
+                          class="inline-flex max-w-full items-center truncate rounded border border-borde px-1.5 py-0.5 text-xs text-apagado"
+                        >
+                          {{ label }}
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="text-apagado">{{ t().tickets.sinEtiquetasFicha }}</span>
+                  }
+
+                  @if (canOpenLabels()) {
+                    <div>
+                      <app-button
+                        variant="secundario"
+                        [text]="t().tickets.editarEtiquetas"
+                        [disabled]="working()"
+                        (clicked)="openLabels()"
+                      />
+                    </div>
+
+                    <app-tags-modal
+                      [open]="showingLabels()"
+                      [number]="ticket().number"
+                      [labels]="labels()"
+                      [systemId]="ticket().system?.id ?? null"
+                      [working]="working()"
+                      (closed)="showingLabels.set(false)"
+                      (save)="saveLabels($event)"
+                    />
+                  }
+                </dd>
+              </div>
+            }
+
+            <!--
+              **The watchers**: those following the ticket without attending it. They go after the assignee
+              on purpose, so that they are not confused with them (decision 60).
+
+              **They are added from their list, with the people search** (decision 74): besides the cross to
+              remove them, there is "Add". It is saved immediately, and whoever enters this way **ends up the same** as whoever
+              arrived through a mention: the list does not distinguish where each one came from.
+            -->
+            <div class="flex flex-col gap-1">
+              <dt class="font-medium text-texto">{{ t().tickets.observadores }}:</dt>
+              <dd class="flex flex-col gap-2 text-texto">
+                @if (!observers().length) {
+                  <span class="text-apagado">{{ t().tickets.sinObservadores }}</span>
+                } @else {
+                  @for (observer of observers(); track observer.id) {
+                    <span class="flex flex-wrap items-center gap-2">
+                      {{ nameOf(observer.account) }}
+
+                      @if (canTag()) {
+                        <button
+                          type="button"
+                          class="inline-flex min-h-7 items-center rounded-md border border-borde-fuerte px-1.5 text-xs text-apagado hover:text-peligro focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+                          [attr.aria-label]="
+                            t().tickets.quitarObservador + ': ' + nameOf(observer.account)
+                          "
+                          [attr.title]="t().tickets.quitarObservador"
+                          (click)="removeObserver(observer)"
+                        >
+                          <span aria-hidden="true">✕</span>
+                        </button>
+                      }
+                    </span>
+                  }
+                }
+
+                @if (canTag()) {
+                  <div>
+                    <app-button
+                      variant="secundario"
+                      [text]="t().tickets.anadirObservador"
+                      [disabled]="working()"
+                      (clicked)="toggleSearchBoxOfObservers()"
+                    />
+                  </div>
+
+                  @if (choosingObserver()) {
+                    <div
+                      class="flex flex-col gap-2 rounded-md border border-borde bg-superficie-suave p-2"
+                    >
+                      <app-field
+                        [identificador]="'buscar-observador-' + ticket().number"
+                        [label]="t().tickets.anadirObservador"
+                        [value]="searchingObserver()"
+                        (valueChange)="searchingObserver.set($event)"
+                      />
+
+                      @if (peopleThatFit().length) {
+                        <div class="flex flex-wrap gap-1">
+                          @for (person of peopleThatFit(); track person.id) {
+                            <button
+                              type="button"
+                              class="inline-flex min-h-9 items-center rounded-md border border-borde-fuerte bg-superficie px-2 text-sm text-texto hover:bg-superficie-suave focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+                              (click)="addObserver(person)"
+                            >
+                              {{ nameOf(person) }}
+                            </button>
+                          }
+                        </div>
+                      } @else {
+                        <p class="text-sm text-apagado">
+                          {{ t().tickets.sinPersonasParaObservar }}
+                        </p>
+                      }
+
+                      <button
+                        type="button"
+                        class="inline-flex min-h-9 w-fit items-center rounded-md border border-borde-fuerte px-2 text-sm text-apagado hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+                        (click)="toggleSearchBoxOfObservers()"
+                      >
+                        {{ t().tickets.cancelar }}
+                      </button>
+                    </div>
+                  }
+                }
+              </dd>
+            </div>
+
+            <div class="flex flex-wrap gap-x-2">
+              <dt class="font-medium text-texto">{{ t().tickets.abiertoEl }}:</dt>
+              <dd class="text-apagado">{{ when(ticket().createdAt) }}</dd>
+            </div>
+
+            <div class="flex flex-wrap gap-x-2">
+              <dt class="font-medium text-texto">{{ t().tickets.actualizadoEl }}:</dt>
+              <dd class="text-apagado">{{ when(ticket().updatedAt) }}</dd>
+            </div>
+
+            @if (ticket().resolvedAt) {
+              <div class="flex flex-wrap gap-x-2">
+                <dt class="font-medium text-texto">{{ t().tickets.resueltoEl }}:</dt>
+                <dd class="text-apagado">{{ when(ticket().resolvedAt ?? '') }}</dd>
+              </div>
+            }
+
+            @if (ticket().closedAt) {
+              <div class="flex flex-wrap gap-x-2">
+                <dt class="font-medium text-texto">{{ t().tickets.cerradoEl }}:</dt>
+                <dd class="text-apagado">{{ when(ticket().closedAt ?? '') }}</dd>
+              </div>
+            }
+          </dl>
+        </app-card>
+
+        <!--
+          **The two fields the AI engine writes** (`docs/modules/ai.md`): what the ticket is about and what
+          was the last thing that happened. They go in the record, with the whole text —in the list they are trimmed—, and the
+          button to request them again is held by Support and Development, who work the ticket.
+        -->
+        <app-card level="h2" [title]="t().tickets.resumenes">
+          <div class="flex flex-col gap-4 text-sm">
+            <div class="flex flex-col gap-1">
+              <span class="font-medium text-texto">{{ t().tickets.summary }}</span>
+              <p class="text-texto">{{ summary() }}</p>
+              @if (stateOfSummary(ticket().insights?.summary); as state) {
+                <p class="text-xs text-aviso" role="status">{{ state }}</p>
+              }
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <span class="font-medium text-texto">{{ t().tickets.columnaUltimaAccion }}</span>
+              <p class="text-apagado">{{ lastAction() }}</p>
+              @if (stateOfSummary(ticket().insights?.lastAction); as state) {
+                <p class="text-xs text-aviso" role="status">{{ state }}</p>
+              }
+            </div>
+          </div>
+        </app-card>
+
+        <!--
+          **The actions card no longer carries controls**: the loose "Assign to" went to the assignee
+          modal (fifth amendment of 2026-09-29, point 2) and status changes live in the
+          dropdown above (decision 78). The only thing left here is the notice that there is nothing
+          to do, so the card **is only painted when that notice applies**: an empty card
+          would look like a control that does not load.
+        -->
+        @if (ticket().previousTicket; as previo) {
+          <app-card level="h2">
+            <a
+              [routerLink]="['/tickets', previo.number]"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-primario underline"
+            >{{ t().tickets.ticketAnterior }}: {{ previo.number }}</a>
+          </app-card>
+        }
+        @if (ticket().reclassifiedTo; as newValue) {
+          <app-card level="h2">
+            <a
+              [routerLink]="['/tickets', newValue.number]"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-sm text-primario underline"
+            >{{ t().tickets.reclasificadoA }}: {{ newValue.number }}</a>
+          </app-card>
+        }
+        @if (ticket().internal && ticket().resolutionKind === 'returned') {
+          <app-card level="h2">
+            <p class="text-sm text-apagado">{{ t().tickets.devueltoASoporte }}</p>
+          </app-card>
+        }
+        @if (closureBlocked()) {
+          <app-card level="h2">
+            <p class="text-sm text-apagado">{{ t().tickets.cierreBloqueado }}</p>
+          </app-card>
+        }
+        @if (!thereAreActions()) {
+          <app-card level="h2">
+            <p class="text-sm text-apagado">{{ t().tickets.sinAcciones }}</p>
+          </app-card>
+        }
+      </div>
+    }
+  </div>
+
+  <!--
+    **The reassignment modal** (fifth amendment of 2026-09-29, point 2): the same pattern as the tags
+    modal —`app-dialog` with its title and trapped focus— and, inside, the people selector the
+    assignment already uses, with "Assign" and "Cancel". It only exists for whoever can reassign.
+  -->
+  @if (canAssign()) {
+    <app-dialog
+      [title]="t().tickets.asignarA"
+      [open]="showingAssignment()"
+      (closed)="closeAssignment()"
+    >
+      <div class="flex flex-col gap-4">
+        <app-select
+          [identificador]="'asignar-' + ticket().number"
+          [label]="t().tickets.asignarA"
+          [options]="listOfOwners()"
+          [value]="chosen()"
+          (valueChange)="chosen.set($event)"
+        />
+
+        <div class="flex flex-wrap justify-end gap-2">
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.cancelar"
+            [disabled]="working()"
+            (clicked)="closeAssignment()"
+          />
+          <app-button
+            [text]="t().tickets.asignar"
+            [disabled]="!chosen() || working()"
+            [working]="working()"
+            (clicked)="assign()"
+          />
+        </div>
+      </div>
+    </app-dialog>
+  }
+
+  <!--
+    The window left in the conversation: **deleting a comment**. Status changes carry
+    theirs inside `app-ticket-actions` (decisions 78 and 80).
+  -->
+  <app-dialog
+    [title]="textOfTheActionAccording().title"
+    [open]="pending() !== null"
+    (closed)="closeDialog()"
+  >
+    <div class="flex flex-col gap-4">
+      <p class="text-sm text-apagado">{{ textOfTheActionAccording().help }}</p>
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeDialog()"
+        />
+        <app-button
+          [text]="textOfTheActionAccording().button"
+          [disabled]="working()"
+          (clicked)="confirm()"
+        />
+      </div>
+    </div>
+  </app-dialog>
+
+  <!--
+    The viewer: **larger, and with its two buttons** (docs/modules/tickets.md, decision 48). It is also
+    the way to see an image at full size, because inside the text it goes with the width of the
+    conversation.
+  -->
+  <app-dialog
+    size="grande"
+    [title]="viewPreview()?.name ?? t().tickets.vistaPrevia"
+    [labelClose]="t().tickets.cerrarVistaPrevia"
+    [open]="viewPreview() !== null"
+    (closed)="closeViewPreview()"
+  >
+    @if (viewPreview(); as view) {
+      <div class="flex flex-col gap-3">
+        @if (view.pdf) {
+          <iframe
+            [src]="view.frame"
+            [title]="view.name"
+            class="h-[75vh] w-full rounded-md border border-borde"
+          ></iframe>
+        } @else if (view.video) {
+          <!--
+            A video the browser does not know how to play does not start in its player: the viewer is the
+            way out, with the two buttons that work —download it or open it separately— (decision 47).
+          -->
+          <video
+            [src]="view.url"
+            [title]="view.name"
+            controls
+            class="max-h-[75vh] w-full rounded-md border border-borde"
+          ></video>
+        } @else {
+          <img
+            [src]="view.image"
+            [alt]="view.name"
+            class="max-h-[75vh] w-full rounded-md border border-borde object-contain"
+          />
+        }
+
+        <div class="flex flex-wrap justify-end gap-2">
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.descargar"
+            (clicked)="downloadOfViewer()"
+          />
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.abrirEnPestana"
+            (clicked)="openInTab()"
+          />
+        </div>
+      </div>
+    }
+  </app-dialog>
+</article>

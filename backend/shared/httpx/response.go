@@ -1,7 +1,7 @@
-// Package httpx centraliza cómo se escribe una respuesta HTTP.
+// Package httpx centralizes how an HTTP response is written.
 //
-// Existe para que todas las respuestas de la API tengan la misma forma: si cada
-// controlador escribiera la suya, el frontend tendría que adivinar en cada endpoint.
+// It exists so that all API responses have the same shape: if each controller
+// wrote its own, the frontend would have to guess on every endpoint.
 package httpx
 
 import (
@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-// WriteJSON escribe el cuerpo como JSON con el código de estado indicado.
+// WriteJSON writes the body as JSON with the given status code.
 func WriteJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -18,12 +18,12 @@ func WriteJSON(w http.ResponseWriter, status int, body any) {
 		return
 	}
 
-	// Si fallar al serializar dejara la respuesta a medias, ya se habría enviado la
-	// cabecera: no hay forma de convertirlo en un 500, así que sólo se evita el pánico.
+	// If a serialization failure left the response half-written, the header would already have been
+	// sent: there is no way to turn it into a 500, so only the panic is avoided.
 	_ = json.NewEncoder(w).Encode(body)
 }
 
-// WriteError escribe el error con la forma única de la API: {"error": "..."}.
+// WriteError writes the error with the API's single shape: {"error": "..."}.
 func WriteError(w http.ResponseWriter, status int, message string) {
 	WriteJSON(w, status, map[string]string{"error": message})
 }

@@ -1,5 +1,5 @@
-# Compila el frontend Angular. El resultado queda en /frontend/dist y el servicio
-# builder_frontend de prod.yml lo publica como artefacto para nginx.
+# Builds the Angular frontend. The result is left in /frontend/dist and the
+# builder_frontend service in prod.yml publishes it as an artifact for nginx.
 FROM node:24-alpine AS build
 
 WORKDIR /frontend

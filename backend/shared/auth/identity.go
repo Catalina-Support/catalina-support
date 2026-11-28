@@ -1,9 +1,9 @@
-// Package auth reúne la mecánica del token de sesión y quién es quien hace la petición.
+// Package auth gathers the session token mechanics and the identity of whoever makes the request.
 //
-// Vive en `shared` y no en el módulo `auth` por la regla de modularidad: el middleware que protege
-// las rutas vive en `shared/middleware` y `shared` no puede importar de `modules`
-// (docs/arquitectura.md, sección 4). El módulo `auth` usa esta mecánica igual que la usa el
-// middleware (docs/modules/auth.md, sección 3).
+// It lives in `shared` and not in the `auth` module because of the modularity rule: the middleware
+// that protects the routes lives in `shared/middleware` and `shared` cannot import from `modules`
+// (docs/arquitectura.md, section 4). The `auth` module uses this mechanics just as the
+// middleware does (docs/modules/auth.md, section 3).
 package auth
 
 import (
@@ -11,21 +11,21 @@ import (
 	"errors"
 )
 
-// Los tres papeles operativos. Administrador queda como identidad técnica de fábrica y legado.
-// roles nuevos ni se editan permisos desde la aplicación, así que son constantes y no una tabla.
+// The three operational roles. Administrator remains as the factory and legacy technical identity.
+// New roles are neither created nor are permissions edited from the application, so they are constants and not a table.
 const (
-	RoleUsuario       = "usuario"
-	RoleSoporte       = "soporte"
-	RoleDesarrollo    = "desarrollo"
-	RoleAdministrador = "administrador"
+	RoleUser          = "user"
+	RoleSupport       = "support"
+	RoleDevelopment   = "development"
+	RoleAdministrator = "administrator"
 )
 
-// Roles devuelve los tres papeles operativos, para validar lo que llega de fuera.
+// Roles returns the three operational roles, to validate what comes from outside.
 func Roles() []string {
-	return []string{RoleUsuario, RoleSoporte, RoleDesarrollo}
+	return []string{RoleUser, RoleSupport, RoleDevelopment}
 }
 
-// RoleIsValid dice si el papel es uno de los tres operativos.
+// RoleIsValid reports whether the role is one of the three operational roles.
 func RoleIsValid(role string) bool {
 	for _, known := range Roles() {
 		if role == known {
@@ -35,20 +35,20 @@ func RoleIsValid(role string) bool {
 	return false
 }
 
-// FactorySubject es el `sub` que llevan los tokens de la cuenta de fábrica. No es un identificador
-// de la base, porque esa cuenta no está en la base (docs/usuarios-y-permisos.md, sección 8).
+// FactorySubject is the `sub` carried by factory-account tokens. It is not a database
+// identifier, because that account is not in the database (docs/usuarios-y-permisos.md, section 8).
 const FactorySubject = "admin"
 
-// Identity es quién hace la petición: lo que el middleware deja en el contexto y leen los
-// controladores.
+// Identity is who makes the request: what the middleware leaves in the context and the
+// controllers read.
 //
-// Lleva el papel resuelto porque se lee de la cuenta **en cada petición**: así, dar de baja a alguien
-// o cambiarle el papel surte efecto en la siguiente llamada, sin esperar a que caduque
-// su token (docs/usuarios-y-permisos.md, sección 6).
+// It carries the resolved role because it is read from the account **on every request**: this way,
+// deactivating someone or changing their role takes effect on the next call, without waiting for
+// their token to expire (docs/usuarios-y-permisos.md, section 6).
 type Identity struct {
-	// ID es el identificador de la cuenta. Cero en la cuenta de fábrica.
+	// ID is the account identifier. Zero for the factory account.
 	ID int64
-	// Factory distingue la cuenta de fábrica, que no está en la base y no se puede tocar.
+	// Factory distinguishes the factory account, which is not in the database and cannot be touched.
 	Factory    bool
 	Name       string
 	LastName   string
@@ -68,7 +68,7 @@ type AdminNotice struct {
 	CreatedAt string
 }
 
-// FullName arma el nombre completo, que es como se enseña en las pantallas y en los correos.
+// FullName builds the full name, which is how it is shown on screens and in emails.
 func (i Identity) FullName() string {
 	if i.Name == "" {
 		return i.LastName
@@ -79,11 +79,11 @@ func (i Identity) FullName() string {
 	return i.Name + " " + i.LastName
 }
 
-// Can administra el papel. Es la comprobación de permisos: no decide nada por su cuenta más allá de
-// «¿su papel está entre estos?».
+// Can handles the role. It is the permission check: it decides nothing on its own beyond
+// "is their role among these?".
 func (i Identity) Can(roles ...string) bool {
 	for _, role := range roles {
-		if role == RoleAdministrador && i.IsAdministrator() {
+		if role == RoleAdministrator && i.IsAdministrator() {
 			return true
 		}
 		if i.Role == role {
@@ -94,42 +94,42 @@ func (i Identity) Can(roles ...string) bool {
 }
 
 func (i Identity) IsAdministrator() bool {
-	return i.Factory || i.Role == RoleAdministrador ||
-		(i.IsAdmin && (i.Role == RoleSoporte || i.Role == RoleDesarrollo))
+	return i.Factory || i.Role == RoleAdministrator ||
+		(i.IsAdmin && (i.Role == RoleSupport || i.Role == RoleDevelopment))
 }
 
-// ErrIdentityNotFound lo devuelve el cargador cuando el `sub` del token ya no corresponde a ninguna
-// cuenta utilizable: no existe, o existe y está desactivada. En los dos casos el middleware responde
-// 401 con `auth.session.invalid`: para quien la usa, es lo mismo.
+// ErrIdentityNotFound is returned by the loader when the token's `sub` no longer corresponds to a
+// usable account: it does not exist, or it exists and is deactivated. In both cases the middleware
+// responds 401 with `auth.session.invalid`: for the person using it, it is the same.
 var ErrIdentityNotFound = errors.New("la cuenta no existe o está desactivada")
 
-// IdentityLoader resuelve un `sub` del token en la cuenta que hay detrás.
+// IdentityLoader resolves a token's `sub` into the account behind it.
 //
-// El middleware recibe esta función en lugar de hablar con la base: `shared` no puede importar de
-// `modules`, así que es `main.go` quien la conecta con el servicio de `users`
-// (docs/modules/auth.md, sección 3).
+// The middleware receives this function instead of talking to the database: `shared` cannot import
+// from `modules`, so it is `main.go` that wires it to the `users` service
+// (docs/modules/auth.md, section 3).
 type IdentityLoader func(ctx context.Context, subject string) (Identity, error)
 
-// Entrada del contexto. El tipo es propio y sin exportar para que nadie pueda pisar la identidad
-// desde fuera de este paquete con una clave que se le ocurra.
+// Context entry. The type is private and unexported so nobody can overwrite the identity
+// from outside this package with a key they happen to think of.
 type contextKey struct{}
 
 var identityKey contextKey
 
-// WithIdentity deja la identidad en el contexto de la petición.
+// WithIdentity leaves the identity in the request context.
 func WithIdentity(ctx context.Context, identity Identity) context.Context {
 	return context.WithValue(ctx, identityKey, identity)
 }
 
-// FromContext saca la identidad que dejó el middleware. El segundo valor dice si había alguna: en
-// una ruta pública no la hay, y eso no es un error.
+// FromContext extracts the identity left by the middleware. The second value reports whether there was
+// one: a public route has none, and that is not an error.
 func FromContext(ctx context.Context) (Identity, bool) {
 	identity, ok := ctx.Value(identityKey).(Identity)
 	return identity, ok
 }
 
-// MustFromContext es para los controladores que van detrás del middleware: si no hay identidad, es
-// un fallo de programación (la ruta está mal montada), no algo que deba tratar el controlador.
+// MustFromContext is for controllers behind the middleware: if there is no identity, it is
+// a programming error (the route is wired wrong), not something the controller should handle.
 func MustFromContext(ctx context.Context) Identity {
 	identity, ok := FromContext(ctx)
 	if !ok {

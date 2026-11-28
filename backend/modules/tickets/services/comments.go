@@ -9,17 +9,17 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Comment escribe un comentario en la conversación de un ticket.
+// Comment writes a comment in a ticket's conversation.
 //
-// **En un ticket cerrado no se comenta** (decisión 19): para seguir hablando hay que reabrirlo. Y
-// quien escribe es quien puede: el solicitante y Soporte en el principal, Soporte y Desarrollo en el
-// interno (docs/modules/tickets.md, sección 4).
+// **A closed ticket cannot be commented on** (decision 19): to keep talking, it must be reopened. And
+// whoever writes is whoever can: the requester and Support on the main ticket, Support and Development on the
+// internal one (docs/modules/tickets.md, section 4).
 //
-// **El texto puede ir vacío**: un comentario puede ser sólo un adjunto —«mira esto» con la captura—, y
-// es una decisión del responsable del 2026-09-25. Aquí no habría forma de comprobarlo aunque se
-// quisiera: **los archivos de un comentario suben después**, con su `commentId`, así que en este
-// momento no se sabe si van a llegar. La regla «texto **o** archivos» la sostiene la pantalla, que es
-// quien lo sabe, y editar un comentario sí sigue exigiendo texto (decisiones 41 y 42).
+// **The text can be empty**: a comment can be only an attachment —“look at this” with the screenshot—, and
+// it is a decision by the person in charge on 2026-09-25. Here there would be no way to check it even if
+// we wanted to: **a comment's files are uploaded afterward**, with their `commentId`, so at this
+// moment it is not known whether they will arrive. The rule “text **or** files” is upheld by the screen, which is
+// the one that knows, and editing a comment does still require text (decisions 41 and 42).
 func (s *Service) Comment(number, body string, actor auth.Identity) (Comment, error) {
 	return s.CommentWithVisibility(number, body, "public", actor)
 }
@@ -29,14 +29,18 @@ const (
 	VisibilityPrivate = "private"
 )
 
-func visibilidadEfectiva(actor auth.Identity, esInterno bool, pedida string) string {
-	if !esInterno && actor.Role == auth.RoleDesarrollo {
+func visibilityEffective(actor auth.Identity, isInternal bool, pedida string) string {
+	return visibilityEffectiveOf(actor, isInternal, "incident", pedida)
+}
+
+func visibilityEffectiveOf(actor auth.Identity, isInternal bool, ticketRequestType, pedida string) string {
+	if !isInternal && actor.Role == auth.RoleDevelopment && ticketRequestType != "development" {
 		return VisibilityPrivate
 	}
 	return pedida
 }
 
-// CommentWithVisibility crea un comentario público o una nota privada en el principal.
+// CommentWithVisibility creates a public comment or a private note on the main ticket.
 func (s *Service) CommentWithVisibility(number, body, visibility string, actor auth.Identity) (Comment, error) {
 	if visibility == "" {
 		visibility = VisibilityPublic
@@ -44,131 +48,131 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 	if visibility != VisibilityPublic && visibility != VisibilityPrivate {
 		return Comment{}, ErrForbidden
 	}
-	texto := strings.TrimSpace(body)
+	text := strings.TrimSpace(body)
 
-	// El texto de un comentario es **texto con formato** (docs/modules/tickets.md, sección 2.3): si
-	// trae HTML que no está en la lista blanca, se dice y no se guarda nada.
-	if texto != "" {
-		saneado, err := SanearCuerpo(texto)
+	// A comment's text is **formatted text** (docs/modules/tickets.md, section 2.3): if
+	// it brings HTML that is not in the allowlist, it is reported and nothing is stored.
+	if text != "" {
+		sanitized, err := SanitizeBody(text)
 		if err != nil {
 			return Comment{}, err
 		}
-		texto = saneado
+		text = sanitized
 	}
 
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return Comment{}, err
 	}
 
-	destino, convertido, err := s.destinoDe(principal, esInterno, actor)
+	destination, convertido, err := s.destinationOf(main, isInternal, actor)
 	if err != nil {
 		return Comment{}, err
 	}
 
-	if principal.State == repositories.StateCerrado {
+	if main.State == repositories.StateClosed {
 		return Comment{}, ErrClosed
 	}
-	// Desarrollo colabora en el principal sólo mediante notas internas. La regla vive aquí y no en
-	// un selector del navegador: una llamada directa tampoco puede publicar en nombre del equipo.
-	visibility = visibilidadEfectiva(actor, esInterno, visibility)
-	if esInterno && visibility != VisibilityPublic {
+	// On an Incident, Development collaborates on the main ticket only through internal notes. On Development
+	// it can choose public or private, like Support on an Incident main ticket.
+	visibility = visibilityEffectiveOf(actor, isInternal, convertido.RequestType, visibility)
+	if isInternal && visibility != VisibilityPublic {
 		return Comment{}, ErrForbidden
 	}
 	if visibility == VisibilityPrivate {
-		if esInterno || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
+		if isInternal || !canComment(actor, convertido) || !actor.Can(auth.RoleSupport, auth.RoleDevelopment) {
 			return Comment{}, ErrForbidden
 		}
-	} else if !puedeComentar(actor, convertido) {
+	} else if !canComment(actor, convertido) {
 		return Comment{}, ErrForbidden
 	}
 
-	// El interno se cierra aparte del principal: cada uno tiene su propio estado que respetar.
-	if esInterno {
-		interno, _, err := s.tickets.InternalByTicket(principal.ID)
+	// The internal ticket's closure is shared: it marks `closed_at` when the main ticket is closed.
+	if isInternal {
+		internal, _, err := s.tickets.InternalByTicket(main.ID)
 		if err != nil {
 			return Comment{}, err
 		}
-		if interno.State == repositories.StateCerrado {
+		if internal.ClosedAt != nil {
 			return Comment{}, ErrClosed
 		}
 	}
 
-	// **La mención vale en cualquier cuerpo del ticket** (docs/modules/tickets.md, decisión 58): el
-	// editor sólo ofrece etiquetar en los comentarios, pero el backend no puede fiarse de eso —una
-	// llamada directa a la API mete la mención donde sea—, así que se comprueba aquí, una a una, y una
-	// que no valga rechaza el comentario entero.
-	menciones := MencionesDelCuerpo(texto)
-	if err := s.validarMenciones(menciones, nil, actor); err != nil {
+	// **The mention is valid in any ticket body** (docs/modules/tickets.md, decision 58): the
+	// editor only offers tagging in comments, but the backend cannot rely on that —a
+	// direct API call puts the mention anywhere—, so it is checked here, one by one, and an
+	// invalid one rejects the entire comment.
+	menciones := MencionesOfBody(text)
+	if err := s.validateMenciones(menciones, nil, actor); err != nil {
 		return Comment{}, err
 	}
 
-	// Sólo la respuesta del solicitante en el principal reactiva la atención. La comprobación
-	// definitiva del estado se hace bajo bloqueo dentro de la misma transacción que el comentario.
-	reactivar := !esInterno && actor.ID == principal.RequesterID
-	comentario, err := s.escribirComentarioConVisibilidad(destino, texto, visibility, actor, principal.Description, nil, menciones, reactivar)
+	// Only the requester's response on the main ticket reactivates attention. The definitive
+	// state check is done under lock inside the same transaction as the comment.
+	reactivar := !isInternal && actor.ID == main.RequesterID
+	comment, err := s.writeCommentWithVisibility(destination, text, visibility, actor, main.Description, nil, menciones, reactivar)
 	if err != nil {
 		return Comment{}, err
 	}
 
-	// Quien se acaba de etiquetar recibe su aviso, **una vez por persona** y sin el texto de nadie.
-	s.avisarEtiquetado(number, principal.Subject, menciones)
+	// Whoever was just tagged receives their notice, **once per person** and without anyone's text.
+	s.notifyTagged(number, main.Subject, menciones)
 	if visibility == VisibilityPrivate {
-		s.avisarComentarioPrivado(principal, actor)
+		s.avisarCommentPrivate(main, actor)
 	}
 
-	// Comentar cambia lo último que ha pasado, así que **la última acción se vuelve a redactar**
-	// (docs/modules/ai.md, decisión 4). El motivo no: de qué va el ticket no cambia porque alguien
-	// conteste.
-	s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+	// Commenting changes the last thing that happened, so **the last action is rewritten**
+	// (docs/modules/ai.md, decision 4). The reason does not: what the ticket is about does not change because someone
+	// replies. 1.0.3 stops requesting Summary here and on comment editing and deletion.
+	s.requestToEngine(number, KindLastAction)
 
-	return comentario, nil
+	return comment, nil
 }
 
-// escribirComentario guarda el comentario en el destino que se le diga y lo devuelve ya traducido,
-// **reajustando los observadores en la misma transacción** (docs/modules/tickets.md, decisión 63).
+// writeComment stores the comment in the destination it is given and returns it already translated,
+// **readjusting the observers in the same transaction** (docs/modules/tickets.md, decision 63).
 //
-// `anteriores` son las menciones que tenía ese cuerpo antes —vacío en un comentario nuevo— y `nuevos`
-// las que tiene ahora; `descripcion` es la descripción del principal, que cuenta como un cuerpo más de
-// su hilo. El motivo de un re-escalado —texto plano y sin menciones— llega con todo vacío: no añade a
-// nadie, y el reajuste no quita a nadie que siga nombrado.
+// `previouss` are the mentions that body had before —empty in a new comment— and `nuevos`
+// the ones it has now; `description` is the main ticket's description, which counts as one more body of
+// its thread. A re-escalation's reason —plain text and without mentions— arrives all empty: it adds no
+// one, and the readjustment removes no one who is still named.
 //
-// **Aquí el texto llega ya listo**: el que escribe por la API lo ha saneado, y el único camino de
-// dentro —el motivo de un re-escalado, que es texto plano— lo escapa antes de llamar. Sanea quien tiene
-// algo que decirle a alguien: aquí no hay a quién contestarle una clave de error.
-func (s *Service) escribirComentario(destino repositories.Destino, texto string, actor auth.Identity, descripcion string, anteriores, nuevos []int64) (Comment, error) {
-	return s.escribirComentarioConVisibilidad(destino, texto, VisibilityPublic, actor, descripcion, anteriores, nuevos, false)
+// **Here the text arrives already prepared**: whoever writes through the API has sanitized it, and the only internal
+// path —the reason for a re-escalation, which is plain text— escapes it before calling. Whoever has
+// something to say to someone sanitizes: here there is no one to answer an error key to.
+func (s *Service) writeComment(destination repositories.Destination, text string, actor auth.Identity, description string, previouss, nuevos []int64) (Comment, error) {
+	return s.writeCommentWithVisibility(destination, text, VisibilityPublic, actor, description, previouss, nuevos, false)
 }
 
-func (s *Service) escribirComentarioConVisibilidad(destino repositories.Destino, texto, visibility string, actor auth.Identity, descripcion string, anteriores, nuevos []int64, reactivar bool) (Comment, error) {
-	var creado repositories.Comment
+func (s *Service) writeCommentWithVisibility(destination repositories.Destination, text, visibility string, actor auth.Identity, description string, previouss, nuevos []int64, reactivar bool) (Comment, error) {
+	var created repositories.Comment
 	err := s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		var principal repositories.Ticket
+		var main repositories.Ticket
 		if reactivar {
-			if destino.TicketID == nil {
+			if destination.TicketID == nil {
 				return repositories.ErrTicketNotFound
 			}
 
 			var err error
-			principal, err = s.tickets.ByIDForUpdate(tx, *destino.TicketID)
+			main, err = s.tickets.ByIDForUpdate(tx, *destination.TicketID)
 			if err != nil {
 				return err
 			}
 		}
 
 		var err error
-		creado, err = s.escribirComentarioEnTxConVisibilidad(tx, destino, texto, visibility, actor, descripcion, anteriores, nuevos)
+		created, err = s.writeCommentInTxWithVisibility(tx, destination, text, visibility, actor, description, previouss, nuevos)
 		if err != nil {
 			return err
 		}
 
-		if reactivar && principal.State == repositories.StateEnEspera {
-			desde := principal.State
-			principal.State = repositories.StateEnProgreso
-			if err := s.tickets.UpdateTicket(tx, principal); err != nil {
+		if reactivar && main.State == repositories.StateWaiting {
+			from := main.State
+			main.State = repositories.StateInProgreso
+			if err := s.tickets.UpdateTicket(tx, main); err != nil {
 				return err
 			}
-			if err := s.historialDeEstado(tx, destino, &actor.ID, desde, principal.State); err != nil {
+			if err := s.historyOfState(tx, destination, &actor.ID, from, main.State); err != nil {
 				return err
 			}
 		}
@@ -180,212 +184,212 @@ func (s *Service) escribirComentarioConVisibilidad(destino repositories.Destino,
 	}
 
 	return Comment{
-		ID:         creado.ID,
-		Author:     cuentaDe(actor),
-		Body:       creado.Body,
-		Visibility: creado.Visibility,
-		CreatedAt:  creado.CreatedAt,
+		ID:         created.ID,
+		Author:     accountOf(actor),
+		Body:       created.Body,
+		Visibility: created.Visibility,
+		CreatedAt:  created.CreatedAt,
 	}, nil
 }
 
-// escribirComentarioEnTx escribe el comentario **dentro de una transacción que ya está abierta** y deja
-// reajustados los observadores en la misma.
+// writeCommentInTx writes the comment **inside a transaction that is already open** and leaves
+// the observers readjusted in the same one.
 //
-// Existe porque hay acciones que no pueden ir en dos transacciones: **cerrar un ticket es el cambio de
-// estado, el comentario, el historial y lo que se sincroniza con el principal, o nada** (decisión 81),
-// y así el movimiento lo llama desde dentro de la suya. `escribirComentario` es el mismo trabajo con su
-// propia transacción, para el comentario suelto.
+// It exists because there are actions that cannot go in two transactions: **closing a ticket is the state
+// change, the comment, the history, and what is synchronized with the main ticket, or nothing** (decision 81),
+// and that is why the movement calls it from inside its own. `writeComment` is the same work with its
+// own transaction, for the standalone comment.
 //
-// Aquí el texto llega ya saneado y con las menciones validadas: es lo mismo que exige un comentario
-// normal, hecho por quien puede rechazarlo con una clave de error antes de abrir la transacción.
-func (s *Service) escribirComentarioEnTx(tx *gorm.DB, destino repositories.Destino, texto string, actor auth.Identity, descripcion string, anteriores, nuevos []int64) (repositories.Comment, error) {
-	return s.escribirComentarioEnTxConVisibilidad(tx, destino, texto, VisibilityPublic, actor, descripcion, anteriores, nuevos)
+// Here the text arrives already sanitized and with the mentions validated: it is the same thing a normal
+// comment requires, done by whoever can reject it with an error key before opening the transaction.
+func (s *Service) writeCommentInTx(tx *gorm.DB, destination repositories.Destination, text string, actor auth.Identity, description string, previouss, nuevos []int64) (repositories.Comment, error) {
+	return s.writeCommentInTxWithVisibility(tx, destination, text, VisibilityPublic, actor, description, previouss, nuevos)
 }
 
-func (s *Service) escribirComentarioEnTxConVisibilidad(tx *gorm.DB, destino repositories.Destino, texto, visibility string, actor auth.Identity, descripcion string, anteriores, nuevos []int64) (repositories.Comment, error) {
-	comentario := repositories.Comment{
-		TicketID:         destino.TicketID,
-		InternalTicketID: destino.InternalTicketID,
+func (s *Service) writeCommentInTxWithVisibility(tx *gorm.DB, destination repositories.Destination, text, visibility string, actor auth.Identity, description string, previouss, nuevos []int64) (repositories.Comment, error) {
+	comment := repositories.Comment{
+		TicketID:         destination.TicketID,
+		InternalTicketID: destination.InternalTicketID,
 		AuthorID:         actor.ID,
-		Body:             texto,
+		Body:             text,
 		Visibility:       visibility,
 	}
 
-	creado, err := s.conversation.CreateComment(tx, comentario)
+	created, err := s.conversation.CreateComment(tx, comment)
 	if err != nil {
 		return repositories.Comment{}, err
 	}
 
-	if err := s.sincronizarObservadores(tx, destino, descripcion, anteriores, nuevos, actor.ID); err != nil {
+	if err := s.synchronizeObservers(tx, destination, description, previouss, nuevos, actor.ID); err != nil {
 		return repositories.Comment{}, err
 	}
 
-	return creado, nil
+	return created, nil
 }
 
-// EditComment cambia el texto de un comentario. **Sólo su autor**, y el comentario queda marcado.
+// EditComment changes a comment's text. **Only its author**, and the comment is marked.
 //
-// **Aquí el texto sí es obligatorio** (decisión 42): dejar en blanco un comentario que ya se escribió
-// no es lo mismo que nacer sin texto —eso es un comentario que sólo lleva un adjunto—, y lo que se
-// quiere en ese caso es borrarlo, que para eso está el borrado.
+// **Here the text is mandatory** (decision 42): leaving a comment that was already written blank
+// is not the same as being born without text —that is a comment that only carries an attachment—, and what
+// is wanted in that case is to delete it, which is what deletion is for.
 func (s *Service) EditComment(number string, commentID int64, body string, actor auth.Identity) (Comment, error) {
 	return s.EditCommentWithVisibility(number, commentID, body, "", actor)
 }
 
 func (s *Service) EditCommentWithVisibility(number string, commentID int64, body, visibility string, actor auth.Identity) (Comment, error) {
-	texto := strings.TrimSpace(body)
-	if texto == "" {
+	text := strings.TrimSpace(body)
+	if text == "" {
 		return Comment{}, ErrCommentRequired
 	}
 
-	// Y aquí también es texto con formato: editarlo no puede ser la puerta de atrás para colar HTML que
-	// al escribirlo se habría rechazado.
-	saneado, err := SanearCuerpo(texto)
+	// And here it is also formatted text: editing it cannot be the back door to sneak in HTML that
+	// would have been rejected when it was written.
+	sanitized, err := SanitizeBody(text)
 	if err != nil {
 		return Comment{}, err
 	}
-	texto = saneado
+	text = sanitized
 
-	principal, esInterno, _, err := s.porNumero(number)
-	if err != nil {
-		return Comment{}, err
-	}
-
-	_, convertido, err := s.destinoDe(principal, esInterno, actor)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return Comment{}, err
 	}
 
-	destino, err := s.destinoPorTicket(principal.ID, esInterno)
+	_, convertido, err := s.destinationOf(main, isInternal, actor)
 	if err != nil {
 		return Comment{}, err
 	}
 
-	comentario, err := s.comentarioDelTicket(commentID, destino)
+	destination, err := s.destinationByTicket(main.ID, isInternal)
 	if err != nil {
 		return Comment{}, err
 	}
 
-	if comentario.AuthorID != actor.ID {
+	comment, err := s.commentOfTicket(commentID, destination)
+	if err != nil {
+		return Comment{}, err
+	}
+
+	if comment.AuthorID != actor.ID {
 		return Comment{}, ErrCommentNotYours
 	}
-	if comentario.DeletedAt != nil {
-		// Lo que está borrado, borrado está: no se puede resucitar editándolo.
+	if comment.DeletedAt != nil {
+		// What is deleted is deleted: it cannot be resurrected by editing it.
 		return Comment{}, ErrCommentNotFound
 	}
 	if visibility == "" {
-		visibility = comentario.Visibility
+		visibility = comment.Visibility
 	}
-	visibility = visibilidadEfectiva(actor, esInterno, visibility)
+	visibility = visibilityEffectiveOf(actor, isInternal, convertido.RequestType, visibility)
 	if visibility != VisibilityPublic && visibility != VisibilityPrivate {
 		return Comment{}, ErrForbidden
 	}
-	if esInterno && visibility != VisibilityPublic {
+	if isInternal && visibility != VisibilityPublic {
 		return Comment{}, ErrForbidden
 	}
 	if visibility == VisibilityPrivate {
-		if esInterno || !actor.Can(auth.RoleSoporte, auth.RoleDesarrollo) {
+		if isInternal || !canComment(actor, convertido) || !actor.Can(auth.RoleSupport, auth.RoleDevelopment) {
 			return Comment{}, ErrForbidden
 		}
-	} else if !puedeComentar(actor, convertido) {
+	} else if !canComment(actor, convertido) {
 		return Comment{}, ErrForbidden
 	}
 
-	// Editar un comentario también etiqueta: se miran las menciones **de antes y de ahora**, porque el
-	// reajuste de la decisión 63 necesita las dos —lo que se añade es lo nuevo, y lo que sobra es lo
-	// que ya no nombra ningún cuerpo del hilo—.
-	anteriores := MencionesDelCuerpo(comentario.Body)
-	menciones := MencionesDelCuerpo(texto)
-	if err := s.validarMenciones(menciones, anteriores, actor); err != nil {
+	// Editing a comment also tags: the mentions **before and now** are checked, because the
+	// readjustment of decision 63 needs both —what is added is the new, and what is left over is
+	// what no body of the thread names anymore—.
+	previouss := MencionesOfBody(comment.Body)
+	menciones := MencionesOfBody(text)
+	if err := s.validateMenciones(menciones, previouss, actor); err != nil {
 		return Comment{}, err
 	}
 
-	ahora := s.now()
-	visibilidadAnterior := comentario.Visibility
-	comentario.Body = texto
-	comentario.Visibility = visibility
-	comentario.EditedAt = &ahora
+	now := s.now()
+	visibilityPrevious := comment.Visibility
+	comment.Body = text
+	comment.Visibility = visibility
+	comment.EditedAt = &now
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		if err := s.conversation.UpdateComment(tx, comentario); err != nil {
+		if err := s.conversation.UpdateComment(tx, comment); err != nil {
 			return err
 		}
-		if visibilidadAnterior != visibility {
-			detalle := visibilidadAnterior + " -> " + visibility
-			entrada := repositories.Anotar(destino, &actor.ID, "comment_visibility_changed", "", "", detalle)
-			entrada.CommentID = &comentario.ID
-			if err := s.conversation.AddHistory(tx, entrada); err != nil {
+		if visibilityPrevious != visibility {
+			detail := visibilityPrevious + " -> " + visibility
+			input := repositories.Anotar(destination, &actor.ID, "comment_visibility_changed", "", "", detail)
+			input.CommentID = &comment.ID
+			if err := s.conversation.AddHistory(tx, input); err != nil {
 				return err
 			}
 		}
 
-		return s.sincronizarObservadores(tx, destino, principal.Description, anteriores, menciones, actor.ID)
+		return s.synchronizeObservers(tx, destination, main.Description, previouss, menciones, actor.ID)
 	})
 	if err != nil {
 		return Comment{}, err
 	}
 
-	// Sólo se avisa de lo que se menciona **de nuevo**: quitar una mención no manda ningún correo.
-	s.avisarEtiquetado(number, principal.Subject, diferencia(menciones, anteriores))
-	s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+	// Only what is mentioned **again** is notified: removing a mention sends no email.
+	s.notifyTagged(number, main.Subject, diferencia(menciones, previouss))
+	s.requestToEngine(number, KindLastAction)
 
 	return Comment{
-		ID:         comentario.ID,
-		Author:     cuentaDe(actor),
-		Body:       comentario.Body,
-		Visibility: comentario.Visibility,
+		ID:         comment.ID,
+		Author:     accountOf(actor),
+		Body:       comment.Body,
+		Visibility: comment.Visibility,
 		Edited:     true,
-		CreatedAt:  comentario.CreatedAt,
+		CreatedAt:  comment.CreatedAt,
 	}, nil
 }
 
-// DeleteComment borra un comentario: **vacía el texto** y deja la marca.
+// DeleteComment deletes a comment: **empties the text** and leaves the mark.
 //
-// La fila no desaparece —la conversación sigue contando que ahí hubo un comentario— pero el texto se
-// vacía de verdad: si alguien pegó algo que no debía, borrar tiene que borrar
-// (docs/modules/tickets.md, sección 2.3). **Los adjuntos del comentario no se borran**: pueden ser la
-// prueba de algo, y quien borra su texto no está pidiendo que desaparezca el archivo.
+// The row does not disappear —the conversation still records that there was a comment there— but the text is
+// really emptied: if someone pasted something they should not have, deleting must delete
+// (docs/modules/tickets.md, section 2.3). **The comment's attachments are not deleted**: they can be the
+// proof of something, and whoever deletes their text is not asking for the file to disappear.
 func (s *Service) DeleteComment(number string, commentID int64, actor auth.Identity) error {
-	principal, esInterno, _, err := s.porNumero(number)
+	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
 		return err
 	}
 
-	destino, err := s.destinoPorTicket(principal.ID, esInterno)
+	destination, err := s.destinationByTicket(main.ID, isInternal)
 	if err != nil {
 		return err
 	}
 
-	comentario, err := s.comentarioDelTicket(commentID, destino)
+	comment, err := s.commentOfTicket(commentID, destination)
 	if err != nil {
 		return err
 	}
 
-	if comentario.AuthorID != actor.ID {
+	if comment.AuthorID != actor.ID {
 		return ErrCommentNotYours
 	}
 
-	if comentario.DeletedAt != nil {
+	if comment.DeletedAt != nil {
 		return nil
 	}
 
-	ahora := s.now()
-	comentario.Body = ""
-	comentario.DeletedAt = &ahora
+	now := s.now()
+	comment.Body = ""
+	comment.DeletedAt = &now
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		return s.conversation.UpdateComment(tx, comentario)
+		return s.conversation.UpdateComment(tx, comment)
 	})
 	if err == nil {
-		s.pedirAlMotor(number, TipoSummary, TipoUltimaAccion)
+		s.requestToEngine(number, KindLastAction)
 	}
 	return err
 }
 
-// comentarioDelTicket busca el comentario y comprueba que es de ese ticket: un identificador suelto no
-// puede servir para tocar la conversación de otro.
-func (s *Service) comentarioDelTicket(commentID int64, destino repositories.Destino) (repositories.Comment, error) {
-	comentario, err := s.conversation.CommentByID(commentID)
+// commentOfTicket finds the comment and checks that it belongs to that ticket: a loose identifier cannot
+// be used to touch another ticket's conversation.
+func (s *Service) commentOfTicket(commentID int64, destination repositories.Destination) (repositories.Comment, error) {
+	comment, err := s.conversation.CommentByID(commentID)
 	if err != nil {
 		if err == repositories.ErrCommentNotFound {
 			return repositories.Comment{}, ErrCommentNotFound
@@ -394,64 +398,64 @@ func (s *Service) comentarioDelTicket(commentID int64, destino repositories.Dest
 		return repositories.Comment{}, err
 	}
 
-	esDeEseTicket := (destino.TicketID != nil && comentario.TicketID != nil && *comentario.TicketID == *destino.TicketID) ||
-		(destino.InternalTicketID != nil && comentario.InternalTicketID != nil && *comentario.InternalTicketID == *destino.InternalTicketID)
-	if !esDeEseTicket {
+	isOfEseTicket := (destination.TicketID != nil && comment.TicketID != nil && *comment.TicketID == *destination.TicketID) ||
+		(destination.InternalTicketID != nil && comment.InternalTicketID != nil && *comment.InternalTicketID == *destination.InternalTicketID)
+	if !isOfEseTicket {
 		return repositories.Comment{}, ErrCommentNotFound
 	}
 
-	return comentario, nil
+	return comment, nil
 }
 
-// destinoDe deja el destino del ticket y su versión de lectura, comprobando que se puede ver.
-func (s *Service) destinoDe(principal repositories.Ticket, esInterno bool, actor auth.Identity) (repositories.Destino, Ticket, error) {
-	if esInterno {
-		interno, _, err := s.tickets.InternalByTicket(principal.ID)
+// destinationOf leaves the ticket's destination and its read version, checking that it can be seen.
+func (s *Service) destinationOf(main repositories.Ticket, isInternal bool, actor auth.Identity) (repositories.Destination, Ticket, error) {
+	if isInternal {
+		internal, _, err := s.tickets.InternalByTicket(main.ID)
 		if err != nil {
-			return repositories.Destino{}, Ticket{}, err
+			return repositories.Destination{}, Ticket{}, err
 		}
 
-		if actor.Role == auth.RoleUsuario {
-			return repositories.Destino{}, Ticket{}, ErrTicketNotFound
+		if actor.Role == auth.RoleUser {
+			return repositories.Destination{}, Ticket{}, ErrTicketNotFound
 		}
 
-		porID, err := s.accounts.ByIDs([]int64{principal.RequesterID, principal.CreatedByID, interno.CreatedByID})
+		byID, err := s.accounts.ByIDs([]int64{main.RequesterID, main.CreatedByID, internal.CreatedByID})
 		if err != nil {
-			return repositories.Destino{}, Ticket{}, err
+			return repositories.Destination{}, Ticket{}, err
 		}
 
-		// La categoría y las etiquetas no hacen falta para decidir un permiso: aquí sólo se comprueba
-		// quién es y de quién es el ticket (`puedeVer` y `puedeComentar`), así que no se leen.
-		return repositories.DestinoDeInterno(interno.ID), s.aTicketInterno(interno, principal, porID, nil, nil, nil), nil
+		// The category and tags are not needed to decide a permission: here only who
+		// it is and whose ticket it is are checked (`canView` and `canComment`), so they are not read.
+		return repositories.DestinationOfInternal(internal.ID), s.toTicketInternal(internal, main, byID, nil, nil, nil), nil
 	}
 
-	porID, err := s.accounts.ByIDs([]int64{principal.RequesterID, principal.CreatedByID})
+	byID, err := s.accounts.ByIDs([]int64{main.RequesterID, main.CreatedByID})
 	if err != nil {
-		return repositories.Destino{}, Ticket{}, err
+		return repositories.Destination{}, Ticket{}, err
 	}
 
-	convertido := s.aTicket(principal, porID, nil, nil, nil)
+	convertido := s.toTicket(main, byID, nil, nil, nil)
 
-	if !puedeVer(actor, convertido) {
-		return repositories.Destino{}, Ticket{}, ErrTicketNotFound
+	if !canView(actor, convertido) {
+		return repositories.Destination{}, Ticket{}, ErrTicketNotFound
 	}
 
-	return repositories.DestinoDePrincipal(principal.ID), convertido, nil
+	return repositories.DestinationOfMain(main.ID), convertido, nil
 }
 
-// destinoPorTicket arma el destino a partir del principal y de si se trata de su interno.
-func (s *Service) destinoPorTicket(ticketID int64, esInterno bool) (repositories.Destino, error) {
-	if !esInterno {
-		return repositories.DestinoDePrincipal(ticketID), nil
+// destinationByTicket builds the destination from the main ticket and whether it is its internal one.
+func (s *Service) destinationByTicket(ticketID int64, isInternal bool) (repositories.Destination, error) {
+	if !isInternal {
+		return repositories.DestinationOfMain(ticketID), nil
 	}
 
-	interno, hay, err := s.tickets.InternalByTicket(ticketID)
+	internal, there_is, err := s.tickets.InternalByTicket(ticketID)
 	if err != nil {
-		return repositories.Destino{}, err
+		return repositories.Destination{}, err
 	}
-	if !hay {
-		return repositories.Destino{}, ErrTicketNotFound
+	if !there_is {
+		return repositories.Destination{}, ErrTicketNotFound
 	}
 
-	return repositories.DestinoDeInterno(interno.ID), nil
+	return repositories.DestinationOfInternal(internal.ID), nil
 }

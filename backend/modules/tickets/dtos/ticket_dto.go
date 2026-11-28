@@ -1,4 +1,4 @@
-// Package dtos define lo que entra y lo que sale por la API del módulo tickets.
+// Package dtos defines what enters and what leaves through the tickets module API.
 package dtos
 
 import (
@@ -8,68 +8,107 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// CreateTicketRequest es lo que llega para dar de alta un ticket.
+// CreateTicketRequest is what arrives to create a ticket.
 //
-// `requesterId` sólo lo usa Soporte: es la forma de crear un ticket en nombre de quien llama por
-// teléfono (docs/flujos.md, sección 3.2).
+// `requesterId` is only used by Support: it is the way to create a ticket on behalf of whoever calls by
+// phone (docs/flujo_incidente.md, section 3.2).
 type CreateTicketRequest struct {
+	RequestType string `json:"requestType"`
+	SystemID    *int64 `json:"systemId"`
 	Subject     string `json:"subject"`
 	Description string `json:"description"`
 	Priority    string `json:"priority"`
-	// **Todo ticket nace con una categoría** (docs/modules/tickets.md, decisión 65): `categoryId` es
-	// obligatoria. `tags` es la lista de etiquetas tal y como se escriben: el backend las normaliza.
-	CategoryID int64 `json:"categoryId"`
-	// SubcategoryID es opcional: obligatoria sólo cuando la categoría tiene subcategorías activas.
+	// **Every ticket is born with a category** (docs/modules/tickets.md, decision 65): `categoryId` is
+	// mandatory. `tags` is the list of tags as they are written: the backend normalizes them.
+	CategoryID *int64 `json:"categoryId"`
+	// SubcategoryID is optional: mandatory only when the category has active subcategories.
 	SubcategoryID *int64   `json:"subcategoryId"`
 	Tags          []string `json:"tags"`
-	// RequesterID y RequesterEmail son de Soporte: crear un ticket en nombre de otra persona. El
-	// correo es lo que tiene a mano cuando alguien llama.
+	// RequesterID and RequesterEmail are Support's: creating a ticket on behalf of another person. The
+	// email is what they have at hand when someone calls.
 	RequesterID    *int64 `json:"requesterId"`
 	RequesterEmail string `json:"requesterEmail"`
-	// Nombre y apellidos se usan sólo cuando la cuenta del solicitante no existe y hay que crearla
-	// localmente (docs/modules/tickets.md, sección 35).
+	// Name and last names are used only when the requester's account does not exist and must be created
+	// locally (docs/modules/tickets.md, section 35).
 	RequesterName     string `json:"requesterName"`
 	RequesterLastName string `json:"requesterLastName"`
 }
 
-// UpdateTicketRequest cambia el asunto, la descripción, la categoría o las etiquetas. Los cuatro van
-// con puntero para distinguir «no lo toques» de «déjalo así»: es un `PATCH`.
+// UpdateTicketRequest changes the subject, the description, the category, or the tags. All four use
+// pointers to distinguish “do not touch it” from “leave it as it is”: it is a `PATCH`.
 type UpdateTicketRequest struct {
 	Subject     *string `json:"subject"`
 	Description *string `json:"description"`
 	CategoryID  *int64  `json:"categoryId"`
-	// SubcategoryID nil es «no toques la clasificación»; al cambiar de categoría se revalida.
+	// A nil SubcategoryID is “do not touch the classification”; when the category changes, it is revalidated.
 	SubcategoryID *int64    `json:"subcategoryId"`
 	Tags          *[]string `json:"tags"`
 }
 
-// AssignRequest pone responsable.
+// AssignRequest sets the assignee.
 type AssignRequest struct {
 	AssigneeID int64 `json:"assigneeId"`
 }
 
-// StateRequest mueve el estado.
+// StateRequest moves the state.
 //
-// El estado llega en `state`, que es lo que manda la pantalla, y **también se admite `to`**, que es el
-// nombre que fija la tabla de endpoints del documento (docs/modules/tickets.md, sección 5): así valen
-// los dos y ninguno se rompe. `comment` es el comentario del movimiento: **obligatorio al cerrar**
-// (decisión 81) y opcional en los demás estados, y queda como un comentario de la conversación.
+// The state arrives in `state`, which is what the screen sends, and **`to` is also accepted**, which is the
+// name the document's endpoint table sets (docs/modules/tickets.md, section 5): thus both work
+// and neither breaks. `comment` is the movement's comment: **mandatory when closing**
+// (decision 81) and optional in the other states, and it stays as a conversation comment.
+type ReclassifyRequest struct {
+	RequestType   string `json:"requestType"`
+	Reason        string `json:"reason"`
+	SystemID      *int64 `json:"systemId"`
+	CategoryID    *int64 `json:"categoryId"`
+	SubcategoryID *int64 `json:"subcategoryId"`
+}
+
+type TicketLinkResponse struct {
+	ID     int64  `json:"id"`
+	Number string `json:"number"`
+}
+
+type TicketTypeResponse struct {
+	Code      string `json:"code"`
+	Prefix    string `json:"prefix"`
+	Active    bool   `json:"active"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+type TicketTypeRequest struct {
+	Code      string `json:"code"`
+	Prefix    string `json:"prefix"`
+	Active    bool   `json:"active"`
+	IsDefault bool   `json:"isDefault"`
+}
+
+type TicketTypesRequest struct {
+	Types []TicketTypeRequest `json:"types"`
+}
+
+type TicketTypesResponse struct {
+	Types []TicketTypeResponse `json:"types"`
+}
+
 type StateRequest struct {
 	State   string `json:"state"`
 	To      string `json:"to"`
 	Comment string `json:"comment"`
+	// ResolutionKind is only accepted when resolving an internal ticket: work or returned.
+	ResolutionKind string `json:"resolutionKind"`
 }
 
 type PriorityRequest struct {
 	Priority string `json:"priority"`
 }
 
-// EscalateRequest escala el ticket: el motivo es obligatorio.
+// EscalateRequest escalates the ticket: the reason is mandatory.
 type EscalateRequest struct {
 	EscalationReason string `json:"escalationReason"`
 }
 
-// CommentRequest escribe un comentario.
+// CommentRequest writes a comment.
 type CommentRequest struct {
 	Body       string `json:"body"`
 	Visibility string `json:"visibility,omitempty"`
@@ -85,33 +124,33 @@ type ImproveWritingResponse struct {
 	Text string `json:"text"`
 }
 
-// AssigneesResponse son las personas que pueden ser responsables, por tipo de ticket.
+// AssigneesResponse are the people who can be responsible, by ticket type.
 type AssigneesResponse struct {
 	Main     []PersonResponse `json:"main"`
 	Internal []PersonResponse `json:"internal"`
 }
 
-// NewAssigneesResponse traduce las dos listas.
-func NewAssigneesResponse(porTipo map[string][]auth.Account) AssigneesResponse {
-	convertir := func(cuentas []auth.Account) []PersonResponse {
-		personas := make([]PersonResponse, 0, len(cuentas))
-		for i := range cuentas {
-			personas = append(personas, *NewPersonResponse(&cuentas[i]))
+// NewAssigneesResponse translates the two lists.
+func NewAssigneesResponse(byKind map[string][]auth.Account) AssigneesResponse {
+	convert := func(accounts []auth.Account) []PersonResponse {
+		people := make([]PersonResponse, 0, len(accounts))
+		for i := range accounts {
+			people = append(people, *NewPersonResponse(&accounts[i]))
 		}
 
-		return personas
+		return people
 	}
 
 	return AssigneesResponse{
-		Main:     convertir(porTipo["principal"]),
-		Internal: convertir(porTipo["interno"]),
+		Main:     convert(byKind["principal"]),
+		Internal: convert(byKind["interno"]),
 	}
 }
 
-// PersonResponse es una cuenta reducida a lo que se enseña dentro de un ticket.
+// PersonResponse is an account reduced to what is shown inside a ticket.
 //
-// No lleva el correo de nadie más que del solicitante y el responsable: quien escribe en un ticket no
-// tiene por qué repartir su dirección por ahí (docs/arquitectura.md, regla de logs y datos).
+// It carries no one's email except the requester's and the assignee's: whoever writes in a ticket has no
+// reason to hand out their address (docs/arquitectura.md, logging and data rule).
 type PersonResponse struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
@@ -120,28 +159,34 @@ type PersonResponse struct {
 	Role     string `json:"role"`
 }
 
-// TicketResponse es un ticket tal y como lo ve el frontend.
+// TicketResponse is a ticket as the frontend sees it.
 type TicketResponse struct {
-	// Number es lo que se dice en voz alta y lo que va en los correos. El `id` interno no sale de la
-	// base (docs/modules/tickets.md, sección 5).
+	// Number is what is said aloud and what goes in the emails. The internal `id` does not leave the
+	// database (docs/modules/tickets.md, section 5).
 	Number   string `json:"number"`
 	Internal bool   `json:"internal"`
 
-	Subject     string `json:"subject"`
-	Description string `json:"description"`
-	State       string `json:"state"`
-	Priority    string `json:"priority"`
+	RequestType string          `json:"requestType"`
+	System      *SystemResponse `json:"system,omitempty"`
+	SLA         *SLAResponse    `json:"sla,omitempty"`
+	// PreviousTicket and ReclassifiedTo link a reclassification.
+	PreviousTicket *TicketLinkResponse `json:"previousTicket,omitempty"`
+	ReclassifiedTo *TicketLinkResponse `json:"reclassifiedTo,omitempty"`
+	Subject        string              `json:"subject"`
+	Description    string              `json:"description"`
+	State          string              `json:"state"`
+	Priority       string              `json:"priority"`
 
-	// EscalationReason es el motivo del escalado, en los internos. Parent es el número del principal, y Child el
-	// del interno: es lo que permite saltar de uno a otro en la vista doble.
+	// EscalationReason is the escalation reason, on internal tickets. Parent is the main ticket's number, and Child the
+	// internal ticket's: it is what allows jumping from one to the other in the double view.
 	EscalationReason string `json:"escalationReason,omitempty"`
 	Parent           string `json:"parent,omitempty"`
 	Child            string `json:"child,omitempty"`
 
-	// **La categoría y las etiquetas viajan en el ticket** (docs/modules/tickets.md, decisión 67): en
-	// las listas y en la ficha, y en un interno son las de su principal, que es lo que hereda.
+	// **The category and tags travel in the ticket** (docs/modules/tickets.md, decision 67): in
+	// the lists and in the view, and on an internal ticket they are its main ticket's, which is what it inherits.
 	Category *CategoryResponse `json:"category,omitempty"`
-	// Subcategory es el segundo nivel de la clasificación; nula cuando la categoría no tiene.
+	// Subcategory is the second level of the classification; nil when the category has none.
 	Subcategory *SubcategoryResponse `json:"subcategory,omitempty"`
 	Tags        []string             `json:"tags"`
 
@@ -153,17 +198,20 @@ type TicketResponse struct {
 	DescriptionEditedAt string `json:"descriptionEditedAt,omitempty"`
 	ResolvedAt          string `json:"resolvedAt,omitempty"`
 	ClosedAt            string `json:"closedAt,omitempty"`
-	CreatedAt           string `json:"createdAt"`
-	UpdatedAt           string `json:"updatedAt"`
+	// ResolutionKind is the internal resolution's result: work, returned, or
+	// main_closure. On the main ticket it is empty.
+	ResolutionKind string `json:"resolutionKind,omitempty"`
+	CreatedAt      string `json:"createdAt"`
+	UpdatedAt      string `json:"updatedAt"`
 
-	// Insights son los dos campos que redacta el motor de IA: el motivo y la última acción, con sus
-	// dos idiomas y su estado (docs/modules/ai.md). Viajan siempre, también vacíos: la pantalla necesita
-	// saber si están «pendientes», si el motor no está o si fallaron, y eso no se distingue de un campo
-	// que no viene.
+	// Insights are the two fields written by the AI engine: the reason and the last action, with their
+	// two languages and their state (docs/modules/ai.md). They always travel, even empty: the screen needs
+	// to know whether they are “pending”, whether the engine is not there, or whether they failed, and that is not distinguishable from a field
+	// that does not come.
 	Insights InsightsResponse `json:"insights"`
 }
 
-// CommentResponse es un comentario de la conversación.
+// CommentResponse is a conversation comment.
 type CommentResponse struct {
 	ID         int64           `json:"id"`
 	Author     *PersonResponse `json:"author,omitempty"`
@@ -174,7 +222,7 @@ type CommentResponse struct {
 	CreatedAt  string          `json:"createdAt"`
 }
 
-// AttachmentResponse es un adjunto: lo que hace falta para enseñarlo y para descargarlo.
+// AttachmentResponse is an attachment: what is needed to show it and to download it.
 type AttachmentResponse struct {
 	ID          int64           `json:"id"`
 	Filename    string          `json:"filename"`
@@ -185,23 +233,23 @@ type AttachmentResponse struct {
 	CreatedAt   string          `json:"createdAt"`
 }
 
-// HistoryResponse es lo que hizo el sistema, para la línea de tiempo.
+// HistoryResponse is what the system did, for the timeline.
 type HistoryResponse struct {
 	ID        int64  `json:"id"`
 	Event     string `json:"event"`
 	FromState string `json:"fromState,omitempty"`
 	ToState   string `json:"toState,omitempty"`
 	Detail    string `json:"detail,omitempty"`
-	// Actor nulo es «lo hizo el sistema».
+	// A nil Actor is “the system did it”.
 	Actor     *PersonResponse `json:"actor,omitempty"`
 	CreatedAt string          `json:"createdAt"`
 }
 
-// ObserverResponse es un observador del ticket: quién lo sigue y quién lo añadió.
+// ObserverResponse is a ticket observer: who follows it and who added them.
 //
-// **El `id` es el de la cuenta**, no el de la fila de `ticket_observers`: quien se quita del ticket es
-// una persona, y la ruta `DELETE /api/tickets/{number}/observers/{id}` habla de esa misma persona. La
-// fila es cosa de dentro y no sale de la base.
+// **The `id` is the account's**, not the `ticket_observers` row's: whoever is removed from the ticket is
+// a person, and the route `DELETE /api/tickets/{number}/observers/{id}` talks about that same person. The
+// row is an internal matter and does not leave the database.
 type ObserverResponse struct {
 	ID        int64           `json:"id"`
 	Account   *PersonResponse `json:"account,omitempty"`
@@ -209,48 +257,48 @@ type ObserverResponse struct {
 	CreatedAt string          `json:"createdAt"`
 }
 
-// AddObserverRequest es lo que llega para **añadir a mano** un observador: la cuenta que pasa a seguir
-// el ticket (docs/modules/tickets.md, sección 2.3.1 y decisión 74). Va por identificador y no por
-// correo, que es lo que manda la ficha, y la cuenta tiene que ser un técnico o un desarrollador
-// activo: la misma regla que etiquetar (decisión 59).
+// AddObserverRequest is what arrives to **add an observer by hand**: the account that starts following
+// the ticket (docs/modules/tickets.md, section 2.3.1 and decision 74). It goes by identifier and not by
+// email, which is what the view sends, and the account must be an active technician or developer:
+// the same rule as tagging (decision 59).
 type AddObserverRequest struct {
 	AccountID int64 `json:"accountId"`
 }
 
-// ObserverEnvelope es la respuesta de **añadir un observador a mano**: el ticket actualizado con su
-// lista de observadores, que es lo que la pantalla vuelve a pintar sin pedir nada más
-// (docs/modules/tickets.md, sección 5 y decisión 74).
+// ObserverEnvelope is the response of **adding an observer by hand**: the updated ticket with its
+// observer list, which is what the screen renders again without asking for anything else
+// (docs/modules/tickets.md, section 5 and decision 74).
 type ObserverEnvelope struct {
 	Ticket ObserverTicketResponse `json:"ticket"`
 }
 
-// ObserverTicketResponse es el ticket con sus observadores: **los mismos campos que en la ficha** más
-// la lista. No se le añade el campo a `TicketResponse` para no ensuciar las listas paginadas, que no
-// llevan observadores (docs/modules/tickets.md, sección 5).
+// ObserverTicketResponse is the ticket with its observers: **the same fields as in the view** plus
+// the list. The field is not added to `TicketResponse` so as not to pollute the paginated lists, which do not
+// carry observers (docs/modules/tickets.md, section 5).
 type ObserverTicketResponse struct {
 	TicketResponse
 	Observers []ObserverResponse `json:"observers"`
 }
 
-// TicketEnvelope es la respuesta de un ticket y de las acciones sobre él.
+// TicketEnvelope is the response of a ticket and of the actions on it.
 type TicketEnvelope struct {
 	Ticket  TicketResponse `json:"ticket"`
 	Warning string         `json:"warning,omitempty"`
-	// RequesterCreated y RequesterNotified sólo los llena el alta: dicen si se creó la cuenta del
-	// solicitante y si se le avisó por correo (docs/modules/tickets.md, sección 35).
+	// RequesterCreated and RequesterNotified are only filled by creation: they say whether the requester's account was created
+	// and whether they were notified by email (docs/modules/tickets.md, section 35).
 	RequesterCreated  bool   `json:"requesterCreated,omitempty"`
 	RequesterNotified bool   `json:"requesterNotified,omitempty"`
 	RequesterOrigin   string `json:"requesterOrigin,omitempty"`
 }
 
-// TicketDetailResponse es un ticket con todo lo que cuelga de él.
+// TicketDetailResponse is a ticket with everything hanging from it.
 type TicketDetailResponse struct {
 	Ticket      TicketResponse       `json:"ticket"`
 	Comments    []CommentResponse    `json:"comments"`
 	Attachments []AttachmentResponse `json:"attachments"`
 	History     []HistoryResponse    `json:"history"`
-	// Observers sólo viaja en la ficha, no en las listas paginadas (docs/modules/tickets.md,
-	// sección 5).
+	// Observers only travels in the view, not in the paginated lists (docs/modules/tickets.md,
+	// section 5).
 	Observers    []ObserverResponse   `json:"observers"`
 	Capabilities CapabilitiesResponse `json:"capabilities"`
 }
@@ -259,7 +307,7 @@ type CapabilitiesResponse struct {
 	AIWriting bool `json:"aiWriting"`
 }
 
-// TicketsResponse es la bandeja, con lo que necesita la paginación.
+// TicketsResponse is the inbox, with what pagination needs.
 type TicketsResponse struct {
 	Tickets []TicketResponse `json:"tickets"`
 	Total   int64            `json:"total"`
@@ -267,34 +315,34 @@ type TicketsResponse struct {
 	PerPage int              `json:"perPage"`
 }
 
-// CategoryRequest es el cuerpo de crear y de renombrar una categoría.
+// CategoryRequest is the body for creating and renaming a category.
 type CategoryRequest struct {
 	Name string `json:"name"`
 }
 
-// CategoryStateRequest retira o vuelve a poner una categoría: `active` a `false` la retira.
+// CategoryStateRequest retires or restores a category: `active` to `false` retires it.
 type CategoryStateRequest struct {
 	Active bool `json:"active"`
 }
 
-// CategoryResponse es una categoría tal y como viaja dentro de un ticket.
+// CategoryResponse is a category as it travels inside a ticket.
 type CategoryResponse struct {
 	ID     int64  `json:"id"`
 	Name   string `json:"name"`
 	Active bool   `json:"active"`
 }
 
-// CategoryCatalogResponse es una categoría del catálogo, con cuántos tickets la usan: es la cuenta
-// que enseña que retirar una categoría no vacía los tickets que la tienen (decisión 66).
+// CategoryCatalogResponse is a catalog category, with how many tickets use it: it is the count
+// that shows that retiring a category does not empty the tickets that have it (decision 66).
 type CategoryCatalogResponse struct {
 	CategoryResponse
 	Tickets int64 `json:"tickets"`
-	// Subcategories es el segundo nivel. Un array vacío significa que la categoría no tiene
-	// subcategorías, que es un estado válido.
+	// Subcategories is the second level. An empty array means the category has no
+	// subcategories, which is a valid state.
 	Subcategories []SubcategoryCatalogResponse `json:"subcategories"`
 }
 
-// SubcategoryResponse es una subcategoría tal y como viaja dentro de un ticket.
+// SubcategoryResponse is a subcategory as it travels inside a ticket.
 type SubcategoryResponse struct {
 	ID         int64  `json:"id"`
 	CategoryID int64  `json:"categoryId"`
@@ -302,115 +350,115 @@ type SubcategoryResponse struct {
 	Active     bool   `json:"active"`
 }
 
-// SubcategoryCatalogResponse es una subcategoría del catálogo, con cuántos tickets la usan.
+// SubcategoryCatalogResponse is a catalog subcategory, with how many tickets use it.
 type SubcategoryCatalogResponse struct {
 	SubcategoryResponse
 	Tickets int64 `json:"tickets"`
 }
 
-// SubcategoryRequest es el cuerpo de crear y de renombrar una subcategoría.
+// SubcategoryRequest is the body for creating and renaming a subcategory.
 type SubcategoryRequest struct {
 	Name string `json:"name"`
 }
 
-// SubcategoryStateRequest retira o vuelve a poner una subcategoría.
+// SubcategoryStateRequest retires or restores a subcategory.
 type SubcategoryStateRequest struct {
 	Active bool `json:"active"`
 }
 
-// SubcategoryEnvelope es la respuesta de crear, renombrar o retirar una subcategoría.
+// SubcategoryEnvelope is the response of creating, renaming, or retiring a subcategory.
 type SubcategoryEnvelope struct {
 	Subcategory SubcategoryCatalogResponse `json:"subcategory"`
 }
 
-// CategoriesResponse es el catálogo entero.
+// CategoriesResponse is the entire catalog.
 type CategoriesResponse struct {
 	Categories []CategoryCatalogResponse `json:"categories"`
 }
 
-// CategoryEnvelope es la respuesta de crear, renombrar o retirar una categoría.
+// CategoryEnvelope is the response of creating, renaming, or retiring a category.
 type CategoryEnvelope struct {
 	Category CategoryCatalogResponse `json:"category"`
 }
 
-// TagResponse es una etiqueta con cuántos tickets la llevan: lo que se sugiere al escribir y lo que
-// devuelve el catálogo al crearla o renombrarla. **Cero es un número válido**: una etiqueta puede
-// existir sin que ningún ticket la lleve (docs/modules/tickets.md, decisión 72).
+// TagResponse is a tag with how many tickets carry it: what is suggested when typing and what
+// the catalog returns when creating or renaming it. **Zero is a valid number**: a tag can
+// exist without any ticket carrying it (docs/modules/tickets.md, decision 72).
 type TagResponse struct {
 	Tag     string `json:"tag"`
 	Tickets int64  `json:"tickets"`
 }
 
-// TagRequest es el cuerpo de crear y de renombrar una etiqueta.
+// TagRequest is the body for creating and renaming a tag.
 type TagRequest struct {
 	Tag string `json:"tag"`
 }
 
-// TagsResponse son las etiquetas del catálogo.
+// TagsResponse are the catalog tags.
 type TagsResponse struct {
 	Tags []TagResponse `json:"tags"`
 }
 
-// TagEnvelope es la respuesta de crear o renombrar una etiqueta.
+// TagEnvelope is the response of creating or renaming a tag.
 type TagEnvelope struct {
 	Tag TagResponse `json:"tag"`
 }
 
-// CommentEnvelope es la respuesta de escribir o editar un comentario.
+// CommentEnvelope is the response of writing or editing a comment.
 type CommentEnvelope struct {
 	Comment CommentResponse `json:"comment"`
 }
 
-// AttachmentEnvelope es la respuesta de subir un adjunto.
+// AttachmentEnvelope is the response of uploading an attachment.
 type AttachmentEnvelope struct {
 	Attachment AttachmentResponse `json:"attachment"`
 }
 
-// NewPersonResponse traduce una cuenta a lo que se enseña.
-func NewPersonResponse(cuenta *auth.Account) *PersonResponse {
-	if cuenta == nil {
+// NewPersonResponse translates an account into what is shown.
+func NewPersonResponse(account *auth.Account) *PersonResponse {
+	if account == nil {
 		return nil
 	}
 
 	return &PersonResponse{
-		ID:       cuenta.ID,
-		Name:     cuenta.Name,
-		LastName: cuenta.LastName,
-		Email:    cuenta.Email,
-		Role:     cuenta.Role,
+		ID:       account.ID,
+		Name:     account.Name,
+		LastName: account.LastName,
+		Email:    account.Email,
+		Role:     account.Role,
 	}
 }
 
-// NewTicketResponse traduce un ticket.
-// InsightsResponse son los dos resúmenes del motor de IA, con lo que hace falta para pintarlos.
+// NewTicketResponse translates a ticket.
+// InsightsResponse are the engine's two summaries, with what is needed to render them.
 type InsightsResponse struct {
-	Summary      ResumenResponse `json:"summary"`
-	UltimaAccion ResumenResponse `json:"ultimaAccion"`
+	Summary    SummaryResponse `json:"summary"`
+	LastAction SummaryResponse `json:"lastAction"`
 }
 
-// ResumenResponse es un texto del motor en el idioma global y la clave del error.
-type ResumenResponse struct {
+// SummaryResponse is an engine text in the global language and the error key.
+type SummaryResponse struct {
 	State    string `json:"state"`
 	Text     string `json:"text,omitempty"`
 	Language string `json:"language,omitempty"`
 	ErrorKey string `json:"errorKey,omitempty"`
 }
 
-// NewInsightsResponse traduce los dos campos de un ticket.
-func NewInsightsResponse(resumen services.Resumenes) InsightsResponse {
+// NewInsightsResponse translates a ticket's two fields.
+func NewInsightsResponse(summary services.Summaries) InsightsResponse {
 	return InsightsResponse{
-		Summary:      NewResumenResponse(resumen.Summary),
-		UltimaAccion: NewResumenResponse(resumen.UltimaAccion),
+		Summary:    NewSummaryResponse(summary.Summary),
+		LastAction: NewSummaryResponse(summary.LastAction),
 	}
 }
 
-// NewResumenResponse traduce un resumen.
-func NewResumenResponse(resumen services.Resumen) ResumenResponse {
-	return ResumenResponse{
-		State:    resumen.Estado,
-		Text:     resumen.Text,
-		Language: resumen.Language,
-		ErrorKey: resumen.ErrorKey,
+// NewSummaryResponse translates a summary.
+func NewSummaryResponse(summary services.Summary) SummaryResponse {
+	return SummaryResponse{
+		State:    summary.State,
+		Text:     summary.Text,
+		Language: summary.Language,
+		ErrorKey: summary.ErrorKey,
 	}
 }
 
@@ -418,6 +466,11 @@ func NewTicketResponse(ticket services.Ticket) TicketResponse {
 	return TicketResponse{
 		Number:              ticket.Number,
 		Internal:            ticket.Internal,
+		RequestType:         ticket.RequestType,
+		System:              NewSystemResponse(ticket.System),
+		SLA:                 NewSLAResponse(ticket.SLA),
+		PreviousTicket:      newTicketLink(ticket.PreviousTicket),
+		ReclassifiedTo:      newTicketLink(ticket.ReclassifiedTo),
 		Subject:             ticket.Subject,
 		Description:         ticket.Description,
 		State:               ticket.State,
@@ -427,149 +480,150 @@ func NewTicketResponse(ticket services.Ticket) TicketResponse {
 		Child:               ticket.Child,
 		Category:            NewCategoryResponse(ticket.Category),
 		Subcategory:         NewSubcategoryResponse(ticket.Subcategory),
-		Tags:                etiquetas(ticket.Tags),
+		Tags:                tags(ticket.Tags),
 		Requester:           NewPersonResponse(ticket.Requester),
 		CreatedBy:           NewPersonResponse(ticket.CreatedBy),
 		Assignee:            NewPersonResponse(ticket.Assignee),
-		SubjectEditedAt:     fecha(ticket.SubjectEditedAt),
-		DescriptionEditedAt: fecha(ticket.DescriptionEditedAt),
-		ResolvedAt:          fecha(ticket.ResolvedAt),
-		ClosedAt:            fecha(ticket.ClosedAt),
+		SubjectEditedAt:     date(ticket.SubjectEditedAt),
+		DescriptionEditedAt: date(ticket.DescriptionEditedAt),
+		ResolvedAt:          date(ticket.ResolvedAt),
+		ClosedAt:            date(ticket.ClosedAt),
+		ResolutionKind:      ticket.ResolutionKind,
 		CreatedAt:           ticket.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:           ticket.UpdatedAt.UTC().Format(time.RFC3339),
-		Insights:            NewInsightsResponse(ticket.Resumen),
+		Insights:            NewInsightsResponse(ticket.Summary),
 	}
 }
 
-// NewCommentResponse traduce un comentario.
-func NewCommentResponse(comentario services.Comment) CommentResponse {
+// NewCommentResponse translates a comment.
+func NewCommentResponse(comment services.Comment) CommentResponse {
 	return CommentResponse{
-		ID:         comentario.ID,
-		Author:     NewPersonResponse(comentario.Author),
-		Body:       comentario.Body,
-		Visibility: comentario.Visibility,
-		Edited:     comentario.Edited,
-		Deleted:    comentario.Deleted,
-		CreatedAt:  comentario.CreatedAt.UTC().Format(time.RFC3339),
+		ID:         comment.ID,
+		Author:     NewPersonResponse(comment.Author),
+		Body:       comment.Body,
+		Visibility: comment.Visibility,
+		Edited:     comment.Edited,
+		Deleted:    comment.Deleted,
+		CreatedAt:  comment.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
-// NewAttachmentResponse traduce un adjunto.
-func NewAttachmentResponse(adjunto services.Attachment) AttachmentResponse {
+// NewAttachmentResponse translates an attachment.
+func NewAttachmentResponse(attachment services.Attachment) AttachmentResponse {
 	return AttachmentResponse{
-		ID:          adjunto.ID,
-		Filename:    adjunto.Filename,
-		ContentType: adjunto.ContentType,
-		Size:        adjunto.Size,
-		CommentID:   adjunto.CommentID,
-		UploadedBy:  NewPersonResponse(adjunto.UploadedBy),
-		CreatedAt:   adjunto.CreatedAt.UTC().Format(time.RFC3339),
+		ID:          attachment.ID,
+		Filename:    attachment.Filename,
+		ContentType: attachment.ContentType,
+		Size:        attachment.Size,
+		CommentID:   attachment.CommentID,
+		UploadedBy:  NewPersonResponse(attachment.UploadedBy),
+		CreatedAt:   attachment.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
-// NewHistoryResponse traduce una entrada del historial.
-func NewHistoryResponse(entrada services.HistoryEntry) HistoryResponse {
+// NewHistoryResponse translates a history entry.
+func NewHistoryResponse(input services.HistoryEntry) HistoryResponse {
 	return HistoryResponse{
-		ID:        entrada.ID,
-		Event:     entrada.Event,
-		FromState: entrada.FromState,
-		ToState:   entrada.ToState,
-		Detail:    entrada.Detail,
-		Actor:     NewPersonResponse(entrada.Actor),
-		CreatedAt: entrada.CreatedAt.UTC().Format(time.RFC3339),
+		ID:        input.ID,
+		Event:     input.Event,
+		FromState: input.FromState,
+		ToState:   input.ToState,
+		Detail:    input.Detail,
+		Actor:     NewPersonResponse(input.Actor),
+		CreatedAt: input.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
-// NewTicketDetailResponse traduce un ticket con todo lo que cuelga de él.
-func NewTicketDetailResponse(detalle services.Detail) TicketDetailResponse {
-	respuesta := TicketDetailResponse{
-		Ticket:       NewTicketResponse(detalle.Ticket),
-		Comments:     make([]CommentResponse, 0, len(detalle.Comments)),
-		Attachments:  make([]AttachmentResponse, 0, len(detalle.Attachments)),
-		History:      make([]HistoryResponse, 0, len(detalle.History)),
-		Observers:    make([]ObserverResponse, 0, len(detalle.Observers)),
-		Capabilities: CapabilitiesResponse{AIWriting: detalle.Capabilities.AIWriting},
+// NewTicketDetailResponse translates a ticket with everything hanging from it.
+func NewTicketDetailResponse(detail services.Detail) TicketDetailResponse {
+	response := TicketDetailResponse{
+		Ticket:       NewTicketResponse(detail.Ticket),
+		Comments:     make([]CommentResponse, 0, len(detail.Comments)),
+		Attachments:  make([]AttachmentResponse, 0, len(detail.Attachments)),
+		History:      make([]HistoryResponse, 0, len(detail.History)),
+		Observers:    make([]ObserverResponse, 0, len(detail.Observers)),
+		Capabilities: CapabilitiesResponse{AIWriting: detail.Capabilities.AIWriting},
 	}
 
-	for _, comentario := range detalle.Comments {
-		respuesta.Comments = append(respuesta.Comments, NewCommentResponse(comentario))
+	for _, comment := range detail.Comments {
+		response.Comments = append(response.Comments, NewCommentResponse(comment))
 	}
-	for _, adjunto := range detalle.Attachments {
-		respuesta.Attachments = append(respuesta.Attachments, NewAttachmentResponse(adjunto))
+	for _, attachment := range detail.Attachments {
+		response.Attachments = append(response.Attachments, NewAttachmentResponse(attachment))
 	}
-	for _, entrada := range detalle.History {
-		respuesta.History = append(respuesta.History, NewHistoryResponse(entrada))
+	for _, input := range detail.History {
+		response.History = append(response.History, NewHistoryResponse(input))
 	}
-	for _, observador := range detalle.Observers {
-		respuesta.Observers = append(respuesta.Observers, NewObserverResponse(observador))
+	for _, observer := range detail.Observers {
+		response.Observers = append(response.Observers, NewObserverResponse(observer))
 	}
 
-	return respuesta
+	return response
 }
 
-// NewObserverTicketResponse traduce el ticket de la respuesta de añadir un observador: el ticket como
-// en la ficha y, con él, la lista de observadores ya puesta (docs/modules/tickets.md, sección 5).
-func NewObserverTicketResponse(ticket services.Ticket, observadores []services.Observer) ObserverTicketResponse {
-	respuesta := ObserverTicketResponse{
+// NewObserverTicketResponse translates the ticket of the add-observer response: the ticket as
+// in the view and, with it, the observer list already in place (docs/modules/tickets.md, section 5).
+func NewObserverTicketResponse(ticket services.Ticket, observers []services.Observer) ObserverTicketResponse {
+	response := ObserverTicketResponse{
 		TicketResponse: NewTicketResponse(ticket),
-		Observers:      make([]ObserverResponse, 0, len(observadores)),
+		Observers:      make([]ObserverResponse, 0, len(observers)),
 	}
 
-	for _, observador := range observadores {
-		respuesta.Observers = append(respuesta.Observers, NewObserverResponse(observador))
+	for _, observer := range observers {
+		response.Observers = append(response.Observers, NewObserverResponse(observer))
 	}
 
-	return respuesta
+	return response
 }
 
-// NewObserverResponse traduce un observador. El `id` que sale es el de la **cuenta**, que es con el
-// que se quita (docs/modules/tickets.md, sección 5).
-func NewObserverResponse(observador services.Observer) ObserverResponse {
-	respuesta := ObserverResponse{
-		AddedBy:   newObserverPersonResponse(observador.AddedBy),
-		CreatedAt: observador.CreatedAt.UTC().Format(time.RFC3339),
+// NewObserverResponse translates an observer. The `id` that comes out is the **account's**, which is what
+// is used to remove them (docs/modules/tickets.md, section 5).
+func NewObserverResponse(observer services.Observer) ObserverResponse {
+	response := ObserverResponse{
+		AddedBy:   newObserverPersonResponse(observer.AddedBy),
+		CreatedAt: observer.CreatedAt.UTC().Format(time.RFC3339),
 	}
 
-	if observador.Account != nil {
-		respuesta.ID = observador.Account.ID
-		respuesta.Account = newObserverPersonResponse(observador.Account)
+	if observer.Account != nil {
+		response.ID = observer.Account.ID
+		response.Account = newObserverPersonResponse(observer.Account)
 	}
 
-	return respuesta
+	return response
 }
 
-// newObserverPersonResponse es una cuenta sin correo: quien escribe en un ticket no tiene por qué
-// repartir su dirección por ahí, y la ficha de un observador sólo necesita el nombre y el papel.
-func newObserverPersonResponse(cuenta *auth.Account) *PersonResponse {
-	if cuenta == nil {
+// newObserverPersonResponse is an account without email: whoever writes in a ticket has no reason to
+// hand out their address, and an observer's view only needs the name and the role.
+func newObserverPersonResponse(account *auth.Account) *PersonResponse {
+	if account == nil {
 		return nil
 	}
 
 	return &PersonResponse{
-		ID:       cuenta.ID,
-		Name:     cuenta.Name,
-		LastName: cuenta.LastName,
-		Role:     cuenta.Role,
+		ID:       account.ID,
+		Name:     account.Name,
+		LastName: account.LastName,
+		Role:     account.Role,
 	}
 }
 
-// NewTicketsResponse traduce una página de la bandeja.
-func NewTicketsResponse(pagina services.Page) TicketsResponse {
-	tickets := make([]TicketResponse, 0, len(pagina.Tickets))
-	for _, ticket := range pagina.Tickets {
+// NewTicketsResponse translates an inbox page.
+func NewTicketsResponse(page services.Page) TicketsResponse {
+	tickets := make([]TicketResponse, 0, len(page.Tickets))
+	for _, ticket := range page.Tickets {
 		tickets = append(tickets, NewTicketResponse(ticket))
 	}
 
 	return TicketsResponse{
 		Tickets: tickets,
-		Total:   pagina.Total,
-		Page:    pagina.Page,
-		PerPage: pagina.PerPage,
+		Total:   page.Total,
+		Page:    page.Page,
+		PerPage: page.PerPage,
 	}
 }
 
-// fecha escribe una fecha en ISO, o nada si no la hay.
-func fecha(momento *time.Time) string {
+// date writes a date in ISO, or nothing if there is none.
+func date(momento *time.Time) string {
 	if momento == nil {
 		return ""
 	}
@@ -577,91 +631,154 @@ func fecha(momento *time.Time) string {
 	return momento.UTC().Format(time.RFC3339)
 }
 
-// NewCategoryResponse traduce una categoría para dentro de un ticket.
-func NewCategoryResponse(categoria *services.Category) *CategoryResponse {
-	if categoria == nil {
+// NewCategoryResponse translates a category for inside a ticket.
+func NewCategoryResponse(category *services.Category) *CategoryResponse {
+	if category == nil {
 		return nil
 	}
 
-	return &CategoryResponse{ID: categoria.ID, Name: categoria.Name, Active: categoria.Active}
+	return &CategoryResponse{ID: category.ID, Name: category.Name, Active: category.Active}
 }
 
-// NewCategoryCatalogResponse traduce una categoría del catálogo con su cuenta de tickets.
-func NewCategoryCatalogResponse(categoria services.CategoryWithCount) CategoryCatalogResponse {
-	subcategorias := make([]SubcategoryCatalogResponse, 0, len(categoria.Subcategories))
-	for _, subcategoria := range categoria.Subcategories {
-		subcategorias = append(subcategorias, NewSubcategoryCatalogResponse(subcategoria))
+// NewCategoryCatalogResponse translates a catalog category with its ticket count.
+func NewCategoryCatalogResponse(category services.CategoryWithCount) CategoryCatalogResponse {
+	subcategories := make([]SubcategoryCatalogResponse, 0, len(category.Subcategories))
+	for _, subcategory := range category.Subcategories {
+		subcategories = append(subcategories, NewSubcategoryCatalogResponse(subcategory))
 	}
 
 	return CategoryCatalogResponse{
 		CategoryResponse: CategoryResponse{
-			ID:     categoria.ID,
-			Name:   categoria.Name,
-			Active: categoria.Active,
+			ID:     category.ID,
+			Name:   category.Name,
+			Active: category.Active,
 		},
-		Tickets:       categoria.Tickets,
-		Subcategories: subcategorias,
+		Tickets:       category.Tickets,
+		Subcategories: subcategories,
 	}
 }
 
-// NewSubcategoryResponse traduce una subcategoría para dentro de un ticket.
-func NewSubcategoryResponse(subcategoria *services.Subcategory) *SubcategoryResponse {
-	if subcategoria == nil {
+// NewSubcategoryResponse translates a subcategory for inside a ticket.
+func NewSubcategoryResponse(subcategory *services.Subcategory) *SubcategoryResponse {
+	if subcategory == nil {
 		return nil
 	}
 
 	return &SubcategoryResponse{
-		ID:         subcategoria.ID,
-		CategoryID: subcategoria.CategoryID,
-		Name:       subcategoria.Name,
-		Active:     subcategoria.Active,
+		ID:         subcategory.ID,
+		CategoryID: subcategory.CategoryID,
+		Name:       subcategory.Name,
+		Active:     subcategory.Active,
 	}
 }
 
-// NewSubcategoryCatalogResponse traduce una subcategoría del catálogo con su cuenta de tickets.
-func NewSubcategoryCatalogResponse(subcategoria services.SubcategoryWithCount) SubcategoryCatalogResponse {
+// NewSubcategoryCatalogResponse translates a catalog subcategory with its ticket count.
+func NewSubcategoryCatalogResponse(subcategory services.SubcategoryWithCount) SubcategoryCatalogResponse {
 	return SubcategoryCatalogResponse{
 		SubcategoryResponse: SubcategoryResponse{
-			ID:         subcategoria.ID,
-			CategoryID: subcategoria.CategoryID,
-			Name:       subcategoria.Name,
-			Active:     subcategoria.Active,
+			ID:         subcategory.ID,
+			CategoryID: subcategory.CategoryID,
+			Name:       subcategory.Name,
+			Active:     subcategory.Active,
 		},
-		Tickets: subcategoria.Tickets,
+		Tickets: subcategory.Tickets,
 	}
 }
 
-// NewCategoriesResponse traduce el catálogo entero.
-func NewCategoriesResponse(categorias []services.CategoryWithCount) CategoriesResponse {
-	respuesta := CategoriesResponse{Categories: make([]CategoryCatalogResponse, 0, len(categorias))}
-	for _, categoria := range categorias {
-		respuesta.Categories = append(respuesta.Categories, NewCategoryCatalogResponse(categoria))
+// NewCategoriesResponse translates the entire catalog.
+func NewCategoriesResponse(categories []services.CategoryWithCount) CategoriesResponse {
+	response := CategoriesResponse{Categories: make([]CategoryCatalogResponse, 0, len(categories))}
+	for _, category := range categories {
+		response.Categories = append(response.Categories, NewCategoryCatalogResponse(category))
 	}
 
-	return respuesta
+	return response
 }
 
-// NewTagsResponse traduce las etiquetas del catálogo.
-func NewTagsResponse(etiquetas []services.TagCount) TagsResponse {
-	respuesta := TagsResponse{Tags: make([]TagResponse, 0, len(etiquetas))}
-	for _, etiqueta := range etiquetas {
-		respuesta.Tags = append(respuesta.Tags, TagResponse{Tag: etiqueta.Tag, Tickets: etiqueta.Tickets})
+// NewTagsResponse translates the catalog tags.
+func NewTagsResponse(tags []services.TagCount) TagsResponse {
+	response := TagsResponse{Tags: make([]TagResponse, 0, len(tags))}
+	for _, tag := range tags {
+		response.Tags = append(response.Tags, TagResponse{Tag: tag.Tag, Tickets: tag.Tickets})
 	}
 
-	return respuesta
+	return response
 }
 
-// NewTagResponse traduce una etiqueta del catálogo, con su cuenta de tickets.
-func NewTagResponse(etiqueta services.TagCount) TagResponse {
-	return TagResponse{Tag: etiqueta.Tag, Tickets: etiqueta.Tickets}
+// NewTagResponse translates a catalog tag, with its ticket count.
+func NewTagResponse(tag services.TagCount) TagResponse {
+	return TagResponse{Tag: tag.Tag, Tickets: tag.Tickets}
 }
 
-// etiquetas deja la lista como un array JSON: vacío es `[]` y no `null`, para que la pantalla no
-// tenga que distinguir «no hay ninguna» de «no ha llegado».
-func etiquetas(tags []string) []string {
+// tags leaves the list as a JSON array: empty is `[]` and not `null`, so that the screen does not
+// have to distinguish “there is none” from “it has not arrived”.
+func tags(tags []string) []string {
 	if tags == nil {
 		return []string{}
 	}
 
 	return tags
+}
+
+func newTicketLink(link *services.TicketLink) *TicketLinkResponse {
+	if link == nil {
+		return nil
+	}
+	return &TicketLinkResponse{ID: link.ID, Number: link.Number}
+}
+
+func NewTicketTypeResponse(t services.TicketTypeInfo) TicketTypeResponse {
+	return TicketTypeResponse{Code: t.Code, Prefix: t.Prefix, Active: t.Active, IsDefault: t.IsDefault}
+}
+
+type SystemResponse struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func NewSystemResponse(s *services.System) *SystemResponse {
+	if s == nil {
+		return nil
+	}
+	return &SystemResponse{ID: s.ID, Name: s.Name}
+}
+
+type SystemRequest struct {
+	Name   string `json:"name"`
+	Active bool   `json:"active"`
+}
+
+type SystemTagResponse struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Tickets int64  `json:"tickets"`
+}
+
+type SystemTagsResponse struct {
+	Tags []SystemTagResponse `json:"tags"`
+}
+
+type SystemListResponse struct {
+	Systems []SystemResponse `json:"systems"`
+}
+
+type SLAResponse struct {
+	TotalSeconds     int64 `json:"totalSeconds"`
+	RemainingSeconds int64 `json:"remainingSeconds"`
+	Notice1Seconds   int64 `json:"notice1Seconds"`
+	Notice2Seconds   int64 `json:"notice2Seconds"`
+	Notice1Sent      bool  `json:"notice1Sent"`
+	Notice2Sent      bool  `json:"notice2Sent"`
+	Paused           bool  `json:"paused"`
+}
+
+func NewSLAResponse(s *services.SLAStatus) *SLAResponse {
+	if s == nil {
+		return nil
+	}
+	return &SLAResponse{
+		TotalSeconds: s.TotalSeconds, RemainingSeconds: s.RemainingSeconds,
+		Notice1Seconds: s.Notice1Seconds, Notice2Seconds: s.Notice2Seconds,
+		Notice1Sent: s.Notice1Sent, Notice2Sent: s.Notice2Sent, Paused: s.Paused,
+	}
 }

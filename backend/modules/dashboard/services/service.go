@@ -21,14 +21,17 @@ type Thresholds struct {
 }
 
 type Filters struct {
-	From, To              time.Time
-	Type, State, Priority string
-	Snapshot              bool
+	From, To                           time.Time
+	Type, State, Priority, RequestType string
+	Snapshot                           bool
+	General                            bool
+	DevelopmentScope                   bool
 }
 
 type Row struct {
 	Number            string     `json:"number"`
 	Type              string     `json:"type"`
+	RequestType       string     `json:"requestType"`
 	Priority          string     `json:"priority"`
 	State             string     `json:"state"`
 	Subject           string     `json:"subject"`
@@ -41,6 +44,7 @@ type Row struct {
 	ClosedAt          *time.Time `json:"closedAt"`
 	AgeMinutes        int64      `json:"ageMinutes"`
 	Reopens           int        `json:"reopens"`
+	ResolutionKind    string     `json:"resolutionKind,omitempty"`
 }
 
 type Source interface {
@@ -73,21 +77,31 @@ type Summary struct {
 	AverageResolutionMinutes    Metric     `json:"averageResolutionMinutes"`
 	Reopens                     Metric     `json:"reopens"`
 	Unanswered                  int        `json:"unanswered"`
+	ReturnedToSupport           int        `json:"returnedToSupport"`
 	CreatedClosed               []Point    `json:"createdClosed"`
 	ByState                     []Point    `json:"byState"`
 	ByPriority                  []Point    `json:"byPriority"`
 	ByCategory                  []Point    `json:"byCategory"`
 	ByAssignee                  []Point    `json:"byAssignee"`
+	ByRequestType               []Point    `json:"byRequestType"`
 	Grouping                    string     `json:"grouping"`
 	Thresholds                  Thresholds `json:"thresholds"`
 }
 
 func (s *Service) allowed(identity auth.Identity) bool {
-	return identity.IsAdministrator() || identity.Role == auth.RoleSoporte || identity.Role == auth.RoleDesarrollo
+	return identity.IsAdministrator() || identity.Role == auth.RoleSupport || identity.Role == auth.RoleDevelopment
 }
 func scope(filters Filters, identity auth.Identity) Filters {
-	if identity.Role == auth.RoleDesarrollo && !identity.IsAdministrator() {
-		filters.Type = "internal"
+	if identity.IsAdministrator() {
+		return filters
+	}
+	switch identity.Role {
+	case auth.RoleDevelopment:
+		// Development sees its Development tickets and Incident internals.
+		filters.DevelopmentScope = true
+	case auth.RoleSupport:
+		// Support does not see the Development flow.
+		filters.RequestType = "incident"
 	}
 	return filters
 }
@@ -126,19 +140,19 @@ func (s *Service) Summary(filters Filters, identity auth.Identity) (Summary, err
 }
 
 func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summary {
-	result := Summary{Thresholds: thresholds, ByState: []Point{}, ByPriority: []Point{}, ByCategory: []Point{}, ByAssignee: []Point{}}
+	result := Summary{Thresholds: thresholds, CreatedClosed: []Point{}, ByState: []Point{}, ByPriority: []Point{}, ByCategory: []Point{}, ByAssignee: []Point{}, ByRequestType: []Point{}}
 	days := to.Sub(from).Hours() / 24
 	if days <= 31 {
 		result.Grouping = "day"
 	} else {
 		result.Grouping = "week"
 	}
-	state, priority, category, assignee := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+	state, priority, category, assignee, requestType := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	created, closed := map[string]*Point{}, map[string]*Point{}
 	var firstTotal, resolutionTotal float64
 	var firstCount, resolutionCount int
 	for _, row := range rows {
-		open := row.State != "cerrado"
+		open := row.State != "closed"
 		if open {
 			result.Open.Value++
 			result.Open.Available = true
@@ -159,13 +173,21 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 			result.Unanswered++
 		}
 		if row.FirstResolutionAt != nil && !row.FirstResolutionAt.Before(from) && row.FirstResolutionAt.Before(to) {
-			resolutionTotal += row.FirstResolutionAt.Sub(row.CreatedAt).Minutes()
-			resolutionCount++
+			if row.Type == "internal" && row.ResolutionKind == "returned" {
+				result.ReturnedToSupport++
+			}
+			// An internal ticket returned or resolved only because the main ticket was resolved is
+			// not Development work: it does not count toward average resolution time.
+			if row.Type != "internal" || (row.ResolutionKind != "returned" && row.ResolutionKind != "main_closure") {
+				resolutionTotal += row.FirstResolutionAt.Sub(row.CreatedAt).Minutes()
+				resolutionCount++
+			}
 		}
 		result.Reopens.Value += float64(row.Reopens)
 		result.Reopens.Available = true
 		state[row.State]++
 		priority[row.Priority]++
+		requestType[blank(row.RequestType, "incident")]++
 		category[blank(row.Category, "other")]++
 		if open {
 			assignee[blank(row.Assignee, "unassigned")]++
@@ -202,6 +224,7 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	result.ByPriority = points(priority, 0)
 	result.ByCategory = points(category, 10)
 	result.ByAssignee = points(assignee, 0)
+	result.ByRequestType = points(requestType, 0)
 	keys := map[string]bool{}
 	for k := range created {
 		keys[k] = true

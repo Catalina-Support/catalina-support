@@ -7,227 +7,260 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Los ocho avisos por correo (docs/flujos.md y docs/propósito-y-alcance.md, sección 5).
+// The eight email notices (docs/flujo_incidente.md and docs/propósito-y-alcance.md, section 5).
 //
-// **El correo es un aviso, no la acción**: si un aviso no sale, lo que el flujo cuenta ya ha pasado.
-// Por eso todos van en segundo plano y ninguno puede tumbar la acción que los provoca
-// (docs/arquitectura.md, sección 9).
+// **Email is a notice, not the action**: if a notice does not go out, what the flow records has already happened.
+// That is why they all run in the background and none can bring down the action that triggers them
+// (docs/arquitectura.md, section 9).
 //
-// **Los observadores reciben los mismos correos de personal que el asignado** (decisión 61): el del
-// reparto, el del escalado, el de «Desarrollo necesita algo» y el de «el ticket vuelve a Soporte». Los
-// avisos que van **al solicitante** no se les duplica: son de quien abrió el ticket.
+// **Observers receive the same staff emails as the assignee** (decision 61): the distribution one,
+// the escalation one, the “Development needs something” one, and the “the ticket returns to Support” one. The
+// notices that go **to the requester** are not duplicated to them: they belong to whoever opened the ticket.
 
-// avisarCreacion manda el aviso de ticket nuevo, según lo que tenga configurado el Administrador.
+// avisarCreacion sends the new-ticket notice, depending on what the Administrator has configured.
 //
-// Con `al_asignado` y sin responsable —no había ningún técnico activo— **no se avisa a nadie**: no
-// hay a quién, y el ticket queda en la bandeja para que alguien lo coja. Queda en el log.
-func (s *Service) avisarCreacion(config TicketSettings, numero, asunto string, solicitante auth.Account, responsable *auth.Account, principalID int64) {
-	datos := map[string]string{
-		"numero":      numero,
-		"asunto":      asunto,
-		"solicitante": solicitante.FullName(),
-		"enlace":      s.enlaceDelTicket(numero),
+// With `al_asignado` and no assignee —there was no active technician— **nobody is notified**: there is
+// no one to notify, and the ticket stays in the inbox so someone can take it. It is recorded in the log.
+func (s *Service) avisarCreacion(config TicketSettings, number, subject string, requester auth.Account, responsable *auth.Account, mainID int64) {
+	data := map[string]string{
+		"number":    number,
+		"subject":   subject,
+		"requester": requester.FullName(),
+		"link":      s.enlaceOfTicket(number),
 	}
 
-	// Los observadores del principal —los etiquetados en la descripción— reciben el mismo aviso de
-	// personal que el asignado (decisión 61).
-	observadores := s.observadoresDe(repositories.DestinoDePrincipal(principalID))
+	// The main ticket's observers —those tagged in the description— receive the same staff
+	// notice as the assignee (decision 61).
+	observers := s.observersOf(repositories.DestinationOfMain(mainID))
 
 	switch config.MainNotification {
 	case NotifyNobody:
 		return
 
 	case NotifyAssigned:
-		personas := observadores
+		people := observers
 		if responsable != nil {
-			personas = append([]auth.Account{*responsable}, observadores...)
+			people = append([]auth.Account{*responsable}, observers...)
 		}
-		if len(personas) == 0 {
-			logs.LogWarning("el ticket " + numero + " se ha creado sin responsable y sin aviso: no hay ningún técnico activo")
+		if len(people) == 0 {
+			logs.LogWarning("el ticket " + number + " se ha creado sin responsable y sin aviso: no hay ningún técnico activo")
 			return
 		}
 
-		s.avisarPersonal(CorreoTicketCreado, datos, personas)
+		s.avisarPersonal(EmailTicketCreated, data, people)
 
 	default:
-		equipo, err := s.accounts.ActiveByRole(auth.RoleSoporte)
+		equipo, err := s.accounts.ActiveByRole(auth.RoleSupport)
 		if err != nil {
 			logs.LogWarning("no se ha podido leer el equipo al que avisar: " + err.Error())
 			return
 		}
 
-		s.avisarPersonal(CorreoTicketCreado, datos, append(equipo, observadores...))
+		s.avisarPersonal(EmailTicketCreated, data, append(equipo, observers...))
 	}
 }
 
-// avisarEscalado avisa a Desarrollo de que le ha llegado trabajo. Sale también al re-escalar: el
-// trabajo ha vuelto a aparecer, y eso es lo que el aviso significa.
-func (s *Service) avisarEscalado(numeroInterno string, principal repositories.Ticket, motivo string, interno repositories.InternalTicket) {
-	datos := map[string]string{
-		"numero": numeroInterno,
-		"asunto": principal.Subject,
-		"motivo": motivo,
-		"enlace": s.enlaceDelTicket(numeroInterno),
+// avisarEscalated tells Development that work has arrived. It also goes out on re-escalation: the
+// work has reappeared, and that is what the notice means.
+func (s *Service) avisarEscalated(numberInternal string, main repositories.Ticket, reason string, internal repositories.InternalTicket) {
+	data := map[string]string{
+		"number":  numberInternal,
+		"subject": main.Subject,
+		"reason":  reason,
+		"link":    s.enlaceOfTicket(numberInternal),
 	}
 
-	// Los observadores del interno reciben lo mismo que su asignado.
-	observadores := s.observadoresDe(repositories.DestinoDeInterno(interno.ID))
+	// The internal ticket's observers receive the same as its assignee.
+	observers := s.observersOf(repositories.DestinationOfInternal(internal.ID))
 
-	if interno.AssigneeID != nil {
-		if responsable, err := s.accounts.ByID(*interno.AssigneeID); err == nil {
-			s.avisarPersonal(CorreoTicketEscalado, datos, append([]auth.Account{responsable}, observadores...))
+	if internal.AssigneeID != nil {
+		if responsable, err := s.accounts.ByID(*internal.AssigneeID); err == nil {
+			s.avisarPersonal(EmailTicketEscalated, data, append([]auth.Account{responsable}, observers...))
 			return
 		}
 	}
 
-	equipo, err := s.accounts.ActiveByRole(auth.RoleDesarrollo)
+	equipo, err := s.accounts.ActiveByRole(auth.RoleDevelopment)
 	if err != nil {
 		logs.LogWarning("no se ha podido leer el equipo al que avisar: " + err.Error())
 		return
 	}
 
-	s.avisarPersonal(CorreoTicketEscalado, datos, append(equipo, observadores...))
+	s.avisarPersonal(EmailTicketEscalated, data, append(equipo, observers...))
 }
 
-// avisarMovimiento manda el aviso que le toca al movimiento que se acaba de hacer.
+// avisarMovimiento sends the notice that corresponds to the movement just made.
 //
-// `desde` importa: cerrar el interno **después de resolverlo** es una tarea de orden y no avisa a
-// nadie, mientras que cerrarlo sin resolverlo es la devolución a Soporte y sí avisa
-// (docs/modules/tickets.md, sección 3.2).
-func (s *Service) avisarMovimiento(principal repositories.Ticket, interno repositories.InternalTicket, esInterno bool, desde, to string) {
+// `from` matters: closing the internal ticket **after resolving it** is a housekeeping task and notifies no
+// one, while closing it without resolving it is the return to Support and does notify
+// (docs/modules/tickets.md, section 3.2).
+func (s *Service) avisarMovimiento(main repositories.Ticket, internal repositories.InternalTicket, isInternal bool, from, to string) {
 	switch {
-	// El principal espera al usuario: es el único aviso que existe para pedirle algo.
-	case !esInterno && to == repositories.StateEnEspera:
-		s.avisarAlUsuario(principal, CorreoTicketEsperaUsuario)
+	// The main ticket awaits the user: it is the only notice that exists to ask them for something.
+	case !isInternal && to == repositories.StateWaiting:
+		s.avisarToUser(main, EmailTicketEsperaUser)
 
-	case !esInterno && to == repositories.StateResuelto:
-		s.avisarAlUsuario(principal, CorreoTicketResuelto)
+	case !isInternal && to == repositories.StateResolved:
+		s.avisarToUser(main, EmailTicketResolved)
 
-	case !esInterno && to == repositories.StateCerrado:
-		s.avisarAlUsuario(principal, CorreoTicketCerrado)
+	case !isInternal && to == repositories.StateClosed:
+		s.avisarToUser(main, EmailTicketClosed)
 
-	// Desarrollo necesita algo de Soporte: se avisa a quien escaló, que es quien lo pidió, y a los
-	// observadores del interno, que siguen ese hilo.
-	case esInterno && to == repositories.StateEnEspera:
-		quienEscalo := interno.CreatedByID
-		s.avisarASoporte(CorreoTicketEsperaSoporte, interno.Number, principal, &quienEscalo, s.observadoresDe(repositories.DestinoDeInterno(interno.ID)))
+	// Development needs something from Support: the notice goes to whoever escalated, which is who asked, and to the
+	// internal ticket's observers, who follow that thread.
+	case isInternal && to == repositories.StateWaiting:
+		whoEscalo := internal.CreatedByID
+		s.avisarTOSupport(EmailTicketEsperaSupport, internal.Number, main, &whoEscalo, s.observersOf(repositories.DestinationOfInternal(internal.ID)))
 
-	// El caso vuelve a Soporte: Desarrollo lo resolvió —y hay que explicárselo al usuario— o lo cerró
-	// sin resolverlo (la devolución, regla 8). El aviso va al responsable del principal, así que los
-	// observadores que lo reciben son **los del principal**.
-	case esInterno && to == repositories.StateResuelto:
-		s.avisarASoporte(CorreoTicketVuelveASoporte, principal.Number, principal, principal.AssigneeID, s.observadoresDe(repositories.DestinoDePrincipal(principal.ID)))
-
-	case esInterno && to == repositories.StateCerrado && desde != repositories.StateResuelto:
-		s.avisarASoporte(CorreoTicketVuelveASoporte, principal.Number, principal, principal.AssigneeID, s.observadoresDe(repositories.DestinoDePrincipal(principal.ID)))
+	// The case returns to Support: Development resolved it or returned it with “this is not a code change”.
+	// The notice goes to the main ticket's assignee, so the observers who receive it are **the main ticket's**.
+	// Closing the internal ticket is no longer a movement of its own.
+	case isInternal && to == repositories.StateResolved:
+		s.avisarTOSupport(EmailTicketVuelveTOSupport, main.Number, main, main.AssigneeID, s.observersOf(repositories.DestinationOfMain(main.ID)))
 	}
 }
 
-// avisarAlUsuario manda al solicitante el aviso, en el idioma global.
+// avisarToUser sends the notice to the requester, in the global language.
 //
-// **A los observadores no se les manda**: son avisos de quien abrió el ticket, y duplicarlos sería
-// ruido (decisión 61).
-func (s *Service) avisarAlUsuario(principal repositories.Ticket, plantilla string) {
-	solicitante, err := s.accounts.ByID(principal.RequesterID)
+// **Observers are not sent it**: they are notices for whoever opened the ticket, and duplicating them would be
+// noise (decision 61).
+func (s *Service) avisarToUser(main repositories.Ticket, template string) {
+	requester, err := s.accounts.ByID(main.RequesterID)
 	if err != nil {
-		logs.LogWarning("no se ha podido avisar del ticket " + principal.Number + ": su solicitante no está")
+		logs.LogWarning("no se ha podido avisar del ticket " + main.Number + ": su solicitante no está")
 		return
 	}
 
-	s.mailer.SendAsync(plantilla, s.idiomaGlobal(), []string{solicitante.Email}, map[string]string{
-		"numero": principal.Number,
-		"asunto": principal.Subject,
-		"nombre": solicitante.FullName(),
-		"enlace": s.enlaceDelTicket(principal.Number),
+	s.mailer.SendAsync(template, s.languageGlobal(), []string{requester.Email}, map[string]string{
+		"number":  main.Number,
+		"subject": main.Subject,
+		"name":    requester.FullName(),
+		"link":    s.enlaceOfTicket(main.Number),
 	})
 }
 
-// avisarASoporte avisa hacia dentro del nivel 2.
+// avisarTOSupport notifies inward to level 2.
 //
-// Va a **una persona** y no a todo el equipo: «ha vuelto a tu bandeja» es para quien la lleva —el
-// responsable del principal, o quien escaló— y un correo para todos convierte el aviso en ruido
-// (decisión 32). Si esa cuenta ya no está activa, se avisa al equipo entero en su lugar: es peor que
-// nadie se entere que recibir un correo de más.
-func (s *Service) avisarASoporte(plantilla, numero string, principal repositories.Ticket, personaID *int64, observadores []auth.Account) {
-	datos := map[string]string{
-		"numero": numero,
-		"asunto": principal.Subject,
-		"enlace": s.enlaceDelTicket(numero),
+// It goes to **one person** and not the whole team: “it has returned to your inbox” is for whoever handles it —the
+// main ticket's assignee, or whoever escalated— and an email to everyone turns the notice into noise
+// (decision 32). If that account is no longer active, the whole team is notified instead: it is worse that
+// nobody finds out than receiving one extra email.
+func (s *Service) avisarTOSupport(template, number string, main repositories.Ticket, personID *int64, observers []auth.Account) {
+	data := map[string]string{
+		"number":  number,
+		"subject": main.Subject,
+		"link":    s.enlaceOfTicket(number),
 	}
 
-	if personaID != nil {
-		persona, err := s.accounts.ByID(*personaID)
-		if err == nil && persona.IsActive {
-			s.avisarPersonal(plantilla, datos, append([]auth.Account{persona}, observadores...))
+	if personID != nil {
+		person, err := s.accounts.ByID(*personID)
+		if err == nil && person.IsActive {
+			s.avisarPersonal(template, data, append([]auth.Account{person}, observers...))
 			return
 		}
 	}
 
-	equipo, err := s.accounts.ActiveByRole(auth.RoleSoporte)
+	equipo, err := s.accounts.ActiveByRole(auth.RoleSupport)
 	if err != nil {
 		logs.LogWarning("no se ha podido leer el equipo al que avisar: " + err.Error())
 		return
 	}
 
-	s.avisarPersonal(plantilla, datos, append(equipo, observadores...))
+	s.avisarPersonal(template, data, append(equipo, observers...))
 }
 
-// avisarPersonal manda una plantilla en el idioma global y **sin repetir a nadie**: el asignado puede
-// ser también observador, y no puede recibir dos veces el mismo
-// correo (docs/modules/tickets.md, decisión 61).
-func (s *Service) avisarPersonal(plantilla string, datos map[string]string, personas []auth.Account) {
-	direcciones := []string{}
+// avisarPersonal sends a template in the global language and **without repeating anyone**: the assignee can
+// also be an observer, and cannot receive the same
+// email twice (docs/modules/tickets.md, decision 61).
+func (s *Service) avisarPersonal(template string, data map[string]string, people []auth.Account) {
+	addresses := []string{}
 	visto := map[int64]bool{}
 
-	for i := range personas {
-		persona := personas[i]
-		if visto[persona.ID] || !persona.IsActive {
+	for i := range people {
+		person := people[i]
+		if visto[person.ID] || !person.IsActive {
 			continue
 		}
-		visto[persona.ID] = true
+		visto[person.ID] = true
 
-		direcciones = append(direcciones, persona.Email)
+		addresses = append(addresses, person.Email)
 	}
 
-	if len(direcciones) > 0 {
-		s.mailer.SendAsync(plantilla, s.idiomaGlobal(), direcciones, datos)
+	if len(addresses) > 0 {
+		s.mailer.SendAsync(template, s.languageGlobal(), addresses, data)
 	}
 }
 
-// avisarComentarioPrivado notifica sólo al personal que ya sigue el principal. El solicitante y el
-// autor quedan fuera, y el correo no contiene el cuerpo ni menciona adjuntos.
-func (s *Service) avisarComentarioPrivado(principal repositories.Ticket, actor auth.Identity) {
-	personas := s.observadoresDe(repositories.DestinoDePrincipal(principal.ID))
-	if principal.AssigneeID != nil {
-		if responsable, err := s.accounts.ByID(*principal.AssigneeID); err == nil {
-			personas = append([]auth.Account{responsable}, personas...)
+// avisarCommentPrivate notifies only the staff already following the main ticket. The requester and the
+// author are left out, and the email does not contain the body nor mention attachments.
+func (s *Service) avisarCommentPrivate(main repositories.Ticket, actor auth.Identity) {
+	people := s.observersOf(repositories.DestinationOfMain(main.ID))
+	if main.AssigneeID != nil {
+		if responsable, err := s.accounts.ByID(*main.AssigneeID); err == nil {
+			people = append([]auth.Account{responsable}, people...)
 		}
 	}
 
-	destinatarios := make([]auth.Account, 0, len(personas))
-	for _, persona := range personas {
-		if persona.ID != actor.ID {
-			destinatarios = append(destinatarios, persona)
+	recipients := make([]auth.Account, 0, len(people))
+	for _, person := range people {
+		if person.ID != actor.ID {
+			recipients = append(recipients, person)
 		}
 	}
-	s.avisarPersonal(CorreoComentarioPrivado, map[string]string{
-		"numero": principal.Number,
-		"asunto": principal.Subject,
-		"autor":  actor.FullName(),
-		"enlace": s.enlaceDelTicket(principal.Number),
-	}, destinatarios)
+	s.avisarPersonal(EmailCommentPrivate, map[string]string{
+		"number":  main.Number,
+		"subject": main.Subject,
+		"author":  actor.FullName(),
+		"link":    s.enlaceOfTicket(main.Number),
+	}, recipients)
 }
 
-func (s *Service) idiomaGlobal() string {
+func (s *Service) languageGlobal() string {
 	if s.language != nil {
-		if idioma, err := s.language.Language(); err == nil && idioma == "en" {
+		if language, err := s.language.Language(); err == nil && language == "en" {
 			return "en"
 		}
 	}
 	return "es"
 }
 
-// enlaceDelTicket arma la dirección que va en el correo: es lo que se pega para abrir el ticket.
-func (s *Service) enlaceDelTicket(numero string) string {
-	return s.mailer.Link("/tickets/" + numero)
+// enlaceOfTicket builds the address that goes in the email: it is what is pasted to open the ticket.
+func (s *Service) enlaceOfTicket(number string) string {
+	return s.mailer.Link("/tickets/" + number)
+}
+
+// avisarCreacionDevelopment notifies the Development team of a ticket created directly in their flow.
+// It does not notify Support: they do not participate in these tickets.
+func (s *Service) avisarCreacionDevelopment(number, subject string, requester auth.Account, responsable *auth.Account, mainID int64) {
+	data := map[string]string{
+		"number":    number,
+		"subject":   subject,
+		"requester": requester.FullName(),
+		"link":      s.enlaceOfTicket(number),
+	}
+	observers := s.observersOf(repositories.DestinationOfMain(mainID))
+	var people []auth.Account
+	if responsable != nil {
+		people = append(people, *responsable)
+	}
+	equipo, err := s.accounts.ActiveByRole(auth.RoleDevelopment)
+	if err != nil {
+		logs.LogWarning("no se ha podido leer el equipo de Desarrollo al avisar el ticket " + number)
+		return
+	}
+	people = append(people, equipo...)
+	people = append(people, observers...)
+	s.avisarPersonal(EmailTicketCreated, data, people)
+}
+
+func (s *Service) avisarReclasificacion(previous, nuevo repositories.Ticket) {
+	data := map[string]string{
+		"number":   nuevo.Number,
+		"anterior": previous.Number,
+		"subject":  nuevo.Subject,
+		"link":     s.enlaceOfTicket(nuevo.Number),
+	}
+	if user, err := s.accounts.ByID(nuevo.RequesterID); err == nil {
+		s.avisarPersonal(EmailTicketCreated, data, []auth.Account{user})
+	}
 }

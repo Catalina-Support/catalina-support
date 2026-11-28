@@ -6,162 +6,161 @@ import { Subscription, filter } from 'rxjs';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Tarjeta } from '../../shared/components/tarjeta';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Card } from '../../shared/components/card';
 
 /**
- * Pantalla para establecer la contraseña: la del enlace del correo, tanto el de alta como el de
- * recuperación. En los dos casos se llega sin saber la contraseña y se sale con una puesta.
+ * Screen for setting the password: the one from the email link, both the account-creation and the
+ * recovery link. In both cases the user arrives without knowing the password and leaves with one set.
  *
- * **El token llega en el fragmento de la dirección** (`#token=…`), que el navegador no manda al
- * servidor: no acaba en el registro de accesos de nginx. Aquí se lee una vez y **se borra de la
- * barra de direcciones**, para que no se quede a la vista ni en el historial
- * (docs/modules/auth.md, decisión 22).
+ * **The token arrives in the URL fragment** (`#token=…`), which the browser does not send to the
+ * server: it does not end up in nginx access logs. Here it is read once and **removed from the
+ * address bar**, so it is not left in view or in history (docs/modules/auth.md, decision 22).
  */
 @Component({
   selector: 'app-set-password-page',
-  imports: [FormsModule, RouterLink, Aviso, Boton, Campo, Tarjeta],
+  imports: [FormsModule, RouterLink, Notice, Button, Field, Card],
   template: `
     <main class="flex min-h-dvh items-center justify-center p-4">
       <div class="w-full max-w-sm">
-        <app-tarjeta [titulo]="t().establecer.titulo" [descripcion]="t().establecer.explicacion">
-          @if (hecha()) {
+        <app-card [title]="t().establecer.titulo" [description]="t().establecer.explicacion">
+          @if (done()) {
             <div class="flex flex-col gap-4">
-              <app-aviso forma="exito" [texto]="t().establecer.hecha" />
+              <app-notice variant="exito" [text]="t().establecer.hecha" />
               <a routerLink="/login" class="text-center text-sm text-primario underline">
                 {{ t().entrada.titulo }}
               </a>
             </div>
-          } @else if (!hayToken()) {
-            <app-aviso forma="atencion" [texto]="t().establecer.sinToken" />
+          } @else if (!thereAreToken()) {
+            <app-notice variant="atencion" [text]="t().establecer.sinToken" />
           } @else {
-            <form class="flex flex-col gap-4" (ngSubmit)="guardar()">
-              <app-campo
+            <form class="flex flex-col gap-4" (ngSubmit)="save()">
+              <app-field
                 identificador="nueva"
-                tipo="password"
+                type="password"
                 autocomplete="new-password"
-                [etiqueta]="t().establecer.nueva"
-                [ayuda]="t().establecer.ayuda"
-                [(valor)]="password"
+                [label]="t().establecer.nueva"
+                [help]="t().establecer.ayuda"
+                [(value)]="password"
               />
 
-              <app-campo
+              <app-field
                 identificador="repetir"
-                tipo="password"
+                type="password"
                 autocomplete="new-password"
-                [etiqueta]="t().establecer.repetir"
-                [(valor)]="repetir"
+                [label]="t().establecer.repetir"
+                [(value)]="repeat"
               />
 
-              @if (mensajeError(); as error) {
-                <app-aviso forma="error" [texto]="error" />
+              @if (errorMessage(); as error) {
+                <app-notice variant="error" [text]="error" />
               }
 
-              <app-boton
-                tipo="submit"
-                [ancho]="true"
-                [texto]="t().establecer.guardar"
-                [textoTrabajando]="t().establecer.guardando"
-                [trabajando]="guardando()"
+              <app-button
+                type="submit"
+                [width]="true"
+                [text]="t().establecer.guardar"
+                [textWorking]="t().establecer.guardando"
+                [working]="saving()"
               />
             </form>
           }
-        </app-tarjeta>
+        </app-card>
       </div>
     </main>
   `,
 })
 export class SetPasswordPage implements OnDestroy {
-  private readonly textos = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
+  private readonly texts = inject(TranslationService);
+  private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
   private readonly token = signal('');
 
   protected readonly password = signal('');
-  protected readonly repetir = signal('');
-  protected readonly guardando = signal(false);
-  protected readonly hecha = signal(false);
-  protected readonly mensajeError = signal('');
-  private readonly cambiosDeNavegacion: Subscription;
+  protected readonly repeat = signal('');
+  protected readonly saving = signal(false);
+  protected readonly done = signal(false);
+  protected readonly errorMessage = signal('');
+  private readonly changesOfNavigation: Subscription;
 
-  protected readonly hayToken = computed(() => this.token() !== '');
+  protected readonly thereAreToken = computed(() => this.token() !== '');
 
   constructor() {
-    this.adoptarToken();
-    this.cambiosDeNavegacion = this.router.events
-      .pipe(filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd))
-      .subscribe(() => this.adoptarToken());
+    this.adoptToken();
+    this.changesOfNavigation = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(() => this.adoptToken());
   }
 
   ngOnDestroy(): void {
-    this.cambiosDeNavegacion.unsubscribe();
+    this.changesOfNavigation.unsubscribe();
   }
 
-  private adoptarToken(): void {
-    const token = leerTokenDelFragmento();
+  private adoptToken(): void {
+    const token = readTokenOfFragment();
     if (!token) return;
     this.token.set(token);
     this.password.set('');
-    this.repetir.set('');
-    this.guardando.set(false);
-    this.hecha.set(false);
-    this.mensajeError.set('');
+    this.repeat.set('');
+    this.saving.set(false);
+    this.done.set(false);
+    this.errorMessage.set('');
   }
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected async guardar(): Promise<void> {
-    this.mensajeError.set('');
+  protected async save(): Promise<void> {
+    this.errorMessage.set('');
 
-    // Lo que se comprueba aquí es sólo lo que el backend no puede saber: si las dos coinciden.
-    // **El mínimo de caracteres no se copia aquí**: lo dice el backend con su clave
-    // (`auth.password.tooShort`), y tenerlo en dos sitios es la forma segura de que un día digan
-    // cosas distintas.
-    if (this.password() !== this.repetir()) {
-      this.mensajeError.set(this.t().establecer.noCoinciden);
+    // The only thing checked here is what the backend cannot know: whether the two passwords match.
+    // **The minimum length is not copied here**: the backend states it with its key
+    // (`auth.password.tooShort`), and keeping it in two places is the sure way for them to disagree
+    // some day.
+    if (this.password() !== this.repeat()) {
+      this.errorMessage.set(this.t().establecer.noCoinciden);
       return;
     }
 
-    this.guardando.set(true);
+    this.saving.set(true);
     try {
-      await this.sesion.establecerContrasena(this.token(), this.password());
-      // El token ya está gastado: se quita de la dirección por si alguien recarga la pantalla.
+      await this.session.setPassword(this.token(), this.password());
+      // The token is already spent: it is removed from the address in case someone reloads the screen.
       await this.router.navigate(['/set-password'], { replaceUrl: true });
-      this.hecha.set(true);
+      this.done.set(true);
     } catch (error) {
-      this.mensajeError.set(this.textoDelError(error));
+      this.errorMessage.set(this.errorText(error));
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
-  private textoDelError(error: unknown): string {
+  private errorText(error: unknown): string {
     if (error instanceof HttpErrorResponse && typeof error.error?.error === 'string') {
-      return this.textos.error(error.error.error);
+      return this.texts.error(error.error.error);
     }
-    return this.textos.error('error interno');
+    return this.texts.error('error interno');
   }
 }
 
 /**
- * Saca el token del fragmento de la dirección y **lo borra**.
+ * Takes the token out of the URL fragment and **removes it**.
  *
- * Se hace con `history.replaceState` y no con el enrutador porque el fragmento no es una ruta: es
- * un dato que se lee una vez y no debería quedarse escrito en la barra de direcciones.
+ * It uses `history.replaceState` rather than the router because the fragment is not a route: it is a
+ * value read once and it should not remain written in the address bar.
  */
-function leerTokenDelFragmento(): string {
-  const fragmento = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
-  if (!fragmento) {
+function readTokenOfFragment(): string {
+  const fragment = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+  if (!fragment) {
     return '';
   }
 
-  const parametros = new URLSearchParams(fragmento);
-  const token = parametros.get('token')?.trim() ?? '';
+  const params = new URLSearchParams(fragment);
+  const token = params.get('token')?.trim() ?? '';
 
   if (token) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);

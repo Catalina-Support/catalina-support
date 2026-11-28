@@ -3,20 +3,20 @@ import { expect, test, type TestInfo } from '@playwright/test';
 import { cuentaDePrueba, entrar, esperarEnlaceDelCorreo, FABRICA, vaciarBuzon } from '../ayudas';
 
 /**
- * El armazón: el menú lateral y lo que hay dentro.
+ * The shell: the sidebar and what is inside it.
  *
- * Se prueba **con la sesión puesta**, que es cuando existe el armazón: sin sesión, las pantallas de
- * la sesión van a pantalla completa y no hay menú.
+ * It is tested **with the session in place**, which is when the shell exists: without a session, the
+ * session screens go full screen and there is no menu.
  */
 /**
- * Hay cosas del armazón que sólo tienen sentido en un sitio: el menú **se pliega en PC** y en móvil
- * **es un cajón** que hay que abrir. Cada prueba dice dónde corre, en vez de dar por hecho que el
- * navegador es grande.
+ * Some shell things only make sense in one place: the menu **collapses on PC** and on mobile **is a
+ * drawer** that has to be opened. Each test says where it runs, instead of assuming the browser is
+ * large.
  */
 const esPc = (info: TestInfo) => info.project.name === 'pc';
 
 /**
- * En móvil el menú es un cajón: para mirar lo que hay dentro hay que abrirlo, como haría una persona.
+ * On mobile the menu is a drawer: to look at what is inside it has to be opened, as a person would.
  */
 async function abrirCajonSiHaceFalta(page: import('@playwright/test').Page, info: TestInfo) {
   if (!esPc(info)) {
@@ -24,51 +24,55 @@ async function abrirCajonSiHaceFalta(page: import('@playwright/test').Page, info
   }
 }
 
-test.describe('El armazón', () => {
+test.describe('The shell', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede entrar');
     await entrar(page, FABRICA.email, FABRICA.password);
-    // El Dashboard es el inicio actual del Administrador.
+    // The Dashboard is the Administrator's current home.
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('el menú tiene las tres zonas, con el logo arriba y los controles abajo', async ({
+  test('the menu has its three zones, with the logo at the top and the controls at the bottom', async ({
     page,
     request,
   }, info) => {
     await abrirCajonSiHaceFalta(page, info);
     const menu = page.locator('aside');
 
-    // Zona 1: el producto, con el logo de la instalación y **su nombre**. El nombre no se escribe
-    // aquí: se lee de la instalación, porque es configurable y la prueba no tiene por qué saber cómo
-    // se llama hoy (docs/modules/settings.md).
+    // Just wide enough for the module names: 13 rem.
+    const caja = await menu.boundingBox();
+    expect(Math.round(caja?.width ?? 0)).toBe(208);
+
+    // Zone 1: the product, with the installation's logo and **its name**. The name is not written
+    // here: it is read from the installation, because it is configurable and the test does not have
+    // to know what it is called today (docs/modules/settings.md).
     await expect(menu.locator('app-logo img')).toBeVisible();
 
     const marca = (await (await request.get('/api/settings/brand')).json()) as { name: string };
     await expect(menu.getByText(marca.name)).toBeVisible();
 
-    // Zona 2: las opciones, con su navegación etiquetada. **«Nuevo ticket» ya no está** (decisión
-    // del responsable, 2026-09-26): se confundía con un módulo y vive en el botón de la bandeja.
+    // Zone 2: the options, with their labeled navigation. **«Nuevo ticket» is no longer there**
+    // (owner's decision, 2026-09-26): it was confused with a module and lives in the inbox button.
     const opciones = menu.getByRole('navigation', { name: 'Opciones' });
     await expect(opciones).toBeVisible();
     await expect(opciones.getByRole('link', { name: 'Nuevo ticket' })).toHaveCount(0);
 
-    // Zona 3: los controles personales. El idioma ya no está aquí: es global y se cambia en
-    // Configuración por un Administrador.
+    // Zone 3: the personal controls. The language is no longer here: it is global and an
+    // Administrator changes it in Configuración.
     await expect(menu.getByText('Administrador').first()).toBeVisible();
     await expect(menu.getByLabel('Tema')).toBeVisible();
     await expect(menu.getByLabel('Cambiar idioma')).toHaveCount(0);
     await expect(menu.getByRole('button', { name: 'Salir' })).toBeVisible();
   });
 
-  test('el menú no ofrece un idioma personal', async ({ page }, info) => {
+  test('the menu does not offer a personal language', async ({ page }, info) => {
     await abrirCajonSiHaceFalta(page, info);
     const menu = page.locator('aside');
     await expect(menu.getByLabel('Tema')).toBeVisible();
     await expect(menu.getByLabel('Cambiar idioma')).toHaveCount(0);
   });
 
-  test('el menú se pliega, se queda en iconos y lo recuerda', async ({ page }, info) => {
+  test('the menu collapses to icons and remembers it', async ({ page }, info) => {
     if (!esPc(info)) {
       await expect(page.getByRole('button', { name: 'Abrir el menú' })).toBeVisible();
       await expect(page.locator('aside')).not.toBeInViewport();
@@ -77,23 +81,23 @@ test.describe('El armazón', () => {
 
     const menu = page.locator('aside');
 
-    // **El ancho de antes de plegar**, que es lo que se comprueba al final que vuelve. Se mide en vez
-    // de preguntar por la clase: el ancho exacto es una decisión de diseño que cambia —eran 16 rem y
-    // son 15—, y una prueba que dice `w-64` se rompe cada vez que alguien lo ajusta.
+    // **The width before collapsing**, which is what is checked at the end to come back. It is
+    // measured instead of asking for the class: the exact width is a design decision that changes
+    // —it was 16 rem and is 15—, and a test that says `w-64` breaks every time someone adjusts it.
     const anchoDesplegado = await menu.evaluate((nodo) => nodo.getBoundingClientRect().width);
     expect(anchoDesplegado).toBeGreaterThan(200);
 
-    // **Los nombres van exactos**: «Desplegar el menú» contiene «plegar el menú», así que sin `exact`
-    // el localizador del botón de desplegar encuentra también el de plegar, y el error que sale
-    // —«resolved to 2 elements»— habla de otra cosa.
+    // **The names are exact**: «Desplegar el menú» contains «plegar el menú», so without `exact` the
+    // expand button locator also finds the collapse one, and the resulting error —«resolved to 2
+    // elements»— talks about something else.
     await menu.getByRole('button', { name: 'Plegar el menú', exact: true }).click();
 
-    // Plegado: sin el nombre del producto a la vista, pero con las opciones (en iconos) y el enlace
-    // de texto para quien no ve la pantalla.
+    // Collapsed: without the product name in view, but with the options (as icons) and the text link
+    // for those who cannot see the screen.
     await expect(menu.getByRole('link', { name: 'Configuración' })).toBeAttached();
 
-    // **Se espera a que el plegado esté puesto**, no sólo a haber pulsado: el ancho lo decide Angular
-    // al repintar, y medir antes de que repinte es medir el menú de antes.
+    // **It waits for the collapse to be applied**, not just for the click: the width is decided by
+    // Angular when it repaints, and measuring before it repaints is measuring the previous menu.
     await expect(menu).toHaveClass(/w-14/);
     const anchoPlegado = await menu.evaluate((nodo) => nodo.getBoundingClientRect().width);
 
@@ -104,11 +108,11 @@ test.describe('El armazón', () => {
     expect(anchoTrasRecargar).toBe(anchoPlegado);
     expect(anchoPlegado).toBeLessThan(100);
 
-    // Y se despliega otra vez, desde el botón de la cabecera (plegado hay dos: el de la cabecera y el
-    // de abajo, y los dos despliegan, pero el de la cabecera es el que se ve primero).
+    // And it expands again, from the header button (collapsed there are two: the header one and the
+    // bottom one, and both expand, but the header one is the one seen first).
     await trasRecargar.getByRole('button', { name: 'Desplegar el menú', exact: true }).first().click();
 
-    // **Y vuelve a ser el menú de antes**: el mismo ancho con el que empezó, medido.
+    // **And it is the previous menu again**: the same width it started with, measured.
     await expect
       .poll(async () => (await trasRecargar.boundingBox())?.width, {
         message: 'el menú no volvió a su ancho',
@@ -117,7 +121,64 @@ test.describe('El armazón', () => {
     await expect(trasRecargar.getByRole('button', { name: 'Plegar el menú', exact: true })).toBeVisible();
   });
 
-  test('el menú lleva a Configuración y marca dónde estás', async ({ page }, info) => {
+  test('the Administrator has no duplicate inbox', async ({ page }, info) => {
+    await abrirCajonSiHaceFalta(page, info);
+    const menu = page.locator('aside');
+
+    await expect(menu.getByRole('link', { name: 'Bandeja' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Tickets', exact: true })).toBeVisible();
+
+    // The old route does not leave a hidden screen: it redirects to the single list.
+    await page.goto('/my-tickets');
+    await expect(page).toHaveURL(/\/tickets$/);
+    await expect(page.getByRole('heading', { name: 'Tickets', exact: true })).toBeVisible();
+  });
+
+  test('the Dashboard uses the freed width and does not overflow', async ({ page }, info) => {
+    if (info.project.name === 'pc') await page.setViewportSize({ width: 1554, height: 1000 });
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
+
+    const medidas = await page.locator('app-dashboard-page main').evaluate((nodo) => {
+      const estilo = getComputedStyle(nodo);
+      return {
+        ancho: nodo.getBoundingClientRect().width,
+        paddingIzquierdo: estilo.paddingLeft,
+        paddingDerecho: estilo.paddingRight,
+        ventana: window.innerWidth,
+        desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+
+    // 16 px per side, not the 24 the screen had plus the shell's 40.
+    expect(medidas.paddingIzquierdo).toBe('16px');
+    expect(medidas.paddingDerecho).toBe('16px');
+    expect(medidas.ancho).toBeGreaterThan(medidas.ventana * 0.7);
+    expect(medidas.desborde).toBeLessThanOrEqual(1);
+
+    const filtros = await page.locator('app-dashboard-page form label').evaluateAll((etiquetas) =>
+      etiquetas.map((etiqueta) => {
+        const control = etiqueta.querySelector('input, select')!;
+        return {
+          ancho: Math.round(control.getBoundingClientRect().width),
+          izquierdaEtiqueta: Math.round(etiqueta.getBoundingClientRect().left),
+          izquierdaControl: Math.round(control.getBoundingClientRect().left),
+        };
+      }),
+    );
+
+    // Dates and selects share exactly the same width and start where their label does; the 160 px
+    // cap keeps the native date from growing wider than the other filters on wide screens.
+    expect(new Set(filtros.map((filtro) => filtro.ancho)).size).toBe(1);
+    for (const filtro of filtros) {
+      expect(filtro.izquierdaControl).toBe(filtro.izquierdaEtiqueta);
+    }
+    if (info.project.name === 'pc') {
+      expect(Math.max(...filtros.map((filtro) => filtro.ancho))).toBeLessThanOrEqual(160);
+    }
+  });
+
+  test('the menu leads to Settings and marks where you are', async ({ page }, info) => {
     await abrirCajonSiHaceFalta(page, info);
 
     await page.getByRole('link', { name: 'Configuración' }).click();
@@ -127,7 +188,7 @@ test.describe('El armazón', () => {
     await expect(page.getByRole('link', { name: 'Configuración' })).toHaveClass(/bg-superficie-suave/);
   });
 
-  test('marca una sola entrada en cada listado y conserva el módulo de las pantallas auxiliares', async ({
+  test('it marks a single entry in each list and keeps the module for auxiliary screens', async ({
     page,
   }) => {
     const menu = page.locator('aside');
@@ -135,7 +196,7 @@ test.describe('El armazón', () => {
 
     for (const [ruta, etiqueta] of [
       ['/dashboard', 'Panel'],
-      ['/my-tickets', 'Bandeja'],
+      ['/tickets', 'Tickets'],
       ['/tickets/categories', 'Clasificación'],
       ['/users', 'Usuarios'],
       ['/settings', 'Configuración'],
@@ -155,10 +216,10 @@ test.describe('El armazón', () => {
     await expect(activa).toHaveText('Configuración');
   });
 
-  test('la pantalla de entrada no lleva el menú', async ({ page }, info) => {
+  test('the sign-in screen has no menu', async ({ page }, info) => {
     await abrirCajonSiHaceFalta(page, info);
 
-    // Salir se confirma en su ventana (decisión del responsable, 2026-09-29).
+    // Signing out is confirmed in its window (owner's decision, 2026-09-29).
     await page.getByRole('button', { name: 'Salir' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Salir' }).click();
 
@@ -167,14 +228,14 @@ test.describe('El armazón', () => {
     await expect(page.locator('header')).toHaveCount(0);
   });
 
-  test('en móvil el menú es un cajón: se abre, se ve y se cierra', async ({ page }, info) => {
+  test('on mobile the menu is a drawer: it opens, is visible and closes', async ({ page }, info) => {
     if (esPc(info)) {
       await expect(page.locator('aside')).toBeInViewport();
       await expect(page.getByRole('banner')).toHaveCount(0);
       return;
     }
 
-    // La tira de arriba sólo existe en pantallas pequeñas.
+    // The top strip only exists on small screens.
     const tira = page.getByRole('banner');
     await expect(tira).toBeVisible();
 
@@ -191,11 +252,11 @@ test.describe('El armazón', () => {
 });
 
 /**
- * Los permisos, que es lo que decide qué ve cada papel: el menú no enseña lo que no se puede hacer y
- * el backend lo rechaza aunque alguien escriba la dirección a mano.
+ * Permissions, which decide what each role sees: the menu does not show what cannot be done, and the
+ * backend rejects it even if someone types the address by hand.
  */
-test.describe('El menú, por papel', () => {
-  test('un usuario no ve Configuración, y si entra a mano se le dice que no', async ({
+test.describe('The menu, by role', () => {
+  test('a user does not see Settings, and typing the address by hand is refused', async ({
     page,
     request,
   }, info) => {
@@ -208,11 +269,11 @@ test.describe('El menú, por papel', () => {
     });
     const { token } = (await admin.json()) as { token: string };
 
-    // Una cuenta de usuario, creada y activada como en la vida real: por el correo.
+    // A user account, created and activated as in real life: through the email.
     const cuenta = cuentaDePrueba();
     const alta = await request.post('/api/users', {
       headers: { Authorization: `Bearer ${token}` },
-      data: { ...cuenta, role: 'usuario', origin: 'local' },
+      data: { ...cuenta, role: 'user', origin: 'local' },
     });
     expect(alta.status(), await alta.text()).toBe(201);
 
@@ -226,17 +287,17 @@ test.describe('El menú, por papel', () => {
     });
 
     await entrar(page, cuenta.email, 'una-contraseña-larga');
-    // Un usuario entra en **sus tickets**: el inicio provisional desapareció con las pantallas de
-    // producto, que era lo que le faltaba.
+    // A user lands in **their tickets**: the provisional home disappeared with the product screens,
+    // which was what was missing.
     await expect(page).toHaveURL(/\/my-tickets$/);
     await abrirCajonSiHaceFalta(page, info);
 
-    // El menú no le enseña lo que no puede hacer…
+    // The menu does not show them what they cannot do…
     await expect(page.locator('aside').getByRole('link', { name: 'Configuración' })).toHaveCount(0);
-    // …y enseña su papel, no el de otro.
+    // …and shows their role, not someone else's.
     await expect(page.locator('aside').getByText('Usuario')).toBeVisible();
 
-    // Y si escribe la dirección a mano, la guarda lo lleva a «sin permiso».
+    // And if they type the address by hand, the guard takes them to «sin permiso».
     await page.goto('/settings');
     await expect(page).toHaveURL(/\/forbidden$/);
     await expect(page.getByRole('heading', { name: 'No puedes ver esta pantalla' })).toBeVisible();

@@ -15,25 +15,25 @@ import {
 } from '../ayudas';
 
 /**
- * Las pantallas de usuarios: la lista, la ficha y el perfil
- * (`docs/interfaz-y-experiencia.md`, sección 3.6).
+ * The user screens: the list, the record and the profile
+ * (`docs/interfaz-y-experiencia.md`, section 3.6).
  *
- * Son recorridos completos: una cuenta se da de alta de verdad, el correo se lee del buzón de pruebas
- * y la persona entra con la contraseña que establece desde su enlace. Nada se da por hecho por
- * detrás, que es lo que hace que esta capa encuentre lo que las pruebas de unidad no ven.
+ * They are complete journeys: an account is really signed up, the email is read from the test mailbox
+ * and the person signs in with the password they set from their link. Nothing is taken for granted
+ * behind the scenes, which is what makes this layer find what unit tests do not see.
  */
 
 /**
- * La fila de una cuenta: en PC es una fila de la tabla y en móvil una tarjeta.
+ * An account's row: on PC it is a table row and on mobile a card.
  *
- * **Se busca por el correo y no por la posición**: la lista se pagina y se filtra, así que el número
- * de fila no dice nada.
+ * **It is looked up by email and not by position**: the list is paginated and filtered, so the row
+ * number says nothing.
  */
 function filaDe(page: Page, email: string) {
   return page.locator('li, tr').filter({ hasText: email }).first();
 }
 
-test.describe('La lista de usuarios', () => {
+test.describe('The user list', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede entrar');
 
@@ -42,7 +42,7 @@ test.describe('La lista de usuarios', () => {
     await expect(page).toHaveURL(/\/users$/);
   });
 
-  test('la lista enseña las cuentas, con sus filtros a la vista y sin esconder nada', async ({
+  test('the list shows the accounts, with their filters in view and nothing hidden', async ({
     page,
     request,
   }) => {
@@ -51,13 +51,13 @@ test.describe('La lista de usuarios', () => {
     await page.goto('/users');
     await expect(page.getByRole('heading', { name: 'Usuarios' })).toBeVisible();
 
-    // Los filtros son chips a la vista, no un formulario escondido detrás de un botón.
+    // The filters are chips in view, not a form hidden behind a button.
     await expect(page.getByRole('group', { name: 'Rol' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Origen' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Estado' })).toBeVisible();
 
-    // La búsqueda acota por correo, y la cuenta está, con su papel, su origen y su estado escritos:
-    // nunca sólo un color.
+    // The search narrows by email, and the account is there, with its role, origin and state written:
+    // never only a color.
     await page.getByLabel('Buscar por nombre o correo').fill(ana.email);
 
     const fila = filaDe(page, ana.email);
@@ -66,14 +66,14 @@ test.describe('La lista de usuarios', () => {
     await expect(fila).toContainText('Local');
     await expect(fila).toContainText('Activa');
 
-    // Y una búsqueda que no encuentra nada lo dice, con la salida a mano.
+    // And a search that finds nothing says so, with the way out at hand.
     await page.getByLabel('Buscar por nombre o correo').fill('no-existe-esta-cuenta');
     await expect(page.getByText('No hay ninguna cuenta que coincida con esos filtros.')).toBeVisible();
 
-    // Quitar los filtros los deja como estaban: los chips vuelven a «Todos» y la búsqueda se vacía.
-    // **No se comprueba que la cuenta se vea**: en desarrollo hay cuentas de muchas pasadas —no existe
-    // dar de baja— y una recién creada puede caer en la página siguiente. Lo que se prueba aquí es el
-    // filtro, así que se busca otra vez.
+    // Removing the filters leaves them as they were: the chips go back to «Todos» and the search
+    // empties. **It is not checked that the account is visible**: in development there are accounts
+    // from many runs —deletion does not exist— and a freshly created one may fall on the next page.
+    // What is tested here is the filter, so it searches again.
     await page.getByRole('button', { name: 'Quitar los filtros' }).first().click();
     await expect(
       page.getByRole('group', { name: 'Estado' }).getByRole('button', { name: 'Todos' }),
@@ -83,8 +83,8 @@ test.describe('La lista de usuarios', () => {
     await page.getByLabel('Buscar por nombre o correo').fill(ana.email);
     await expect(filaDe(page, ana.email)).toBeVisible();
 
-    // El filtro de estado la esconde cuando se piden las desactivadas, que es lo que hace útil el
-    // filtro: mirar sólo lo que está apagado.
+    // The state filter hides it when deactivated ones are requested, which is what makes the filter
+    // useful: looking only at what is switched off.
     await page.getByRole('group', { name: 'Estado' }).getByRole('button', { name: 'Desactivadas' }).click();
     await expect(filaDe(page, ana.email)).toHaveCount(0);
 
@@ -92,9 +92,9 @@ test.describe('La lista de usuarios', () => {
     await expect(filaDe(page, ana.email)).toBeVisible();
   });
 
-  test('separa el papel operativo de la capacidad administrativa', async ({ page, request }) => {
+  test('it separates the operational role from the administrative capability', async ({ page, request }) => {
     const desarrolloAdmin = await crearCuentaLista(request, {
-      role: 'desarrollo',
+      role: 'development',
       isAdmin: true,
     });
     await page.getByLabel('Buscar por nombre o correo').fill(desarrolloAdmin.email);
@@ -110,7 +110,7 @@ test.describe('La lista de usuarios', () => {
     await expect(papel).toHaveCSS('align-items', 'flex-start');
   });
 
-  test('el alta desde la pantalla crea la cuenta, manda el enlace y la persona entra', async ({
+  test('sign-up from the screen creates the account, sends the link and the person signs in', async ({
     page,
     request,
   }) => {
@@ -125,50 +125,50 @@ test.describe('La lista de usuarios', () => {
     await alta.getByLabel('Nombre').fill('Marta');
     await alta.getByLabel('Apellidos').fill('Ruiz');
     await alta.getByLabel('Correo electrónico').fill(correo);
-    // El papel se elige en el alta: es lo que reparte un Administrador.
-    await alta.getByLabel('Rol').selectOption('soporte');
+    // The role is chosen in the sign-up: it is what an Administrator assigns.
+    await alta.getByLabel('Rol').selectOption('support');
     await alta.getByRole('button', { name: 'Crear la cuenta' }).click();
 
-    // El diálogo se cierra y se dice lo que ha pasado.
+    // The dialog closes and what happened is reported.
     await expect(alta).toBeHidden();
     await expect(page.getByText('Cuenta creada. Se le ha mandado el enlace')).toBeVisible();
 
-    // La cuenta está en la lista: se busca por su correo, que es lo que haría quien la acaba de dar
-    // de alta (y así la prueba no depende de en qué página haya caído por el orden de los apellidos).
+    // The account is in the list: it is searched by its email, which is what whoever just signed it
+    // up would do (and that way the test does not depend on which page it fell on by last-name order).
     await page.getByLabel('Buscar por nombre o correo').fill(correo);
     await expect(filaDe(page, correo)).toContainText('Soporte técnico');
 
-    // El enlace llegó de verdad al buzón de pruebas: no se da por hecho.
+    // The link really arrived at the test mailbox: it is not taken for granted.
     const enlace = await esperarEnlaceDelCorreo(request, correo, ASUNTO_DEL_ALTA);
 
-    // Y con él, la persona nueva entra: es el recorrido entero, del alta a la primera entrada.
+    // And with it, the new person signs in: it is the whole journey, from sign-up to first sign-in.
     await request.post('/api/auth/password/reset', {
       data: { token: enlace.split('#token=')[1], password: CONTRASENA_DE_PRUEBA },
     });
 
     await entrarComo(page, correo);
-    // El Dashboard es el inicio actual de las cuentas operativas.
+    // The Dashboard is the current home for operational accounts.
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test('desactivar pregunta, deja a la persona fuera y reactivar la devuelve', async ({
+  test('deactivating asks first, keeps the person out, and reactivating brings them back', async ({
     page,
     request,
   }) => {
     const ana = await crearCuentaLista(request);
     const token = await tokenDeFabrica(request);
 
-    // Se busca por su correo antes de mirar la fila: en desarrollo hay cuentas de muchas pasadas —no
-    // existe dar de baja— y una recién creada puede caer en la página siguiente.
+    // It is searched by its email before looking at the row: in development there are accounts from
+    // many runs —deletion does not exist— and a freshly created one may fall on the next page.
     await page.goto('/users');
     await page.getByLabel('Buscar por nombre o correo').fill(ana.email);
     await filaDe(page, ana.email).getByRole('link', { name: 'Abrir la ficha' }).click();
 
-    // La ficha es de la cuenta que se ha pedido, y va sólo un Administrador.
+    // The record is the requested account's, and only an Administrator can reach it.
     await expect(page).toHaveURL(new RegExp(`/users/${ana.id}$`));
     await expect(page.getByRole('heading', { name: 'Prueba Automática' })).toBeVisible();
 
-    // Desactivar **no se hace de un clic**: primero dice lo que va a pasar.
+    // Deactivating **is not a single click**: first it says what is going to happen.
     await page.getByRole('button', { name: 'Desactivar' }).click();
     await expect(page.getByText('¿Desactivar esta cuenta?')).toBeVisible();
     await page.getByRole('button', { name: 'Sí, desactivar' }).click();
@@ -176,12 +176,14 @@ test.describe('La lista de usuarios', () => {
     await expect(page.getByText('Cuenta desactivada. Ya no puede entrar.')).toBeVisible();
     await expect(page.getByText('Desactivada').first()).toBeVisible();
 
-    // Y de verdad está fuera: la cuenta existe y la contraseña es la buena, y aun así no entra.
+    // And they are really out: the account exists and the password is right, and still they do not
+    // get in.
     await salir(page);
     await entrar(page, ana.email, ana.password, false);
     await expect(page.getByText('Tu cuenta está desactivada')).toBeVisible();
 
-    // Reactivarla la devuelve: se hace por la API, porque la pantalla ya se ha probado.
+    // Reactivating brings them back: it is done through the API, because the screen has already been
+    // tested.
     const reactivar = await request.post(`/api/users/${ana.id}/activate`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -193,18 +195,18 @@ test.describe('La lista de usuarios', () => {
 });
 
 /**
- * Lo que cambia de un papel a otro: lo que ve cada uno y lo que la pantalla **no** le ofrece.
+ * What changes from one role to another: what each one sees and what the screen does **not** offer.
  */
-test.describe('Los usuarios, por papel', () => {
+test.describe('Users, by role', () => {
   test.beforeEach(async ({ page }) => {
     test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede entrar');
   });
 
-  test('Soporte sin capacidad administrativa no accede a la gestión de usuarios', async ({
+  test('Support without administrative capability cannot access user management', async ({
     page,
     request,
   }) => {
-    const soporte = await crearCuentaLista(request, { role: 'soporte' });
+    const soporte = await crearCuentaLista(request, { role: 'support' });
 
     await entrarComo(page, soporte.email);
     await expect(page).toHaveURL(/\/dashboard$/);
@@ -216,23 +218,23 @@ test.describe('Los usuarios, por papel', () => {
     await expect(page.getByRole('heading', { name: 'No puedes ver esta pantalla' })).toBeVisible();
   });
 
-  test('el perfil propio cambia el nombre y no deja tocar el correo', async ({
+  test('your own profile changes the name and does not allow touching the email', async ({
     page,
     request,
   }) => {
     const ana = await crearCuentaLista(request);
 
     await entrarComo(page, ana.email);
-    // Un usuario entra en sus tickets.
+    // A user lands in their tickets.
     await expect(page).toHaveURL(/\/my-tickets$/);
 
-    // El perfil se abre desde tu nombre, en la zona de controles del menú.
+    // The profile opens from your name, in the menu's controls area.
     await abrirMenuSiEsCajon(page);
     await page.getByRole('link', { name: 'Mi perfil' }).click();
     await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByRole('heading', { name: 'Mi perfil' })).toBeVisible();
 
-    // El correo y el papel se ven, pero no hay campo: son decisiones de un Administrador.
+    // The email and role are shown, but there is no field: they are an Administrator's decisions.
     await expect(page.getByText(ana.email)).toBeVisible();
     await expect(page.getByLabel('Correo electrónico')).toHaveCount(0);
 
@@ -240,59 +242,60 @@ test.describe('Los usuarios, por papel', () => {
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Tu perfil está guardado.')).toBeVisible();
 
-    // El menú enseña el nombre nuevo sin volver a entrar.
+    // The menu shows the new name without signing in again.
     await expect(page.locator('aside').getByText('Ana María')).toBeVisible();
 
-    // El perfil ya no ofrece un idioma personal: interfaz, IA y correos usan el global.
+    // The profile no longer offers a personal language: interface, AI and emails use the global one.
     await expect(page.getByLabel('Idioma de los correos')).toHaveCount(0);
   });
 
-  test('nadie se desactiva a sí mismo, y la cuenta de fábrica no tiene perfil', async ({
+  test('nobody deactivates themselves, and the factory account has no profile', async ({
     page,
     request,
   }) => {
-    const jefa = await crearCuentaLista(request, { role: 'soporte', isAdmin: true });
+    const jefa = await crearCuentaLista(request, { role: 'support', isAdmin: true });
 
     await entrarComo(page, jefa.email);
     await expect(page).toHaveURL(/\/dashboard$/);
 
-    // Su propia ficha: se abre, y **no** ofrece desactivarse (users.md, sección 7).
+    // Their own record: it opens, and does **not** offer deactivating themselves (users.md, section 7).
     await page.goto(`/users/${jefa.id}`);
     await expect(page.getByRole('heading', { name: 'Prueba Automática' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Desactivar' })).toHaveCount(0);
-    // Lo que sí puede: **cambiarse la contraseña a sí misma** —el botón se llama por lo que hace desde
-    // el 2026-09-29—, que no deja a nadie fuera. Y sale porque su cuenta es **local**: en una de
-    // directorio no se enseña (la contraseña la comprueba el directorio).
+    // What they can do: **change their own password** —the button is named by what it does since
+    // 2026-09-29—, which leaves nobody out. And it appears because their account is **local**: on a
+    // directory one it is not shown (the directory checks the password).
     await expect(page.getByRole('button', { name: 'Cambiar contraseña' })).toBeVisible();
 
-    // La cuenta de fábrica no está en la tabla: su perfil no existe, y la pantalla no se le enseña.
+    // The factory account is not in the table: its profile does not exist, and the screen is not
+    // shown to it.
     await salir(page);
     await entrar(page, FABRICA.email, FABRICA.password);
     await page.goto('/profile');
     await expect(page).toHaveURL(/\/forbidden$/);
 
-    // Y en el menú su nombre no lleva a ninguna parte: no se promete un perfil que no hay.
+    // And in the menu its name leads nowhere: no profile is promised when there is none.
     await abrirMenuSiEsCajon(page);
     await expect(page.locator('aside').getByRole('link', { name: 'Mi perfil' })).toHaveCount(0);
   });
 
-  test('mandar el enlace pregunta antes, y la confirmación sale centrada', async ({
+  test('sending the link asks first, and the confirmation comes out centered', async ({
     page,
     request,
   }, info) => {
-    // **La cuenta que se mira tiene contraseña**, así que el enlace es el de **recuperación**: la que
-    // tenga dejará de valer. Es lo que hay que decir antes de mandarlo (decisión del responsable,
-    // 2026-09-28), y por eso se pregunta.
+    // **The account being looked at has a password**, so the link is the **recovery** one: the
+    // current one will stop working. That is what has to be said before sending it (owner's decision,
+    // 2026-09-28), and that is why it asks.
     //
-    // La ficha de otra cuenta la ve **el Administrador** (el reparto de la sección 8 de
-    // `docs/usuarios-y-permisos.md`), así que aquí se entra con la cuenta de fábrica.
+    // Another account's record is seen by **the Administrator** (the distribution in section 8 of
+    // `docs/usuarios-y-permisos.md`), so here sign-in is with the factory account.
     const cuenta = await crearCuentaLista(request, { name: 'Usuario', lastName: 'Uno' });
 
     await entrar(page, FABRICA.email, FABRICA.password);
     await page.goto(`/users/${cuenta.id}`);
     await expect(page.getByRole("heading", { level: 1, name: "Usuario Uno" })).toBeVisible();
 
-    // El de la ficha es el primero del documento; el del modal sale después, dentro de la ventana.
+    // The record's is the first in the document; the modal's comes later, inside the window.
     const elDeLaFicha = page.getByRole('button', { name: 'Cambiar contraseña' }).first();
 
     await elDeLaFicha.click();
@@ -301,9 +304,9 @@ test.describe('Los usuarios, por papel', () => {
     await expect(ventana).toBeVisible();
     await expect(ventana).toContainText('contraseña nueva');
 
-    // **Y la ventana sale centrada**: el `<dialog>` nativo se centra con `margin: auto` de la hoja del
-    // navegador, y la preparación de Tailwind pone `margin: 0` a todo, así que salía en la esquina
-    // —medido: `x: 0, y: 0`—. Se mide aquí, que es donde el responsable lo vio.
+    // **And the window comes out centered**: the native `<dialog>` is centered with the browser
+    // sheet's `margin: auto`, and Tailwind's preflight sets `margin: 0` on everything, so it came out
+    // in the corner —measured: `x: 0, y: 0`—. It is measured here, which is where the owner saw it.
     if (info.project.name === 'pc') {
       const caja = (await ventana.boundingBox())!;
       const vista = page.viewportSize()!;
@@ -316,11 +319,11 @@ test.describe('Los usuarios, por papel', () => {
       ).toBeLessThan(8);
     }
 
-    // Cancelar no manda nada.
+    // Cancelar sends nothing.
     await ventana.getByRole('button', { name: 'Cancelar' }).click();
     await expect(page.getByText('Enlace mandado otra vez')).toHaveCount(0);
 
-    // Y confirmar sí, con su aviso de que caduca.
+    // And confirming does, with its warning that it expires.
     await elDeLaFicha.click();
     await ventana.getByRole('button', { name: 'Cambiar contraseña' }).click();
     await expect(page.getByText('Enlace mandado otra vez. Caduca en 24 horas.')).toBeVisible();

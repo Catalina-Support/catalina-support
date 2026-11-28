@@ -8,106 +8,117 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Los tipos de ticket, tal y como los entiende el filtro de la bandeja.
+// The ticket types, as the inbox filter understands them.
 const (
-	TypePrincipal = "principal"
-	TypeInternal  = "interno"
+	TypeMain     = "principal"
+	TypeInternal = "interno"
 )
 
-// List devuelve la bandeja: lo que le toca ver a quien la pide.
+// List returns the inbox: what whoever requests it is allowed to see.
 //
-// El filtro de tipo llega de la pantalla —el Administrador tiene su chip, y Soporte y Desarrollo ven
-// el suyo— y **para un usuario no hay elección**: ve sus principales y nada más
-// (docs/usuarios-y-permisos.md, regla 1 de la sección 3).
+// The type filter comes from the screen —the Administrator has their chip, and Support and Development see
+// theirs— and **for a user there is no choice**: they see their main tickets and nothing more
+// (docs/usuarios-y-permisos.md, rule 1 of section 3).
 //
-// `View` es el chip de «Mis tickets» (docs/modules/tickets.md, decisión 62): `assigned`, `watching` o
-// vacío. **Sólo matiza «lo mío»**, así que sin `Mine` no hace nada: «Tickets principales» y «Tickets
-// internos» son la lista de todo y se piden sin él.
-func (s *Service) List(filtros repositories.Filtros, actor auth.Identity) (Page, error) {
-	filtros = NormalizarFiltros(filtros)
-	filtros.SearchPrivate = actor.Role != auth.RoleUsuario
+// `View` is the “My tickets” chip (docs/modules/tickets.md, decision 62): `assigned`, `watching`, or
+// empty. **It only qualifies “mine”**, so without `Mine` it does nothing: “Main tickets” and “Internal
+// tickets” are the full list and are requested without it.
+func (s *Service) List(filters repositories.Filters, actor auth.Identity) (Page, error) {
+	filters = NormalizeFilters(filters)
+	filters.SearchPrivate = actor.Role != auth.RoleUser
 
-	// **La etiqueta del filtro se normaliza como se normaliza al guardar** (decisión 68): el chip
-	// manda lo que se escribió, y `Red Wifi` tiene que encontrar `red-wifi`. Si no queda nada —sólo
-	// signos—, no hay etiqueta que buscar y el filtro no limita.
-	if etiqueta := strings.TrimSpace(filtros.Tag); etiqueta != "" {
-		if normalizada, err := NormalizarEtiqueta(etiqueta); err == nil {
-			filtros.Tag = normalizada
+	// **The filter tag is normalized the same way as when storing** (decision 68): the chip
+	// sends what was written, and `Red Wifi` must find `red-wifi`. If nothing remains —only
+	// signs—, there is no tag to look for and the filter does not restrict.
+	if tag := strings.TrimSpace(filters.Tag); tag != "" {
+		if normalizada, err := NormalizeTag(tag); err == nil {
+			filters.Tag = normalizada
 		} else {
-			filtros.Tag = ""
+			filters.Tag = ""
 		}
 	}
 
-	if actor.Role == auth.RoleUsuario {
-		filtros.Type = TypePrincipal
+	if actor.Role == auth.RoleSupport && filters.Mine != nil {
+		// Support's personal inbox remains Incident-only.
+		filters.RequestType = "incident"
+	}
+	if actor.Role == auth.RoleDevelopment && filters.Mine != nil {
+		if filters.Type == TypeMain {
+			filters.RequestType = "development"
+		} else if filters.Type == TypeInternal {
+			filters.RequestType = "incident"
+		}
+	}
+	if actor.Role == auth.RoleUser {
+		filters.Type = TypeMain
 		yo := actor.ID
-		filtros.RequesterID = &yo
-		// Para un usuario, «lo mío» es exactamente lo que solicitó: el chip de asignados no cambia nada
-		// y no observa nada —no etiqueta—, así que la vista no tiene por dónde matizar. Lo que sí manda
-		// es el `RequesterID` de arriba, que le deja ver sólo lo suyo.
-		filtros.Mine = nil
-		filtros.View = ""
+		filters.RequesterID = &yo
+		// For a user, “mine” is exactly what they requested: the assigned chip changes nothing
+		// and they observe nothing —they do not tag—, so the view has no way to qualify it. What does rule
+		// is the `RequesterID` above, which lets them see only their own.
+		filters.Mine = nil
+		filters.View = ""
 	}
 
-	switch filtros.Type {
-	case TypePrincipal:
-		return s.listaDePrincipales(filtros, actor.Role != auth.RoleUsuario)
+	switch filters.Type {
+	case TypeMain:
+		return s.listOfMain(filters, actor.Role != auth.RoleUser)
 	case TypeInternal:
-		return s.listaDeInternos(filtros)
+		return s.listOfInternals(filters)
 	default:
-		return s.listaDeLosDos(filtros)
+		return s.listOfTheTwo(filters, actor)
 	}
 }
 
-// ByNumber devuelve la ficha de un ticket por su número, con su conversación, sus adjuntos y su
-// historial.
+// ByNumber returns a ticket's view by its number, with its conversation, attachments, and
+// history.
 //
-// **El número manda**: `INT-` delante quiere decir interno, y cualquier otro, principal. El interno se
-// lee con este mismo endpoint porque es un ticket (docs/modules/tickets.md, sección 5).
+// **The number rules**: a leading `INT-` means internal, and anything else means main. The internal ticket is
+// read through this same endpoint because it is a ticket (docs/modules/tickets.md, section 5).
 func (s *Service) ByNumber(number string, actor auth.Identity) (Detail, error) {
-	numero := strings.TrimSpace(number)
-	var detalle Detail
+	number = strings.TrimSpace(number)
+	var detail Detail
 	var err error
-	if strings.HasPrefix(numero, "INT-") {
-		detalle, err = s.fichaDeInterno(numero, actor)
+	if strings.HasPrefix(number, "INT-") {
+		detail, err = s.recordOfInternal(number, actor)
 	} else {
-		detalle, err = s.fichaDePrincipal(numero, actor)
+		detail, err = s.recordOfMain(number, actor)
 	}
 	if err != nil {
 		return Detail{}, err
 	}
-	detalle.Capabilities.AIWriting = s.capacidadDeRedaccion(actor, detalle.Ticket)
-	return detalle, nil
+	detail.Capabilities.AIWriting = s.capacidadOfWriting(actor, detail.Ticket)
+	return detail, nil
 }
 
-// listaDePrincipales arma una página de principales.
-func (s *Service) listaDePrincipales(filtros repositories.Filtros, resumenInterno bool) (Page, error) {
-	tickets, total, err := s.tickets.List(filtros)
+// listOfMain builds a page of main tickets.
+func (s *Service) listOfMain(filters repositories.Filters, summaryInternal bool) (Page, error) {
+	tickets, total, err := s.tickets.List(filters)
 	if err != nil {
 		return Page{}, err
 	}
 
-	cuentas := make([]Ticket, 0, len(tickets))
+	accounts := make([]Ticket, 0, len(tickets))
 	ids := make([]int64, 0, len(tickets))
 
-	internos, err := s.tickets.InternalsByTicket(idsDe(tickets))
+	internals, err := s.tickets.InternalsByTicket(idsOf(tickets))
 	if err != nil {
 		return Page{}, err
 	}
 
-	// **La categoría y las etiquetas viajan en el renglón** (decisión 68): se leen en bloque para toda
-	// la página, no una consulta por fila.
-	categorias, err := s.categoriasDe(idsDeCategorias(tickets))
+	// **The category and tags travel in the row** (decision 68): they are read in bulk for the whole
+	// page, not one query per row.
+	categories, err := s.categoriesOf(idsOfCategories(tickets))
 	if err != nil {
 		return Page{}, err
 	}
 
-	subcategorias, err := s.subcategoriasDe(idsDeSubcategorias(tickets))
+	subcategories, err := s.subcategoriesOf(idsOfSubcategories(tickets))
 	if err != nil {
 		return Page{}, err
 	}
 
-	etiquetas, err := s.categories.TagsByTickets(idsDe(tickets))
+	tags, err := s.categories.TagsByTickets(idsOf(tickets))
 	if err != nil {
 		return Page{}, err
 	}
@@ -119,204 +130,211 @@ func (s *Service) listaDePrincipales(filtros repositories.Filtros, resumenIntern
 		}
 	}
 
-	porID, err := s.accounts.ByIDs(ids)
+	byID, err := s.accounts.ByIDs(ids)
 	if err != nil {
 		return Page{}, err
 	}
 
 	for _, ticket := range tickets {
-		convertido := s.aTicket(ticket, porID, categorias[ticket.CategoryID], subcategoriaDe(subcategorias, ticket.SubcategoryID), etiquetas[ticket.ID])
-		if interno, hay := internos[ticket.ID]; hay {
-			convertido.Child = interno.Number
+		convertido := s.toTicket(ticket, byID, categoryOfMapa(categories, ticket.CategoryID), subcategoryOf(subcategories, ticket.SubcategoryID), tags[ticket.ID])
+		convertido.System = toSystem(s.SystemForTicket(ticket))
+		if internal, there_is := internals[ticket.ID]; there_is {
+			convertido.Child = internal.Number
 		}
-		cuentas = append(cuentas, convertido)
+		accounts = append(accounts, convertido)
 	}
 
-	// Los dos campos del motor de IA se pegan aquí, **de una vez para toda la página**: una consulta
-	// para la lista entera, no una por fila (docs/modules/ai.md, decisión 9).
-	s.pegarResumenes(cuentas, resumenInterno)
+	// The two AI engine fields are attached here, **once for the whole page**: one query
+	// for the entire list, not one per row (docs/modules/ai.md, decision 9).
+	s.attachSummaries(accounts, summaryInternal)
 
-	return Page{Tickets: cuentas, Total: total, Page: filtros.Page, PerPage: filtros.PerPage}, nil
+	return Page{Tickets: accounts, Total: total, Page: filters.Page, PerPage: filters.PerPage}, nil
 }
 
-// listaDeInternos arma una página de internos, cada uno con la referencia de su principal.
-func (s *Service) listaDeInternos(filtros repositories.Filtros) (Page, error) {
-	internos, total, err := s.tickets.ListInternals(filtros)
+// listOfInternals builds a page of internal tickets, each with its main ticket's reference.
+func (s *Service) listOfInternals(filters repositories.Filters) (Page, error) {
+	internals, total, err := s.tickets.ListInternals(filters)
 	if err != nil {
 		return Page{}, err
 	}
 
-	principales, err := s.principalesDe(internos)
+	main, err := s.mainOf(internals)
 	if err != nil {
 		return Page{}, err
 	}
 
-	// **El interno hereda la categoría y las etiquetas de su principal** (decisión 67), así que se leen
-	// las del principal y se pegan igual que el asunto.
-	categorias, err := s.categoriasDe(idsDeCategoriasDePrincipales(internos, principales))
+	// **The internal ticket inherits its main ticket's category and tags** (decision 67), so the
+	// main ticket's are read and attached just like the subject.
+	categories, err := s.categoriesOf(idsOfCategoriesOfMain(internals, main))
 	if err != nil {
 		return Page{}, err
 	}
 
-	subcategorias, err := s.subcategoriasDe(idsDeSubcategoriasDePrincipales(internos, principales))
+	subcategories, err := s.subcategoriesOf(idsOfSubcategoriesOfMain(internals, main))
 	if err != nil {
 		return Page{}, err
 	}
 
-	etiquetas, err := s.categories.TagsByTickets(idsDePrincipales(internos))
+	tags, err := s.categories.TagsByTickets(idsOfMain(internals))
 	if err != nil {
 		return Page{}, err
 	}
 
-	ids := make([]int64, 0, len(internos))
-	for _, interno := range internos {
-		ids = append(ids, interno.CreatedByID)
-		if interno.AssigneeID != nil {
-			ids = append(ids, *interno.AssigneeID)
+	ids := make([]int64, 0, len(internals))
+	for _, internal := range internals {
+		ids = append(ids, internal.CreatedByID)
+		if internal.AssigneeID != nil {
+			ids = append(ids, *internal.AssigneeID)
 		}
 	}
 
-	porID, err := s.accounts.ByIDs(ids)
+	byID, err := s.accounts.ByIDs(ids)
 	if err != nil {
 		return Page{}, err
 	}
 
-	tickets := make([]Ticket, 0, len(internos))
-	for _, interno := range internos {
-		principal := principales[interno.TicketID]
-		tickets = append(tickets, s.aTicketInterno(
-			interno,
-			principal,
-			porID,
-			categorias[principal.CategoryID],
-			subcategoriaDe(subcategorias, principal.SubcategoryID),
-			etiquetas[principal.ID],
-		))
+	tickets := make([]Ticket, 0, len(internals))
+	for _, internal := range internals {
+		main := main[internal.TicketID]
+		convertido := s.toTicketInternal(
+			internal,
+			main,
+			byID,
+			categoryOfMapa(categories, main.CategoryID),
+			subcategoryOf(subcategories, main.SubcategoryID),
+			tags[main.ID],
+		)
+		convertido.System = toSystem(s.SystemForTicket(main))
+		tickets = append(tickets, convertido)
 	}
 
-	// **Los internos también llevan sus dos campos**: el «Resumen» se redacta a partir del motivo del
-	// escalado y la «Última acción» a partir del movimiento más reciente, ambos con el número propio
-	// del interno. Sin esta línea, las dos columnas salían vacías en la lista de internos.
-	s.pegarResumenes(tickets, true)
+	// **Internal tickets also carry their two fields**: the “Summary” is written from the escalation
+	// reason and the “Last action” from the most recent movement, both with the internal ticket's own number.
+	// Without this line, both columns came out empty in the internal list.
+	s.attachSummaries(tickets, true)
 
-	return Page{Tickets: tickets, Total: total, Page: filtros.Page, PerPage: filtros.PerPage}, nil
+	return Page{Tickets: tickets, Total: total, Page: filters.Page, PerPage: filters.PerPage}, nil
 }
 
-// listaDeLosDos mezcla las dos listas y pagina el resultado.
+// listOfTheTwo merges the two lists and paginates the result.
 //
-// Para servir la página N basta con pedir N páginas de cada lado: lo que salga en la mezcla está, como
-// mucho, en esas N páginas de su propia lista. Así «Todos» es correcto sin traerse las dos tablas
-// enteras.
-func (s *Service) listaDeLosDos(filtros repositories.Filtros) (Page, error) {
-	hasta := filtros.Page * filtros.PerPage
+// To serve page N it is enough to request N pages from each side: whatever appears in the merge is, at
+// most, in those N pages of its own list. Thus “All” is correct without bringing both tables
+// whole.
+func (s *Service) listOfTheTwo(filters repositories.Filters, actor auth.Identity) (Page, error) {
+	to := filters.Page * filters.PerPage
 
-	dePrincipales := filtros
-	dePrincipales.Type = TypePrincipal
-	dePrincipales.Page = 1
-	dePrincipales.PerPage = hasta
+	ofMain := filters
+	ofMain.Type = TypeMain
+	ofInternals := filters
+	ofInternals.Type = TypeInternal
+	if actor.Role == auth.RoleDevelopment && filters.RequestType == "" {
+		ofMain.RequestType = "development"
+		ofInternals.RequestType = "incident"
+	}
+	ofMain.Page = 1
+	ofMain.PerPage = to
 
-	deInternos := filtros
-	deInternos.Type = TypeInternal
-	deInternos.Page = 1
-	deInternos.PerPage = hasta
+	ofInternals.Page = 1
+	ofInternals.PerPage = to
 
-	principales, err := s.listaDePrincipales(dePrincipales, true)
+	main, err := s.listOfMain(ofMain, true)
 	if err != nil {
 		return Page{}, err
 	}
 
-	internos, err := s.listaDeInternos(deInternos)
+	internals, err := s.listOfInternals(ofInternals)
 	if err != nil {
 		return Page{}, err
 	}
 
-	todos := append(append([]Ticket{}, principales.Tickets...), internos.Tickets...)
+	all := append(append([]Ticket{}, main.Tickets...), internals.Tickets...)
 
-	// El mismo orden estable que aplica cada consulta antes de mezclar los dos tipos.
-	sort.SliceStable(todos, func(i, j int) bool {
-		if filtros.Order == "updated" {
-			return todos[i].UpdatedAt.After(todos[j].UpdatedAt)
+	// The same stable order that each query applies before mixing the two types.
+	sort.SliceStable(all, func(i, j int) bool {
+		if filters.Order == "updated" {
+			return all[i].UpdatedAt.After(all[j].UpdatedAt)
 		}
 		rango := map[string]int{repositories.PriorityCritical: 0, repositories.PriorityHigh: 1, repositories.PriorityMedium: 2, repositories.PriorityLow: 3}
-		if rango[todos[i].Priority] != rango[todos[j].Priority] {
-			return rango[todos[i].Priority] < rango[todos[j].Priority]
+		if rango[all[i].Priority] != rango[all[j].Priority] {
+			return rango[all[i].Priority] < rango[all[j].Priority]
 		}
-		if !todos[i].CreatedAt.Equal(todos[j].CreatedAt) {
-			return todos[i].CreatedAt.Before(todos[j].CreatedAt)
+		if !all[i].CreatedAt.Equal(all[j].CreatedAt) {
+			return all[i].CreatedAt.Before(all[j].CreatedAt)
 		}
-		return todos[i].Number < todos[j].Number
+		return all[i].Number < all[j].Number
 	})
 
-	desde := (filtros.Page - 1) * filtros.PerPage
-	siHasta := desde + filtros.PerPage
-	if desde > len(todos) {
-		desde = len(todos)
+	from := (filters.Page - 1) * filters.PerPage
+	siTo := from + filters.PerPage
+	if from > len(all) {
+		from = len(all)
 	}
-	if siHasta > len(todos) {
-		siHasta = len(todos)
+	if siTo > len(all) {
+		siTo = len(all)
 	}
 
 	return Page{
-		Tickets: todos[desde:siHasta],
-		Total:   principales.Total + internos.Total,
-		Page:    filtros.Page,
-		PerPage: filtros.PerPage,
+		Tickets: all[from:siTo],
+		Total:   main.Total + internals.Total,
+		Page:    filters.Page,
+		PerPage: filters.PerPage,
 	}, nil
 }
 
-// fichaDePrincipal arma la ficha de un principal, con la referencia de su interno si lo tiene.
-func (s *Service) fichaDePrincipal(number string, actor auth.Identity) (Detail, error) {
+// recordOfMain builds a main ticket's view, with its internal ticket's reference if it has one.
+func (s *Service) recordOfMain(number string, actor auth.Identity) (Detail, error) {
 	ticket, err := s.tickets.ByNumber(number)
 	if err != nil {
-		return Detail{}, traducirTicket(err)
+		return Detail{}, translateTicket(err)
 	}
 
-	detalle, err := s.detalleDePrincipal(ticket, actor)
+	detail, err := s.detailOfMain(ticket, actor)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	return detalle, nil
+	return detail, nil
 }
 
-// fichaDeInterno arma la ficha de un interno, con la referencia de su principal.
-func (s *Service) fichaDeInterno(number string, actor auth.Identity) (Detail, error) {
-	interno, err := s.tickets.InternalByNumber(number)
+// recordOfInternal builds an internal ticket's view, with its main ticket's reference.
+func (s *Service) recordOfInternal(number string, actor auth.Identity) (Detail, error) {
+	internal, err := s.tickets.InternalByNumber(number)
 	if err != nil {
-		return Detail{}, traducirTicket(err)
+		return Detail{}, translateTicket(err)
 	}
 
-	// **El usuario nunca ve el interno**: para él, ese ticket no existe
-	// (docs/usuarios-y-permisos.md, regla 1 de la sección 3).
-	if actor.Role == auth.RoleUsuario {
+	// **The user never sees the internal ticket**: for them, that ticket does not exist
+	// (docs/usuarios-y-permisos.md, rule 1 of section 3).
+	if actor.Role == auth.RoleUser {
 		return Detail{}, ErrTicketNotFound
 	}
 
-	principal, err := s.tickets.ByID(interno.TicketID)
+	main, err := s.tickets.ByID(internal.TicketID)
 	if err != nil {
-		return Detail{}, traducirTicket(err)
+		return Detail{}, translateTicket(err)
 	}
 
-	detalle, err := s.detalleDeInterno(interno, principal, actor)
+	detail, err := s.detailOfInternal(internal, main, actor)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	return detalle, nil
+	return detail, nil
 }
 
-// detalleDePrincipal arma un principal con todo lo que cuelga de él.
-func (s *Service) detalleDePrincipal(ticket repositories.Ticket, actor auth.Identity) (Detail, error) {
-	destino := repositories.DestinoDePrincipal(ticket.ID)
+// detailOfMain builds a main ticket with everything hanging from it.
+func (s *Service) detailOfMain(ticket repositories.Ticket, actor auth.Identity) (Detail, error) {
+	destination := repositories.DestinationOfMain(ticket.ID)
 
-	comentarios, adjuntos, historial, err := s.conversacionDe(destino)
+	comments, attachments, history, err := s.conversacionOf(destination)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	// **La lista de observadores viaja en la ficha**, no en las listas paginadas: ahí sería una
-	// consulta por página para un dato que no se usa (docs/modules/tickets.md, sección 5).
-	observadores, err := s.conversation.Observers(s.tickets.DB(), destino)
+	// **The observer list travels in the view**, not in the paginated lists: there it would be one
+	// query per page for a datum that is not used (docs/modules/tickets.md, section 5).
+	observers, err := s.conversation.Observers(s.tickets.DB(), destination)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -325,192 +343,202 @@ func (s *Service) detalleDePrincipal(ticket repositories.Ticket, actor auth.Iden
 	if ticket.AssigneeID != nil {
 		ids = append(ids, *ticket.AssigneeID)
 	}
-	ids = append(ids, idsDeComentarios(comentarios)...)
-	ids = append(ids, idsDeAdjuntos(adjuntos)...)
-	ids = append(ids, idsDeHistorial(historial)...)
-	ids = append(ids, idsDeObservadores(observadores)...)
+	ids = append(ids, idsOfComments(comments)...)
+	ids = append(ids, idsOfAttachments(attachments)...)
+	ids = append(ids, idsOfHistory(history)...)
+	ids = append(ids, idsOfObservers(observers)...)
 
-	porID, err := s.accounts.ByIDs(ids)
+	byID, err := s.accounts.ByIDs(ids)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	categorias, err := s.categoriasDe([]int64{ticket.CategoryID})
+	categories, err := s.categoriesOf(categoryIDs(ticket.CategoryID))
 	if err != nil {
 		return Detail{}, err
 	}
 
-	var subcategorias map[int64]*Subcategory
+	var subcategories map[int64]*Subcategory
 	if ticket.SubcategoryID != nil {
-		subcategorias, err = s.subcategoriasDe([]int64{*ticket.SubcategoryID})
+		subcategories, err = s.subcategoriesOf([]int64{*ticket.SubcategoryID})
 		if err != nil {
 			return Detail{}, err
 		}
 	}
 
-	etiquetas, err := s.categories.TagsByTicket(ticket.ID)
+	tags, err := s.categories.TagsByTicket(ticket.ID)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	convertido := s.aTicket(ticket, porID, categorias[ticket.CategoryID], subcategoriaDe(subcategorias, ticket.SubcategoryID), etiquetas)
+	convertido := s.toTicket(ticket, byID, categoryOfMapa(categories, ticket.CategoryID), subcategoryOf(subcategories, ticket.SubcategoryID), tags)
+	convertido.System = toSystem(s.SystemForTicket(ticket))
+	if !convertido.Internal {
+		sla, err := s.SLAStatusFor(ticket, s.now())
+		if err != nil {
+			return Detail{}, err
+		}
+		convertido.SLA = sla
+	}
+	s.enlazarReclasificacion(&convertido, ticket)
 
-	// Sólo se enseña lo que esa persona puede ver: para un usuario, el principal es todo lo que hay.
-	if !puedeVer(actor, convertido) {
+	// Only what that person can see is shown: for a user, the main ticket is everything there is.
+	if !canView(actor, convertido) {
 		return Detail{}, ErrTicketNotFound
 	}
 
-	// El Usuario recibe una conversación pública materialmente distinta: no hay marcador ni hueco
-	// que permita inferir una nota privada, y sus adjuntos desaparecen con ella.
-	if actor.Role == auth.RoleUsuario {
-		privados := make(map[int64]struct{})
-		publicos := comentarios[:0]
-		for _, comentario := range comentarios {
-			if comentario.Visibility == VisibilityPrivate {
-				privados[comentario.ID] = struct{}{}
+	// The User receives a materially different public conversation: there is no marker or gap
+	// that allows inferring a private note, and its attachments disappear with it.
+	if actor.Role == auth.RoleUser {
+		privates := make(map[int64]struct{})
+		publics := comments[:0]
+		for _, comment := range comments {
+			if comment.Visibility == VisibilityPrivate {
+				privates[comment.ID] = struct{}{}
 				continue
 			}
-			publicos = append(publicos, comentario)
+			publics = append(publics, comment)
 		}
-		comentarios = publicos
+		comments = publics
 
-		adjuntosPublicos := adjuntos[:0]
-		for _, adjunto := range adjuntos {
-			if adjunto.CommentID != nil {
-				if _, privado := privados[*adjunto.CommentID]; privado {
+		attachmentsPublics := attachments[:0]
+		for _, attachment := range attachments {
+			if attachment.CommentID != nil {
+				if _, private := privates[*attachment.CommentID]; private {
 					continue
 				}
 			}
-			adjuntosPublicos = append(adjuntosPublicos, adjunto)
+			attachmentsPublics = append(attachmentsPublics, attachment)
 		}
-		adjuntos = adjuntosPublicos
+		attachments = attachmentsPublics
 
-		historialPublico := historial[:0]
-		for _, entrada := range historial {
-			if entrada.Event == "comment_visibility_changed" {
+		historyPublic := history[:0]
+		for _, input := range history {
+			if input.Event == "comment_visibility_changed" {
 				continue
 			}
-			historialPublico = append(historialPublico, entrada)
+			historyPublic = append(historyPublic, input)
 		}
-		historial = historialPublico
+		history = historyPublic
 	}
 
-	detalle := Detail{
+	detail := Detail{
 		Ticket:      convertido,
-		Comments:    s.aComentarios(comentarios, porID),
-		Attachments: s.aAdjuntos(adjuntos, porID),
-		History:     s.aHistorial(historial, porID),
-		Observers:   s.aObservadores(observadores, porID),
+		Comments:    s.toComments(comments, byID),
+		Attachments: s.toAttachments(attachments, byID),
+		History:     s.toHistory(history, byID),
+		Observers:   s.toObservers(observers, byID),
 	}
 
-	if interno, hay, err := s.tickets.InternalByTicket(ticket.ID); err != nil {
+	if internal, there_is, err := s.tickets.InternalByTicket(ticket.ID); err != nil {
 		return Detail{}, err
-	} else if hay && actor.Role != auth.RoleUsuario {
-		detalle.Ticket.Child = interno.Number
+	} else if there_is && actor.Role != auth.RoleUser {
+		detail.Ticket.Child = internal.Number
 	}
 
-	// Los dos campos del motor de IA, para la ficha: la misma consulta en bloque que usan las listas,
-	// con un solo número.
-	temporal := []Ticket{detalle.Ticket}
-	s.pegarResumenes(temporal, actor.Role != auth.RoleUsuario)
-	detalle.Ticket.Resumen = temporal[0].Resumen
+	// The two AI engine fields, for the view: the same bulk query the lists use,
+	// with a single number.
+	temporal := []Ticket{detail.Ticket}
+	s.attachSummaries(temporal, actor.Role != auth.RoleUser)
+	detail.Ticket.Summary = temporal[0].Summary
 
-	return detalle, nil
+	return detail, nil
 }
 
-// detalleDeInterno arma un interno con su conversación y la referencia de su principal.
-func (s *Service) detalleDeInterno(interno repositories.InternalTicket, principal repositories.Ticket, actor auth.Identity) (Detail, error) {
-	destino := repositories.DestinoDeInterno(interno.ID)
+// detailOfInternal builds an internal ticket with its conversation and its main ticket's reference.
+func (s *Service) detailOfInternal(internal repositories.InternalTicket, main repositories.Ticket, actor auth.Identity) (Detail, error) {
+	destination := repositories.DestinationOfInternal(internal.ID)
 
-	comentarios, adjuntos, historial, err := s.conversacionDe(destino)
+	comments, attachments, history, err := s.conversacionOf(destination)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	observadores, err := s.conversation.Observers(s.tickets.DB(), destino)
+	observers, err := s.conversation.Observers(s.tickets.DB(), destination)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	ids := []int64{principal.RequesterID, principal.CreatedByID, interno.CreatedByID}
-	if interno.AssigneeID != nil {
-		ids = append(ids, *interno.AssigneeID)
+	ids := []int64{main.RequesterID, main.CreatedByID, internal.CreatedByID}
+	if internal.AssigneeID != nil {
+		ids = append(ids, *internal.AssigneeID)
 	}
-	ids = append(ids, idsDeComentarios(comentarios)...)
-	ids = append(ids, idsDeAdjuntos(adjuntos)...)
-	ids = append(ids, idsDeHistorial(historial)...)
-	ids = append(ids, idsDeObservadores(observadores)...)
+	ids = append(ids, idsOfComments(comments)...)
+	ids = append(ids, idsOfAttachments(attachments)...)
+	ids = append(ids, idsOfHistory(history)...)
+	ids = append(ids, idsOfObservers(observers)...)
 
-	porID, err := s.accounts.ByIDs(ids)
+	byID, err := s.accounts.ByIDs(ids)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	// **La categoría y las etiquetas del interno son las del principal** (decisión 67): clasificar el
-	// mismo caso dos veces sería pedir trabajo de más.
-	categorias, err := s.categoriasDe([]int64{principal.CategoryID})
+	// **The internal ticket's category and tags are the main ticket's** (decision 67): classifying the
+	// same case twice would be asking for extra work.
+	categories, err := s.categoriesOf(categoryIDs(main.CategoryID))
 	if err != nil {
 		return Detail{}, err
 	}
 
-	var subcategorias map[int64]*Subcategory
-	if principal.SubcategoryID != nil {
-		subcategorias, err = s.subcategoriasDe([]int64{*principal.SubcategoryID})
+	var subcategories map[int64]*Subcategory
+	if main.SubcategoryID != nil {
+		subcategories, err = s.subcategoriesOf([]int64{*main.SubcategoryID})
 		if err != nil {
 			return Detail{}, err
 		}
 	}
 
-	etiquetas, err := s.categories.TagsByTicket(principal.ID)
+	tags, err := s.categories.TagsByTicket(main.ID)
 	if err != nil {
 		return Detail{}, err
 	}
 
-	convertido := s.aTicketInterno(interno, principal, porID, categorias[principal.CategoryID], subcategoriaDe(subcategorias, principal.SubcategoryID), etiquetas)
+	convertido := s.toTicketInternal(internal, main, byID, categoryOfMapa(categories, main.CategoryID), subcategoryOf(subcategories, main.SubcategoryID), tags)
+	convertido.System = toSystem(s.SystemForTicket(main))
 
-	// Y la ficha del interno, lo mismo: la última acción va con él (decisión 5).
+	// And the internal ticket's view, the same: the last action goes with it (decision 5).
 	temporal := []Ticket{convertido}
-	s.pegarResumenes(temporal, true)
+	s.attachSummaries(temporal, true)
 	convertido = temporal[0]
 
 	return Detail{
 		Ticket:      convertido,
-		Comments:    s.aComentarios(comentarios, porID),
-		Attachments: s.aAdjuntos(adjuntos, porID),
-		History:     s.aHistorial(historial, porID),
-		Observers:   s.aObservadores(observadores, porID),
+		Comments:    s.toComments(comments, byID),
+		Attachments: s.toAttachments(attachments, byID),
+		History:     s.toHistory(history, byID),
+		Observers:   s.toObservers(observers, byID),
 	}, nil
 }
 
-// conversacionDe lee las tres cosas que cuelgan de un ticket de una vez.
-func (s *Service) conversacionDe(destino repositories.Destino) ([]repositories.Comment, []repositories.Attachment, []repositories.HistoryEntry, error) {
-	comentarios, err := s.conversation.Comments(destino)
+// conversacionOf reads the three things hanging from a ticket at once.
+func (s *Service) conversacionOf(destination repositories.Destination) ([]repositories.Comment, []repositories.Attachment, []repositories.HistoryEntry, error) {
+	comments, err := s.conversation.Comments(destination)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	adjuntos, err := s.conversation.Attachments(destino)
+	attachments, err := s.conversation.Attachments(destination)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	historial, err := s.conversation.History(destino)
+	history, err := s.conversation.History(destination)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	return comentarios, adjuntos, historial, nil
+	return comments, attachments, history, nil
 }
 
-// principalesDe trae los principales de varios internos, para no preguntar uno a uno.
-func (s *Service) principalesDe(internos []repositories.InternalTicket) (map[int64]repositories.Ticket, error) {
-	if len(internos) == 0 {
+// mainOf brings the main tickets of several internal ones, so as not to ask one by one.
+func (s *Service) mainOf(internals []repositories.InternalTicket) (map[int64]repositories.Ticket, error) {
+	if len(internals) == 0 {
 		return map[int64]repositories.Ticket{}, nil
 	}
 
-	ids := make([]int64, 0, len(internos))
-	for _, interno := range internos {
-		ids = append(ids, interno.TicketID)
+	ids := make([]int64, 0, len(internals))
+	for _, internal := range internals {
+		ids = append(ids, internal.TicketID)
 	}
 
 	var tickets []repositories.Ticket
@@ -518,30 +546,43 @@ func (s *Service) principalesDe(internos []repositories.InternalTicket) (map[int
 		return nil, err
 	}
 
-	porID := make(map[int64]repositories.Ticket, len(tickets))
+	byID := make(map[int64]repositories.Ticket, len(tickets))
 	for _, ticket := range tickets {
-		porID[ticket.ID] = ticket
+		byID[ticket.ID] = ticket
 	}
 
-	return porID, nil
+	return byID, nil
 }
 
-// aTicket traduce una fila a lo que ve el resto del sistema.
-func (s *Service) aTicket(ticket repositories.Ticket, porID map[int64]auth.Account, categoria *Category, subcategoria *Subcategory, etiquetas []string) Ticket {
+// enlazarReclasificacion puts the previous ticket and the replacement in the view.
+func (s *Service) enlazarReclasificacion(convertido *Ticket, ticket repositories.Ticket) {
+	if ticket.PreviousTicketID != nil {
+		if previous, err := s.tickets.ByID(*ticket.PreviousTicketID); err == nil {
+			convertido.PreviousTicket = &TicketLink{ID: previous.ID, Number: previous.Number}
+		}
+	}
+	if next, there_is, err := s.tickets.ByPreviousTicketID(s.tickets.DB(), ticket.ID); err == nil && there_is {
+		convertido.ReclassifiedTo = &TicketLink{ID: next.ID, Number: next.Number}
+	}
+}
+
+// toTicket translates a row into what the rest of the system sees.
+func (s *Service) toTicket(ticket repositories.Ticket, byID map[int64]auth.Account, category *Category, subcategory *Subcategory, tags []string) Ticket {
 	convertido := Ticket{
 		ID:                  ticket.ID,
 		Number:              ticket.Number,
+		RequestType:         ticket.RequestType,
 		Subject:             ticket.Subject,
 		Description:         ticket.Description,
 		State:               ticket.State,
 		Priority:            ticket.Priority,
-		Category:            categoria,
-		Subcategory:         subcategoria,
-		Tags:                etiquetas,
+		Category:            category,
+		Subcategory:         subcategory,
+		Tags:                tags,
 		Parent:              "",
-		Requester:           cuentaDeID(porID, ticket.RequesterID),
-		CreatedBy:           cuentaDeID(porID, ticket.CreatedByID),
-		Assignee:            cuentaDeIDOpcional(porID, ticket.AssigneeID),
+		Requester:           accountOfID(byID, ticket.RequesterID),
+		CreatedBy:           accountOfID(byID, ticket.CreatedByID),
+		Assignee:            accountOfIDOpcional(byID, ticket.AssigneeID),
 		SubjectEditedAt:     ticket.SubjectEditedAt,
 		DescriptionEditedAt: ticket.DescriptionEditedAt,
 		ResolvedAt:          ticket.ResolvedAt,
@@ -553,116 +594,127 @@ func (s *Service) aTicket(ticket repositories.Ticket, porID map[int64]auth.Accou
 	return convertido
 }
 
-// aTicketInterno traduce un interno, que **hereda del principal** el asunto, la descripción, la
-// categoría y las etiquetas (decisión 67).
-func (s *Service) aTicketInterno(interno repositories.InternalTicket, principal repositories.Ticket, porID map[int64]auth.Account, categoria *Category, subcategoria *Subcategory, etiquetas []string) Ticket {
+// toTicketInternal translates an internal ticket, which **inherits from the main ticket** the subject, description,
+// category, and tags (decision 67).
+func (s *Service) toTicketInternal(internal repositories.InternalTicket, main repositories.Ticket, byID map[int64]auth.Account, category *Category, subcategory *Subcategory, tags []string) Ticket {
+	state := internal.State
+	if internal.ClosedAt != nil {
+		state = repositories.StateClosed
+	}
+	resolutionKind := ""
+	if internal.ResolutionKind != nil {
+		resolutionKind = *internal.ResolutionKind
+	}
+
 	return Ticket{
-		ID:               interno.ID,
-		Number:           interno.Number,
+		ID:               internal.ID,
+		Number:           internal.Number,
 		Internal:         true,
-		Subject:          principal.Subject,
-		Description:      principal.Description,
-		State:            interno.State,
-		Priority:         principal.Priority,
-		EscalationReason: interno.EscalationReason,
-		Parent:           principal.Number,
-		Category:         categoria,
-		Subcategory:      subcategoria,
-		Tags:             etiquetas,
-		Requester:        cuentaDeID(porID, principal.RequesterID),
-		CreatedBy:        cuentaDeID(porID, interno.CreatedByID),
-		Assignee:         cuentaDeIDOpcional(porID, interno.AssigneeID),
-		ResolvedAt:       interno.ResolvedAt,
-		ClosedAt:         interno.ClosedAt,
-		CreatedAt:        interno.CreatedAt,
-		UpdatedAt:        interno.UpdatedAt,
+		RequestType:      main.RequestType,
+		Subject:          main.Subject,
+		Description:      main.Description,
+		State:            state,
+		ResolutionKind:   resolutionKind,
+		Priority:         main.Priority,
+		EscalationReason: internal.EscalationReason,
+		Parent:           main.Number,
+		Category:         category,
+		Subcategory:      subcategory,
+		Tags:             tags,
+		Requester:        accountOfID(byID, main.RequesterID),
+		CreatedBy:        accountOfID(byID, internal.CreatedByID),
+		Assignee:         accountOfIDOpcional(byID, internal.AssigneeID),
+		ResolvedAt:       internal.ResolvedAt,
+		ClosedAt:         internal.ClosedAt,
+		CreatedAt:        internal.CreatedAt,
+		UpdatedAt:        internal.UpdatedAt,
 	}
 }
 
-func (s *Service) aComentarios(comentarios []repositories.Comment, porID map[int64]auth.Account) []Comment {
-	convertidos := make([]Comment, 0, len(comentarios))
+func (s *Service) toComments(comments []repositories.Comment, byID map[int64]auth.Account) []Comment {
+	convertidos := make([]Comment, 0, len(comments))
 
-	for _, comentario := range comentarios {
+	for _, comment := range comments {
 		convertidos = append(convertidos, Comment{
-			ID:         comentario.ID,
-			Author:     cuentaDeID(porID, comentario.AuthorID),
-			Body:       comentario.Body,
-			Visibility: comentario.Visibility,
-			Edited:     comentario.EditedAt != nil,
-			Deleted:    comentario.DeletedAt != nil,
-			CreatedAt:  comentario.CreatedAt,
+			ID:         comment.ID,
+			Author:     accountOfID(byID, comment.AuthorID),
+			Body:       comment.Body,
+			Visibility: comment.Visibility,
+			Edited:     comment.EditedAt != nil,
+			Deleted:    comment.DeletedAt != nil,
+			CreatedAt:  comment.CreatedAt,
 		})
 	}
 
 	return convertidos
 }
 
-func (s *Service) aAdjuntos(adjuntos []repositories.Attachment, porID map[int64]auth.Account) []Attachment {
-	convertidos := make([]Attachment, 0, len(adjuntos))
+func (s *Service) toAttachments(attachments []repositories.Attachment, byID map[int64]auth.Account) []Attachment {
+	convertidos := make([]Attachment, 0, len(attachments))
 
-	for _, adjunto := range adjuntos {
+	for _, attachment := range attachments {
 		convertidos = append(convertidos, Attachment{
-			ID:          adjunto.ID,
-			Filename:    adjunto.Filename,
-			ContentType: adjunto.ContentType,
-			Size:        adjunto.SizeBytes,
-			CommentID:   adjunto.CommentID,
-			UploadedBy:  cuentaDeID(porID, adjunto.UploadedByID),
-			CreatedAt:   adjunto.CreatedAt,
+			ID:          attachment.ID,
+			Filename:    attachment.Filename,
+			ContentType: attachment.ContentType,
+			Size:        attachment.SizeBytes,
+			CommentID:   attachment.CommentID,
+			UploadedBy:  accountOfID(byID, attachment.UploadedByID),
+			CreatedAt:   attachment.CreatedAt,
 		})
 	}
 
 	return convertidos
 }
 
-func (s *Service) aHistorial(historial []repositories.HistoryEntry, porID map[int64]auth.Account) []HistoryEntry {
-	convertidos := make([]HistoryEntry, 0, len(historial))
+func (s *Service) toHistory(history []repositories.HistoryEntry, byID map[int64]auth.Account) []HistoryEntry {
+	convertidos := make([]HistoryEntry, 0, len(history))
 
-	for _, entrada := range historial {
+	for _, input := range history {
 		convertidos = append(convertidos, HistoryEntry{
-			ID:        entrada.ID,
-			Event:     entrada.Event,
-			FromState: textoDe(entrada.FromState),
-			ToState:   textoDe(entrada.ToState),
-			Detail:    textoDe(entrada.Detail),
-			Actor:     cuentaDeIDOpcional(porID, entrada.ActorID),
-			CreatedAt: entrada.CreatedAt,
+			ID:        input.ID,
+			Event:     input.Event,
+			FromState: textOf(input.FromState),
+			ToState:   textOf(input.ToState),
+			Detail:    textOf(input.Detail),
+			Actor:     accountOfIDOpcional(byID, input.ActorID),
+			CreatedAt: input.CreatedAt,
 		})
 	}
 
 	return convertidos
 }
 
-// cuentaDeID saca la cuenta del mapa. Si no está —una cuenta borrada, por ejemplo— no se inventa
-// nada: el hueco se queda vacío y la pantalla enseña lo que hay.
-func cuentaDeID(porID map[int64]auth.Account, id int64) *auth.Account {
-	cuenta, hay := porID[id]
-	if !hay {
+// accountOfID gets the account from the map. If it is not there —a deleted account, for example— it invents
+// nothing: the gap stays empty and the screen shows what is there.
+func accountOfID(byID map[int64]auth.Account, id int64) *auth.Account {
+	account, there_is := byID[id]
+	if !there_is {
 		return nil
 	}
 
-	return &cuenta
+	return &account
 }
 
-// cuentaDeIDOpcional es lo mismo para una columna que puede estar vacía: sin identificador, no hay
-// cuenta que enseñar.
-func cuentaDeIDOpcional(porID map[int64]auth.Account, id *int64) *auth.Account {
+// accountOfIDOpcional is the same for a column that can be empty: without an identifier, there is no
+// account to show.
+func accountOfIDOpcional(byID map[int64]auth.Account, id *int64) *auth.Account {
 	if id == nil {
 		return nil
 	}
 
-	return cuentaDeID(porID, *id)
+	return accountOfID(byID, *id)
 }
 
-func textoDe(valor *string) string {
-	if valor == nil {
+func textOf(value *string) string {
+	if value == nil {
 		return ""
 	}
 
-	return *valor
+	return *value
 }
 
-func idsDe(tickets []repositories.Ticket) []int64 {
+func idsOf(tickets []repositories.Ticket) []int64 {
 	ids := make([]int64, 0, len(tickets))
 	for _, ticket := range tickets {
 		ids = append(ids, ticket.ID)
@@ -671,164 +723,178 @@ func idsDe(tickets []repositories.Ticket) []int64 {
 	return ids
 }
 
-// idsDeCategorias junta las categorías de una lista de tickets, **sin repetir y sin ceros**: es lo
-// que se lee de una vez para pintar la página.
-func idsDeCategorias(tickets []repositories.Ticket) []int64 {
+func categoryIDs(id *int64) []int64 {
+	if id == nil {
+		return nil
+	}
+	return []int64{*id}
+}
+
+func categoryOfMapa(byID map[int64]*Category, id *int64) *Category {
+	if id == nil {
+		return nil
+	}
+	return byID[*id]
+}
+
+// idsOfCategories gathers the categories of a ticket list, **without repetition and without zeros**: it is what
+// is read once to render the page.
+func idsOfCategories(tickets []repositories.Ticket) []int64 {
 	ids := make([]int64, 0, len(tickets))
-	vistas := map[int64]bool{}
+	views := map[int64]bool{}
 
 	for _, ticket := range tickets {
-		if ticket.CategoryID == 0 || vistas[ticket.CategoryID] {
+		if ticket.CategoryID == nil || *ticket.CategoryID == 0 || views[*ticket.CategoryID] {
 			continue
 		}
 
-		vistas[ticket.CategoryID] = true
-		ids = append(ids, ticket.CategoryID)
+		views[*ticket.CategoryID] = true
+		ids = append(ids, *ticket.CategoryID)
 	}
 
 	return ids
 }
 
-// idsDeSubcategorias junta las subcategorías de una lista de tickets, **sin repetir y sin ceros**.
-func idsDeSubcategorias(tickets []repositories.Ticket) []int64 {
+// idsOfSubcategories gathers the subcategories of a ticket list, **without repetition and without zeros**.
+func idsOfSubcategories(tickets []repositories.Ticket) []int64 {
 	ids := make([]int64, 0, len(tickets))
-	vistas := map[int64]bool{}
+	views := map[int64]bool{}
 
 	for _, ticket := range tickets {
-		if ticket.SubcategoryID == nil || *ticket.SubcategoryID == 0 || vistas[*ticket.SubcategoryID] {
+		if ticket.SubcategoryID == nil || *ticket.SubcategoryID == 0 || views[*ticket.SubcategoryID] {
 			continue
 		}
 
-		vistas[*ticket.SubcategoryID] = true
+		views[*ticket.SubcategoryID] = true
 		ids = append(ids, *ticket.SubcategoryID)
 	}
 
 	return ids
 }
 
-// subcategoriaDe saca la subcategoría del mapa por su clave ajena, o nil si el ticket no tiene.
-func subcategoriaDe(porID map[int64]*Subcategory, id *int64) *Subcategory {
+// subcategoryOf gets the subcategory from the map by its foreign key, or nil if the ticket does not have one.
+func subcategoryOf(byID map[int64]*Subcategory, id *int64) *Subcategory {
 	if id == nil {
 		return nil
 	}
 
-	return porID[*id]
+	return byID[*id]
 }
 
-// idsDePrincipales junta los identificadores de los principales de una lista de internos, que es de
-// donde el interno hereda su categoría y sus etiquetas.
-func idsDePrincipales(internos []repositories.InternalTicket) []int64 {
-	ids := make([]int64, 0, len(internos))
-	vistas := map[int64]bool{}
+// idsOfMain gathers the identifiers of the main tickets of an internal list, which is where
+// the internal ticket inherits its category and tags from.
+func idsOfMain(internals []repositories.InternalTicket) []int64 {
+	ids := make([]int64, 0, len(internals))
+	views := map[int64]bool{}
 
-	for _, interno := range internos {
-		if vistas[interno.TicketID] {
+	for _, internal := range internals {
+		if views[internal.TicketID] {
 			continue
 		}
 
-		vistas[interno.TicketID] = true
-		ids = append(ids, interno.TicketID)
+		views[internal.TicketID] = true
+		ids = append(ids, internal.TicketID)
 	}
 
 	return ids
 }
 
-// idsDeCategoriasDePrincipales junta las categorías de los principales que se han leído para una
-// lista de internos.
-func idsDeCategoriasDePrincipales(internos []repositories.InternalTicket, principales map[int64]repositories.Ticket) []int64 {
-	ids := make([]int64, 0, len(internos))
-	vistas := map[int64]bool{}
+// idsOfCategoriesOfMain gathers the categories of the main tickets read for an
+// internal list.
+func idsOfCategoriesOfMain(internals []repositories.InternalTicket, main map[int64]repositories.Ticket) []int64 {
+	ids := make([]int64, 0, len(internals))
+	views := map[int64]bool{}
 
-	for _, interno := range internos {
-		principal, hay := principales[interno.TicketID]
-		if !hay || principal.CategoryID == 0 || vistas[principal.CategoryID] {
+	for _, internal := range internals {
+		main, there_is := main[internal.TicketID]
+		if !there_is || main.CategoryID == nil || *main.CategoryID == 0 || views[*main.CategoryID] {
 			continue
 		}
 
-		vistas[principal.CategoryID] = true
-		ids = append(ids, principal.CategoryID)
+		views[*main.CategoryID] = true
+		ids = append(ids, *main.CategoryID)
 	}
 
 	return ids
 }
 
-// idsDeSubcategoriasDePrincipales junta las subcategorías de los principales que se han leído para
-// una lista de internos.
-func idsDeSubcategoriasDePrincipales(internos []repositories.InternalTicket, principales map[int64]repositories.Ticket) []int64 {
-	ids := make([]int64, 0, len(internos))
-	vistas := map[int64]bool{}
+// idsOfSubcategoriesOfMain gathers the subcategories of the main tickets read for
+// an internal list.
+func idsOfSubcategoriesOfMain(internals []repositories.InternalTicket, main map[int64]repositories.Ticket) []int64 {
+	ids := make([]int64, 0, len(internals))
+	views := map[int64]bool{}
 
-	for _, interno := range internos {
-		principal, hay := principales[interno.TicketID]
-		if !hay || principal.SubcategoryID == nil || *principal.SubcategoryID == 0 || vistas[*principal.SubcategoryID] {
+	for _, internal := range internals {
+		main, there_is := main[internal.TicketID]
+		if !there_is || main.SubcategoryID == nil || *main.SubcategoryID == 0 || views[*main.SubcategoryID] {
 			continue
 		}
 
-		vistas[*principal.SubcategoryID] = true
-		ids = append(ids, *principal.SubcategoryID)
+		views[*main.SubcategoryID] = true
+		ids = append(ids, *main.SubcategoryID)
 	}
 
 	return ids
 }
 
-func idsDeComentarios(comentarios []repositories.Comment) []int64 {
-	ids := make([]int64, 0, len(comentarios))
-	for _, comentario := range comentarios {
-		ids = append(ids, comentario.AuthorID)
+func idsOfComments(comments []repositories.Comment) []int64 {
+	ids := make([]int64, 0, len(comments))
+	for _, comment := range comments {
+		ids = append(ids, comment.AuthorID)
 	}
 
 	return ids
 }
 
-func idsDeAdjuntos(adjuntos []repositories.Attachment) []int64 {
-	ids := make([]int64, 0, len(adjuntos))
-	for _, adjunto := range adjuntos {
-		ids = append(ids, adjunto.UploadedByID)
+func idsOfAttachments(attachments []repositories.Attachment) []int64 {
+	ids := make([]int64, 0, len(attachments))
+	for _, attachment := range attachments {
+		ids = append(ids, attachment.UploadedByID)
 	}
 
 	return ids
 }
 
-func idsDeHistorial(historial []repositories.HistoryEntry) []int64 {
-	ids := make([]int64, 0, len(historial))
-	for _, entrada := range historial {
-		if entrada.ActorID != nil {
-			ids = append(ids, *entrada.ActorID)
+func idsOfHistory(history []repositories.HistoryEntry) []int64 {
+	ids := make([]int64, 0, len(history))
+	for _, input := range history {
+		if input.ActorID != nil {
+			ids = append(ids, *input.ActorID)
 		}
 	}
 
 	return ids
 }
 
-// idsDeObservadores junta los identificadores que hay que leer para pintar la lista: quien observa y
-// quien lo añadió.
-func idsDeObservadores(observadores []repositories.TicketObserver) []int64 {
-	ids := make([]int64, 0, len(observadores)*2)
-	for _, observador := range observadores {
-		ids = append(ids, observador.AccountID, observador.AddedByID)
+// idsOfObservers gathers the identifiers that must be read to render the list: who observes and
+// who added them.
+func idsOfObservers(observers []repositories.TicketObserver) []int64 {
+	ids := make([]int64, 0, len(observers)*2)
+	for _, observer := range observers {
+		ids = append(ids, observer.AccountID, observer.AddedByID)
 	}
 
 	return ids
 }
 
-// aObservadores traduce los observadores de un hilo a lo que ve la ficha.
-func (s *Service) aObservadores(observadores []repositories.TicketObserver, porID map[int64]auth.Account) []Observer {
-	convertidos := make([]Observer, 0, len(observadores))
+// toObservers translates a thread's observers into what the view sees.
+func (s *Service) toObservers(observers []repositories.TicketObserver, byID map[int64]auth.Account) []Observer {
+	convertidos := make([]Observer, 0, len(observers))
 
-	for _, observador := range observadores {
+	for _, observer := range observers {
 		convertidos = append(convertidos, Observer{
-			ID:        observador.ID,
-			Account:   cuentaDeID(porID, observador.AccountID),
-			AddedBy:   cuentaDeID(porID, observador.AddedByID),
-			CreatedAt: observador.CreatedAt,
+			ID:        observer.ID,
+			Account:   accountOfID(byID, observer.AccountID),
+			AddedBy:   accountOfID(byID, observer.AddedByID),
+			CreatedAt: observer.CreatedAt,
 		})
 	}
 
 	return convertidos
 }
 
-// traducirTicket deja el error del repositorio en el del servicio, que es el que viaja a la API.
-func traducirTicket(err error) error {
+// translateTicket turns the repository error into the service error, which is the one that travels to the API.
+func translateTicket(err error) error {
 	if err == repositories.ErrTicketNotFound {
 		return ErrTicketNotFound
 	}

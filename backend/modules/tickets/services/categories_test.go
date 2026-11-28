@@ -10,207 +10,234 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// catalogoStub es un `Catalogo` de mentira para probar las reglas del servicio sin base de datos.
+// catalogStub is a fake `Catalog` for testing the service rules without a database.
 //
-// Implementa lo que estas pruebas preguntan; lo demás lo hereda del `Catalogo` incrustado, que es
-// nulo: si una prueba llama a algo que no está aquí, revienta y se ve que falta.
-type catalogoStub struct {
-	Catalogo
-	porID       map[int64]repositories.TicketCategory
-	activas     int64
-	creadas     []repositories.TicketCategory
-	actualizada *repositories.TicketCategory
+// It implements what these tests ask; the rest is inherited from the embedded `Catalog`, which is
+// nil: if a test calls something that is not here, it crashes and the gap becomes visible.
+type catalogStub struct {
+	Catalog
+	byID     map[int64]repositories.TicketCategory
+	active   int64
+	createds []repositories.TicketCategory
+	updated  *repositories.TicketCategory
 
-	// Las subcategorías y cuántas activas tiene cada categoría, que es lo que decide si el ticket
-	// está obligado a elegir una.
-	subcategorias        map[int64]repositories.TicketSubcategory
-	activasPorCategoria  map[int64]int64
-	subcategoriasCreadas []repositories.TicketSubcategory
-	subcategoriaEditada  *repositories.TicketSubcategory
+	// Subcategories and how many active ones each category has, which is what decides whether the ticket
+	// is required to choose one.
+	subcategories         map[int64]repositories.TicketSubcategory
+	activeByCategory      map[int64]int64
+	subcategoriesCreateds []repositories.TicketSubcategory
+	subcategoryEditada    *repositories.TicketSubcategory
 
-	// El catálogo de etiquetas, indexado por el nombre normalizado —que es como se busca—, la cuenta
-	// de tickets que lleva cada una y lo que las pruebas quieren mirar después.
-	etiquetas        map[string]repositories.TicketTagName
-	cuentas          map[int64]int64
-	etiquetasCreadas []repositories.TicketTagName
-	etiquetaEditada  *repositories.TicketTagName
-	etiquetaBorrada  *int64
+	// The tag catalog, indexed by normalized name —which is how it is looked up—, the ticket
+	// count each one carries, and what the tests want to check afterward.
+	tags         map[string]repositories.TicketTagName
+	accounts     map[int64]int64
+	tagsCreateds []repositories.TicketTagName
+	tagEditada   *repositories.TicketTagName
+	tagBorrada   *int64
 
-	// Lo que devuelven las dos listas: las sugerencias de siempre y el catálogo entero.
-	sugeridas []repositories.TagConCuenta
-	catalogo  []repositories.TagConCuenta
+	// What the two lists return: the usual suggestions and the full catalog.
+	sugeridas []repositories.TagWithAccount
+	catalog   []repositories.TagWithAccount
 }
 
-func (c *catalogoStub) ListTags(prefijo string, limite int) ([]repositories.TagConCuenta, error) {
+func (c *catalogStub) ListTags(prefijo string, limit int) ([]repositories.TagWithAccount, error) {
 	return c.sugeridas, nil
 }
 
-func (c *catalogoStub) ListAllTags() ([]repositories.TagConCuenta, error) {
-	return c.catalogo, nil
+func (c *catalogStub) ListAllTags() ([]repositories.TagWithAccount, error) {
+	return c.catalog, nil
 }
 
-func (c *catalogoStub) TagNameByNormalized(normalized string) (repositories.TicketTagName, error) {
-	if etiqueta, hay := c.etiquetas[normalized]; hay {
-		return etiqueta, nil
+func (c *catalogStub) ListSystemTags(systemID int64) ([]repositories.TagWithAccount, error) {
+	return nil, nil
+}
+
+func (c *catalogStub) CountSystemTags(systemID int64) (int64, error) {
+	return 0, nil
+}
+
+func (c *catalogStub) ListGlobalDevelopmentTags() ([]repositories.TagWithAccount, error) {
+	return nil, nil
+}
+
+func (c *catalogStub) TagNameByGlobalDevelopmentNormalized(normalized string) (repositories.TicketTagName, error) {
+	return repositories.TicketTagName{}, repositories.ErrTagNotFound
+}
+
+func (c *catalogStub) TagNameBySystemNormalized(systemID int64, normalized string) (repositories.TicketTagName, error) {
+	return repositories.TicketTagName{}, repositories.ErrTagNotFound
+}
+
+func (c *catalogStub) TagNameByID(id int64) (repositories.TicketTagName, error) {
+	if tag, there_is := c.tags[""]; there_is && tag.ID == id {
+		return tag, nil
+	}
+	return repositories.TicketTagName{}, repositories.ErrTagNotFound
+}
+
+func (c *catalogStub) TagNameByNormalized(normalized string) (repositories.TicketTagName, error) {
+	if tag, there_is := c.tags[normalized]; there_is {
+		return tag, nil
 	}
 
 	return repositories.TicketTagName{}, repositories.ErrTagNotFound
 }
 
-func (c *catalogoStub) CreateTagName(nombre repositories.TicketTagName) (repositories.TicketTagName, error) {
-	if c.etiquetas == nil {
-		c.etiquetas = map[string]repositories.TicketTagName{}
+func (c *catalogStub) CreateTagName(name repositories.TicketTagName) (repositories.TicketTagName, error) {
+	if c.tags == nil {
+		c.tags = map[string]repositories.TicketTagName{}
 	}
-	if _, hay := c.etiquetas[nombre.Normalized]; hay {
+	if _, there_is := c.tags[name.Normalized]; there_is {
 		return repositories.TicketTagName{}, repositories.ErrTagDuplicate
 	}
 
-	nombre.ID = 77
-	c.etiquetas[nombre.Normalized] = nombre
-	c.etiquetasCreadas = append(c.etiquetasCreadas, nombre)
+	name.ID = 77
+	c.tags[name.Normalized] = name
+	c.tagsCreateds = append(c.tagsCreateds, name)
 
-	return nombre, nil
+	return name, nil
 }
 
-func (c *catalogoStub) UpdateTagName(nombre repositories.TicketTagName) error {
-	c.etiquetaEditada = &nombre
+func (c *catalogStub) UpdateTagName(name repositories.TicketTagName) error {
+	c.tagEditada = &name
 
-	// El mapa va por normalizado, así que al renombrar cambia de clave.
-	for clave, etiqueta := range c.etiquetas {
-		if etiqueta.ID == nombre.ID {
-			delete(c.etiquetas, clave)
+	// The map is keyed by normalized name, so renaming changes its key.
+	for key, tag := range c.tags {
+		if tag.ID == name.ID {
+			delete(c.tags, key)
 		}
 	}
-	if c.etiquetas == nil {
-		c.etiquetas = map[string]repositories.TicketTagName{}
+	if c.tags == nil {
+		c.tags = map[string]repositories.TicketTagName{}
 	}
-	c.etiquetas[nombre.Normalized] = nombre
+	c.tags[name.Normalized] = name
 
 	return nil
 }
 
-func (c *catalogoStub) DeleteTagName(id int64) error {
-	c.etiquetaBorrada = &id
+func (c *catalogStub) DeleteTagName(id int64) error {
+	c.tagBorrada = &id
 
 	return nil
 }
 
-func (c *catalogoStub) CountTicketsWithTag(id int64) (int64, error) { return c.cuentas[id], nil }
+func (c *catalogStub) CountTicketsWithTag(id int64) (int64, error) { return c.accounts[id], nil }
 
-func (c *catalogoStub) CategoryByID(id int64) (repositories.TicketCategory, error) {
-	if categoria, hay := c.porID[id]; hay {
-		return categoria, nil
+func (c *catalogStub) CategoryByID(id int64) (repositories.TicketCategory, error) {
+	if category, there_is := c.byID[id]; there_is {
+		return category, nil
 	}
 
 	return repositories.TicketCategory{}, repositories.ErrCategoryNotFound
 }
 
-func (c *catalogoStub) CategoryByNormalized(normalized string) (repositories.TicketCategory, error) {
-	for _, categoria := range c.porID {
-		if categoria.Normalized == normalized {
-			return categoria, nil
+func (c *catalogStub) CategoryByNormalized(normalized string) (repositories.TicketCategory, error) {
+	for _, category := range c.byID {
+		if category.Normalized == normalized {
+			return category, nil
 		}
 	}
 
 	return repositories.TicketCategory{}, repositories.ErrCategoryNotFound
 }
 
-func (c *catalogoStub) CountActiveCategories() (int64, error) { return c.activas, nil }
+func (c *catalogStub) CountActiveCategories() (int64, error) { return c.active, nil }
 
-func (c *catalogoStub) SubcategoryByID(id int64) (repositories.TicketSubcategory, error) {
-	if subcategoria, hay := c.subcategorias[id]; hay {
-		return subcategoria, nil
+func (c *catalogStub) SubcategoryByID(id int64) (repositories.TicketSubcategory, error) {
+	if subcategory, there_is := c.subcategories[id]; there_is {
+		return subcategory, nil
 	}
 
 	return repositories.TicketSubcategory{}, repositories.ErrSubcategoryNotFound
 }
 
-func (c *catalogoStub) SubcategoryByNormalized(categoryID int64, normalized string) (repositories.TicketSubcategory, error) {
-	for _, subcategoria := range c.subcategorias {
-		if subcategoria.CategoryID == categoryID && subcategoria.Normalized == normalized {
-			return subcategoria, nil
+func (c *catalogStub) SubcategoryByNormalized(categoryID int64, normalized string) (repositories.TicketSubcategory, error) {
+	for _, subcategory := range c.subcategories {
+		if subcategory.CategoryID == categoryID && subcategory.Normalized == normalized {
+			return subcategory, nil
 		}
 	}
 
 	return repositories.TicketSubcategory{}, repositories.ErrSubcategoryNotFound
 }
 
-func (c *catalogoStub) CountActiveSubcategories(categoryID int64) (int64, error) {
-	return c.activasPorCategoria[categoryID], nil
+func (c *catalogStub) CountActiveSubcategories(categoryID int64) (int64, error) {
+	return c.activeByCategory[categoryID], nil
 }
 
-func (c *catalogoStub) CreateSubcategory(subcategoria repositories.TicketSubcategory) (repositories.TicketSubcategory, error) {
-	if c.subcategorias == nil {
-		c.subcategorias = map[int64]repositories.TicketSubcategory{}
+func (c *catalogStub) CreateSubcategory(subcategory repositories.TicketSubcategory) (repositories.TicketSubcategory, error) {
+	if c.subcategories == nil {
+		c.subcategories = map[int64]repositories.TicketSubcategory{}
 	}
-	if _, hay := c.subcategorias[subcategoria.ID]; hay {
+	if _, there_is := c.subcategories[subcategory.ID]; there_is {
 		return repositories.TicketSubcategory{}, repositories.ErrSubcategoryDuplicate
 	}
 
-	subcategoria.ID = 88
-	c.subcategorias[subcategoria.ID] = subcategoria
-	c.subcategoriasCreadas = append(c.subcategoriasCreadas, subcategoria)
+	subcategory.ID = 88
+	c.subcategories[subcategory.ID] = subcategory
+	c.subcategoriesCreateds = append(c.subcategoriesCreateds, subcategory)
 
-	return subcategoria, nil
+	return subcategory, nil
 }
 
-func (c *catalogoStub) UpdateSubcategory(subcategoria repositories.TicketSubcategory) error {
-	c.subcategoriaEditada = &subcategoria
-	if c.subcategorias == nil {
-		c.subcategorias = map[int64]repositories.TicketSubcategory{}
+func (c *catalogStub) UpdateSubcategory(subcategory repositories.TicketSubcategory) error {
+	c.subcategoryEditada = &subcategory
+	if c.subcategories == nil {
+		c.subcategories = map[int64]repositories.TicketSubcategory{}
 	}
-	c.subcategorias[subcategoria.ID] = subcategoria
+	c.subcategories[subcategory.ID] = subcategory
 
 	return nil
 }
 
-func (c *catalogoStub) SubcategoryWithCount(id int64) (repositories.SubcategoryConCuenta, error) {
-	subcategoria, err := c.SubcategoryByID(id)
+func (c *catalogStub) SubcategoryWithCount(id int64) (repositories.SubcategoryWithAccount, error) {
+	subcategory, err := c.SubcategoryByID(id)
 	if err != nil {
-		return repositories.SubcategoryConCuenta{}, err
+		return repositories.SubcategoryWithAccount{}, err
 	}
 
-	return repositories.SubcategoryConCuenta{
-		ID: subcategoria.ID, CategoryID: subcategoria.CategoryID, Name: subcategoria.Name,
-		Normalized: subcategoria.Normalized, Active: subcategoria.Active,
+	return repositories.SubcategoryWithAccount{
+		ID: subcategory.ID, CategoryID: subcategory.CategoryID, Name: subcategory.Name,
+		Normalized: subcategory.Normalized, Active: subcategory.Active,
 	}, nil
 }
 
-func (c *catalogoStub) UpdateCategory(categoria repositories.TicketCategory) error {
-	c.actualizada = &categoria
-	if c.porID == nil {
-		c.porID = map[int64]repositories.TicketCategory{}
+func (c *catalogStub) UpdateCategory(category repositories.TicketCategory) error {
+	c.updated = &category
+	if c.byID == nil {
+		c.byID = map[int64]repositories.TicketCategory{}
 	}
-	c.porID[categoria.ID] = categoria
+	c.byID[category.ID] = category
 
 	return nil
 }
 
-func (c *catalogoStub) CreateCategory(categoria repositories.TicketCategory) (repositories.TicketCategory, error) {
-	categoria.ID = 99
-	c.creadas = append(c.creadas, categoria)
+func (c *catalogStub) CreateCategory(category repositories.TicketCategory) (repositories.TicketCategory, error) {
+	category.ID = 99
+	c.createds = append(c.createds, category)
 
-	return categoria, nil
+	return category, nil
 }
 
-func (c *catalogoStub) CategoryWithCount(id int64) (repositories.CategoryConCuenta, error) {
-	categoria, err := c.CategoryByID(id)
+func (c *catalogStub) CategoryWithCount(id int64) (repositories.CategoryWithAccount, error) {
+	category, err := c.CategoryByID(id)
 	if err != nil {
-		return repositories.CategoryConCuenta{}, err
+		return repositories.CategoryWithAccount{}, err
 	}
 
-	return repositories.CategoryConCuenta{
-		ID:         categoria.ID,
-		Name:       categoria.Name,
-		Normalized: categoria.Normalized,
-		Active:     categoria.Active,
+	return repositories.CategoryWithAccount{
+		ID:         category.ID,
+		Name:       category.Name,
+		Normalized: category.Normalized,
+		Active:     category.Active,
 	}, nil
 }
 
-// TestNormalizarEtiqueta: minúsculas, espacios por guiones, sin acentos y fuera todo lo que no sea
-// letra, número o guion (docs/modules/tickets.md, decisión 68).
-func TestNormalizarEtiqueta(t *testing.T) {
-	casos := []struct {
+// TestNormalizeTag: lowercase, spaces to hyphens, no accents, and everything that is not a
+// letter, number, or hyphen removed (docs/modules/tickets.md, decision 68).
+func TestNormalizeTag(t *testing.T) {
+	cases := []struct {
 		bruta  string
 		quiere string
 	}{
@@ -222,12 +249,12 @@ func TestNormalizarEtiqueta(t *testing.T) {
 		{"red_wifi", "redwifi"},
 		{"¿qué?", "que"},
 		{"2026", "2026"},
-		// El guion de dentro se queda, y el de los extremos se cae.
+		// The inner hyphen stays, and the ones at the ends are dropped.
 		{"-red-", "red"},
 	}
 
-	for _, caso := range casos {
-		obtenida, err := NormalizarEtiqueta(caso.bruta)
+	for _, caso := range cases {
+		obtenida, err := NormalizeTag(caso.bruta)
 		if err != nil {
 			t.Fatalf("NormalizarEtiqueta(%q) falló: %v", caso.bruta, err)
 		}
@@ -236,27 +263,27 @@ func TestNormalizarEtiqueta(t *testing.T) {
 		}
 	}
 
-	// **Una etiqueta que se queda vacía se rechaza**: sólo signos o espacios no es una etiqueta.
+	// **A tag that comes out empty is rejected**: only signs or spaces is not a tag.
 	for _, bruta := range []string{"", "   ", "!!!", "¿?", "..."} {
-		if _, err := NormalizarEtiqueta(bruta); !errors.Is(err, ErrTagRequired) {
+		if _, err := NormalizeTag(bruta); !errors.Is(err, ErrTagRequired) {
 			t.Fatalf("%q debería rechazarse con %v y salió %v", bruta, ErrTagRequired, err)
 		}
 	}
 
-	// Y una que pasa del tope también, en vez de guardar algo que estropea el chip:
+	// And one that exceeds the limit too, instead of storing something that breaks the chip:
 	larga := make([]rune, MaxTagLength+1)
 	for i := range larga {
 		larga[i] = 'a'
 	}
-	if _, err := NormalizarEtiqueta(string(larga)); !errors.Is(err, ErrTagTooLong) {
+	if _, err := NormalizeTag(string(larga)); !errors.Is(err, ErrTagTooLong) {
 		t.Fatalf("una etiqueta de más de %d caracteres debería rechazarse con %v", MaxTagLength, ErrTagTooLong)
 	}
 }
 
-// TestNormalizarEtiquetas: la misma etiqueta dos veces es una vez, y se conserva el orden en que se
-// escriben, que es el de la pantalla.
-func TestNormalizarEtiquetas(t *testing.T) {
-	obtenidas, err := NormalizarEtiquetas([]string{"Red Wifi", "red-wifi", "Licencias", "  licencias  ", "Impresoras"})
+// TestNormalizeTags: the same tag twice is once, and the order in which they are
+// written is preserved, which is the screen's order.
+func TestNormalizeTags(t *testing.T) {
+	obtenidas, err := NormalizeTags([]string{"Red Wifi", "red-wifi", "Licencias", "  licencias  ", "Impresoras"})
 	if err != nil {
 		t.Fatalf("NormalizarEtiquetas falló: %v", err)
 	}
@@ -271,15 +298,15 @@ func TestNormalizarEtiquetas(t *testing.T) {
 		}
 	}
 
-	if _, err := NormalizarEtiquetas([]string{"red", "!!!"}); !errors.Is(err, ErrTagRequired) {
+	if _, err := NormalizeTags([]string{"red", "!!!"}); !errors.Is(err, ErrTagRequired) {
 		t.Fatalf("una etiqueta vacía en la lista debería rechazar la lista entera, y salió %v", err)
 	}
 }
 
-// TestNormalizarCategoria: el nombre normalizado es minúsculas y sin acentos, y es lo que impide
-// «Red» y «red» en el mismo catálogo (decisión 65).
-func TestNormalizarCategoria(t *testing.T) {
-	casos := map[string]string{
+// TestNormalizeCategory: the normalized name is lowercase and accent-free, and it is what prevents
+// “Red” and “red” in the same catalog (decision 65).
+func TestNormalizeCategory(t *testing.T) {
+	cases := map[string]string{
 		"Red":              "red",
 		"  Software  ":     "software",
 		"LICENCIAS":        "licencias",
@@ -288,145 +315,145 @@ func TestNormalizarCategoria(t *testing.T) {
 		"Software interno": "software interno",
 	}
 
-	for nombre, quiere := range casos {
-		if obtenido := NormalizarCategoria(nombre); obtenido != quiere {
-			t.Fatalf("NormalizarCategoria(%q) = %q, se esperaba %q", nombre, obtenido, quiere)
+	for name, quiere := range cases {
+		if obtenido := NormalizeCategory(name); obtenido != quiere {
+			t.Fatalf("NormalizarCategoria(%q) = %q, se esperaba %q", name, obtenido, quiere)
 		}
 	}
 }
 
-// TestCategoriaDelTicket: las tres claves de la categoría de un ticket —no la has puesto, no existe o
-// está retirada—, que son tres cosas distintas (decisiones 65 y 66).
-func TestCategoriaDelTicket(t *testing.T) {
-	servicio := &Service{categories: &catalogoStub{porID: map[int64]repositories.TicketCategory{
+// TestCategoryOfTicket: the three keys for a ticket's category —you did not set it, it does not exist, or
+// it is retired—, which are three different things (decisions 65 and 66).
+func TestCategoryOfTicket(t *testing.T) {
+	servicio := &Service{categories: &catalogStub{byID: map[int64]repositories.TicketCategory{
 		1: {ID: 1, Name: "Red", Normalized: "red", Active: true},
 		2: {ID: 2, Name: "Retirada", Normalized: "retirada", Active: false},
 	}}}
 
-	if _, err := servicio.categoriaParaTicket(0); !errors.Is(err, ErrCategoryRequired) {
+	if _, err := servicio.categoryToTicket(0); !errors.Is(err, ErrCategoryRequired) {
 		t.Fatalf("sin categoría debería salir %v y salió %v", ErrCategoryRequired, err)
 	}
-	if _, err := servicio.categoriaParaTicket(99); !errors.Is(err, ErrCategoryNotFound) {
+	if _, err := servicio.categoryToTicket(99); !errors.Is(err, ErrCategoryNotFound) {
 		t.Fatalf("una categoría que no existe debería salir %v y salió %v", ErrCategoryNotFound, err)
 	}
-	if _, err := servicio.categoriaParaTicket(2); !errors.Is(err, ErrCategoryInactive) {
+	if _, err := servicio.categoryToTicket(2); !errors.Is(err, ErrCategoryInactive) {
 		t.Fatalf("una categoría retirada debería salir %v y salió %v", ErrCategoryInactive, err)
 	}
 
-	categoria, err := servicio.categoriaParaTicket(1)
-	if err != nil || categoria.ID != 1 {
-		t.Fatalf("una categoría activa debería valer, y salió %v (%v)", categoria, err)
+	category, err := servicio.categoryToTicket(1)
+	if err != nil || category.ID != 1 {
+		t.Fatalf("una categoría activa debería valer, y salió %v (%v)", category, err)
 	}
 }
 
-// TestSubcategoriaDelTicket: opcional cuando la categoría no tiene subcategorías activas,
-// obligatoria cuando las tiene, y siempre de la categoría del ticket.
-func TestSubcategoriaDelTicket(t *testing.T) {
+// TestSubcategoryOfTicket: optional when the category has no active subcategories,
+// required when it has them, and always from the ticket's category.
+func TestSubcategoryOfTicket(t *testing.T) {
 	uno := int64(1)
 	siete := int64(7)
 	ocho := int64(8)
-	servicio := &Service{categories: &catalogoStub{
-		porID: map[int64]repositories.TicketCategory{
+	servicio := &Service{categories: &catalogStub{
+		byID: map[int64]repositories.TicketCategory{
 			1: {ID: 1, Name: "Software", Normalized: "software", Active: true},
 			2: {ID: 2, Name: "General", Normalized: "general", Active: true},
 		},
-		activasPorCategoria: map[int64]int64{1: 2, 2: 0},
-		subcategorias: map[int64]repositories.TicketSubcategory{
+		activeByCategory: map[int64]int64{1: 2, 2: 0},
+		subcategories: map[int64]repositories.TicketSubcategory{
 			7: {ID: 7, CategoryID: 1, Name: "Web", Normalized: "web", Active: true},
 			8: {ID: 8, CategoryID: 2, Name: "Otra", Normalized: "otra", Active: true},
 		},
 	}}
 
-	// La categoría 2 no tiene subcategorías activas: sin subcategoría vale, y mandar una se rechaza.
-	if subcategoria, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 2}, nil); err != nil || subcategoria != nil {
-		t.Fatalf("sin subcategorías debería valer y salió %v (%v)", subcategoria, err)
+	// Category 2 has no active subcategories: without a subcategory it is valid, and sending one is rejected.
+	if subcategory, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 2}, nil); err != nil || subcategory != nil {
+		t.Fatalf("sin subcategorías debería valer y salió %v (%v)", subcategory, err)
 	}
-	if _, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 2}, &uno); !errors.Is(err, ErrSubcategoryNotAvailable) {
+	if _, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 2}, &uno); !errors.Is(err, ErrSubcategoryNotAvailable) {
 		t.Fatalf("una subcategoría en una categoría sin subcategorías debería salir %v y salió %v", ErrSubcategoryNotAvailable, err)
 	}
 
-	// La categoría 1 tiene subcategorías activas: sin elegir una, no.
-	if _, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 1}, nil); !errors.Is(err, ErrSubcategoryRequired) {
+	// Category 1 has active subcategories: without choosing one, no.
+	if _, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 1}, nil); !errors.Is(err, ErrSubcategoryRequired) {
 		t.Fatalf("sin subcategoría debería salir %v y salió %v", ErrSubcategoryRequired, err)
 	}
 
-	// Una de otra categoría no vale, aunque exista.
-	if _, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 1}, &ocho); !errors.Is(err, ErrSubcategoryMismatch) {
+	// One from another category is not valid, even if it exists.
+	if _, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 1}, &ocho); !errors.Is(err, ErrSubcategoryMismatch) {
 		t.Fatalf("una subcategoría de otra categoría debería salir %v y salió %v", ErrSubcategoryMismatch, err)
 	}
 
-	// Una que no existe y una retirada tienen sus propias claves.
-	if _, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 1}, &uno); !errors.Is(err, ErrSubcategoryNotFound) {
+	// One that does not exist and a retired one have their own keys.
+	if _, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 1}, &uno); !errors.Is(err, ErrSubcategoryNotFound) {
 		t.Fatalf("una subcategoría que no existe debería salir %v y salió %v", ErrSubcategoryNotFound, err)
 	}
-	stub := servicio.categories.(*catalogoStub)
-	stub.subcategorias[9] = repositories.TicketSubcategory{ID: 9, CategoryID: 1, Name: "Retirada", Normalized: "retirada", Active: false}
+	stub := servicio.categories.(*catalogStub)
+	stub.subcategories[9] = repositories.TicketSubcategory{ID: 9, CategoryID: 1, Name: "Retirada", Normalized: "retirada", Active: false}
 	nueve := int64(9)
-	if _, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 1}, &nueve); !errors.Is(err, ErrSubcategoryInactive) {
+	if _, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 1}, &nueve); !errors.Is(err, ErrSubcategoryInactive) {
 		t.Fatalf("una subcategoría retirada debería salir %v y salió %v", ErrSubcategoryInactive, err)
 	}
 
-	// La válida se devuelve entera.
-	subcategoria, err := servicio.subcategoriaParaTicket(repositories.TicketCategory{ID: 1}, &siete)
-	if err != nil || subcategoria == nil || subcategoria.ID != 7 {
-		t.Fatalf("la subcategoría válida debería volver, y salió %v (%v)", subcategoria, err)
+	// The valid one is returned whole.
+	subcategory, err := servicio.subcategoryToTicket(repositories.TicketCategory{ID: 1}, &siete)
+	if err != nil || subcategory == nil || subcategory.ID != 7 {
+		t.Fatalf("la subcategoría válida debería volver, y salió %v (%v)", subcategory, err)
 	}
 }
 
-// TestCrearSubcategoria: el nombre se normaliza, el choque es dentro de la categoría y sólo el
-// Administrador la crea.
-func TestCrearSubcategoria(t *testing.T) {
-	stub := &catalogoStub{
-		porID: map[int64]repositories.TicketCategory{
+// TestCreateSubcategory: the name is normalized, the collision is within the category, and only the
+// Administrator creates it.
+func TestCreateSubcategory(t *testing.T) {
+	stub := &catalogStub{
+		byID: map[int64]repositories.TicketCategory{
 			1: {ID: 1, Name: "Software", Normalized: "software", Active: true},
 		},
-		subcategorias: map[int64]repositories.TicketSubcategory{
+		subcategories: map[int64]repositories.TicketSubcategory{
 			7: {ID: 7, CategoryID: 1, Name: "Web", Normalized: "web", Active: true},
 		},
 	}
 	servicio := &Service{categories: stub}
 
-	creada, err := servicio.CreateSubcategory(1, "  Escritorio  ", administrador)
+	created, err := servicio.CreateSubcategory(1, "  Escritorio  ", administrator)
 	if err != nil {
 		t.Fatalf("crear una subcategoría válida falló: %v", err)
 	}
-	if creada.Name != "Escritorio" || creada.CategoryID != 1 || creada.ID != 88 {
-		t.Fatalf("la subcategoría creada salió %+v", creada)
+	if created.Name != "Escritorio" || created.CategoryID != 1 || created.ID != 88 {
+		t.Fatalf("la subcategoría creada salió %+v", created)
 	}
-	if len(stub.subcategoriasCreadas) != 1 || stub.subcategoriasCreadas[0].Normalized != "escritorio" {
-		t.Fatalf("la subcategoría no se guardó normalizada: %+v", stub.subcategoriasCreadas)
+	if len(stub.subcategoriesCreateds) != 1 || stub.subcategoriesCreateds[0].Normalized != "escritorio" {
+		t.Fatalf("la subcategoría no se guardó normalizada: %+v", stub.subcategoriesCreateds)
 	}
 
-	// El choque se compara dentro de la categoría: «web» ya está en la 1.
-	if _, err := servicio.CreateSubcategory(1, "WEB", administrador); !errors.Is(err, ErrSubcategoryDuplicate) {
+	// The collision is compared within the category: “web” is already in 1.
+	if _, err := servicio.CreateSubcategory(1, "WEB", administrator); !errors.Is(err, ErrSubcategoryDuplicate) {
 		t.Fatalf("repetir el nombre debería salir %v y salió %v", ErrSubcategoryDuplicate, err)
 	}
 
-	if _, err := servicio.CreateSubcategory(1, "   ", administrador); !errors.Is(err, ErrSubcategoryNameRequired) {
+	if _, err := servicio.CreateSubcategory(1, "   ", administrator); !errors.Is(err, ErrSubcategoryNameRequired) {
 		t.Fatalf("un nombre vacío debería salir %v y salió %v", ErrSubcategoryNameRequired, err)
 	}
 
-	for _, quien := range []auth.Identity{soporte, desarrollo, usuario} {
-		if _, err := servicio.CreateSubcategory(1, "Otra", quien); !errors.Is(err, ErrSubcategoryForbidden) {
-			t.Fatalf("el papel %s no puede crear subcategorías, y salió %v", quien.Role, err)
+	for _, who := range []auth.Identity{support, development, user} {
+		if _, err := servicio.CreateSubcategory(1, "Otra", who); !errors.Is(err, ErrSubcategoryForbidden) {
+			t.Fatalf("el papel %s no puede crear subcategorías, y salió %v", who.Role, err)
 		}
 	}
 }
 
-// TestRetirarSubcategoria: retirar y reactivar es del Administrador, y retirar la última activa se
-// permite: la categoría vuelve a quedarse sin subcategorías.
-func TestRetirarSubcategoria(t *testing.T) {
-	stub := &catalogoStub{
-		porID: map[int64]repositories.TicketCategory{
+// TestRetireSubcategory: retiring and reactivating is the Administrator's job, and retiring the last active one is
+// allowed: the category ends up without subcategories again.
+func TestRetireSubcategory(t *testing.T) {
+	stub := &catalogStub{
+		byID: map[int64]repositories.TicketCategory{
 			1: {ID: 1, Name: "Software", Normalized: "software", Active: true},
 		},
-		subcategorias: map[int64]repositories.TicketSubcategory{
+		subcategories: map[int64]repositories.TicketSubcategory{
 			7: {ID: 7, CategoryID: 1, Name: "Web", Normalized: "web", Active: true},
 		},
 	}
 	servicio := &Service{categories: stub, now: time.Now}
 
-	retirada, err := servicio.SubcategoryState(7, false, administrador)
+	retirada, err := servicio.SubcategoryState(7, false, administrator)
 	if err != nil {
 		t.Fatalf("retirar una subcategoría falló: %v", err)
 	}
@@ -434,123 +461,124 @@ func TestRetirarSubcategoria(t *testing.T) {
 		t.Fatal("la subcategoría tenía que quedar retirada")
 	}
 
-	for _, quien := range []auth.Identity{soporte, desarrollo, usuario} {
-		if _, err := servicio.SubcategoryState(7, true, quien); !errors.Is(err, ErrSubcategoryForbidden) {
-			t.Fatalf("el papel %s no puede reactivarla, y salió %v", quien.Role, err)
+	for _, who := range []auth.Identity{support, development, user} {
+		if _, err := servicio.SubcategoryState(7, true, who); !errors.Is(err, ErrSubcategoryForbidden) {
+			t.Fatalf("el papel %s no puede reactivarla, y salió %v", who.Role, err)
 		}
 	}
 }
 
-// TestRetirarLaUltimaActiva: el catálogo no se puede quedar sin ninguna categoría activa, porque el
-// alta no tendría qué ofrecer (decisión 65). Y retirar es **sólo del Administrador** (decisión 64).
-func TestRetirarLaUltimaActiva(t *testing.T) {
-	nueva := func(activas int64) *catalogoStub {
-		return &catalogoStub{
-			porID: map[int64]repositories.TicketCategory{
+// TestRetireTheLastActive: the catalog cannot be left without any active category, because the
+// creation form would have nothing to offer (decision 65). And retiring is **Administrator-only** (decision 64).
+func TestRetireTheLastActive(t *testing.T) {
+	nueva := func(active int64) *catalogStub {
+		return &catalogStub{
+			byID: map[int64]repositories.TicketCategory{
 				1: {ID: 1, Name: "General", Normalized: "general", Active: true},
 				2: {ID: 2, Name: "Red", Normalized: "red", Active: true},
 			},
-			activas: activas,
+			active: active,
 		}
 	}
 
-	// Con dos activas, retirar una se puede.
+	// With two active ones, retiring one is allowed.
 	servicio := &Service{categories: nueva(2), now: time.Now}
-	categoria, err := servicio.CategoryState(2, false, administrador)
+	category, err := servicio.CategoryState(2, false, administrator)
 	if err != nil {
 		t.Fatalf("con dos activas debería poder retirarse una, y salió %v", err)
 	}
-	if categoria.Active {
+	if category.Active {
 		t.Fatal("la categoría tenía que quedar retirada")
 	}
 
-	// Con una sola, no: es la última que le queda al alta.
+	// With only one, no: it is the last one left for the creation form.
 	servicio = &Service{categories: nueva(1), now: time.Now}
-	if _, err := servicio.CategoryState(1, false, administrador); !errors.Is(err, ErrCategoryLastActive) {
+	if _, err := servicio.CategoryState(1, false, administrator); !errors.Is(err, ErrCategoryLastActive) {
 		t.Fatalf("retirar la última activa debería salir %v y salió %v", ErrCategoryLastActive, err)
 	}
 
-	// Reactivar no mira el número de activas.
-	if _, err := servicio.CategoryState(2, true, administrador); err != nil {
+	// Reactivating does not look at the number of active ones.
+	if _, err := servicio.CategoryState(2, true, administrator); err != nil {
 		t.Fatalf("reactivar no debería fallar, y salió %v", err)
 	}
 
-	// Y quien no es Administrador no retira ni reactiva.
-	for _, quien := range []auth.Identity{soporte, desarrollo, usuario} {
-		if _, err := servicio.CategoryState(1, false, quien); !errors.Is(err, ErrCategoryForbidden) {
-			t.Fatalf("el papel %s no puede retirar, y salió %v", quien.Role, err)
+	// And whoever is not an Administrator neither retires nor reactivates.
+	for _, who := range []auth.Identity{support, development, user} {
+		if _, err := servicio.CategoryState(1, false, who); !errors.Is(err, ErrCategoryForbidden) {
+			t.Fatalf("el papel %s no puede retirar, y salió %v", who.Role, err)
 		}
 	}
 }
 
-// TestPermisosDelCatalogo: **el catálogo lo mantiene sólo el Administrador** (decisión 83, que corrige
-// la 73): el usuario, Soporte y Desarrollo no lo tocan, y el Administrador sí.
-func TestPermisosDelCatalogo(t *testing.T) {
-	servicio := &Service{categories: &catalogoStub{porID: map[int64]repositories.TicketCategory{
+// TestPermissionsOfCatalog: **the catalog is maintained only by the Administrator** (decision 83, which corrects
+// 73): the user, Support, and Development do not touch it, and the Administrator does.
+func TestPermissionsOfCatalog(t *testing.T) {
+	servicio := &Service{categories: &catalogStub{byID: map[int64]repositories.TicketCategory{
 		1: {ID: 1, Name: "Red", Normalized: "red", Active: true},
 	}}}
 
-	for _, quien := range []auth.Identity{usuario, soporte, desarrollo} {
-		if _, err := servicio.CreateCategory("Nueva", quien); !errors.Is(err, ErrCategoryForbidden) {
-			t.Fatalf("el papel %s no puede crear categorías, y salió %v", quien.Role, err)
+	for _, who := range []auth.Identity{user, support, development} {
+		if _, err := servicio.CreateCategory("Nueva", who); !errors.Is(err, ErrCategoryForbidden) {
+			t.Fatalf("el papel %s no puede crear categorías, y salió %v", who.Role, err)
 		}
-		if _, err := servicio.RenameCategory(1, "Otra", quien); !errors.Is(err, ErrCategoryForbidden) {
-			t.Fatalf("el papel %s no puede renombrar, y salió %v", quien.Role, err)
-		}
-	}
-
-	// El Administrador sí. **Soporte no**: lo usa, no lo cambia.
-	for _, quien := range []auth.Identity{administrador} {
-		if _, err := servicio.CreateCategory("Nueva", quien); err != nil {
-			t.Fatalf("el papel %s debería poder crear, y salió %v", quien.Role, err)
+		if _, err := servicio.RenameCategory(1, "Otra", who); !errors.Is(err, ErrCategoryForbidden) {
+			t.Fatalf("el papel %s no puede renombrar, y salió %v", who.Role, err)
 		}
 	}
 
-	// El nombre vacío se rechaza antes de escribir nada.
-	if _, err := servicio.CreateCategory("   ", administrador); !errors.Is(err, ErrCategoryNameRequired) {
+	// The Administrator does. **Support does not**: they use it, they do not change it.
+	for _, who := range []auth.Identity{administrator} {
+		if _, err := servicio.CreateCategory("Nueva", who); err != nil {
+			t.Fatalf("el papel %s debería poder crear, y salió %v", who.Role, err)
+		}
+	}
+
+	// The empty name is rejected before writing anything.
+	if _, err := servicio.CreateCategory("   ", administrator); !errors.Is(err, ErrCategoryNameRequired) {
 		t.Fatalf("un nombre vacío debería salir %v y salió %v", ErrCategoryNameRequired, err)
 	}
 }
 
-// TestRenombrarCategoriaRepetida: renombrar a un nombre que ya existe se rechaza comparando el
-// **normalizado**, así que «RED» choca con «red»; renombrarse a sí misma, no.
-func TestRenombrarCategoriaRepetida(t *testing.T) {
-	servicio := &Service{categories: &catalogoStub{porID: map[int64]repositories.TicketCategory{
+// TestRenameDuplicateCategory: renaming to a name that already exists is rejected by comparing the
+// **normalized** form, so “RED” collides with “red”; renaming itself to itself, no.
+func TestRenameDuplicateCategory(t *testing.T) {
+	servicio := &Service{categories: &catalogStub{byID: map[int64]repositories.TicketCategory{
 		1: {ID: 1, Name: "Red", Normalized: "red", Active: true},
 		2: {ID: 2, Name: "Software", Normalized: "software", Active: true},
 	}}}
 
-	if _, err := servicio.RenameCategory(1, "SOFTWARE", administrador); !errors.Is(err, ErrCategoryDuplicate) {
+	if _, err := servicio.RenameCategory(1, "SOFTWARE", administrator); !errors.Is(err, ErrCategoryDuplicate) {
 		t.Fatalf("renombrar a un nombre ya existente debería salir %v y salió %v", ErrCategoryDuplicate, err)
 	}
 
-	categoria, err := servicio.RenameCategory(1, "Red Wifi", administrador)
+	category, err := servicio.RenameCategory(1, "Red Wifi", administrator)
 	if err != nil {
 		t.Fatalf("renombrar a un nombre libre debería valer, y salió %v", err)
 	}
-	if categoria.Name != "Red Wifi" {
-		t.Fatalf("el nombre quedó en %q", categoria.Name)
+	if category.Name != "Red Wifi" {
+		t.Fatalf("el nombre quedó en %q", category.Name)
 	}
 
-	// A sí misma, cambiando sólo las mayúsculas: no es un choque.
-	if _, err := servicio.RenameCategory(1, "RED WIFI", administrador); err != nil {
+	// To itself, changing only the case: it is not a collision.
+	if _, err := servicio.RenameCategory(1, "RED WIFI", administrator); err != nil {
 		t.Fatalf("renombrarse a sí misma no debería chocar, y salió %v", err)
 	}
 }
 
-// TestInternoHeredaCategoriaYEtiquetas: la categoría y las etiquetas son **del caso**, y el interno las
-// hereda de su principal al leerse (docs/modules/tickets.md, decisión 67).
-func TestInternoHeredaCategoriaYEtiquetas(t *testing.T) {
-	subcategoriaID := int64(7)
-	principal := repositories.Ticket{ID: 10, Number: "CS-2026-0001", Subject: "Asunto", CategoryID: 5, SubcategoryID: &subcategoriaID}
-	interno := repositories.InternalTicket{ID: 20, TicketID: 10, Number: "INT-CS-2026-0001", State: "nuevo"}
+// TestInternalInheritsCategoryAndTags: the category and tags are **the case's**, and the internal ticket
+// inherits them from its main ticket when read (docs/modules/tickets.md, decision 67).
+func TestInternalInheritsCategoryAndTags(t *testing.T) {
+	subcategoryID := int64(7)
+	categoryID := int64(5)
+	main := repositories.Ticket{ID: 10, Number: "CS-2026-0001", Subject: "Asunto", CategoryID: &categoryID, SubcategoryID: &subcategoryID}
+	internal := repositories.InternalTicket{ID: 20, TicketID: 10, Number: "INT-CS-2026-0001", State: "new"}
 
-	categoria := &Category{ID: 5, Name: "Red", Active: true}
-	subcategoria := &Subcategory{ID: 7, CategoryID: 5, Name: "Wi-Fi", Active: true}
-	etiquetas := []string{"red-wifi", "manana"}
+	category := &Category{ID: 5, Name: "Red", Active: true}
+	subcategory := &Subcategory{ID: 7, CategoryID: 5, Name: "Wi-Fi", Active: true}
+	tags := []string{"red-wifi", "manana"}
 
 	servicio := &Service{}
-	convertido := servicio.aTicketInterno(interno, principal, map[int64]auth.Account{}, categoria, subcategoria, etiquetas)
+	convertido := servicio.toTicketInternal(internal, main, map[int64]auth.Account{}, category, subcategory, tags)
 
 	if convertido.Number != "INT-CS-2026-0001" || !convertido.Internal {
 		t.Fatalf("el interno se convirtió mal: %+v", convertido)
@@ -569,169 +597,169 @@ func TestInternoHeredaCategoriaYEtiquetas(t *testing.T) {
 	}
 }
 
-// TestCrearEtiqueta: el nombre se normaliza al guardarlo, una repetida choca por el nombre
-// normalizado y una que no vale se rechaza con las claves de siempre (decisión 72).
-func TestCrearEtiqueta(t *testing.T) {
-	stub := &catalogoStub{}
+// TestCreateTag: the name is normalized when stored, a duplicate collides by normalized
+// name, and one that is not valid is rejected with the usual keys (decision 72).
+func TestCreateTag(t *testing.T) {
+	stub := &catalogStub{}
 	servicio := &Service{categories: stub}
 
-	// Se normaliza: lo que se guarda en el catálogo es la forma con guiones y sin mayúsculas.
-	creada, err := servicio.CreateTag("  Red Wifi  ", administrador)
+	// It is normalized: what is stored in the catalog is the hyphenated, lowercase form.
+	created, err := servicio.CreateTag("  Red Wifi  ", administrator)
 	if err != nil {
 		t.Fatalf("crear una etiqueta debería valer, y salió %v", err)
 	}
-	if creada.Tag != "red-wifi" || creada.Tickets != 0 {
-		t.Fatalf("la etiqueta salió %+v: se esperaba red-wifi con 0 tickets", creada)
+	if created.Tag != "red-wifi" || created.Tickets != 0 {
+		t.Fatalf("la etiqueta salió %+v: se esperaba red-wifi con 0 tickets", created)
 	}
-	if len(stub.etiquetasCreadas) != 1 || stub.etiquetasCreadas[0].Normalized != "red-wifi" {
-		t.Fatalf("el catálogo no recibió la etiqueta normalizada: %+v", stub.etiquetasCreadas)
+	if len(stub.tagsCreateds) != 1 || stub.tagsCreateds[0].Normalized != "red-wifi" {
+		t.Fatalf("el catálogo no recibió la etiqueta normalizada: %+v", stub.tagsCreateds)
 	}
 
-	// Repetida, aunque cambien mayúsculas y espacios: es un duplicado, y se compara por el normalizado.
-	if _, err := servicio.CreateTag("RED-WIFI", administrador); !errors.Is(err, ErrTagDuplicate) {
+	// Duplicate, even if case and spaces change: it is a duplicate, compared by the normalized form.
+	if _, err := servicio.CreateTag("RED-WIFI", administrator); !errors.Is(err, ErrTagDuplicate) {
 		t.Fatalf("una etiqueta repetida debería salir %v y salió %v", ErrTagDuplicate, err)
 	}
 
-	// Una que se queda vacía al normalizar: `tickets.tag.required`.
-	if _, err := servicio.CreateTag("!!!", administrador); !errors.Is(err, ErrTagRequired) {
+	// One that becomes empty after normalization: `tickets.tag.required`.
+	if _, err := servicio.CreateTag("!!!", administrator); !errors.Is(err, ErrTagRequired) {
 		t.Fatalf("una etiqueta sin nada debería salir %v y salió %v", ErrTagRequired, err)
 	}
 
-	// Y una que pasa del tope: `tickets.tag.tooLong`.
-	if _, err := servicio.CreateTag(strings.Repeat("a", MaxTagLength+1), administrador); !errors.Is(err, ErrTagTooLong) {
+	// And one that exceeds the limit: `tickets.tag.tooLong`.
+	if _, err := servicio.CreateTag(strings.Repeat("a", MaxTagLength+1), administrator); !errors.Is(err, ErrTagTooLong) {
 		t.Fatalf("una etiqueta demasiado larga debería salir %v y salió %v", ErrTagTooLong, err)
 	}
 }
 
-// TestRenombrarEtiqueta: se cambia la fila del catálogo —y el cambio vale para todos los tickets que
-// la llevan—, la ruta se normaliza antes de buscarla y renombrarse a sí misma no es un duplicado.
-func TestRenombrarEtiqueta(t *testing.T) {
-	// Un catálogo nuevo por escenario: renombrar mueve las claves del mapa y encadenar escenarios sobre
-	// el mismo dejaría de probar lo que dice el nombre de cada uno.
-	base := func() *catalogoStub {
-		return &catalogoStub{
-			etiquetas: map[string]repositories.TicketTagName{
+// TestRenameTag: the catalog row is changed —and the change applies to all tickets that
+// carry it—, the path is normalized before looking it up, and renaming itself is not a duplicate.
+func TestRenameTag(t *testing.T) {
+	// A new catalog per scenario: renaming moves the map's keys and chaining scenarios on
+	// the same one would stop testing what each name says.
+	base := func() *catalogStub {
+		return &catalogStub{
+			tags: map[string]repositories.TicketTagName{
 				"red-wifi": {ID: 1, Tag: "red-wifi", Normalized: "red-wifi"},
 				"software": {ID: 2, Tag: "software", Normalized: "software"},
 			},
-			cuentas: map[int64]int64{1: 3, 2: 0},
+			accounts: map[int64]int64{1: 3, 2: 0},
 		}
 	}
 
-	// Se cambia la fila del catálogo, que es lo que alcanza a todos los tickets que la llevan.
+	// The catalog row is changed, which is what reaches all tickets that carry it.
 	stub := base()
 	servicio := &Service{categories: stub}
-	renombrada, err := servicio.RenameTag("red-wifi", "wifi-casa", administrador)
+	renombrada, err := servicio.RenameTag("red-wifi", "wifi-casa", administrator)
 	if err != nil {
 		t.Fatalf("renombrar debería valer, y salió %v", err)
 	}
 	if renombrada.Tag != "wifi-casa" || renombrada.Tickets != 3 {
 		t.Fatalf("la etiqueta renombrada salió %+v", renombrada)
 	}
-	if stub.etiquetaEditada == nil || stub.etiquetaEditada.Normalized != "wifi-casa" {
-		t.Fatalf("el catálogo no guardó el nombre nuevo: %+v", stub.etiquetaEditada)
+	if stub.tagEditada == nil || stub.tagEditada.Normalized != "wifi-casa" {
+		t.Fatalf("el catálogo no guardó el nombre nuevo: %+v", stub.tagEditada)
 	}
 
-	// La ruta se normaliza antes de buscarla: `Red Wifi` encuentra `red-wifi`.
-	if _, err := (&Service{categories: base()}).RenameTag("Red Wifi", "wifi-casa", administrador); err != nil {
+	// The path is normalized before looking it up: `Red Wifi` finds `red-wifi`.
+	if _, err := (&Service{categories: base()}).RenameTag("Red Wifi", "wifi-casa", administrator); err != nil {
 		t.Fatalf("la etiqueta de la ruta tendría que normalizarse, y salió %v", err)
 	}
 
-	// A un nombre que ya existe: choque, comparado por el normalizado.
-	if _, err := (&Service{categories: base()}).RenameTag("software", "RED-WIFI", administrador); !errors.Is(err, ErrTagDuplicate) {
+	// To a name that already exists: collision, compared by the normalized form.
+	if _, err := (&Service{categories: base()}).RenameTag("software", "RED-WIFI", administrator); !errors.Is(err, ErrTagDuplicate) {
 		t.Fatalf("renombrar a una etiqueta que ya existe debería salir %v y salió %v", ErrTagDuplicate, err)
 	}
 
-	// Renombrarse a sí misma cambiando sólo las mayúsculas: vale y no es un duplicado.
-	if _, err := (&Service{categories: base()}).RenameTag("software", "SOFTWARE", administrador); err != nil {
+	// Renaming itself by changing only the case: valid and not a duplicate.
+	if _, err := (&Service{categories: base()}).RenameTag("software", "SOFTWARE", administrator); err != nil {
 		t.Fatalf("renombrarse a sí misma no debería chocar, y salió %v", err)
 	}
 
-	// La que no existe: `tickets.tag.notFound`.
-	if _, err := (&Service{categories: base()}).RenameTag("no-existe", "otra", administrador); !errors.Is(err, ErrTagNotFound) {
+	// One that does not exist: `tickets.tag.notFound`.
+	if _, err := (&Service{categories: base()}).RenameTag("no-existe", "otra", administrator); !errors.Is(err, ErrTagNotFound) {
 		t.Fatalf("una etiqueta que no existe debería salir %v y salió %v", ErrTagNotFound, err)
 	}
 }
 
-// TestRetirarEtiqueta: retirarla la quita del catálogo —y de sus tickets, por la clave ajena—, es
-// **sólo del Administrador** y una que no existe es un «no existe» (decisiones 72 y 73).
-func TestRetirarEtiqueta(t *testing.T) {
-	stub := &catalogoStub{
-		etiquetas: map[string]repositories.TicketTagName{
+// TestRetireTag: retiring it removes it from the catalog —and from its tickets, through the foreign key—, it is
+// **Administrator-only**, and one that does not exist is a “not found” (decisions 72 and 73).
+func TestRetireTag(t *testing.T) {
+	stub := &catalogStub{
+		tags: map[string]repositories.TicketTagName{
 			"red-wifi": {ID: 1, Tag: "red-wifi", Normalized: "red-wifi"},
 		},
 	}
 	servicio := &Service{categories: stub}
 
-	for _, quien := range []auth.Identity{soporte, desarrollo, usuario} {
-		if err := servicio.DeleteTag("red-wifi", quien); !errors.Is(err, ErrTagForbidden) {
-			t.Fatalf("el papel %s no puede retirar etiquetas, y salió %v", quien.Role, err)
+	for _, who := range []auth.Identity{support, development, user} {
+		if err := servicio.DeleteTag("red-wifi", who); !errors.Is(err, ErrTagForbidden) {
+			t.Fatalf("el papel %s no puede retirar etiquetas, y salió %v", who.Role, err)
 		}
 	}
-	if stub.etiquetaBorrada != nil {
+	if stub.tagBorrada != nil {
 		t.Fatal("un papel que no puede retirar no debería haber borrado nada")
 	}
 
-	if err := servicio.DeleteTag("no-existe", administrador); !errors.Is(err, ErrTagNotFound) {
+	if err := servicio.DeleteTag("no-existe", administrator); !errors.Is(err, ErrTagNotFound) {
 		t.Fatalf("retirar una etiqueta que no existe debería salir %v y salió %v", ErrTagNotFound, err)
 	}
 
-	if err := servicio.DeleteTag("Red Wifi", administrador); err != nil {
+	if err := servicio.DeleteTag("Red Wifi", administrator); err != nil {
 		t.Fatalf("el Administrador debería poder retirarla, y salió %v", err)
 	}
-	if stub.etiquetaBorrada == nil || *stub.etiquetaBorrada != 1 {
-		t.Fatalf("no se borró la etiqueta del catálogo: %+v", stub.etiquetaBorrada)
+	if stub.tagBorrada == nil || *stub.tagBorrada != 1 {
+		t.Fatalf("no se borró la etiqueta del catálogo: %+v", stub.tagBorrada)
 	}
 }
 
-// TestAutorDeFabricaEnElCatalogo: la cuenta de fábrica no está en `users`, así que el autor que se
-// guarda es **nulo** y no el cero de su identificador, que no existe y reventaría la clave ajena. Y
-// crear **no falla** (docs/modules/tickets.md, decisiones 64, 72 y 73).
-func TestAutorDeFabricaEnElCatalogo(t *testing.T) {
-	fabrica := auth.Identity{ID: 0, Factory: true, Role: auth.RoleAdministrador}
+// TestFactoryAuthorInTheCatalog: the factory account is not in `users`, so the author that is
+// stored is **nil** and not the zero of its identifier, which does not exist and would break the foreign key. And
+// creating **does not fail** (docs/modules/tickets.md, decisions 64, 72, and 73).
+func TestFactoryAuthorInTheCatalog(t *testing.T) {
+	fabrica := auth.Identity{ID: 0, Factory: true, Role: auth.RoleAdministrator}
 
-	stub := &catalogoStub{}
+	stub := &catalogStub{}
 	servicio := &Service{categories: stub}
 
 	if _, err := servicio.CreateTag("sin-tickets", fabrica); err != nil {
 		t.Fatalf("la cuenta de fábrica debería poder crear una etiqueta, y salió %v", err)
 	}
-	if len(stub.etiquetasCreadas) != 1 || stub.etiquetasCreadas[0].CreatedByID != nil {
-		t.Fatalf("la etiqueta de la cuenta de fábrica tenía que quedar sin autor: %+v", stub.etiquetasCreadas)
+	if len(stub.tagsCreateds) != 1 || stub.tagsCreateds[0].CreatedByID != nil {
+		t.Fatalf("la etiqueta de la cuenta de fábrica tenía que quedar sin autor: %+v", stub.tagsCreateds)
 	}
 
 	if _, err := servicio.CreateCategory("Sin autor", fabrica); err != nil {
 		t.Fatalf("la cuenta de fábrica debería poder crear una categoría, y salió %v", err)
 	}
-	if len(stub.creadas) != 1 || stub.creadas[0].CreatedByID != nil {
-		t.Fatalf("la categoría de la cuenta de fábrica tenía que quedar sin autor: %+v", stub.creadas)
+	if len(stub.createds) != 1 || stub.createds[0].CreatedByID != nil {
+		t.Fatalf("la categoría de la cuenta de fábrica tenía que quedar sin autor: %+v", stub.createds)
 	}
 
-	// Y una cuenta que sí está en `users` sigue dejando su identificador: el arreglo no le quita el
-	// autor a nadie.
-	conAutor := &catalogoStub{}
-	if _, err := (&Service{categories: conAutor}).CreateTag("con-autor", administrador); err != nil {
+	// And an account that is in `users` still leaves its identifier: the fix does not take the
+	// author away from anyone.
+	withAutor := &catalogStub{}
+	if _, err := (&Service{categories: withAutor}).CreateTag("con-autor", administrator); err != nil {
 		t.Fatalf("el Administrador debería poder crear una etiqueta, y salió %v", err)
 	}
-	if len(conAutor.etiquetasCreadas) != 1 || conAutor.etiquetasCreadas[0].CreatedByID == nil ||
-		*conAutor.etiquetasCreadas[0].CreatedByID != administrador.ID {
-		t.Fatalf("la etiqueta del Administrador tenía que guardar su autor: %+v", conAutor.etiquetasCreadas)
+	if len(withAutor.tagsCreateds) != 1 || withAutor.tagsCreateds[0].CreatedByID == nil ||
+		*withAutor.tagsCreateds[0].CreatedByID != administrator.ID {
+		t.Fatalf("la etiqueta del Administrador tenía que guardar su autor: %+v", withAutor.tagsCreateds)
 	}
 }
 
-// TestListadoCompletoDeEtiquetas: con el catálogo completo salen **todas** —incluida la etiqueta que
-// no lleva ningún ticket, que las diez sugeridas dejarían fuera— y sin él se comporta como siempre
-// (docs/modules/tickets.md, decisión 72).
-func TestListadoCompletoDeEtiquetas(t *testing.T) {
-	servicio := &Service{categories: &catalogoStub{
-		sugeridas: []repositories.TagConCuenta{{Tag: "usada", Tickets: 3}},
-		catalogo: []repositories.TagConCuenta{
+// TestFullListOfTags: with the full catalog **all** of them come out —including the tag that
+// no ticket carries, which the ten suggestions would leave out— and without it, it behaves as usual
+// (docs/modules/tickets.md, decision 72).
+func TestFullListOfTags(t *testing.T) {
+	servicio := &Service{categories: &catalogStub{
+		sugeridas: []repositories.TagWithAccount{{Tag: "usada", Tickets: 3}},
+		catalog: []repositories.TagWithAccount{
 			{Tag: "sin-tickets", Tickets: 0},
 			{Tag: "usada", Tickets: 3},
 		},
 	}}
 
-	// Sin el catálogo completo: las diez sugeridas de siempre, que es el desplegable.
+	// Without the full catalog: the usual ten suggestions, which is the dropdown.
 	sugeridas, err := servicio.Tags("", false)
 	if err != nil {
 		t.Fatalf("Tags sin catálogo completo falló: %v", err)
@@ -740,7 +768,7 @@ func TestListadoCompletoDeEtiquetas(t *testing.T) {
 		t.Fatalf("sin catálogo completo tenían que salir sólo las sugeridas: %+v", sugeridas)
 	}
 
-	// Con el catálogo completo: todo, y la que no lleva ningún ticket está dentro.
+	// With the full catalog: everything, and the one that no ticket carries is included.
 	completo, err := servicio.Tags("", true)
 	if err != nil {
 		t.Fatalf("Tags con catálogo completo falló: %v", err)
@@ -750,11 +778,11 @@ func TestListadoCompletoDeEtiquetas(t *testing.T) {
 	}
 
 	encontrada := false
-	for _, etiqueta := range completo {
-		if etiqueta.Tag == "sin-tickets" {
+	for _, tag := range completo {
+		if tag.Tag == "sin-tickets" {
 			encontrada = true
-			if etiqueta.Tickets != 0 {
-				t.Fatalf("la etiqueta sin tickets dice llevar %d", etiqueta.Tickets)
+			if tag.Tickets != 0 {
+				t.Fatalf("la etiqueta sin tickets dice llevar %d", tag.Tickets)
 			}
 		}
 	}
@@ -763,34 +791,34 @@ func TestListadoCompletoDeEtiquetas(t *testing.T) {
 	}
 }
 
-// TestPermisosDeLasEtiquetas: **el catálogo lo mantiene sólo el Administrador** (decisión 83, que
-// corrige la 73): ni Desarrollo, ni Soporte, ni el usuario lo tocan.
-func TestPermisosDeLasEtiquetas(t *testing.T) {
-	nuevo := func() *catalogoStub {
-		return &catalogoStub{
-			etiquetas: map[string]repositories.TicketTagName{
+// TestPermissionsOfTheTags: **the catalog is maintained only by the Administrator** (decision 83, which
+// corrects 73): neither Development, nor Support, nor the user touch it.
+func TestPermissionsOfTheTags(t *testing.T) {
+	nuevo := func() *catalogStub {
+		return &catalogStub{
+			tags: map[string]repositories.TicketTagName{
 				"red-wifi": {ID: 1, Tag: "red-wifi", Normalized: "red-wifi"},
 			},
 		}
 	}
 
-	for _, quien := range []auth.Identity{soporte, desarrollo, usuario} {
+	for _, who := range []auth.Identity{support, development, user} {
 		servicio := &Service{categories: nuevo()}
-		if _, err := servicio.CreateTag("nueva", quien); !errors.Is(err, ErrTagForbidden) {
-			t.Fatalf("el papel %s no puede crear etiquetas, y salió %v", quien.Role, err)
+		if _, err := servicio.CreateTag("nueva", who); !errors.Is(err, ErrTagForbidden) {
+			t.Fatalf("el papel %s no puede crear etiquetas, y salió %v", who.Role, err)
 		}
-		if _, err := servicio.RenameTag("red-wifi", "otra", quien); !errors.Is(err, ErrTagForbidden) {
-			t.Fatalf("el papel %s no puede renombrar etiquetas, y salió %v", quien.Role, err)
+		if _, err := servicio.RenameTag("red-wifi", "otra", who); !errors.Is(err, ErrTagForbidden) {
+			t.Fatalf("el papel %s no puede renombrar etiquetas, y salió %v", who.Role, err)
 		}
 	}
 
-	for _, quien := range []auth.Identity{administrador} {
+	for _, who := range []auth.Identity{administrator} {
 		servicio := &Service{categories: nuevo()}
-		if _, err := servicio.CreateTag("nueva", quien); err != nil {
-			t.Fatalf("el papel %s debería poder crear, y salió %v", quien.Role, err)
+		if _, err := servicio.CreateTag("nueva", who); err != nil {
+			t.Fatalf("el papel %s debería poder crear, y salió %v", who.Role, err)
 		}
-		if _, err := servicio.RenameTag("red-wifi", "otra", quien); err != nil {
-			t.Fatalf("el papel %s debería poder renombrar, y salió %v", quien.Role, err)
+		if _, err := servicio.RenameTag("red-wifi", "otra", who); err != nil {
+			t.Fatalf("el papel %s debería poder renombrar, y salió %v", who.Role, err)
 		}
 	}
 }

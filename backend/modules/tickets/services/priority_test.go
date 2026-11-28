@@ -8,105 +8,105 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-type correoPrioridad struct {
-	envios int
-	fallo  error
+type emailPriority struct {
+	envios  int
+	failure error
 }
 
-func (c *correoPrioridad) Send(string, string, []string, map[string]string) error {
+func (c *emailPriority) Send(string, string, []string, map[string]string) error {
 	c.envios++
-	return c.fallo
+	return c.failure
 }
-func (*correoPrioridad) SendAsync(string, string, []string, map[string]string) {}
-func (*correoPrioridad) Link(path string) string                               { return path }
+func (*emailPriority) SendAsync(string, string, []string, map[string]string) {}
+func (*emailPriority) Link(path string) string                               { return path }
 
-func TestCambiarPrioridadEsTransaccionalYElAvisoEsUnico(t *testing.T) {
-	servicio, tx, cuentas := servicioDeCierre(t)
-	numero, id, requesterID := unPrincipalCerrable(t, tx)
-	soporte := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
-	solicitante := cuentaDeLaBasePorID(t, tx, requesterID)
-	cuentas[soporte.ID], cuentas[solicitante.ID] = soporte, solicitante
-	servicio.SetAccounts(cuentas)
-	correo := &correoPrioridad{}
-	servicio.SetMailer(correo)
+func TestChangePriorityIsTransactionalAndTheNoticeIsUnique(t *testing.T) {
+	servicio, tx, accounts := servicioOfCierre(t)
+	number, id, requesterID := aMainCerrable(t, tx)
+	support := accountOfTheBase(t, tx, auth.RoleSupport, true)
+	requester := accountOfTheBaseByID(t, tx, requesterID)
+	accounts[support.ID], accounts[requester.ID] = support, requester
+	servicio.SetAccounts(accounts)
+	email := &emailPriority{}
+	servicio.SetMailer(email)
 
 	if err := tx.Model(&repositories.Ticket{}).Where("id = ?", id).
 		Updates(map[string]any{"priority": repositories.PriorityMedium, "critical_notified_at": nil}).Error; err != nil {
 		t.Fatal(err)
 	}
-	actor := auth.Identity{ID: soporte.ID, Role: auth.RoleSoporte}
-	cambiado, aviso, err := servicio.ChangePriority(numero, repositories.PriorityCritical, actor)
-	if err != nil || aviso != "" || cambiado.Priority != repositories.PriorityCritical {
-		t.Fatalf("el cambio crítico falló: ticket=%+v aviso=%q err=%v", cambiado, aviso, err)
+	actor := auth.Identity{ID: support.ID, Role: auth.RoleSupport}
+	cambiado, notice, err := servicio.ChangePriority(number, repositories.PriorityCritical, actor)
+	if err != nil || notice != "" || cambiado.Priority != repositories.PriorityCritical {
+		t.Fatalf("el cambio crítico falló: ticket=%+v aviso=%q err=%v", cambiado, notice, err)
 	}
-	if correo.envios != 1 {
-		t.Fatalf("se esperaba un aviso y salieron %d", correo.envios)
-	}
-
-	if _, _, err = servicio.ChangePriority(numero, repositories.PriorityLow, actor); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err = servicio.ChangePriority(numero, repositories.PriorityCritical, actor); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err = servicio.ChangePriority(numero, repositories.PriorityCritical, actor); err != nil {
-		t.Fatal(err)
-	}
-	if correo.envios != 1 {
-		t.Fatalf("volver a crítica no debe avisar otra vez: salieron %d avisos", correo.envios)
+	if email.envios != 1 {
+		t.Fatalf("se esperaba un aviso y salieron %d", email.envios)
 	}
 
-	var historial int64
+	if _, _, err = servicio.ChangePriority(number, repositories.PriorityLow, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = servicio.ChangePriority(number, repositories.PriorityCritical, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = servicio.ChangePriority(number, repositories.PriorityCritical, actor); err != nil {
+		t.Fatal(err)
+	}
+	if email.envios != 1 {
+		t.Fatalf("volver a crítica no debe avisar otra vez: salieron %d avisos", email.envios)
+	}
+
+	var history int64
 	if err := tx.Model(&repositories.HistoryEntry{}).
-		Where("ticket_id = ? AND event = ?", id, "prioridad").Count(&historial).Error; err != nil {
+		Where("ticket_id = ? AND event = ?", id, "priority").Count(&history).Error; err != nil {
 		t.Fatal(err)
 	}
-	if historial != 3 {
-		t.Fatalf("se esperaban tres cambios en historial y hay %d", historial)
+	if history != 3 {
+		t.Fatalf("se esperaban tres cambios en historial y hay %d", history)
 	}
 }
 
-func TestPermisosParaCambiarPrioridad(t *testing.T) {
+func TestPermissionsToChangePriority(t *testing.T) {
 	servicio := &Service{}
-	casos := []struct {
-		nombre string
-		numero string
+	cases := []struct {
+		name   string
+		number string
 		actor  auth.Identity
 	}{
-		{"el usuario no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleUsuario}},
-		{"desarrollo no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleDesarrollo}},
-		{"el administrador no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleAdministrador}},
-		{"soporte no cambia desde el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleSoporte}},
-		{"el usuario no cambia el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleUsuario}},
-		{"el administrador no cambia el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleAdministrador}},
+		{"el usuario no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleUser}},
+		{"desarrollo no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleDevelopment}},
+		{"el administrador no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleAdministrator}},
+		{"soporte no cambia desde el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleSupport}},
+		{"el usuario no cambia el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleUser}},
+		{"el administrador no cambia el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleAdministrator}},
 	}
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			if _, _, err := servicio.ChangePriority(caso.numero, repositories.PriorityHigh, caso.actor); !errors.Is(err, ErrForbidden) {
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			if _, _, err := servicio.ChangePriority(caso.number, repositories.PriorityHigh, caso.actor); !errors.Is(err, ErrForbidden) {
 				t.Fatalf("se esperaba %v y salió %v", ErrForbidden, err)
 			}
 		})
 	}
 }
 
-func TestDesarrolloCambiaLaPrioridadDesdeElInterno(t *testing.T) {
-	servicio, tx, cuentas := servicioDeCierre(t)
-	interno, principal := internoAbierto(t, tx)
-	desarrollador := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	cuentas[desarrollador.ID] = desarrollador
-	servicio.SetAccounts(cuentas)
+func TestDevelopmentChangesThePriorityFromTheInternal(t *testing.T) {
+	servicio, tx, accounts := servicioOfCierre(t)
+	internal, main := internalOpen(t, tx)
+	desarrollador := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	accounts[desarrollador.ID] = desarrollador
+	servicio.SetAccounts(accounts)
 
-	cambiado, aviso, err := servicio.ChangePriority(
-		interno.Number,
+	cambiado, notice, err := servicio.ChangePriority(
+		internal.Number,
 		repositories.PriorityHigh,
-		auth.Identity{ID: desarrollador.ID, Role: auth.RoleDesarrollo},
+		auth.Identity{ID: desarrollador.ID, Role: auth.RoleDevelopment},
 	)
-	if err != nil || aviso != "" || cambiado.Priority != repositories.PriorityHigh {
-		t.Fatalf("el cambio desde el interno falló: ticket=%+v aviso=%q err=%v", cambiado, aviso, err)
+	if err != nil || notice != "" || cambiado.Priority != repositories.PriorityHigh {
+		t.Fatalf("el cambio desde el interno falló: ticket=%+v aviso=%q err=%v", cambiado, notice, err)
 	}
 
 	var guardada string
-	if err := tx.Raw(`SELECT priority FROM tickets WHERE id = ?`, principal.ID).Scan(&guardada).Error; err != nil {
+	if err := tx.Raw(`SELECT priority FROM tickets WHERE id = ?`, main.ID).Scan(&guardada).Error; err != nil {
 		t.Fatal(err)
 	}
 	if guardada != repositories.PriorityHigh {
@@ -114,38 +114,38 @@ func TestDesarrolloCambiaLaPrioridadDesdeElInterno(t *testing.T) {
 	}
 }
 
-func TestFalloDelAvisoNoRevierteLaPrioridad(t *testing.T) {
-	servicio, tx, cuentas := servicioDeCierre(t)
-	numero, id, requesterID := unPrincipalCerrable(t, tx)
-	soporte := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
-	solicitante := cuentaDeLaBasePorID(t, tx, requesterID)
-	cuentas[soporte.ID], cuentas[solicitante.ID] = soporte, solicitante
-	servicio.SetAccounts(cuentas)
-	servicio.SetMailer(&correoPrioridad{fallo: errors.New("smtp caído")})
+func TestNoticeFailureDoesNotRevertThePriority(t *testing.T) {
+	servicio, tx, accounts := servicioOfCierre(t)
+	number, id, requesterID := aMainCerrable(t, tx)
+	support := accountOfTheBase(t, tx, auth.RoleSupport, true)
+	requester := accountOfTheBaseByID(t, tx, requesterID)
+	accounts[support.ID], accounts[requester.ID] = support, requester
+	servicio.SetAccounts(accounts)
+	servicio.SetMailer(&emailPriority{failure: errors.New("smtp caído")})
 	if err := tx.Model(&repositories.Ticket{}).Where("id = ?", id).
 		Updates(map[string]any{"priority": repositories.PriorityMedium, "critical_notified_at": nil}).Error; err != nil {
 		t.Fatal(err)
 	}
 
-	ticket, aviso, err := servicio.ChangePriority(numero, repositories.PriorityCritical, auth.Identity{ID: soporte.ID, Role: auth.RoleSoporte})
+	ticket, notice, err := servicio.ChangePriority(number, repositories.PriorityCritical, auth.Identity{ID: support.ID, Role: auth.RoleSupport})
 	if err != nil || ticket.Priority != repositories.PriorityCritical {
 		t.Fatalf("el correo no debe revertir el cambio: ticket=%+v err=%v", ticket, err)
 	}
-	if aviso != "tickets.priority.notificationFailed" {
-		t.Fatalf("se esperaba el aviso del fallo SMTP y salió %q", aviso)
+	if notice != "tickets.priority.notificationFailed" {
+		t.Fatalf("se esperaba el aviso del fallo SMTP y salió %q", notice)
 	}
 }
 
-func TestUnTicketCerradoCongelaLaPrioridad(t *testing.T) {
-	servicio, tx, _ := servicioDeCierre(t)
-	numero, id, _ := unPrincipalCerrable(t, tx)
-	soporte := cuentaDeLaBase(t, tx, auth.RoleSoporte, true)
+func TestAClosedTicketFreezesThePriority(t *testing.T) {
+	servicio, tx, _ := servicioOfCierre(t)
+	number, id, _ := aMainCerrable(t, tx)
+	support := accountOfTheBase(t, tx, auth.RoleSupport, true)
 	if err := tx.Model(&repositories.Ticket{}).Where("id = ?", id).
-		Update("state", repositories.StateCerrado).Error; err != nil {
+		Update("state", repositories.StateClosed).Error; err != nil {
 		t.Fatal(err)
 	}
 
-	if _, _, err := servicio.ChangePriority(numero, repositories.PriorityHigh, auth.Identity{ID: soporte.ID, Role: auth.RoleSoporte}); !errors.Is(err, ErrClosed) {
+	if _, _, err := servicio.ChangePriority(number, repositories.PriorityHigh, auth.Identity{ID: support.ID, Role: auth.RoleSupport}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("se esperaba %v y salió %v", ErrClosed, err)
 	}
 }

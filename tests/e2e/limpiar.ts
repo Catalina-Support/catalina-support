@@ -3,22 +3,23 @@ import { request } from '@playwright/test';
 import { FABRICA } from './ayudas';
 
 /**
- * **Al terminar la pasada, las cuentas de prueba se apagan.**
+ * **When the run ends, the test accounts are switched off.**
  *
- * Cada caso da de alta las cuentas que necesita —es lo que hace que pruebe el camino de verdad y no
- * una suposición—, y hasta ahora **se quedaban encendidas en el entorno de desarrollo**: medido el
- * 2026-09-28, seiscientas personas activas de soporte y desarrollo **llamadas todas igual**, y el
- * buscador de a quién etiquetar y el desplegable de «Asignar a» convertidos en una lista inservible
- * para quien mira el entorno con los ojos (lo reportó el responsable).
+ * Each case signs up the accounts it needs —that is what makes it test the real path and not an
+ * assumption—, and until now **they stayed switched on in the development environment**: measured on
+ * 2026-09-28, six hundred active support and development people **all named the same**, and the
+ * search for whom to tag and the «Asignar a» dropdown turned into a useless list for anyone looking
+ * at the environment with their own eyes (the owner reported it).
  *
- * Se apagan —**no se borran**, que es la regla de las cuentas— pidiendo **por la API**, que es lo que
- * usa la propia aplicación: el contenedor de las pruebas no habla con la base ni conoce sus tablas.
- * Al apagarlas salen del filtro de activas, así que basta con pedir las que quedan y repetir hasta que
- * no haya ninguna.
+ * They are switched off —**not deleted**, which is the rule for accounts— by asking **through the
+ * API**, which is what the application itself uses: the test container does not talk to the database
+ * or know its tables. Switched off, they leave the active filter, so it is enough to request the
+ * remaining ones and repeat until there are none.
  *
- * Los **tickets** de prueba no se tocan: un ticket no se borra (decisión del producto), y el entorno
- * se deja como nuevo con `./scripts/dev-seed-en.sh` o `./scripts/dev-seed-es.sh`, que borra los tickets y las cuentas de prueba y
- * vuelve a poner las once de ejemplo (`docs/ambientes.md`, sección 9).
+ * The test **tickets** are not touched: a ticket is not deleted (product decision), and the
+ * environment is left as new with `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh`, which
+ * deletes the tickets and test accounts and puts the eleven sample ones back
+ * (`docs/ambientes.md`, section 9).
  */
 export default async function limpiar(): Promise<void> {
   const base = process.env['BASE_URL'] ?? 'http://frontend.localhost:11001';
@@ -32,8 +33,8 @@ export default async function limpiar(): Promise<void> {
     const { token } = (await entrada.json()) as { token?: string };
 
     if (!token) {
-      // Sin la cuenta de fábrica no se puede limpiar. Se dice y no se tumba la pasada: el resultado de
-      // las pruebas ya está dado.
+      // Without the factory account nothing can be cleaned. It is reported and the run is not
+      // brought down: the test result is already in.
       console.warn('No se ha podido entrar con la cuenta de fábrica: no se apagan las cuentas de prueba.');
 
       return;
@@ -41,8 +42,8 @@ export default async function limpiar(): Promise<void> {
 
     const cabecera = { Authorization: `Bearer ${token}` };
 
-    // Cada vuelta apaga una tanda; como las apagadas salen del filtro, el bucle termina solo. El tope de
-    // vueltas está para no quedarse dando vueltas si algo va mal.
+    // Each round switches off a batch; since switched-off accounts leave the filter, the loop ends on
+    // its own. The round cap is there to avoid spinning forever if something goes wrong.
     for (let vueltas = 0; vueltas < 40; vueltas++) {
       const listado = await peticion.get('/api/users?q=e2e-&active=true&perPage=50', {
         headers: cabecera,

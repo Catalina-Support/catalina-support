@@ -1,94 +1,94 @@
 <main class="mx-auto flex max-w-3xl flex-col gap-6">
   <h1 class="text-xl font-semibold text-texto">{{ t().configuracion.titulo }}</h1>
 
-  @if (mensaje(); as aviso) {
+  @if (message(); as notice) {
     <app-toast
-      [mensaje]="aviso"
-      [etiquetaCerrar]="t().comun.cerrar"
-      (cerrado)="mensaje.set(null)"
+      [message]="notice"
+      [labelClose]="t().comun.cerrar"
+      (closed)="message.set(null)"
     />
   }
 
-  @if (cargando()) {
+  @if (loading()) {
     <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
   } @else {
-    <!-- ------------------------------------------------- el nombre de la instalación -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.instalacion"
-      [descripcion]="t().configuracion.instalacionAyuda"
+    <!-- ------------------------------------------------- the installation name -->
+    <app-card
+      level="h2"
+      [title]="t().configuracion.instalacion"
+      [description]="t().configuracion.instalacionAyuda"
     >
       <div class="flex flex-wrap items-end gap-3">
-        <app-selector
+        <app-select
           identificador="idioma-instalacion"
-          [etiqueta]="t().configuracion.idioma"
-          [ayuda]="t().configuracion.idiomaAyuda"
-          [opciones]="opcionesDeIdioma()"
-          [valor]="idioma()"
-          (valorChange)="idioma.set($event)"
+          [label]="t().configuracion.idioma"
+          [help]="t().configuracion.idiomaAyuda"
+          [options]="optionsOfLanguage()"
+          [value]="language()"
+          (valueChange)="language.set($event)"
         />
 
         <div class="min-w-64 flex-1">
-          <app-campo
+          <app-field
             identificador="nombre-instalacion"
-            [etiqueta]="t().configuracion.nombreCampo"
-            [ayuda]="t().configuracion.nombreDeFabrica"
-            [maximo]="60"
-            [valor]="nombreElegido()"
-            (valorChange)="nombreElegido.set($event)"
+            [label]="t().configuracion.nombreCampo"
+            [help]="t().configuracion.nombreDeFabrica"
+            [maximum]="60"
+            [value]="nameChosen()"
+            (valueChange)="nameChosen.set($event)"
           />
         </div>
 
         <!--
-        **El idioma de la instalación** va con el nombre (decisión del responsable, 2026-09-29): es lo que
-        la instalación *es*, y es el que se le pone a una cuenta nueva cuando quien la da de alta no
-        elige otro, y el de los correos que se le escriben.
+        **The installation language** goes with the name (owner's decision, 2026-09-29): it is what the
+        installation *is*, and it is assigned to a new account when whoever creates it does not choose
+        another, and to the emails written to it.
       -->
-        <app-boton
-          [texto]="t().configuracion.guardarInstalacion"
-          [textoTrabajando]="t().configuracion.guardando"
-          [trabajando]="guardando()"
-          [deshabilitado]="!cambioDeInstalacionPendiente()"
-          (pulsado)="guardarNombre()"
+        <app-button
+          [text]="t().configuracion.guardarInstalacion"
+          [textWorking]="t().configuracion.guardando"
+          [working]="saving()"
+          [disabled]="!changeOfInstallationPending()"
+          (clicked)="saveName()"
         />
-        @if (cambioDeIdiomaPendiente()) {
-          <app-boton
-            forma="secundario"
-            [texto]="t().configuracion.editarManualmente"
-            (pulsado)="prepararIdioma(true, false)"
+        @if (changeOfLanguagePending()) {
+          <app-button
+            variant="secundario"
+            [text]="t().configuracion.editarManualmente"
+            (clicked)="prepareLanguage(true, false)"
           />
         }
       </div>
-    </app-tarjeta>
+    </app-card>
 
-    @if (confirmacionCosto()) {
-      <app-tarjeta
-        nivel="h2"
-        [titulo]="t().configuracion.traduccionTitulo"
-        [descripcion]="t().configuracion.traduccionCosto"
+    @if (confirmationCost()) {
+      <app-card
+        level="h2"
+        [title]="t().configuracion.traduccionTitulo"
+        [description]="t().configuracion.traduccionCosto"
       >
         <div class="flex flex-wrap gap-2">
-          <app-boton
-            [texto]="t().configuracion.traducirConfirmando"
-            (pulsado)="prepararIdioma(false, true)"
+          <app-button
+            [text]="t().configuracion.traducirConfirmando"
+            (clicked)="prepareLanguage(false, true)"
           />
-          <app-boton
-            forma="secundario"
-            [texto]="t().configuracion.editarManualmente"
-            (pulsado)="prepararIdioma(true, false)"
+          <app-button
+            variant="secundario"
+            [text]="t().configuracion.editarManualmente"
+            (clicked)="prepareLanguage(true, false)"
           />
         </div>
-      </app-tarjeta>
+      </app-card>
     }
 
-    @if (borradoresIdioma().length) {
-      <app-tarjeta
-        nivel="h2"
-        [titulo]="t().configuracion.traduccionTitulo"
-        [descripcion]="t().configuracion.traduccionAyuda"
+    @if (draftsLanguage().length) {
+      <app-card
+        level="h2"
+        [title]="t().configuracion.traduccionTitulo"
+        [description]="t().configuracion.traduccionAyuda"
       >
         <div class="flex flex-col gap-5">
-          @for (draft of borradoresIdioma(); track draft.key; let i = $index) {
+          @for (draft of draftsLanguage(); track draft.key; let i = $index) {
             <section
               [class]="
                 draft.destinationCustomized
@@ -120,7 +120,7 @@
                   class="rounded-md border border-borde bg-fondo px-3 py-2 text-texto"
                   [id]="'translation-subject-' + i"
                   [value]="draft.draftSubject"
-                  (input)="editarBorrador(i, 'subject', $any($event.target).value)"
+                  (input)="editDraft(i, 'subject', $any($event.target).value)"
                 />
                 <label class="text-sm font-medium text-texto" [for]="'translation-body-' + i">{{
                   t().configuracion.cuerpoTraducido
@@ -129,53 +129,53 @@
                   class="min-h-32 rounded-md border border-borde bg-fondo px-3 py-2 text-texto"
                   [id]="'translation-body-' + i"
                   [value]="draft.draftBody"
-                  (input)="editarBorrador(i, 'body', $any($event.target).value)"
+                  (input)="editDraft(i, 'body', $any($event.target).value)"
                 ></textarea>
               </div>
             </section>
           }
           <div class="flex flex-wrap gap-2">
-            <app-boton
-              [texto]="t().configuracion.aplicarIdioma"
-              (pulsado)="aplicarCambioDeIdioma()"
-            /><app-boton
-              forma="secundario"
-              [texto]="t().comun.cancelar"
-              (pulsado)="borradoresIdioma.set([])"
+            <app-button
+              [text]="t().configuracion.aplicarIdioma"
+              (clicked)="applyChangeOfLanguage()"
+            /><app-button
+              variant="secundario"
+              [text]="t().comun.cancelar"
+              (clicked)="draftsLanguage.set([])"
             />
           </div>
         </div>
-      </app-tarjeta>
+      </app-card>
     }
 
-    <!-- ---------------------------------------------------------------- la marca -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.marca"
-      [descripcion]="t().configuracion.marcaAyuda"
+    <!-- ---------------------------------------------------------------- the brand -->
+    <app-card
+      level="h2"
+      [title]="t().configuracion.marca"
+      [description]="t().configuracion.marcaAyuda"
     >
       <div class="flex flex-col gap-6">
-        @for (hueco of [{ oscuro: false }, { oscuro: true }]; track hueco.oscuro) {
+        @for (slot of [{ oscuro: false }, { oscuro: true }]; track slot.oscuro) {
           <section class="flex flex-col gap-3">
             <h3 class="text-sm font-medium text-texto">
-              {{ hueco.oscuro ? t().configuracion.logoOscuro : t().configuracion.logoClaro }}
+              {{ slot.oscuro ? t().configuracion.darkLogo : t().configuracion.lightLogo }}
             </h3>
             <p class="text-sm text-apagado">
               {{
-                hueco.oscuro ? t().configuracion.logoOscuroAyuda : t().configuracion.logoClaroAyuda
+                slot.oscuro ? t().configuracion.darkLogoAyuda : t().configuracion.lightLogoAyuda
               }}
             </p>
 
             <div class="flex flex-wrap items-center gap-4">
-              <!-- La vista previa: lo que se ve es lo que hay puesto, con el hueco que toca. -->
+              <!-- The preview: what is seen is what is set, with the matching slot. -->
               <label
                 class="inline-flex h-20 w-20 cursor-pointer items-center justify-center overflow-hidden rounded-md border border-borde bg-superficie p-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primario"
                 [attr.aria-label]="
-                  hueco.oscuro ? t().configuracion.logoOscuro : t().configuracion.logoClaro
+                  slot.oscuro ? t().configuracion.darkLogo : t().configuracion.lightLogo
                 "
               >
                 <img
-                  [src]="vistaPrevia(hueco.oscuro)"
+                  [src]="viewPreview(slot.oscuro)"
                   [alt]="t().configuracion.vistaPrevia"
                   class="max-h-full max-w-full object-contain"
                 />
@@ -183,17 +183,17 @@
                   class="sr-only"
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                  (change)="elegirArchivo(hueco.oscuro, $event)"
+                  (change)="chooseFile(slot.oscuro, $event)"
                 />
               </label>
 
               <div class="flex flex-1 flex-col gap-2">
-                @if (hayLogoPropio(hueco.oscuro)) {
+                @if (thereAreLogoOwn(slot.oscuro)) {
                   <p class="text-sm text-apagado">
                     {{ t().configuracion.logoPuesto }}
-                    @if (configuracion()?.brand; as marca) {
-                      @if (hueco.oscuro ? marca.dark.size : marca.light.size; as bytes) {
-                        <span>· {{ peso(bytes) }}</span>
+                    @if (configuration()?.brand; as brand) {
+                      @if (slot.oscuro ? brand.dark.size : brand.light.size; as bytes) {
+                        <span>· {{ size(bytes) }}</span>
                       }
                     }
                   </p>
@@ -204,12 +204,12 @@
                 <p class="text-xs text-apagado">{{ t().configuracion.formatos }}</p>
 
                 <div class="flex flex-wrap gap-2">
-                  @if (hayLogoPropio(hueco.oscuro)) {
-                    <app-boton
-                      forma="secundario"
-                      [texto]="t().configuracion.volverAlDeFabrica"
-                      [deshabilitado]="guardando()"
-                      (pulsado)="volverAlDeFabrica(hueco.oscuro)"
+                  @if (thereAreLogoOwn(slot.oscuro)) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().configuracion.volverAlDeFabrica"
+                      [disabled]="saving()"
+                      (clicked)="returnToOfFactory(slot.oscuro)"
                     />
                   }
                 </div>
@@ -227,7 +227,7 @@
               [attr.aria-label]="t().configuracion.iconoSitio"
             >
               <img
-                [src]="vistaPreviaIcono()"
+                [src]="viewPreviewIcon()"
                 [alt]="t().configuracion.iconoSitio"
                 class="max-h-full max-w-full object-contain"
               />
@@ -235,22 +235,22 @@
                 class="sr-only"
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                (change)="elegirIcono($event)"
+                (change)="chooseIcon($event)"
               />
             </label>
             <div class="flex flex-1 flex-col gap-2">
               <p class="text-sm text-apagado">
                 {{
-                  hayIconoPropio() ? t().configuracion.iconoPuesto : t().configuracion.iconoFallback
+                  thereAreIconOwn() ? t().configuracion.iconoPuesto : t().configuracion.iconoFallback
                 }}
               </p>
               <p class="text-xs text-apagado">{{ t().configuracion.iconoFormatos }}</p>
-              @if (hayIconoPropio()) {
-                <app-boton
-                  forma="secundario"
-                  [texto]="t().configuracion.restaurarIcono"
-                  [deshabilitado]="guardando()"
-                  (pulsado)="restaurarIcono()"
+              @if (thereAreIconOwn()) {
+                <app-button
+                  variant="secundario"
+                  [text]="t().configuracion.restaurarIcono"
+                  [disabled]="saving()"
+                  (clicked)="restoreIcon()"
                 />
               }
             </div>
@@ -262,41 +262,41 @@
             {{ t().configuracion.colorElegido }}
             <input
               type="color"
-              [value]="colorElegido()"
+              [value]="colorChosen()"
               class="h-11 w-24 rounded-md border border-borde-fuerte bg-superficie"
-              (input)="previsualizarColor($any($event.target).value)"
+              (input)="previewColor($any($event.target).value)"
             />
           </label>
 
-          <p class="text-sm text-apagado">{{ colorElegido() }}</p>
+          <p class="text-sm text-apagado">{{ colorChosen() }}</p>
 
-          @if (cambioDeColorPendiente()) {
+          @if (changeOfColorPending()) {
             <div class="flex gap-2">
-              <app-boton
-                [texto]="t().configuracion.guardarMarca"
-                [textoTrabajando]="t().configuracion.guardando"
-                [trabajando]="guardando()"
-                (pulsado)="guardarColor()"
+              <app-button
+                [text]="t().configuracion.guardarMarca"
+                [textWorking]="t().configuracion.guardando"
+                [working]="saving()"
+                (clicked)="saveColor()"
               />
-              <app-boton
-                forma="secundario"
-                [texto]="t().configuracion.descartar"
-                [deshabilitado]="guardando()"
-                (pulsado)="descartarColor()"
+              <app-button
+                variant="secundario"
+                [text]="t().configuracion.descartar"
+                [disabled]="saving()"
+                (clicked)="discardColor()"
               />
             </div>
           }
         </div>
 
-        <!-- La vista previa: se ve cómo queda de verdad, ya resuelto por el backend. -->
+        <!-- The preview: it shows how it really looks, already resolved by the backend. -->
         <div class="rounded-md border border-borde bg-superficie-suave p-4">
           <p class="mb-3 text-sm font-medium text-texto">{{ t().configuracion.vistaPrevia }}</p>
 
           <div class="flex flex-wrap items-center gap-3">
             <span
               class="inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm font-medium"
-              [style.background-color]="colorResuelto()?.light ?? colorElegido()"
-              [style.color]="colorResuelto()?.onLight ?? '#ffffff'"
+              [style.background-color]="colorResolved()?.light ?? colorChosen()"
+              [style.color]="colorResolved()?.onLight ?? '#ffffff'"
             >
               {{ t().configuracion.ejemploBoton }}
             </span>
@@ -304,7 +304,7 @@
             <span class="text-sm text-texto">{{ t().configuracion.ejemploTexto }}</span>
           </div>
 
-          @if (colorResuelto(); as colors) {
+          @if (colorResolved(); as colors) {
             <p class="mt-3 text-xs text-apagado">
               {{ t().configuracion.colorResuelto }}: {{ colors.light }} ·
               {{ t().configuracion.colorResueltoOscuro }}: {{ colors.dark }}
@@ -312,42 +312,42 @@
           }
         </div>
       </div>
-    </app-tarjeta>
+    </app-card>
 
-    <!-- ------------------------------------------------------------ cómo se entra -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.entrada"
-      [descripcion]="t().configuracion.entradaAyuda"
+    <!-- ------------------------------------------------------------ how the installation is entered -->
+    <app-card
+      level="h2"
+      [title]="t().configuracion.entrada"
+      [description]="t().configuracion.entradaAyuda"
     >
       <div class="flex flex-col gap-6">
         <div class="flex flex-col gap-3">
-          <app-selector
+          <app-select
             identificador="metodo-entrada"
-            [etiqueta]="t().configuracion.metodo"
-            [opciones]="opcionesDeMetodo()"
-            [valor]="metodo()"
-            (valorChange)="metodo.set($event)"
+            [label]="t().configuracion.metodo"
+            [options]="optionsOfMethod()"
+            [value]="method()"
+            (valueChange)="method.set($event)"
           />
 
-          <!-- Qué quiere decir el método elegido, que es lo que hace falta saber antes de guardarlo. -->
-          <p class="text-sm text-apagado">{{ ayudaDelMetodo() }}</p>
+          <!-- What the chosen method means, which is what must be known before saving it. -->
+          <p class="text-sm text-apagado">{{ helpOfMethod() }}</p>
 
           @if (
-            (metodo() === 'ad' && !directorioConfigurado()) ||
-            (metodo() === 'keycloak' && !keycloakConfigurado())
+            (method() === 'ad' && !directoryConfigured()) ||
+            (method() === 'keycloak' && !keycloakConfigured())
           ) {
             <p class="text-sm text-apagado">{{ t().configuracion.metodoSinConfigurar }}</p>
           }
         </div>
 
         <!--
-          **El directorio sólo se configura cuando se entra por la organización**: su panel sale al
-          elegir su método, y con «Cuentas de la aplicación» no hay ninguno de los dos (decisión del
-          responsable, 2026-09-27).
+          **The directory is configured only when signing in through the organization**: its panel
+          appears when its method is selected, and with "Application accounts" neither is shown
+          (owner's decision, 2026-09-27).
         -->
-        @if (metodo() === 'ad') {
-          <!-- El directorio de la organización: lo que hace falta para el camino de AD. -->
+        @if (method() === 'ad') {
+          <!-- The organization directory: what the AD path needs. -->
           <section
             class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4"
           >
@@ -357,22 +357,22 @@
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
-              <app-campo
+              <app-field
                 identificador="dir-servidor"
-                [etiqueta]="t().configuracion.dirServidor"
-                [ayuda]="t().configuracion.dirServidorAyuda"
-                [ejemplo]="'ldap'"
-                [valor]="dirServidor()"
-                (valorChange)="dirServidor.set($event)"
+                [label]="t().configuracion.dirServidor"
+                [help]="t().configuracion.dirServidorAyuda"
+                [example]="'ldap'"
+                [value]="dirServer()"
+                (valueChange)="dirServer.set($event)"
               />
 
-              <app-campo
+              <app-field
                 identificador="dir-puerto"
-                [etiqueta]="t().configuracion.dirPuerto"
-                [ayuda]="t().configuracion.dirPuertoAyuda"
-                [ejemplo]="'389'"
-                [valor]="dirPuerto()"
-                (valorChange)="dirPuerto.set($event)"
+                [label]="t().configuracion.dirPuerto"
+                [help]="t().configuracion.dirPuertoAyuda"
+                [example]="'389'"
+                [value]="dirPort()"
+                (valueChange)="dirPort.set($event)"
               />
             </div>
 
@@ -387,107 +387,107 @@
             </label>
             <p class="-mt-3 text-xs text-apagado">{{ t().configuracion.dirTlsAyuda }}</p>
 
-            <app-campo
+            <app-field
               identificador="dir-cuenta"
-              [etiqueta]="t().configuracion.dirCuenta"
-              [ayuda]="t().configuracion.dirCuentaAyuda"
-              [valor]="dirCuenta()"
-              (valorChange)="dirCuenta.set($event)"
+              [label]="t().configuracion.dirCuenta"
+              [help]="t().configuracion.dirCuentaAyuda"
+              [value]="dirAccount()"
+              (valueChange)="dirAccount.set($event)"
             />
 
-            <app-campo
+            <app-field
               identificador="dir-contrasena"
-              tipo="password"
+              type="password"
               autocomplete="new-password"
-              [etiqueta]="t().configuracion.dirContrasena"
-              [ayuda]="
-                configuracion()?.directory?.passwordSet
+              [label]="t().configuracion.dirContrasena"
+              [help]="
+                configuration()?.directory?.passwordSet
                   ? t().configuracion.dirContrasenaPuesta
                   : t().configuracion.dirContrasenaVacia
               "
-              [valor]="dirContrasena()"
-              (valorChange)="dirContrasena.set($event)"
+              [value]="dirPassword()"
+              (valueChange)="dirPassword.set($event)"
             />
 
-            <app-campo
+            <app-field
               identificador="dir-base"
-              [etiqueta]="t().configuracion.dirBase"
-              [ayuda]="t().configuracion.dirBaseAyuda"
-              [valor]="dirBase()"
-              (valorChange)="dirBase.set($event)"
+              [label]="t().configuracion.dirBase"
+              [help]="t().configuracion.dirBaseAyuda"
+              [value]="dirBase()"
+              (valueChange)="dirBase.set($event)"
             />
 
-            <app-campo
+            <app-field
               identificador="dir-filtro"
-              [etiqueta]="t().configuracion.dirFiltro"
-              [ayuda]="t().configuracion.dirFiltroAyuda"
-              [ejemplo]="'(objectClass=person)'"
-              [valor]="dirFiltro()"
-              (valorChange)="dirFiltro.set($event)"
+              [label]="t().configuracion.dirFiltro"
+              [help]="t().configuracion.dirFiltroAyuda"
+              [example]="'(objectClass=person)'"
+              [value]="dirFilter()"
+              (valueChange)="dirFilter.set($event)"
             />
 
             <div class="grid gap-4 sm:grid-cols-2">
-              <app-campo
+              <app-field
                 identificador="dir-atributo-usuario"
-                [etiqueta]="t().configuracion.dirUsuario"
-                [ejemplo]="'sAMAccountName'"
-                [valor]="dirUsuario()"
-                (valorChange)="dirUsuario.set($event)"
+                [label]="t().configuracion.dirUsuario"
+                [example]="'sAMAccountName'"
+                [value]="dirUser()"
+                (valueChange)="dirUser.set($event)"
               />
 
-              <app-campo
+              <app-field
                 identificador="dir-atributo-correo"
-                [etiqueta]="t().configuracion.dirAtributoCorreo"
-                [ejemplo]="'mail'"
-                [valor]="dirCorreo()"
-                (valorChange)="dirCorreo.set($event)"
+                [label]="t().configuracion.dirAtributoCorreo"
+                [example]="'mail'"
+                [value]="dirEmail()"
+                (valueChange)="dirEmail.set($event)"
               />
 
-              <app-campo
+              <app-field
                 identificador="dir-atributo-nombre"
-                [etiqueta]="t().configuracion.dirAtributoNombre"
-                [ejemplo]="'givenName'"
-                [valor]="dirNombre()"
-                (valorChange)="dirNombre.set($event)"
+                [label]="t().configuracion.dirAtributoNombre"
+                [example]="'givenName'"
+                [value]="dirName()"
+                (valueChange)="dirName.set($event)"
               />
 
-              <app-campo
+              <app-field
                 identificador="dir-atributo-apellidos"
-                [etiqueta]="t().configuracion.dirAtributoApellidos"
-                [ejemplo]="'sn'"
-                [valor]="dirApellidos()"
-                (valorChange)="dirApellidos.set($event)"
+                [label]="t().configuracion.dirAtributoApellidos"
+                [example]="'sn'"
+                [value]="dirLastNames()"
+                (valueChange)="dirLastNames.set($event)"
               />
 
-              <app-campo
+              <app-field
                 identificador="dir-atributo-id"
-                [etiqueta]="t().configuracion.dirAtributoId"
-                [ayuda]="t().configuracion.dirAtributoIdAyuda"
-                [ejemplo]="'objectGUID'"
-                [valor]="dirId()"
-                (valorChange)="dirId.set($event)"
+                [label]="t().configuracion.dirAtributoId"
+                [help]="t().configuracion.dirAtributoIdAyuda"
+                [example]="'objectGUID'"
+                [value]="dirId()"
+                (valueChange)="dirId.set($event)"
               />
             </div>
 
             <div>
-              <app-boton
-                forma="secundario"
-                [texto]="t().configuracion.probarDirectorio"
-                [textoTrabajando]="t().configuracion.probando"
-                [trabajando]="guardando()"
-                (pulsado)="probarDirectorio()"
+              <app-button
+                variant="secundario"
+                [text]="t().configuracion.probarDirectorio"
+                [textWorking]="t().configuracion.probando"
+                [working]="saving()"
+                (clicked)="testDirectory()"
               />
             </div>
           </section>
         }
 
         <!--
-          **El reino sólo se configura cuando se entra por Keycloak** (decisión del responsable,
-          2026-09-27): su panel sale al elegir su método y se esconde con los demás. Enseñar las dos
-          configuraciones a la vez era ofrecer trabajo que no toca.
+          **The realm is configured only when signing in through Keycloak** (owner's decision,
+          2026-09-27): its panel appears when its method is selected and hides with the others. Showing
+          both configurations at once offered work that was not relevant.
         -->
-        @if (metodo() === 'keycloak') {
-          <!-- Keycloak: lo que hace falta para el camino de OIDC. -->
+        @if (method() === 'keycloak') {
+          <!-- Keycloak: what the OIDC path needs. -->
           <section
             class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4"
           >
@@ -496,217 +496,262 @@
               <p class="mt-1 text-sm text-apagado">{{ t().configuracion.keycloakAyuda }}</p>
             </div>
 
-            <app-campo
+            <app-field
               identificador="kc-emisor"
-              [etiqueta]="t().configuracion.kcEmisor"
-              [ayuda]="t().configuracion.kcEmisorAyuda"
-              [valor]="kcEmisor()"
-              (valorChange)="kcEmisor.set($event)"
+              [label]="t().configuracion.kcEmisor"
+              [help]="t().configuracion.kcEmisorAyuda"
+              [value]="kcSender()"
+              (valueChange)="kcSender.set($event)"
             />
-            <app-campo
+            <app-field
               identificador="kc-interno"
-              [etiqueta]="t().configuracion.kcInterno"
-              [ayuda]="t().configuracion.kcInternoAyuda"
-              [valor]="kcInterno()"
-              (valorChange)="kcInterno.set($event)"
+              [label]="t().configuracion.kcInterno"
+              [help]="t().configuracion.kcInternoAyuda"
+              [value]="kcInternal()"
+              (valueChange)="kcInternal.set($event)"
             />
 
-            <app-campo
+            <app-field
               identificador="kc-cliente"
-              [etiqueta]="t().configuracion.kcCliente"
-              [ayuda]="t().configuracion.kcClienteAyuda"
-              [valor]="kcCliente()"
-              (valorChange)="kcCliente.set($event)"
+              [label]="t().configuracion.kcCliente"
+              [help]="t().configuracion.kcClienteAyuda"
+              [value]="kcClient()"
+              (valueChange)="kcClient.set($event)"
             />
 
-            <app-campo
+            <app-field
               identificador="kc-secreto"
-              tipo="password"
+              type="password"
               autocomplete="new-password"
-              [etiqueta]="t().configuracion.kcSecreto"
-              [ayuda]="
-                configuracion()?.keycloak?.secretSet
+              [label]="t().configuracion.kcSecreto"
+              [help]="
+                configuration()?.keycloak?.secretSet
                   ? t().configuracion.kcSecretoPuesto
                   : t().configuracion.kcSecretoVacio
               "
-              [valor]="kcSecreto()"
-              (valorChange)="kcSecreto.set($event)"
+              [value]="kcSecret()"
+              (valueChange)="kcSecret.set($event)"
             />
 
-            <app-campo
+            <app-field
               identificador="kc-vuelta"
-              [etiqueta]="t().configuracion.kcVuelta"
-              [ayuda]="t().configuracion.kcVueltaAyuda"
-              [valor]="kcVuelta()"
-              (valorChange)="kcVuelta.set($event)"
+              [label]="t().configuracion.kcVuelta"
+              [help]="t().configuracion.kcVueltaAyuda"
+              [value]="kcReturn()"
+              (valueChange)="kcReturn.set($event)"
             />
 
             <div>
-              <app-boton
-                forma="secundario"
-                [texto]="t().configuracion.probarKeycloak"
-                [textoTrabajando]="t().configuracion.probando"
-                [trabajando]="guardando()"
-                (pulsado)="probarKeycloak()"
+              <app-button
+                variant="secundario"
+                [text]="t().configuracion.probarKeycloak"
+                [textWorking]="t().configuracion.probando"
+                [working]="saving()"
+                (clicked)="testKeycloak()"
               />
             </div>
           </section>
         }
 
         <div>
-          <app-boton
-            [texto]="t().configuracion.guardarEntrada"
-            [textoTrabajando]="t().configuracion.guardando"
-            [trabajando]="guardando()"
-            [deshabilitado]="!cambioDeEntradaPendiente()"
-            (pulsado)="guardarEntrada()"
+          <app-button
+            [text]="t().configuracion.guardarEntrada"
+            [textWorking]="t().configuracion.guardando"
+            [working]="saving()"
+            [disabled]="!changeOfEntryPending()"
+            (clicked)="saveEntry()"
           />
         </div>
       </div>
-    </app-tarjeta>
+    </app-card>
 
-    <!-- ------------------------------------------- la numeración y el reparto -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.numeracion"
-      [descripcion]="t().configuracion.numeracionAyuda"
+    <!-- ------------------------------------------- numbering and assignment -->
+    <app-card
+      level="h2"
+      [title]="t().configuracion.numeracion"
+      [description]="t().configuracion.numeracionAyuda"
     >
       <div class="flex flex-col gap-6">
-        <app-campo
-          identificador="prefijo"
-          [etiqueta]="t().configuracion.prefijo"
-          [ayuda]="t().configuracion.prefijoAyuda"
-          [ejemplo]="'CS'"
-          [valor]="prefijo()"
-          (valorChange)="prefijo.set($event)"
-        />
-
-        <!-- El aviso que hace falta antes de tocar el prefijo: lo que ya está emitido no se toca. -->
-        <app-aviso forma="informacion" [texto]="t().configuracion.prefijoAviso" />
-
         <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
           <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoPrincipal }}</h3>
 
-          <app-selector
+          <app-select
             identificador="reparto-principal"
-            [etiqueta]="t().configuracion.asignacion"
-            [opciones]="opcionesDeAsignacion()"
-            [valor]="asignacionPrincipal()"
-            (valorChange)="cambiarAsignacion('principal', $event)"
+            [label]="t().configuracion.asignacion"
+            [options]="optionsOfAssignment()"
+            [value]="assignmentMain()"
+            (valueChange)="changeAssignment('principal', $event)"
           />
 
-          <app-selector
+          <app-select
             identificador="aviso-principal"
-            [etiqueta]="t().configuracion.aviso"
-            [opciones]="opcionesDeAviso(asignacionPrincipal())"
-            [valor]="avisoPrincipal()"
-            (valorChange)="avisoPrincipal.set($event)"
+            [label]="t().configuracion.aviso"
+            [options]="optionsOfNotice(assignmentMain())"
+            [value]="noticeMain()"
+            (valueChange)="noticeMain.set($event)"
           />
         </div>
 
         <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
           <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoInterno }}</h3>
 
-          <app-selector
+          <app-select
             identificador="reparto-interno"
-            [etiqueta]="t().configuracion.asignacion"
-            [opciones]="opcionesDeAsignacion()"
-            [valor]="asignacionInterno()"
-            (valorChange)="cambiarAsignacion('interno', $event)"
+            [label]="t().configuracion.asignacion"
+            [options]="optionsOfAssignment()"
+            [value]="assignmentInternal()"
+            (valueChange)="changeAssignment('interno', $event)"
           />
 
-          <app-selector
+          <app-select
             identificador="aviso-interno"
-            [etiqueta]="t().configuracion.aviso"
-            [opciones]="opcionesDeAviso(asignacionInterno())"
-            [valor]="avisoInterno()"
-            (valorChange)="avisoInterno.set($event)"
+            [label]="t().configuracion.aviso"
+            [options]="optionsOfNotice(assignmentInternal())"
+            [value]="noticeInternal()"
+            (valueChange)="noticeInternal.set($event)"
           />
         </div>
 
         <div>
-          <app-boton
-            [texto]="t().configuracion.guardarNumeracion"
-            [textoTrabajando]="t().configuracion.guardando"
-            [trabajando]="guardando()"
-            [deshabilitado]="!cambioDeNumeracionPendiente()"
-            (pulsado)="guardarNumeracion()"
+          <app-button
+            [text]="t().configuracion.guardarNumeracion"
+            [textWorking]="t().configuracion.guardando"
+            [working]="saving()"
+            [disabled]="!changeOfNumberingPending()"
+            (clicked)="saveNumbering()"
           />
         </div>
       </div>
-    </app-tarjeta>
+    </app-card>
 
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.reporteria"
-      [descripcion]="t().configuracion.reporteriaAyuda"
+    <app-card
+      level="h2"
+      [title]="t().configuracion.tiposDeSolicitud"
+      [description]="t().configuracion.tiposDeSolicitudAyuda"
+    >
+      <div class="flex flex-col gap-5">
+        @for (type of typesRequest(); track type.code) {
+          <div class="flex flex-col gap-3 rounded-md border border-borde bg-superficie-suave p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <strong class="text-sm text-texto">{{
+                type.code === 'incident'
+                  ? t().configuracion.tipoIncidente
+                  : t().configuracion.tipoDesarrollo
+              }}</strong>
+              <label class="flex items-center gap-2 text-sm text-texto">
+                <input
+                  type="checkbox"
+                  [checked]="type.active"
+                  (change)="changeActiveType(type.code, $any($event.target).checked)"
+                />
+                {{ t().configuracion.tipoActivo }}
+              </label>
+            </div>
+            <app-field
+              [identificador]="'prefijo-' + type.code"
+              [label]="t().configuracion.prefijoTipo"
+              [example]="type.code === 'incident' ? 'IN' : 'DEV'"
+              [value]="type.prefix"
+              (valueChange)="changePrefixType(type.code, $event)"
+            />
+            <label class="flex items-center gap-2 text-sm text-texto">
+              <input
+                type="radio"
+                name="tipo-predeterminado"
+                [checked]="type.isDefault"
+                [disabled]="!type.active"
+                (change)="markDefault(type.code)"
+              />
+              {{ t().configuracion.tipoPredeterminado }}
+            </label>
+          </div>
+        }
+        <app-notice variant="informacion" [text]="t().configuracion.tiposAviso" />
+        <div>
+          <app-button
+            [text]="t().configuracion.guardarTipos"
+            [textWorking]="t().configuracion.guardando"
+            [working]="savingTypes()"
+            [disabled]="!changeTypesPending()"
+            (clicked)="saveTypes()"
+          />
+        </div>
+      </div>
+    </app-card>
+
+    <app-card
+      level="h2"
+      [title]="t().configuracion.reporteria"
+      [description]="t().configuracion.reporteriaAyuda"
     >
       <div class="flex flex-col gap-4">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <label class="text-sm text-texto"
-            >{{ t().configuracion.criticaHoras
-            }}<input
-              class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
-              type="number"
-              min="1"
-              [value]="reporteCritica()"
-              (input)="reporteCritica.set(+$any($event.target).value)"
-          /></label>
-          <label class="text-sm text-texto"
-            >{{ t().configuracion.altaHoras
-            }}<input
-              class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
-              type="number"
-              min="1"
-              [value]="reporteAlta()"
-              (input)="reporteAlta.set(+$any($event.target).value)"
-          /></label>
-          <label class="text-sm text-texto"
-            >{{ t().configuracion.mediaHoras
-            }}<input
-              class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
-              type="number"
-              min="1"
-              [value]="reporteMedia()"
-              (input)="reporteMedia.set(+$any($event.target).value)"
-          /></label>
-          <label class="text-sm text-texto"
-            >{{ t().configuracion.bajaHoras
-            }}<input
-              class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
-              type="number"
-              min="1"
-              [value]="reporteBaja()"
-              (input)="reporteBaja.set(+$any($event.target).value)"
-          /></label>
-        </div>
-        <app-boton
-          [texto]="t().configuracion.guardarReporteria"
-          [textoTrabajando]="t().configuracion.guardando"
-          [trabajando]="guardando()"
-          [deshabilitado]="!cambioDeReporteriaPendiente()"
-          (pulsado)="guardarReporteria()"
+        @for (row of [
+          { title: t().configuracion.criticaHoras, sla: reportCritical, to1: reportNotice1Critical, to2: reportNotice2Critical },
+          { title: t().configuracion.altaHoras, sla: reportCreation, to1: reportNotice1Creation, to2: reportNotice2Creation },
+          { title: t().configuracion.mediaHoras, sla: reportMedia, to1: reportNotice1Media, to2: reportNotice2Media },
+          { title: t().configuracion.bajaHoras, sla: reportLow, to1: reportNotice1Low, to2: reportNotice2Low }
+        ]; track row.title) {
+          <div class="grid gap-3 rounded-md border border-borde p-3 sm:grid-cols-3">
+            <p class="self-center text-sm font-medium text-texto">{{ row.title }}</p>
+            <label class="text-sm text-texto"
+              >{{ t().configuracion.slaHoras }}
+              <input
+                class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+                type="number"
+                min="1"
+                [value]="row.sla()"
+                (input)="row.sla.set(+$any($event.target).value)"
+              />
+            </label>
+            <label class="text-sm text-texto"
+              >{{ t().configuracion.slaAviso1 }}
+              <input
+                class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+                type="number"
+                min="1"
+                [value]="row.to1()"
+                (input)="row.to1.set(+$any($event.target).value)"
+              />
+            </label>
+            <label class="text-sm text-texto"
+              >{{ t().configuracion.slaAviso2 }}
+              <input
+                class="mt-1 h-11 w-full rounded-md border border-borde-fuerte bg-fondo px-3"
+                type="number"
+                min="1"
+                [value]="row.to2()"
+                (input)="row.to2.set(+$any($event.target).value)"
+              />
+            </label>
+          </div>
+        }
+        <app-button
+          [text]="t().configuracion.guardarReporteria"
+          [textWorking]="t().configuracion.guardando"
+          [working]="saving()"
+          [disabled]="!changeOfReportingPending()"
+          (clicked)="saveReporting()"
         />
       </div>
-    </app-tarjeta>
+    </app-card>
 
     <!--
-      **La región horaria y la dirección pública tienen su tarjeta** (decisión del responsable,
-      2026-09-29): son de la instalación entera, no de la numeración, y el botón de la otra tarjeta
-      decía «Guardar la numeración y el reparto» mientras guardaba también esto. Una tarjeta, un
-      botón, y cada uno guarda lo suyo.
+      **The time zone and public address have their own card** (owner's decision, 2026-09-29): they
+      belong to the whole installation, not to numbering, and the other card's button said "Save
+      numbering and assignment" while also saving these. One card, one button, and each saves its own
+      part.
     -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.regionYDireccion"
-      [descripcion]="t().configuracion.regionYDireccionAyuda"
+    <app-card
+      level="h2"
+      [title]="t().configuracion.regionYDireccion"
+      [description]="t().configuracion.regionYDireccionAyuda"
     >
       <div class="flex flex-col gap-6">
         <!--
-          La región horaria: **se elige de la lista, no se escribe**. El buscador filtra el catálogo
-          IANA que da el navegador —o la lista corta si no lo trae—, la lista tiene su tope y se
-          desplaza, y debajo se explica la elegida con la hora que es en ella ahora mismo. Se guarda
-          con el mismo botón que el resto de esta tarjeta.
+          The time zone: **it is chosen from the list, not typed**. The search field filters the IANA
+          catalogue the browser provides —or the short list if it does not— the list has its limit and
+          scrolls, and below it the chosen zone is explained with the current time there. It is saved
+          with the same button as the rest of this card.
         -->
         <div class="flex flex-col gap-2" role="group" aria-labelledby="region-titulo">
           <h3 id="region-titulo" class="text-sm font-medium text-texto">
@@ -721,7 +766,7 @@
             id="zona-seleccionada"
             type="text"
             readonly
-            [value]="zonaElegida()"
+            [value]="zoneChosen()"
             class="min-h-11 w-full cursor-text rounded-md border border-borde-fuerte bg-superficie-suave px-3 py-2 text-sm text-texto"
           />
 
@@ -732,8 +777,8 @@
             id="zona-busqueda"
             type="search"
             autocomplete="off"
-            [value]="busquedaZona()"
-            (input)="busquedaZona.set($any($event.target).value)"
+            [value]="searchZone()"
+            (input)="searchZone.set($any($event.target).value)"
             class="rounded-md border border-borde-fuerte bg-superficie px-3 py-2 text-sm text-texto min-h-11"
           />
 
@@ -742,18 +787,18 @@
             [attr.aria-label]="t().configuracion.region"
             class="max-h-56 overflow-y-auto rounded-md border border-borde-fuerte bg-superficie p-1"
           >
-            @for (zona of zonasFiltradas(); track zona) {
+            @for (zone of zonesFiltered(); track zone) {
               <li role="presentation">
                 <button
                   type="button"
                   role="option"
-                  [attr.aria-selected]="zona === zonaElegida()"
-                  (click)="elegirZona(zona)"
+                  [attr.aria-selected]="zone === zoneChosen()"
+                  (click)="chooseZone(zone)"
                   class="w-full rounded px-2 py-1.5 text-left text-sm text-texto hover:bg-superficie-suave focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
-                  [class.bg-superficie-suave]="zona === zonaElegida()"
-                  [class.font-medium]="zona === zonaElegida()"
+                  [class.bg-superficie-suave]="zone === zoneChosen()"
+                  [class.font-medium]="zone === zoneChosen()"
                 >
-                  {{ zona }}
+                  {{ zone }}
                 </button>
               </li>
             } @empty {
@@ -763,224 +808,224 @@
             }
           </ul>
 
-          @if (horaDeLaZona(); as hora) {
-            <p class="text-sm text-apagado">{{ hora }}</p>
+          @if (hourOfTheZone(); as hour) {
+            <p class="text-sm text-apagado">{{ hour }}</p>
           }
         </div>
 
         <!--
-          La dirección pública. El aviso de que no va cifrada **sale mientras se escribe y no bloquea
-          nada**: se puede guardar igual, pero quien configura la instalación tiene que saberlo.
+          The public address. The warning that it is not encrypted **appears while typing and blocks
+          nothing**: it can still be saved, but whoever configures the installation must know.
         -->
         <div class="flex flex-col gap-2">
-          <app-campo
+          <app-field
             identificador="direccion-publica"
-            [etiqueta]="t().configuracion.direccion"
-            [ayuda]="t().configuracion.direccionAyuda"
-            [ejemplo]="t().configuracion.direccionEjemplo"
-            [valor]="direccionPublica()"
-            (valorChange)="direccionPublica.set($event)"
+            [label]="t().configuracion.direccion"
+            [help]="t().configuracion.direccionAyuda"
+            [example]="t().configuracion.direccionEjemplo"
+            [value]="addressPublic()"
+            (valueChange)="addressPublic.set($event)"
           />
 
-          @if (direccionInsegura()) {
-            <app-aviso forma="atencion" [texto]="t().configuracion.direccionInsegura" />
+          @if (addressInsecure()) {
+            <app-notice variant="atencion" [text]="t().configuracion.direccionInsegura" />
           }
         </div>
 
         <div>
-          <app-boton
-            [texto]="t().configuracion.guardarRegion"
-            [textoTrabajando]="t().configuracion.guardando"
-            [trabajando]="guardando()"
-            [deshabilitado]="!cambioDeRegionPendiente()"
-            (pulsado)="guardarRegion()"
+          <app-button
+            [text]="t().configuracion.guardarRegion"
+            [textWorking]="t().configuracion.guardando"
+            [working]="saving()"
+            [disabled]="!changeOfRegionPending()"
+            (clicked)="saveRegion()"
           />
         </div>
       </div>
-    </app-tarjeta>
+    </app-card>
 
     <!--
-      **El motor de IA**: su dirección y su modelo, con la prueba de la conexión. Antes vivían en el
-      entorno (`AI_URL`, `AI_MODEL`); ahora se configuran aquí y el entorno queda de respaldo
-      (docs/modules/ai.md).
+      **The AI engine**: its address and model, with the connection test. They used to live in the
+      environment (`AI_URL`, `AI_MODEL`); now they are configured here and the environment is the
+      fallback (docs/modules/ai.md).
     -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.motorDeIA"
-      [descripcion]="t().configuracion.motorDeIAAyuda"
+    <app-card
+      level="h2"
+      [title]="t().configuracion.motorDeIA"
+      [description]="t().configuracion.motorDeIAAyuda"
     >
       <div class="flex flex-col gap-6">
-        <app-selector
+        <app-select
           identificador="ia-modo"
-          [etiqueta]="t().configuracion.motorDeIA"
-          [opciones]="opcionesDeModoIA()"
-          [valor]="iaModo()"
-          (valorChange)="cambiarModoIA($event)"
+          [label]="t().configuracion.motorDeIA"
+          [options]="optionsOfModeIA()"
+          [value]="iaMode()"
+          (valueChange)="changeModeIA($event)"
         />
 
-        @if (iaModo() === 'provider') {
-          <app-selector
+        @if (iaMode() === 'provider') {
+          <app-select
             identificador="ia-proveedor"
-            [etiqueta]="t().configuracion.iaProveedor"
-            [opciones]="opcionesDeProveedorIA()"
-            [valor]="iaProveedor()"
-            (valorChange)="iaProveedor.set($event)"
+            [label]="t().configuracion.iaProveedor"
+            [options]="optionsOfProviderIA()"
+            [value]="iaProvider()"
+            (valueChange)="iaProvider.set($event)"
           />
         }
 
-        <app-campo
+        <app-field
           identificador="ia-direccion"
-          [etiqueta]="t().configuracion.iaDireccion"
-          [ayuda]="t().configuracion.iaDireccionAyuda"
-          [ejemplo]="t().configuracion.iaDireccionEjemplo"
-          [valor]="iaDireccion()"
-          (valorChange)="iaDireccion.set($event)"
+          [label]="t().configuracion.iaDireccion"
+          [help]="t().configuracion.iaDireccionAyuda"
+          [example]="t().configuracion.iaDireccionEjemplo"
+          [value]="iaAddress()"
+          (valueChange)="iaAddress.set($event)"
         />
 
-        @if (iaModo() === 'local') {
-          <app-selector
+        @if (iaMode() === 'local') {
+          <app-select
             identificador="ia-aceleracion"
-            [etiqueta]="t().configuracion.iaAceleracion"
-            [opciones]="opcionesDeAceleracionIA()"
-            [valor]="iaAceleracion()"
-            (valorChange)="iaAceleracion.set($any($event))"
+            [label]="t().configuracion.iaAceleracion"
+            [options]="optionsOfAccelerationIA()"
+            [value]="iaAcceleration()"
+            (valueChange)="iaAcceleration.set($any($event))"
           />
           <div class="flex flex-col gap-3 rounded-md border border-borde p-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="font-medium text-texto">{{ t().configuracion.iaCatalogo }}</h3>
-              <app-boton
-                forma="secundario"
-                [texto]="errorCatalogoIA() ? t().servidor.reintentar : t().configuracion.iaCargarCatalogo"
-                [textoTrabajando]="t().configuracion.iaRefrescandoCatalogo"
-                [trabajando]="refrescandoCatalogo()"
-                (pulsado)="cargarCatalogoIA()"
+              <app-button
+                variant="secundario"
+                [text]="errorCatalogIA() ? t().servidor.reintentar : t().configuracion.iaCargarCatalogo"
+                [textWorking]="t().configuracion.iaRefrescandoCatalogo"
+                [working]="refreshingCatalog()"
+                (clicked)="loadCatalogIA()"
               />
             </div>
-            @if (errorCatalogoIA(); as error) {
-              <app-aviso forma="error" [texto]="error" />
+            @if (errorCatalogIA(); as error) {
+              <app-notice variant="error" [text]="error" />
             }
-            @if (catalogoIA(); as catalogo) {
+            @if (catalogIA(); as catalog) {
               <p class="text-sm text-texto">
                 {{ t().configuracion.iaAceleracionEfectiva }}:
-                <strong>{{ descripcionAceleracion(catalogo) }}</strong>
+                <strong>{{ descriptionAcceleration(catalog) }}</strong>
               </p>
-              @if (catalogo.fallbackReason) {
+              @if (catalog.fallbackReason) {
                 <p class="text-xs text-apagado">{{ t().configuracion.iaAceleracionFallback }}</p>
               }
               <p class="text-xs text-apagado">
                 {{
-                  interpolar(t().configuracion.iaDiscoDisponible, {
-                    cantidad: formatoBytes(catalogo.diskAvailableBytes),
+                  interpolate(t().configuracion.iaDiscoDisponible, {
+                    cantidad: formatBytes(catalog.diskAvailableBytes),
                   })
                 }}
               </p>
-              @for (modelo of catalogo.models; track modelo.id) {
+              @for (model of catalog.models; track model.id) {
                 <article class="flex flex-col gap-2 rounded-md bg-superficie-suave p-3 text-sm">
                   <div class="flex flex-wrap justify-between gap-2">
-                    <strong>{{ modelo.name }}</strong
+                    <strong>{{ model.name }}</strong
                     ><span>{{
-                      modelo.active
+                      model.active
                         ? t().configuracion.iaActivo +
                           ' · ' +
-                          (modelo.healthy
+                          (model.healthy
                             ? t().configuracion.iaSaludable
                             : t().configuracion.iaNoSaludable)
-                        : modelo.installed
+                        : model.installed
                           ? t().configuracion.iaInactivo
-                          : modelo.downloading
+                          : model.downloading
                             ? t().configuracion.iaDescargando
                             : ''
                     }}</span>
                   </div>
-                  @if (modelo.error) {
-                    <p class="text-xs text-error">{{ modelo.error }}</p>
+                  @if (model.error) {
+                    <p class="text-xs text-error">{{ model.error }}</p>
                   }
-                  @if (modelo.downloading || modelo.downloadedBytes > 0) {
+                  @if (model.downloading || model.downloadedBytes > 0) {
                     <progress
                       class="h-2 w-full"
-                      [value]="modelo.downloadedBytes"
-                      [max]="modelo.downloadBytes"
+                      [value]="model.downloadedBytes"
+                      [max]="model.downloadBytes"
                     >
-                      {{ progreso(modelo) }}%
+                      {{ progress(model) }}%
                     </progress>
                     <p class="text-xs text-apagado">
-                      {{ progreso(modelo) }}% · {{ formatoBytes(modelo.downloadedBytes) }} /
-                      {{ formatoBytes(modelo.downloadBytes) }}
+                      {{ progress(model) }}% · {{ formatBytes(model.downloadedBytes) }} /
+                      {{ formatBytes(model.downloadBytes) }}
                     </p>
                   }
                   <p class="text-apagado">
                     {{
-                      interpolar(t().configuracion.iaRecursos, {
-                        disco: formatoBytes(modelo.downloadBytes),
-                        ram: formatoBytes(modelo.ramBytes),
+                      interpolate(t().configuracion.iaRecursos, {
+                        disk: formatBytes(model.downloadBytes),
+                        ram: formatBytes(model.ramBytes),
                       })
                     }}
                   </p>
-                  <p class="break-all text-xs text-apagado">SHA-256: {{ modelo.checksum }}</p>
+                  <p class="break-all text-xs text-apagado">SHA-256: {{ model.checksum }}</p>
                   <a
                     class="text-primario underline"
-                    [href]="modelo.source"
+                    [href]="model.source"
                     target="_blank"
                     rel="noopener"
-                    >{{ modelo.license }}</a
+                    >{{ model.license }}</a
                   >
-                  @if (!modelo.installed && !modelo.downloading) {
+                  @if (!model.installed && !model.downloading) {
                     <label class="flex gap-2"
                       ><input
                         type="checkbox"
-                        [checked]="licenciasAceptadas().has(modelo.id)"
-                        (change)="aceptarLicencia(modelo.id, $any($event.target).checked)"
+                        [checked]="licensesAccepted().has(model.id)"
+                        (change)="acceptLicense(model.id, $any($event.target).checked)"
                       />{{ t().configuracion.iaAceptarLicencia }}</label
                     >
-                    <app-boton
-                      forma="secundario"
-                      [texto]="
-                        modelo.partial
+                    <app-button
+                      variant="secundario"
+                      [text]="
+                        model.partial
                           ? t().configuracion.iaReanudar
                           : t().configuracion.iaDescargar
                       "
-                      [deshabilitado]="!licenciasAceptadas().has(modelo.id)"
-                      (pulsado)="descargarModelo(modelo.id)"
+                      [disabled]="!licensesAccepted().has(model.id)"
+                      (clicked)="downloadModel(model.id)"
                     />
-                    @if (modelo.partial) {
-                      <app-boton
-                        forma="secundario"
-                        [texto]="t().configuracion.iaEliminarParcial"
-                        (pulsado)="pedirEliminarParcial(modelo.id)"
+                    @if (model.partial) {
+                      <app-button
+                        variant="secundario"
+                        [text]="t().configuracion.iaEliminarParcial"
+                        (clicked)="requestRemovePartial(model.id)"
                       />
                     }
                   }
-                  @if (modelo.downloading) {
-                    <app-boton
-                      forma="secundario"
-                      [texto]="t().configuracion.iaCancelar"
-                      (pulsado)="cancelarDescarga(modelo.id)"
+                  @if (model.downloading) {
+                    <app-button
+                      variant="secundario"
+                      [text]="t().configuracion.iaCancelar"
+                      (clicked)="cancelDownload(model.id)"
                     />
                   }
-                  @if (modelo.installed && !modelo.active) {
+                  @if (model.installed && !model.active) {
                     <div class="flex gap-2">
-                      <app-boton
-                        [texto]="t().configuracion.iaActivar"
-                        (pulsado)="activarModelo(modelo.id)"
-                      /><app-boton
-                        forma="secundario"
-                        [texto]="t().configuracion.iaEliminar"
-                        (pulsado)="pedirEliminarModelo(modelo.id)"
+                      <app-button
+                        [text]="t().configuracion.iaActivar"
+                        (clicked)="activateModel(model.id)"
+                      /><app-button
+                        variant="secundario"
+                        [text]="t().configuracion.iaEliminar"
+                        (clicked)="requestRemoveModel(model.id)"
                       />
                     </div>
                   }
-                  @if (modelo.active) {
+                  @if (model.active) {
                     <div class="flex flex-wrap gap-2">
-                      <app-boton
-                        forma="secundario"
-                        [texto]="t().configuracion.iaDesactivar"
-                        (pulsado)="desactivarModelo(modelo.id)"
+                      <app-button
+                        variant="secundario"
+                        [text]="t().configuracion.iaDesactivar"
+                        (clicked)="deactivateModel(model.id)"
                       />
-                      @if (modelo.healthy) {
-                        <app-boton
-                          forma="secundario"
-                          [texto]="t().configuracion.iaPruename"
-                          (pulsado)="probarModeloActivo()"
+                      @if (model.healthy) {
+                        <app-button
+                          variant="secundario"
+                          [text]="t().configuracion.iaPruename"
+                          (clicked)="testModelActive()"
                         />
                       }
                     </div>
@@ -990,160 +1035,160 @@
             }
           </div>
         } @else {
-          <app-campo
+          <app-field
             identificador="ia-modelo"
-            [etiqueta]="t().configuracion.iaModelo"
-            [ayuda]="t().configuracion.iaModeloAyuda"
-            [ejemplo]="t().configuracion.iaModeloEjemplo"
-            [valor]="iaModelo()"
-            (valorChange)="iaModelo.set($event)"
+            [label]="t().configuracion.iaModelo"
+            [help]="t().configuracion.iaModeloAyuda"
+            [example]="t().configuracion.iaModeloEjemplo"
+            [value]="iaModel()"
+            (valueChange)="iaModel.set($event)"
           />
         }
 
-        @if (iaModo() !== 'local') {
-          <app-selector
+        @if (iaMode() !== 'local') {
+          <app-select
             identificador="ia-auth"
-            [etiqueta]="t().configuracion.iaAutenticacion"
-            [opciones]="opcionesDeAuthIA()"
-            [valor]="iaAutenticacion()"
-            (valorChange)="iaAutenticacion.set($any($event))"
+            [label]="t().configuracion.iaAutenticacion"
+            [options]="optionsOfAuthIA()"
+            [value]="iaAuthentication()"
+            (valueChange)="iaAuthentication.set($any($event))"
           />
-          @if (iaAutenticacion() === 'header') {
-            <app-campo
+          @if (iaAuthentication() === 'header') {
+            <app-field
               identificador="ia-cabecera"
-              [etiqueta]="t().configuracion.iaCabecera"
-              [valor]="iaCabecera()"
-              (valorChange)="iaCabecera.set($event)"
+              [label]="t().configuracion.iaCabecera"
+              [value]="iaHeader()"
+              (valueChange)="iaHeader.set($event)"
             />
           }
-          @if (iaAutenticacion() !== 'none') {
-            <app-campo
+          @if (iaAuthentication() !== 'none') {
+            <app-field
               identificador="ia-credencial"
-              tipo="password"
-              [etiqueta]="t().configuracion.iaCredencial"
-              [valor]="iaCredencial()"
-              (valorChange)="iaCredencial.set($event)"
+              type="password"
+              [label]="t().configuracion.iaCredencial"
+              [value]="iaCredential()"
+              (valueChange)="iaCredential.set($event)"
             />
           }
           <label class="flex items-start gap-2 text-sm text-texto">
             <input
               type="checkbox"
               class="mt-1"
-              [checked]="iaPrivacidad()"
-              (change)="iaPrivacidad.set($any($event.target).checked)"
+              [checked]="iaPrivacy()"
+              (change)="iaPrivacy.set($any($event.target).checked)"
             />
             <span>{{ t().configuracion.iaPrivacidad }}</span>
           </label>
         }
 
         <div class="flex flex-wrap gap-2">
-          <app-boton
-            forma="secundario"
-            [texto]="t().configuracion.probarIA"
-            [textoTrabajando]="t().configuracion.probando"
-            [trabajando]="guardando()"
-            (pulsado)="probarIA()"
+          <app-button
+            variant="secundario"
+            [text]="t().configuracion.probarIA"
+            [textWorking]="t().configuracion.probando"
+            [working]="saving()"
+            (clicked)="testIA()"
           />
         </div>
       </div>
-    </app-tarjeta>
+    </app-card>
 
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().instalacion.paso4"
-      [descripcion]="t().instalacion.correoDestinoPruebaAyuda"
+    <app-card
+      level="h2"
+      [title]="t().instalacion.paso4"
+      [description]="t().instalacion.correoDestinoPruebaAyuda"
     >
       <div class="flex flex-col gap-4">
         <div class="grid gap-4 sm:grid-cols-2">
-          <app-campo
+          <app-field
             identificador="settings-correo-host"
-            [etiqueta]="t().instalacion.correoHost"
-            [valor]="correoHost()"
-            (valorChange)="correoHost.set($event)"
+            [label]="t().instalacion.correoHost"
+            [value]="emailHost()"
+            (valueChange)="emailHost.set($event)"
           />
-          <app-campo
+          <app-field
             identificador="settings-correo-puerto"
-            [etiqueta]="t().instalacion.correoPuerto"
-            [valor]="correoPuerto()"
-            (valorChange)="correoPuerto.set($event)"
+            [label]="t().instalacion.correoPuerto"
+            [value]="emailPort()"
+            (valueChange)="emailPort.set($event)"
           />
         </div>
-        <app-selector
+        <app-select
           identificador="settings-correo-seguridad"
-          [etiqueta]="t().instalacion.correoSeguridad"
-          [opciones]="opcionesDeCorreo()"
-          [valor]="correoModo()"
-          (valorChange)="cambiarModoCorreo($event)"
+          [label]="t().instalacion.correoSeguridad"
+          [options]="optionsOfEmail()"
+          [value]="emailMode()"
+          (valueChange)="changeModeEmail($event)"
         />
-        @if (correoModo() === 'plain') {
-          <app-aviso forma="atencion" [texto]="t().instalacion.correoInseguroAviso" />
+        @if (emailMode() === 'plain') {
+          <app-notice variant="atencion" [text]="t().instalacion.correoInseguroAviso" />
           <label class="flex items-start gap-2 text-sm text-texto"
             ><input
               type="checkbox"
               class="mt-0.5"
-              [checked]="correoInseguroAceptado()"
-              (change)="correoInseguroAceptado.set($any($event.target).checked)"
+              [checked]="emailInsecureAccepted()"
+              (change)="emailInsecureAccepted.set($any($event.target).checked)"
             /><span>{{ t().instalacion.correoInseguroAceptar }}</span></label
           >
         }
-        <app-campo
+        <app-field
           identificador="settings-correo-usuario"
-          [etiqueta]="t().instalacion.correoUsuario"
-          [valor]="correoUsuario()"
-          (valorChange)="correoUsuario.set($event)"
+          [label]="t().instalacion.correoUsuario"
+          [value]="emailUser()"
+          (valueChange)="emailUser.set($event)"
         />
-        <app-campo
+        <app-field
           identificador="settings-correo-contrasena"
-          tipo="password"
-          [etiqueta]="t().instalacion.correoContrasena"
-          [ayuda]="
-            configuracion()?.mail?.passwordSet
+          type="password"
+          [label]="t().instalacion.correoContrasena"
+          [help]="
+            configuration()?.mail?.passwordSet
               ? t().instalacion.correoContrasenaPuesta
               : t().instalacion.correoContrasenaVacia
           "
-          [valor]="correoContrasena()"
-          (valorChange)="correoContrasena.set($event)"
+          [value]="emailPassword()"
+          (valueChange)="emailPassword.set($event)"
         />
         <div class="grid gap-4 sm:grid-cols-2">
-          <app-campo
+          <app-field
             identificador="settings-correo-nombre"
-            [etiqueta]="t().instalacion.correoRemitenteNombre"
-            [valor]="correoNombre()"
-            (valorChange)="correoNombre.set($event)"
+            [label]="t().instalacion.correoRemitenteNombre"
+            [value]="emailName()"
+            (valueChange)="emailName.set($event)"
           />
-          <app-campo
+          <app-field
             identificador="settings-correo-remitente"
-            tipo="email"
-            [etiqueta]="t().instalacion.correoRemitenteCorreo"
-            [valor]="correoCorreo()"
-            (valorChange)="correoCorreo.set($event)"
+            type="email"
+            [label]="t().instalacion.correoRemitenteCorreo"
+            [value]="emailEmail()"
+            (valueChange)="emailEmail.set($event)"
           />
         </div>
-        <app-campo
+        <app-field
           identificador="settings-correo-destino"
-          tipo="email"
-          [etiqueta]="t().instalacion.correoDestinoPrueba"
-          [ayuda]="t().instalacion.correoDestinoPruebaAyuda"
-          [valor]="correoDestinoPrueba()"
-          (valorChange)="correoDestinoPrueba.set($event)"
+          type="email"
+          [label]="t().instalacion.correoDestinoPrueba"
+          [help]="t().instalacion.correoDestinoPruebaAyuda"
+          [value]="emailTargetTest()"
+          (valueChange)="emailTargetTest.set($event)"
         />
         <div>
-          <app-boton
-            forma="secundario"
-            [texto]="t().instalacion.probarCorreo"
-            [textoTrabajando]="t().configuracion.probando"
-            [trabajando]="guardando()"
-            (pulsado)="probarCorreo()"
+          <app-button
+            variant="secundario"
+            [text]="t().instalacion.probarCorreo"
+            [textWorking]="t().configuracion.probando"
+            [working]="saving()"
+            (clicked)="testEmail()"
           />
         </div>
       </div>
-    </app-tarjeta>
+    </app-card>
 
-    <!-- Los correos se editan en su módulo, y desde aquí se llega: es el enlace, no la pantalla. -->
-    <app-tarjeta
-      nivel="h2"
-      [titulo]="t().configuracion.correos"
-      [descripcion]="t().configuracion.correosAyuda"
+    <!-- Emails are edited in their module, and this is the way in: it is the link, not the screen. -->
+    <app-card
+      level="h2"
+      [title]="t().configuracion.correos"
+      [description]="t().configuracion.correosAyuda"
     >
       <a
         routerLink="/mail"
@@ -1151,43 +1196,43 @@
       >
         {{ t().configuracion.editarCorreos }}
       </a>
-    </app-tarjeta>
+    </app-card>
   }
 
-  @if (confirmacionModelo(); as confirmacion) {
-    <app-dialogo
-      [titulo]="
-        confirmacion.parcial ? t().configuracion.iaEliminarParcial : t().configuracion.iaEliminar
+  @if (confirmationModel(); as confirmation) {
+    <app-dialog
+      [title]="
+        confirmation.partial ? t().configuracion.iaEliminarParcial : t().configuracion.iaEliminar
       "
-      [etiquetaCerrar]="t().comun.cerrar"
-      [abierto]="true"
-      (cerrado)="confirmacionModelo.set(null)"
+      [labelClose]="t().comun.cerrar"
+      [open]="true"
+      (closed)="confirmationModel.set(null)"
     >
       <div class="flex flex-col gap-5">
         <p class="text-sm text-texto">
           {{
-            confirmacion.parcial
+            confirmation.partial
               ? t().configuracion.iaConfirmarEliminarParcial
               : t().configuracion.iaConfirmarEliminar
           }}
         </p>
         <div class="flex flex-wrap justify-end gap-2">
-          <app-boton
-            forma="secundario"
-            [texto]="t().comun.cancelar"
-            (pulsado)="confirmacionModelo.set(null)"
+          <app-button
+            variant="secundario"
+            [text]="t().comun.cancelar"
+            (clicked)="confirmationModel.set(null)"
           />
-          <app-boton
-            forma="peligro"
-            [texto]="
-              confirmacion.parcial
+          <app-button
+            variant="peligro"
+            [text]="
+              confirmation.partial
                 ? t().configuracion.iaEliminarParcial
                 : t().configuracion.iaEliminar
             "
-            (pulsado)="confirmarEliminacion()"
+            (clicked)="confirmRemoval()"
           />
         </div>
       </div>
-    </app-dialogo>
+    </app-dialog>
   }
 </main>

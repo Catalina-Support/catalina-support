@@ -50,7 +50,7 @@ func (s *Service) AIConfiguration() (AIConfigurationView, error) {
 	}
 	row, err := repo.AI()
 	if err != nil {
-		return AIConfigurationView{}, traducir(err)
+		return AIConfigurationView{}, translate(err)
 	}
 	return aiView(row), nil
 }
@@ -58,7 +58,7 @@ func (s *Service) AIConfiguration() (AIConfigurationView, error) {
 // AIConfigurationRequired detects a sealed installation that still needs a valid AI setup. A
 // later engine outage does not make the configuration invalid; an unreadable stored credential does.
 func (s *Service) AIConfigurationRequired() (bool, error) {
-	installed, err := s.EstáInstalada()
+	installed, err := s.IsInstalled()
 	if err != nil || !installed {
 		return false, err
 	}
@@ -68,7 +68,7 @@ func (s *Service) AIConfigurationRequired() (bool, error) {
 	}
 	row, err := repo.AI()
 	if err != nil {
-		return false, traducir(err)
+		return false, translate(err)
 	}
 	if row.TestedAt == nil || strings.TrimSpace(row.Mode) == "" {
 		return true, nil
@@ -92,7 +92,7 @@ func (s *Service) TestAndActivateAI(input AIConfigurationInput, actor *auth.Iden
 	}
 	current, err := repo.AI()
 	if err != nil {
-		return AIConfigurationView{}, traducir(err)
+		return AIConfigurationView{}, translate(err)
 	}
 	credential := input.Credential
 	if credential == "" && len(current.CredentialCiphertext) > 0 {
@@ -113,7 +113,7 @@ func (s *Service) TestAndActivateAI(input AIConfigurationInput, actor *auth.Iden
 			return AIConfigurationView{}, err
 		}
 	}
-	if s.ia == nil || s.ia.ProbarConfiguracion(input.BaseURL, input.Model, input.Provider, input.AuthType, input.AuthHeader, credential, input.Language) != nil {
+	if s.ia == nil || s.ia.ProbarSettings(input.BaseURL, input.Model, input.Provider, input.AuthType, input.AuthHeader, credential, input.Language) != nil {
 		if input.Mode == "local" && previousAcceleration != input.AccelerationMode {
 			_ = s.setAIAcceleration(previousAcceleration)
 		}
@@ -143,7 +143,7 @@ func (s *Service) TestAndActivateAI(input AIConfigurationInput, actor *auth.Iden
 		if input.Mode == "local" && previousAcceleration != input.AccelerationMode {
 			_ = s.setAIAcceleration(previousAcceleration)
 		}
-		return AIConfigurationView{}, traducir(err)
+		return AIConfigurationView{}, translate(err)
 	}
 	return s.AIConfiguration()
 }

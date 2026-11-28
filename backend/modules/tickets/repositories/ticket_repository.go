@@ -1,6 +1,7 @@
 package repositories
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -9,14 +10,14 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// Los estados, que son un valor cerrado y viven aquí para que la base y el código digan lo mismo.
+// The states, which are a closed value and live here so that the database and the code say the same thing.
 const (
-	StateNuevo      = "nuevo"
-	StateEnProgreso = "en progreso"
-	StateEnEspera   = "en espera"
-	StateEscalado   = "escalado"
-	StateResuelto   = "resuelto"
-	StateCerrado    = "cerrado"
+	StateNew        = "new"
+	StateInProgreso = "in_progress"
+	StateWaiting    = "waiting"
+	StateEscalated  = "escalated"
+	StateResolved   = "resolved"
+	StateClosed     = "closed"
 )
 
 const (
@@ -26,76 +27,83 @@ const (
 	PriorityCritical = "critical"
 )
 
-// Los estados que admite cada tipo de ticket (docs/modules/tickets.md, sección 2.4).
+// The states each ticket type accepts (docs/modules/tickets.md, section 2.4).
 var (
-	EstadosDelPrincipal = []string{StateNuevo, StateEnProgreso, StateEnEspera, StateEscalado, StateResuelto, StateCerrado}
-	EstadosDelInterno   = []string{StateNuevo, StateEnProgreso, StateEnEspera, StateResuelto, StateCerrado}
+	StatesOfMain     = []string{StateNew, StateInProgreso, StateWaiting, StateEscalated, StateResolved, StateClosed}
+	StatesOfInternal = []string{StateNew, StateInProgreso, StateWaiting, StateResolved}
 )
 
-// Filtros de la lista de tickets.
-type Filtros struct {
-	// Type: `principal`, `interno` o vacío para los dos (sólo el Administrador ve los dos).
+// Ticket list filters.
+type Filters struct {
+	// Type: `principal`, `internal`, or empty for both (only the Administrator sees both).
 	Type string
-	// State vacío es «todos los estados».
+	// An empty State is “all states”.
 	State string
-	// Query busca por número y por texto del asunto, la descripción o el motivo del escalado.
+	// RequestType filters by request type; empty does not filter.
+	RequestType string
+	// Query searches by number and by text of the subject, the description, or the escalation reason.
 	Query string
-	// SearchPrivate habilita el texto de notas privadas únicamente para el personal interno.
+	// SearchPrivate enables private-note text only for internal staff.
 	SearchPrivate bool
-	// RequesterID limita a los tickets de una persona: es lo que hace que un usuario vea «los suyos».
+	// RequesterID limits to one person's tickets: it is what makes a user see “their own”.
 	RequesterID *int64
-	// Mine limita a **lo mío**: lo que tengo asignado, lo que abrí yo, aquello donde he comentado y
-	// aquello donde me han etiquetado.
+	// Mine limits to **mine**: what I have assigned, what I opened, where I have commented, and
+	// where I have been tagged.
 	//
-	// Es lo que hace que la bandeja de Soporte y la de Desarrollo sean **su** bandeja y no la lista de
-	// todo (docs/modules/tickets.md, decisión 51). La lista de todo son las otras dos pantallas, que se
-	// piden sin este filtro y con su tipo fijo.
+	// It is what makes Support's and Development's inbox **their** inbox and not the list of
+	// everything (docs/modules/tickets.md, decision 51). The list of everything is the other two screens, which are
+	// requested without this filter and with their type fixed.
 	Mine *int64
-	// View matiza **lo mío** cuando la petición lo pide (decisión 62): `assigned` (asignados a mí),
-	// `watching` (los que observo) o vacío (todo lo mío). Sin `Mine` no hace nada, porque «Tickets
-	// principales» e «Tickets internos» son la lista de todo y no una vista de la bandeja.
+	// View qualifies **mine** when the request asks for it (decision 62): `assigned` (assigned to me),
+	// `watching` (what I observe), or empty (everything of mine). Without `Mine` it does nothing, because “Main
+	// tickets” and “Internal tickets” are the list of everything and not an inbox view.
 	View string
-	// CategoryID limita a una categoría del catálogo, por su identificador: es el chip de categoría
-	// (docs/modules/tickets.md, decisión 68). En un interno se filtra por la de su principal, que es
-	// la que hereda al leerse.
+	// SystemID limits to the tickets of a Development system.
+	SystemID *int64
+	// CategoryID limits to one catalog category, by its identifier: it is the category chip
+	// (docs/modules/tickets.md, decision 68). On an internal ticket it filters by its main ticket's, which is
+	// the one it inherits when read.
 	CategoryID *int64
-	// SubcategoryID limita a una subcategoría del catálogo, por su identificador. En un interno se
-	// filtra por la de su principal, que es la que hereda al leerse.
+	// SubcategoryID limits to one catalog subcategory, by its identifier. On an internal ticket it
+	// filters by its main ticket's, which is the one it inherits when read.
 	SubcategoryID *int64
-	// Tag limita a los tickets que llevan esa etiqueta, ya normalizada. También en un interno la
-	// etiqueta es la del principal (decisión 67).
+	// Tag limits to the tickets that carry that tag, already normalized. On an internal ticket too the
+	// tag is the main ticket's (decision 67).
 	Tag        string
 	Priorities []string
 	Order      string
-	// Page y PerPage son la paginación.
+	// Page and PerPage are the pagination.
 	Page    int
 	PerPage int
 }
 
-// Las vistas del chip de «Mis tickets» (docs/modules/tickets.md, decisión 62).
+// The views of the “My tickets” chip (docs/modules/tickets.md, decision 62).
 const (
 	ViewAssigned = "assigned"
 	ViewWatching = "watching"
 )
 
-// CreateTicketInput es lo que hace falta para insertar un principal, ya numerado.
+// CreateTicketInput is what is needed to insert a main ticket, already numbered.
 type CreateTicketInput struct {
-	Number      string
-	NumberYear  int
-	NumberSeq   int
-	Subject     string
-	Description string
-	State       string
-	Priority    string
-	CategoryID  int64
-	// SubcategoryID es opcional: nulo cuando la categoría no tiene subcategorías.
+	Number           string
+	RequestType      string
+	PreviousTicketID *int64
+	NumberYear       int
+	NumberSeq        int
+	Subject          string
+	Description      string
+	State            string
+	Priority         string
+	CategoryID       *int64
+	SystemID         *int64
+	// SubcategoryID is optional: nil when the category has no subcategories.
 	SubcategoryID *int64
 	RequesterID   int64
 	CreatedByID   int64
 	AssigneeID    *int64
 }
 
-// CreateInternalInput es lo que hace falta para insertar un interno, ya numerado.
+// CreateInternalInput is what is needed to insert an internal ticket, already numbered.
 type CreateInternalInput struct {
 	TicketID         int64
 	Number           string
@@ -105,52 +113,58 @@ type CreateInternalInput struct {
 	AssigneeID       *int64
 }
 
-// SiguienteNumero consume el secuencial del año **en la misma transacción** que crea el ticket.
+// NextNumber consumes the year's sequence **in the same transaction** that creates the ticket.
 //
-// Es una sola sentencia atómica a propósito: con `MAX(number) + 1` dos tickets creados a la vez
-// sacarían el mismo número (docs/modules/tickets.md, sección 2.2). Devuelve el secuencial y el
-// número ya compuesto con el prefijo.
-func (r *TicketRepository) SiguienteNumero(tx *gorm.DB, year int, prefix string) (int, string, error) {
+// It is a single atomic statement on purpose: with `MAX(number) + 1`, two tickets created at once
+// would get the same number (docs/modules/tickets.md, section 2.2). It returns the sequence and the
+// number already composed with the prefix.
+func (r *TicketRepository) NextNumber(tx *gorm.DB, requestType string, year int, prefix string) (int, string, error) {
 	var secuencia int
 
 	err := tx.Raw(`
-		INSERT INTO ticket_number_counters (year, last_number) VALUES (?, 1)
-		ON CONFLICT (year) DO UPDATE SET last_number = ticket_number_counters.last_number + 1
-		RETURNING last_number`, year).Scan(&secuencia).Error
+		INSERT INTO ticket_number_counters (ticket_type, year, last_number) VALUES (?, ?, 1)
+		ON CONFLICT (ticket_type, year) DO UPDATE SET last_number = ticket_number_counters.last_number + 1
+		RETURNING last_number`, requestType, year).Scan(&secuencia).Error
 	if err != nil {
 		return 0, "", err
 	}
 
-	return secuencia, ComponerNumero(prefix, year, secuencia), nil
+	return secuencia, ComponerNumber(prefix, year, secuencia), nil
 }
 
-// ComponerNumero arma el número de un principal: `ACME-2026-0042`.
+// ComponerNumber builds a main ticket's number: `ACME-2026-0042`.
 //
-// Se rellena a cuatro dígitos pero **no se trunca**: a partir del 9999 crece a cinco y sigue siendo
-// único y ordenable (decisión 6 del primer repaso).
-func ComponerNumero(prefix string, year, seq int) string {
+// It is padded to four digits but **is not truncated**: from 9999 on it grows to five and remains
+// unique and sortable (decision 6 of the first review).
+func ComponerNumber(prefix string, year, seq int) string {
 	return fmt.Sprintf("%s-%d-%04d", prefix, year, seq)
 }
 
-// NumeroDeInterno arma el número de un interno a partir del de su principal: `INT-ACME-2026-0042`.
-func NumeroDeInterno(numeroDelPrincipal string) string { return "INT-" + numeroDelPrincipal }
+// NumberOfInternal builds an internal ticket's number from its main ticket's: `INT-ACME-2026-0042`.
+func NumberOfInternal(numberOfMain string) string { return "INT-" + numberOfMain }
 
-// CreateTicket inserta un principal y deja su primera entrada del historial. Va en la transacción
-// que abre quien numera, para que un ticket sin número no pueda existir.
-func (r *TicketRepository) CreateTicket(tx *gorm.DB, entrada CreateTicketInput) (Ticket, error) {
+// CreateTicket inserts a main ticket and leaves its first history entry. It goes in the transaction
+// that whoever numbers opens, so that a ticket without a number cannot exist.
+func (r *TicketRepository) CreateTicket(tx *gorm.DB, input CreateTicketInput) (Ticket, error) {
+	if input.RequestType == "" {
+		input.RequestType = "incident"
+	}
 	ticket := Ticket{
-		Number:        entrada.Number,
-		NumberYear:    entrada.NumberYear,
-		NumberSeq:     entrada.NumberSeq,
-		Subject:       entrada.Subject,
-		Description:   entrada.Description,
-		State:         entrada.State,
-		Priority:      entrada.Priority,
-		CategoryID:    entrada.CategoryID,
-		SubcategoryID: entrada.SubcategoryID,
-		RequesterID:   entrada.RequesterID,
-		CreatedByID:   entrada.CreatedByID,
-		AssigneeID:    entrada.AssigneeID,
+		Number:           input.Number,
+		RequestType:      input.RequestType,
+		PreviousTicketID: input.PreviousTicketID,
+		NumberYear:       input.NumberYear,
+		NumberSeq:        input.NumberSeq,
+		Subject:          input.Subject,
+		Description:      input.Description,
+		State:            input.State,
+		Priority:         input.Priority,
+		CategoryID:       input.CategoryID,
+		SystemID:         input.SystemID,
+		SubcategoryID:    input.SubcategoryID,
+		RequesterID:      input.RequesterID,
+		CreatedByID:      input.CreatedByID,
+		AssigneeID:       input.AssigneeID,
 	}
 
 	if err := tx.Create(&ticket).Error; err != nil {
@@ -160,25 +174,25 @@ func (r *TicketRepository) CreateTicket(tx *gorm.DB, entrada CreateTicketInput) 
 	return ticket, nil
 }
 
-// CreateInternal inserta el interno de un principal.
-func (r *TicketRepository) CreateInternal(tx *gorm.DB, entrada CreateInternalInput) (InternalTicket, error) {
-	interno := InternalTicket{
-		TicketID:         entrada.TicketID,
-		Number:           entrada.Number,
-		State:            entrada.State,
-		EscalationReason: entrada.EscalationReason,
-		CreatedByID:      entrada.CreatedByID,
-		AssigneeID:       entrada.AssigneeID,
+// CreateInternal inserts a main ticket's internal ticket.
+func (r *TicketRepository) CreateInternal(tx *gorm.DB, input CreateInternalInput) (InternalTicket, error) {
+	internal := InternalTicket{
+		TicketID:         input.TicketID,
+		Number:           input.Number,
+		State:            input.State,
+		EscalationReason: input.EscalationReason,
+		CreatedByID:      input.CreatedByID,
+		AssigneeID:       input.AssigneeID,
 	}
 
-	if err := tx.Create(&interno).Error; err != nil {
+	if err := tx.Create(&internal).Error; err != nil {
 		return InternalTicket{}, err
 	}
 
-	return interno, nil
+	return internal, nil
 }
 
-// ByNumber busca un principal por su número. `number` es lo que la gente dice en voz alta.
+// ByNumber looks for a main ticket by its number. `number` is what people say aloud.
 func (r *TicketRepository) ByNumber(number string) (Ticket, error) {
 	var ticket Ticket
 
@@ -193,7 +207,7 @@ func (r *TicketRepository) ByNumber(number string) (Ticket, error) {
 	return ticket, nil
 }
 
-// ByID busca un principal por su identificador interno.
+// ByID looks for a main ticket by its internal identifier.
 func (r *TicketRepository) ByID(id int64) (Ticket, error) {
 	var ticket Ticket
 
@@ -208,9 +222,9 @@ func (r *TicketRepository) ByID(id int64) (Ticket, error) {
 	return ticket, nil
 }
 
-// ByIDForUpdate relee y bloquea un principal dentro de una transacción. Se usa cuando una
-// decisión depende del estado que tenga la fila justo en ese instante: dos respuestas simultáneas
-// no pueden producir dos transiciones ni dos entradas de historial.
+// ByIDForUpdate re-reads and locks a main ticket inside a transaction. It is used when a
+// decision depends on the state the row has at that exact moment: two simultaneous responses
+// cannot produce two transitions or two history entries.
 func (r *TicketRepository) ByIDForUpdate(tx *gorm.DB, id int64) (Ticket, error) {
 	var ticket Ticket
 
@@ -225,11 +239,11 @@ func (r *TicketRepository) ByIDForUpdate(tx *gorm.DB, id int64) (Ticket, error) 
 	return ticket, nil
 }
 
-// InternalByNumber busca un interno por su número (`INT-ACME-2026-0042`).
+// InternalByNumber looks for an internal ticket by its number (`INT-ACME-2026-0042`).
 func (r *TicketRepository) InternalByNumber(number string) (InternalTicket, error) {
-	var interno InternalTicket
+	var internal InternalTicket
 
-	result := r.db.Where("number = ?", number).Limit(1).Find(&interno)
+	result := r.db.Where("number = ?", number).Limit(1).Find(&internal)
 	if result.Error != nil {
 		return InternalTicket{}, result.Error
 	}
@@ -237,76 +251,76 @@ func (r *TicketRepository) InternalByNumber(number string) (InternalTicket, erro
 		return InternalTicket{}, ErrTicketNotFound
 	}
 
-	return interno, nil
+	return internal, nil
 }
 
-// InternalByTicket busca el interno de un principal. No existir **no es un error**: es un principal
-// que todavía no se ha escalado.
+// InternalByTicket looks for a main ticket's internal ticket. Not existing **is not an error**: it is a main ticket
+// that has not been escalated yet.
 func (r *TicketRepository) InternalByTicket(ticketID int64) (InternalTicket, bool, error) {
-	var interno InternalTicket
+	var internal InternalTicket
 
-	resultado := r.db.Where("ticket_id = ?", ticketID).Limit(1).Find(&interno)
-	if resultado.Error != nil {
-		return InternalTicket{}, false, resultado.Error
+	result := r.db.Where("ticket_id = ?", ticketID).Limit(1).Find(&internal)
+	if result.Error != nil {
+		return InternalTicket{}, false, result.Error
 	}
-	if resultado.RowsAffected == 0 {
+	if result.RowsAffected == 0 {
 		return InternalTicket{}, false, nil
 	}
 
-	return interno, true, nil
+	return internal, true, nil
 }
 
-// InternalsByTicket trae los internos de varios principales de una vez: es lo que evita preguntar
-// uno a uno al pintar una lista.
+// InternalsByTicket brings the internal tickets of several main tickets at once: it is what avoids asking
+// one by one when rendering a list.
 func (r *TicketRepository) InternalsByTicket(ticketIDs []int64) (map[int64]InternalTicket, error) {
 	if len(ticketIDs) == 0 {
 		return map[int64]InternalTicket{}, nil
 	}
 
-	var internos []InternalTicket
-	if err := r.db.Where("ticket_id IN ?", ticketIDs).Find(&internos).Error; err != nil {
+	var internals []InternalTicket
+	if err := r.db.Where("ticket_id IN ?", ticketIDs).Find(&internals).Error; err != nil {
 		return nil, err
 	}
 
-	porPrincipal := make(map[int64]InternalTicket, len(internos))
-	for _, interno := range internos {
-		porPrincipal[interno.TicketID] = interno
+	byMain := make(map[int64]InternalTicket, len(internals))
+	for _, internal := range internals {
+		byMain[internal.TicketID] = internal
 	}
 
-	return porPrincipal, nil
+	return byMain, nil
 }
 
-// UpdateTicket guarda los cambios de un principal.
+// UpdateTicket stores a main ticket's changes.
 func (r *TicketRepository) UpdateTicket(tx *gorm.DB, ticket Ticket) error {
 	ticket.UpdatedAt = time.Now()
 	return tx.Save(&ticket).Error
 }
 
-// UpdateInternal guarda los cambios de un interno.
-func (r *TicketRepository) UpdateInternal(tx *gorm.DB, interno InternalTicket) error {
-	interno.UpdatedAt = time.Now()
-	return tx.Save(&interno).Error
+// UpdateInternal stores an internal ticket's changes.
+func (r *TicketRepository) UpdateInternal(tx *gorm.DB, internal InternalTicket) error {
+	internal.UpdatedAt = time.Now()
+	return tx.Save(&internal).Error
 }
 
-// List devuelve una página de principales y cuántos hay en total.
-func (r *TicketRepository) List(filtros Filtros) ([]Ticket, int64, error) {
+// List returns a page of main tickets and how many there are in total.
+func (r *TicketRepository) List(filters Filters) ([]Ticket, int64, error) {
 	var total int64
-	if err := conFiltrosDeTicket(r.db.Model(&Ticket{}), filtros).Count(&total).Error; err != nil {
+	if err := withFiltersOfTicket(r.db.Model(&Ticket{}), filters).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	// **Lo que lleva más tiempo esperando, primero**, y lo cerrado al final: un ticket cerrado no
-	// estorba a lo que hay que atender (docs/interfaz-y-experiencia.md, sección 3.3).
+	// **What has been waiting the longest, first**, and closed ones at the end: a closed ticket does not
+	// get in the way of what must be handled (docs/interfaz-y-experiencia.md, section 3.3).
 	var tickets []Ticket
-	consulta := conFiltrosDeTicket(r.db.Model(&Ticket{}), filtros)
-	if filtros.Order == "updated" {
+	consulta := withFiltersOfTicket(r.db.Model(&Ticket{}), filters)
+	if filters.Order == "updated" {
 		consulta = consulta.Order("updated_at DESC")
 	} else {
 		consulta = consulta.Order("CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC").Order("created_at ASC").Order("id ASC")
 	}
 	err := consulta.
-		Limit(filtros.PerPage).
-		Offset((filtros.Page - 1) * filtros.PerPage).
+		Limit(filters.PerPage).
+		Offset((filters.Page - 1) * filters.PerPage).
 		Find(&tickets).Error
 	if err != nil {
 		return nil, 0, err
@@ -315,45 +329,45 @@ func (r *TicketRepository) List(filtros Filtros) ([]Ticket, int64, error) {
 	return tickets, total, nil
 }
 
-// ListInternals devuelve una página de internos y su total.
-func (r *TicketRepository) ListInternals(filtros Filtros) ([]InternalTicket, int64, error) {
+// ListInternals returns a page of internal tickets and their total.
+func (r *TicketRepository) ListInternals(filters Filters) ([]InternalTicket, int64, error) {
 	var total int64
-	if err := conFiltrosDeInterno(r.db.Model(&InternalTicket{}), filtros).Count(&total).Error; err != nil {
+	if err := withFiltersOfInternal(r.db.Model(&InternalTicket{}), filters).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
-	var internos []InternalTicket
-	consulta := conFiltrosDeInterno(r.db.Model(&InternalTicket{}), filtros).Select("internal_tickets.*")
-	if filtros.Order == "updated" {
+	var internals []InternalTicket
+	consulta := withFiltersOfInternal(r.db.Model(&InternalTicket{}), filters).Select("internal_tickets.*")
+	if filters.Order == "updated" {
 		consulta = consulta.Order("internal_tickets.updated_at DESC")
 	} else {
 		consulta = consulta.Order("CASE tickets.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC").Order("tickets.created_at ASC").Order("internal_tickets.id ASC")
 	}
 	err := consulta.
-		Limit(filtros.PerPage).
-		Offset((filtros.Page - 1) * filtros.PerPage).
-		Find(&internos).Error
+		Limit(filters.PerPage).
+		Offset((filters.Page - 1) * filters.PerPage).
+		Find(&internals).Error
 	if err != nil {
 		return nil, 0, err
 	}
 
-	return internos, total, nil
+	return internals, total, nil
 }
 
-// UltimaAsignacion dice, por técnico, cuándo recibió su último ticket **de ese tipo**.
+// LastAsignacion says, per technician, when they received their last ticket **of that type**.
 //
-// Es el turno: quien hace más tiempo que no recibe uno —o no ha recibido ninguno, que no aparece en
-// el mapa— va delante. Así no hay puntero de turno que guardar ni que desincronizar
-// (docs/modules/tickets.md, sección 3.3).
-func (r *TicketRepository) UltimaAsignacion(internos bool) (map[int64]time.Time, error) {
+// It is the shift: whoever has gone the longest without receiving one —or has received none, which does not appear in
+// the map— goes first. Thus there is no shift pointer to store or to desynchronize
+// (docs/modules/tickets.md, section 3.3).
+func (r *TicketRepository) LastAsignacion(internals bool) (map[int64]time.Time, error) {
 	tabla := "tickets"
-	if internos {
+	if internals {
 		tabla = "internal_tickets"
 	}
 
 	type fila struct {
 		AssigneeID int64
-		Ultima     time.Time
+		Last       time.Time
 	}
 
 	var filas []fila
@@ -366,61 +380,67 @@ func (r *TicketRepository) UltimaAsignacion(internos bool) (map[int64]time.Time,
 		return nil, err
 	}
 
-	ultimas := make(map[int64]time.Time, len(filas))
+	lasts := make(map[int64]time.Time, len(filas))
 	for _, f := range filas {
-		ultimas[f.AssigneeID] = f.Ultima
+		lasts[f.AssigneeID] = f.Last
 	}
 
-	return ultimas, nil
+	return lasts, nil
 }
 
-// conFiltrosDeTicket aplica lo que la lista de principales entiende por filtrar.
-func conFiltrosDeTicket(consulta *gorm.DB, filtros Filtros) *gorm.DB {
-	if len(filtros.Priorities) > 0 {
-		consulta = consulta.Where("priority IN ?", filtros.Priorities)
+// withFiltersOfTicket applies what the main ticket list understands as filtering.
+func withFiltersOfTicket(consulta *gorm.DB, filters Filters) *gorm.DB {
+	if len(filters.Priorities) > 0 {
+		consulta = consulta.Where("priority IN ?", filters.Priorities)
 	}
-	if filtros.State != "" {
-		consulta = consulta.Where("state = ?", filtros.State)
+	if filters.State != "" {
+		consulta = consulta.Where("state = ?", filters.State)
 	}
-
-	if filtros.RequesterID != nil {
-		consulta = consulta.Where("requester_id = ?", *filtros.RequesterID)
-	}
-
-	// **La categoría se filtra con su chip** (docs/modules/tickets.md, decisión 68), por identificador:
-	// es lo que manda la pantalla al pulsarlo.
-	if filtros.CategoryID != nil {
-		consulta = consulta.Where("category_id = ?", *filtros.CategoryID)
+	if filters.RequestType != "" {
+		consulta = consulta.Where("request_type = ?", filters.RequestType)
 	}
 
-	// **La subcategoría se filtra con la suya**: es el segundo chip de la clasificación.
-	if filtros.SubcategoryID != nil {
-		consulta = consulta.Where("subcategory_id = ?", *filtros.SubcategoryID)
+	if filters.RequesterID != nil {
+		consulta = consulta.Where("requester_id = ?", *filters.RequesterID)
 	}
 
-	// Y las etiquetas con los suyos. La comparación es exacta sobre el nombre normalizado del
-	// catálogo: `red` y `red` son la misma, y `red-wifi` no es `red` (docs/modules/tickets.md,
-	// decisión 72: el nombre vive en `ticket_tag_names`).
-	if etiqueta := strings.TrimSpace(filtros.Tag); etiqueta != "" {
+	// **The category is filtered with its chip** (docs/modules/tickets.md, decision 68), by identifier:
+	// it is what the screen sends when it is pressed.
+	if filters.SystemID != nil {
+		consulta = consulta.Where("system_id = ?", *filters.SystemID)
+	}
+	if filters.CategoryID != nil {
+		consulta = consulta.Where("category_id = ?", *filters.CategoryID)
+	}
+
+	// **The subcategory is filtered with its own**: it is the second chip of the classification.
+	if filters.SubcategoryID != nil {
+		consulta = consulta.Where("subcategory_id = ?", *filters.SubcategoryID)
+	}
+
+	// And tags with theirs. The comparison is exact on the catalog's normalized
+	// name: `red` and `red` are the same, and `red-wifi` is not `red` (docs/modules/tickets.md,
+	// decision 72: the name lives in `ticket_tag_names`).
+	if tag := strings.TrimSpace(filters.Tag); tag != "" {
 		consulta = consulta.Where(
 			`EXISTS (SELECT 1 FROM ticket_tags
 			          JOIN ticket_tag_names n ON n.id = ticket_tags.tag_id
 			          WHERE ticket_tags.ticket_id = tickets.id
 			            AND n.normalized = ?)`,
-			etiqueta,
+			tag,
 		)
 	}
 
-	// **«Lo mío»** (docs/modules/tickets.md, sección 29): asignado a mí o donde figuro actualmente
-	// como observador. Abrir o comentar no concede pertenencia, y retirar la observación la elimina.
+	// **“Mine”** (docs/modules/tickets.md, section 29): assigned to me or where I currently appear
+	// as an observer. Opening or commenting does not grant membership, and removing the observation removes it.
 	//
-	// `View` matiza ese «lo mío» sin salirse de él (decisión 62): el chip de «Mis tickets» puede
-	// pedir sólo lo asignado o sólo lo que observo, y sin chip es todo. **Se resuelve en la consulta**,
-	// que es donde se puede paginar de verdad: filtrar en memoria daría páginas de distinto tamaño.
-	if filtros.Mine != nil {
-		yo := *filtros.Mine
+	// `View` qualifies that “mine” without leaving it (decision 62): the “My tickets” chip can
+	// request only what is assigned or only what I observe, and without a chip it is everything. **It is resolved in the query**,
+	// which is where true pagination is possible: filtering in memory would give pages of different sizes.
+	if filters.Mine != nil {
+		yo := *filters.Mine
 
-		switch filtros.View {
+		switch filters.View {
 		case ViewAssigned:
 			consulta = consulta.Where("assignee_id = ?", yo)
 
@@ -443,17 +463,17 @@ func conFiltrosDeTicket(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 		}
 	}
 
-	if texto := strings.TrimSpace(filtros.Query); texto != "" {
-		// El número se busca tal cual, el asunto se busca tal cual —es texto plano— y **la descripción
-		// quitando antes sus etiquetas**: desde el 2026-09-26 la descripción es HTML, y buscar «p» o
-		// «img» sobre el HTML crudo encontraría todos los tickets con una imagen
-		// (docs/modules/tickets.md, sección 2.3). Se quitan con `regexp_replace` en la propia consulta,
-		// que es donde se puede mirar todas las filas de una vez.
+	if text := strings.TrimSpace(filters.Query); text != "" {
+		// The number is searched as is, the subject is searched as is —it is plain text— and **the description
+		// after removing its tags first**: since 2026-09-26 the description is HTML, and searching for “p” or
+		// “img” on raw HTML would find every ticket with an image
+		// (docs/modules/tickets.md, section 2.3). They are removed with `regexp_replace` in the query itself,
+		// which is where all rows can be looked at at once.
 		//
-		// **Y la búsqueda encuentra también la categoría y las etiquetas** (decisión 68): buscar «red»
-		// saca los tickets de la categoría «Red» y los que llevan la etiqueta `red`. Son dos `EXISTS`
-		// sobre las tablas del catálogo, que es como se pregunta sin duplicar filas.
-		como := "%" + texto + "%"
+		// **And the search also finds the category and tags** (decision 68): searching for “red”
+		// returns the tickets of the “Red” category and those that carry the `red` tag. They are two `EXISTS`
+		// over the catalog tables, which is how the query asks without duplicating rows.
+		like := "%" + text + "%"
 		consulta = consulta.Where(
 			`number ILIKE ? OR subject ILIKE ?
 			 OR regexp_replace(description, '<[^>]*>', ' ', 'g') ILIKE ?
@@ -469,39 +489,49 @@ func conFiltrosDeTicket(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 			 OR EXISTS (SELECT 1 FROM ticket_tags tt
 			            JOIN ticket_tag_names n ON n.id = tt.tag_id
 			            WHERE tt.ticket_id = tickets.id AND n.tag ILIKE ?)`,
-			como, como, como, filtros.SearchPrivate, como, como, como, como,
+			like, like, like, filters.SearchPrivate, like, like, like, like,
 		)
 	}
 
 	return consulta
 }
 
-// conFiltrosDeInterno aplica lo mismo a los internos, que no tienen asunto ni descripción propios:
-// su texto es el motivo del escalado, y lo demás se busca en su principal.
+// withFiltersOfInternal applies the same to internal tickets, which have no subject or description of their own:
+// their text is the escalation reason, and the rest is searched on their main ticket.
 //
-// **El principal va siempre en la consulta** porque la categoría y las etiquetas son suyas y el
-// interno las hereda al leerse (docs/modules/tickets.md, decisión 67): buscar o filtrar por ellas es
-// preguntar por lo del principal. La unión es uno a uno —la clave ajena lo garantiza—, así que no
-// duplica filas.
+// **The main ticket is always in the query** because the category and tags are its and the
+// internal ticket inherits them when read (docs/modules/tickets.md, decision 67): searching or filtering by them is
+// asking about the main ticket's. The join is one-to-one —the foreign key guarantees it—, so it does not
+// duplicate rows.
 //
-// **Aquí no hay nada que quitar**: el motivo del escalado es texto plano y sigue siendo texto plano
-// (docs/modules/tickets.md, sección 2.3), y la descripción del principal no se mira en esta consulta.
-func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
+// **Here there is nothing to remove**: the escalation reason is plain text and remains plain text
+// (docs/modules/tickets.md, section 2.3), and the main ticket's description is not looked at in this query.
+func withFiltersOfInternal(consulta *gorm.DB, filters Filters) *gorm.DB {
 	consulta = consulta.Joins("JOIN tickets ON tickets.id = internal_tickets.ticket_id")
-	if len(filtros.Priorities) > 0 {
-		consulta = consulta.Where("tickets.priority IN ?", filtros.Priorities)
+	if len(filters.Priorities) > 0 {
+		consulta = consulta.Where("tickets.priority IN ?", filters.Priorities)
 	}
 
-	if filtros.State != "" {
-		consulta = consulta.Where("internal_tickets.state = ?", filtros.State)
+	if filters.RequestType != "" {
+		consulta = consulta.Where("tickets.request_type = ?", filters.RequestType)
+	}
+	if filters.State != "" {
+		switch filters.State {
+		case StateClosed:
+			consulta = consulta.Where("internal_tickets.closed_at IS NOT NULL")
+		case StateResolved:
+			consulta = consulta.Where("internal_tickets.state = ? AND internal_tickets.closed_at IS NULL", StateResolved)
+		default:
+			consulta = consulta.Where("internal_tickets.state = ? AND internal_tickets.closed_at IS NULL", filters.State)
+		}
 	}
 
-	// **«Lo mío» en un interno** (docs/modules/tickets.md, sección 29): asignado a mí o donde figuro
-	// actualmente como observador. `View` matiza igual que en el principal.
-	if filtros.Mine != nil {
-		yo := *filtros.Mine
+	// **“Mine” on an internal ticket** (docs/modules/tickets.md, section 29): assigned to me or where I currently appear
+	// as an observer. `View` qualifies it the same as on the main ticket.
+	if filters.Mine != nil {
+		yo := *filters.Mine
 
-		switch filtros.View {
+		switch filters.View {
 		case ViewAssigned:
 			consulta = consulta.Where("internal_tickets.assignee_id = ?", yo)
 
@@ -524,29 +554,32 @@ func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 		}
 	}
 
-	// La categoría y la etiqueta del interno son **las del principal** (decisión 67).
-	if filtros.CategoryID != nil {
-		consulta = consulta.Where("tickets.category_id = ?", *filtros.CategoryID)
+	// The internal ticket's category and tag are **the main ticket's** (decision 67).
+	if filters.SystemID != nil {
+		consulta = consulta.Where("tickets.system_id = ?", *filters.SystemID)
+	}
+	if filters.CategoryID != nil {
+		consulta = consulta.Where("tickets.category_id = ?", *filters.CategoryID)
 	}
 
-	if filtros.SubcategoryID != nil {
-		consulta = consulta.Where("tickets.subcategory_id = ?", *filtros.SubcategoryID)
+	if filters.SubcategoryID != nil {
+		consulta = consulta.Where("tickets.subcategory_id = ?", *filters.SubcategoryID)
 	}
 
-	if etiqueta := strings.TrimSpace(filtros.Tag); etiqueta != "" {
+	if tag := strings.TrimSpace(filters.Tag); tag != "" {
 		consulta = consulta.Where(
 			`EXISTS (SELECT 1 FROM ticket_tags
 			          JOIN ticket_tag_names n ON n.id = ticket_tags.tag_id
 			          WHERE ticket_tags.ticket_id = internal_tickets.ticket_id
 			            AND n.normalized = ?)`,
-			etiqueta,
+			tag,
 		)
 	}
 
-	if texto := strings.TrimSpace(filtros.Query); texto != "" {
-		// Y la búsqueda mira también la categoría y las etiquetas del principal, igual que en la lista
-		// de principales (decisión 68).
-		como := "%" + texto + "%"
+	if text := strings.TrimSpace(filters.Query); text != "" {
+		// And the search also looks at the main ticket's category and tags, as in the main ticket
+		// list (decision 68).
+		like := "%" + text + "%"
 		consulta = consulta.Where(
 			`internal_tickets.number ILIKE ? OR internal_tickets.escalation_reason ILIKE ?
 			 OR tickets.number ILIKE ? OR tickets.subject ILIKE ?
@@ -561,9 +594,19 @@ func conFiltrosDeInterno(consulta *gorm.DB, filtros Filtros) *gorm.DB {
 			 OR EXISTS (SELECT 1 FROM ticket_tags tt
 			            JOIN ticket_tag_names n ON n.id = tt.tag_id
 			            WHERE tt.ticket_id = internal_tickets.ticket_id AND n.tag ILIKE ?)`,
-			como, como, como, como, como, como, como, como,
+			like, like, like, like, like, like, like, like,
 		)
 	}
 
 	return consulta
+}
+
+// ByPreviousTicketID returns the ticket that replaced another one, if it exists.
+func (r *TicketRepository) ByPreviousTicketID(tx *gorm.DB, id int64) (Ticket, bool, error) {
+	var ticket Ticket
+	err := tx.Where("previous_ticket_id = ?", id).First(&ticket).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return Ticket{}, false, nil
+	}
+	return ticket, err == nil, err
 }

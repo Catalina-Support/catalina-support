@@ -85,7 +85,11 @@ func (c *DashboardController) filters(w http.ResponseWriter, r *http.Request) (s
 		httpx.WriteError(w, 400, "dashboard.period.invalid")
 		return services.Filters{}, false
 	}
-	f := services.Filters{From: from.UTC(), To: to.UTC(), Type: strings.TrimSpace(q.Get("type")), State: strings.TrimSpace(q.Get("state")), Priority: strings.TrimSpace(q.Get("priority"))}
+	f := services.Filters{
+		From: from.UTC(), To: to.UTC(), Type: strings.TrimSpace(q.Get("type")),
+		State: strings.TrimSpace(q.Get("state")), Priority: strings.TrimSpace(q.Get("priority")),
+		RequestType: strings.TrimSpace(q.Get("requestType")), General: q.Get("format") == "general",
+	}
 	return f, true
 }
 func (c *DashboardController) fail(w http.ResponseWriter, err error) {

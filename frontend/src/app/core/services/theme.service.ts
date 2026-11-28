@@ -1,139 +1,138 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 /**
- * Los temas que se pueden elegir.
+ * The themes that can be chosen.
  *
- * Los dos primeros son **los de fábrica**, los personalizables: llevan el color institucional que
- * fija el administrador, y son los que se usan mientras nadie elige (siguiendo al sistema). Los seis
- * siguientes son **fijos**, cada uno con su propia paleta y su propio acento
- * (`docs/interfaz-y-experiencia.md`, sección 6.2).
+ * The first two are **the factory ones**, the customizable themes: they carry the institutional color
+ * set by the administrator, and are used until someone chooses (following the system). The next six
+ * are **fixed**, each with its own palette and accent (`docs/interfaz-y-experiencia.md`, section 6.2).
  */
-export type Tema =
-  'claro' | 'oscuro' | 'papel' | 'niebla' | 'contraste' | 'grafito' | 'noche' | 'sepia';
+export type Theme =
+  'light' | 'dark' | 'paper' | 'fog' | 'contrast' | 'graphite' | 'night' | 'sepia';
 
-/** Los de fábrica, que son los que se usan cuando nadie ha elegido. */
-export const TEMAS_DE_FABRICA: readonly Tema[] = ['claro', 'oscuro'];
+/** The factory ones, used when nobody has chosen. */
+export const FACTORY_THEMES: readonly Theme[] = ['light', 'dark'];
 
-/** Los seis fijos, cada uno con su paleta. */
-export const TEMAS_FIJOS: readonly Tema[] = [
-  'papel',
-  'niebla',
-  'contraste',
-  'grafito',
-  'noche',
+/** The six fixed ones, each with its palette. */
+export const FIXED_THEMES: readonly Theme[] = [
+  'paper',
+  'fog',
+  'contrast',
+  'graphite',
+  'night',
   'sepia',
 ];
 
-/** Todos, en el orden en que se ofrecen: primero los de fábrica. */
-export const TEMAS: readonly Tema[] = [...TEMAS_DE_FABRICA, ...TEMAS_FIJOS];
+/** All of them, in the order offered: factory first. */
+export const THEMES: readonly Theme[] = [...FACTORY_THEMES, ...FIXED_THEMES];
 
-/** Los temas oscuros. El logo se elige por la claridad del tema, no por su nombre. */
-export const TEMAS_OSCUROS: readonly Tema[] = ['oscuro', 'grafito', 'noche', 'sepia'];
+/** The dark themes. The logo is chosen by the theme's lightness, not by its name. */
+export const DARK_THEMES: readonly Theme[] = ['dark', 'graphite', 'night', 'sepia'];
 
-/** Dónde se recuerda lo que alguien eligió. Si no hay nada, se sigue al sistema. */
-const CLAVE_GUARDADA = 'catalina-support.tema';
+/** Where a choice is remembered. If there is none, the system is followed. */
+const STORED_KEY = 'catalina-support.theme';
 
-/** El atributo de `<html>` que decide el tema; sin él, mandan los de fábrica según el sistema. */
-const ATRIBUTO = 'data-theme';
+/** The `<html>` attribute that decides the theme; without it, the factory themes follow the system. */
+const ATTRIBUTE = 'data-theme';
 
 /**
- * El tema: se sigue al sistema hasta que alguien elige.
+ * The theme: the system is followed until someone chooses.
  *
- * Los colores no viven aquí: viven en `styles.css`, un bloque de variables por tema. Este servicio
- * decide **cuál** se usa —con un atributo en `<html>`— y lo recuerda en el navegador.
+ * The colors do not live here: they live in `styles.css`, one variable block per theme. This service
+ * decides **which** one is used —with an attribute on `<html>`— and remembers it in the browser.
  *
- * Vive en `core` porque el tema es del armazón, no de ningún módulo.
+ * It lives in `core` because the theme belongs to the shell, not to any module.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  /** Lo que esa persona eligió, o nada si todavía no ha elegido. */
-  private readonly eleccion = signal<Tema | null>(leerTemaGuardado());
+  /** What that person chose, or nothing if they have not chosen yet. */
+  private readonly choice = signal<Theme | null>(readThemeSaved());
 
-  /** Si el sistema pide oscuro. Se sigue en vivo: el sistema puede cambiar con la página abierta. */
-  private readonly sistemaOscuro = signal(consultaOscuro()?.matches ?? false);
+  /** Whether the system asks for dark. It follows live: the system can change with the page open. */
+  private readonly systemDark = signal(queryDark()?.matches ?? false);
 
   /**
-   * El tema que se está viendo.
+   * The theme currently displayed.
    *
-   * Es lo que enseña el conmutador: si nadie ha elegido nada, enseña **lo que se ve** —claro u
-   * oscuro según el sistema—, no una tercera opción que no existe.
+   * It is what the switcher shows: if nobody has chosen, it shows **what is visible** —light or dark
+   * according to the system— not a third option that does not exist.
    */
-  readonly tema = computed<Tema>(
-    () => this.eleccion() ?? (this.sistemaOscuro() ? 'oscuro' : 'claro'),
+  readonly theme = computed<Theme>(
+    () => this.choice() ?? (this.systemDark() ? 'dark' : 'light'),
   );
 
-  /** Si todavía no ha elegido nadie: el tema lo están decidiendo los dos de fábrica y el sistema. */
-  readonly loDecideElSistema = computed(() => this.eleccion() === null);
+  /** Whether nobody has chosen yet: the theme is being decided by the two factory themes and the system. */
+  readonly itDecidesTheSystem = computed(() => this.choice() === null);
 
-  /** Si el tema que se está viendo es oscuro. Es lo que decide qué logo se enseña. */
-  readonly esOscuro = computed(() => TEMAS_OSCUROS.includes(this.tema()));
+  /** Whether the theme in view is dark. This decides which logo is shown. */
+  readonly isDark = computed(() => DARK_THEMES.includes(this.theme()));
 
   constructor() {
-    aplicarAtributo(this.eleccion());
+    applyAttribute(this.choice());
 
-    // Si el sistema cambia de claro a oscuro —o al revés— y nadie ha elegido, la página cambia con él.
-    consultaOscuro()?.addEventListener('change', (evento) =>
-      this.sistemaOscuro.set(evento.matches),
+    // If the system switches from light to dark —or back— and nobody has chosen, the page follows it.
+    queryDark()?.addEventListener('change', (event) =>
+      this.systemDark.set(event.matches),
     );
   }
 
-  /** Elige un tema, y lo recuerda en este navegador. */
-  cambiar(tema: Tema): void {
-    this.eleccion.set(tema);
-    aplicarAtributo(tema);
+  /** Chooses a theme, and remembers it in this browser. */
+  change(theme: Theme): void {
+    this.choice.set(theme);
+    applyAttribute(theme);
 
     try {
-      localStorage.setItem(CLAVE_GUARDADA, tema);
+      localStorage.setItem(STORED_KEY, theme);
     } catch {
-      // Sin almacenamiento (modo privado, por ejemplo) el tema se cambia igual: sólo no se recuerda.
+      // Without storage (private mode, for example) the theme still changes: it is just not remembered.
     }
   }
 }
 
 /**
- * Pone el tema guardado **antes de arrancar la aplicación**, para que nadie vea un parpadeo del tema
- * equivocado al cargar.
+ * Applies the stored theme **before the application starts**, so nobody sees a flash of the wrong
+ * theme while loading.
  *
- * Se llama desde `main.ts` y no desde un `script` incrustado en el `index.html` **a propósito**: la
- * CSP de producción es `script-src 'self'`, sin `'unsafe-inline'`, así que un script incrustado no
- * funcionaría allí (`docs/interfaz-y-experiencia.md`, sección 6.2).
+ * It is called from `main.ts` and not from a `script` embedded in `index.html` **on purpose**: the
+ * production CSP is `script-src 'self'`, without `'unsafe-inline'`, so an embedded script would not
+ * work there (`docs/interfaz-y-experiencia.md`, section 6.2).
  */
-export function aplicarTemaInicial(): void {
-  aplicarAtributo(leerTemaGuardado());
+export function applyThemeInitial(): void {
+  applyAttribute(readThemeSaved());
 }
 
-/** Lee lo que esa persona eligió, y no se cree un valor que no conocemos. */
-function leerTemaGuardado(): Tema | null {
+/** Reads what that person chose, and does not trust a value we do not know. */
+function readThemeSaved(): Theme | null {
   try {
-    const guardado = localStorage.getItem(CLAVE_GUARDADA);
-    if (guardado && (TEMAS as readonly string[]).includes(guardado)) {
-      return guardado as Tema;
+    const saved = localStorage.getItem(STORED_KEY);
+    if (saved && (THEMES as readonly string[]).includes(saved)) {
+      return saved as Theme;
     }
   } catch {
-    // Sin almacenamiento se sigue al sistema, que es lo de fábrica.
+    // Without storage the system is followed, which is the factory behavior.
   }
 
   return null;
 }
 
-/** Sin elección no se fuerza nada: el atributo fuera y deciden los de fábrica según el sistema. */
-function aplicarAtributo(tema: Tema | null): void {
-  if (tema === null) {
-    document.documentElement.removeAttribute(ATRIBUTO);
+/** With no choice nothing is forced: the attribute is removed and the factory themes follow the system. */
+function applyAttribute(theme: Theme | null): void {
+  if (theme === null) {
+    document.documentElement.removeAttribute(ATTRIBUTE);
     return;
   }
 
-  document.documentElement.setAttribute(ATRIBUTO, tema);
+  document.documentElement.setAttribute(ATTRIBUTE, theme);
 }
 
 /**
- * La consulta de «el sistema pide oscuro», o nada si el navegador no la tiene.
+ * The "system asks for dark" query, or nothing if the browser lacks it.
  *
- * Devuelve nada en lugar de fallar porque esto se ejecuta al construir el servicio: un navegador sin
- * `matchMedia` (o un entorno de pruebas sin ella) se queda en claro, que es lo de fábrica, en vez de
- * dejar la aplicación sin arrancar.
+ * It returns nothing instead of failing because this runs when the service is constructed: a browser
+ * without `matchMedia` (or a test environment without it) stays light, which is the factory behavior,
+ * rather than leaving the application unable to start.
  */
-function consultaOscuro(): MediaQueryList | null {
+function queryDark(): MediaQueryList | null {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return null;
   }

@@ -11,8 +11,8 @@ import { apiInterceptor } from './api.interceptor';
 describe('apiInterceptor', () => {
   let http: HttpClient;
   let control: HttpTestingController;
-  let sesion: SessionService;
-  let disponibilidad: AvailabilityService;
+  let session: SessionService;
+  let availability: AvailabilityService;
   let router: Router;
 
   beforeEach(() => {
@@ -27,8 +27,8 @@ describe('apiInterceptor', () => {
 
     http = TestBed.inject(HttpClient);
     control = TestBed.inject(HttpTestingController);
-    sesion = TestBed.inject(SessionService);
-    disponibilidad = TestBed.inject(AvailabilityService);
+    session = TestBed.inject(SessionService);
+    availability = TestBed.inject(AvailabilityService);
     router = TestBed.inject(Router);
   });
 
@@ -37,25 +37,25 @@ describe('apiInterceptor', () => {
     localStorage.clear();
   });
 
-  it('pone la cabecera de la sesión cuando hay token', async () => {
+  it('sets the session header when there is a token', async () => {
     localStorage.setItem('catalina-support.token', 'un-token');
 
     const llamada = firstValueFrom(http.get('/api/users'));
-    const peticion = control.expectOne('/api/users');
-    expect(peticion.request.headers.get('Authorization')).toBe('Bearer un-token');
-    peticion.flush({});
+    const request = control.expectOne('/api/users');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer un-token');
+    request.flush({});
     await llamada;
   });
 
-  it('no pone ninguna cabecera si no hay sesión', async () => {
+  it('sets no header when there is no session', async () => {
     const llamada = firstValueFrom(http.get('/api/health'));
-    const peticion = control.expectOne('/api/health');
-    expect(peticion.request.headers.has('Authorization')).toBe(false);
-    peticion.flush({});
+    const request = control.expectOne('/api/health');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
     await llamada;
   });
 
-  it('con un 401 de una petición con sesión, la olvida y lleva a la entrada', async () => {
+  it('on a 401 from a request with a session, forgets it and leads to the login', async () => {
     localStorage.setItem('catalina-support.token', 'caducado');
     const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
@@ -65,15 +65,15 @@ describe('apiInterceptor', () => {
       .flush({ error: 'auth.session.invalid' }, { status: 401, statusText: 'Unauthorized' });
     await expect(llamada).rejects.toBeTruthy();
 
-    expect(sesion.hayToken()).toBe(false);
-    expect(sesion.sesionCaducada()).toBe(true);
+    expect(session.thereAreToken()).toBe(false);
+    expect(session.sessionExpired()).toBe(true);
     expect(navegar).toHaveBeenCalledWith(['/login']);
   });
 
-  it('con un 401 al entrar, no borra nada ni lleva a ninguna parte', async () => {
+  it('on a 401 at login, deletes nothing and leads nowhere', async () => {
     const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    // Entrar no lleva token: el 401 es «esas credenciales no valen», y eso lo cuenta la pantalla.
+    // Signing in carries no token: a 401 means "those credentials are invalid", and the screen reports it.
     const llamada = firstValueFrom(
       http.post('/api/auth/login', { email: 'a@b.com', password: 'x' }),
     );
@@ -83,15 +83,15 @@ describe('apiInterceptor', () => {
     await expect(llamada).rejects.toBeTruthy();
 
     expect(navegar).not.toHaveBeenCalled();
-    expect(sesion.sesionCaducada()).toBe(false);
+    expect(session.sessionExpired()).toBe(false);
   });
 
-  it('un 401 al establecer la contraseña no echa a nadie de su sesión', async () => {
+  it('a 401 when setting the password does not log anyone out of their session', async () => {
     localStorage.setItem('catalina-support.token', 'una-sesion-viva');
     const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    // Alguien con sesión abre un enlace del correo que ya se usó: lo que ha caducado es el enlace,
-    // no su sesión, y la pantalla tiene que poder contarlo.
+    // Someone with a session opens a link from an email that was already used: what expired is the link,
+    // not their session, and the screen must be able to report it.
     const llamada = firstValueFrom(
       http.post('/api/auth/password/reset', { token: 'gastado', password: 'una-contraseña-larga' }),
     );
@@ -100,11 +100,11 @@ describe('apiInterceptor', () => {
       .flush({ error: 'auth.token.used' }, { status: 401, statusText: 'Unauthorized' });
     await expect(llamada).rejects.toBeTruthy();
 
-    expect(sesion.hayToken()).toBe(true);
+    expect(session.thereAreToken()).toBe(true);
     expect(navegar).not.toHaveBeenCalled();
   });
 
-  it('un 401 al entrar tampoco, aunque haya sesión de otra cuenta', async () => {
+  it('neither does a 401 at login, even when another account has a session', async () => {
     localStorage.setItem('catalina-support.token', 'una-sesion-viva');
     const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
@@ -116,24 +116,24 @@ describe('apiInterceptor', () => {
       .flush({ error: 'error interno' }, { status: 401, statusText: 'Unauthorized' });
     await expect(llamada).rejects.toBeTruthy();
 
-    expect(sesion.hayToken()).toBe(true);
+    expect(session.thereAreToken()).toBe(true);
     expect(navegar).not.toHaveBeenCalled();
   });
 
-  it('marca «servidor caído» cuando no hay respuesta o el servidor no puede atender', async () => {
-    const primera = firstValueFrom(http.get('/api/health'));
+  it('marks "server down" when there is no response or the server cannot handle the request', async () => {
+    const first = firstValueFrom(http.get('/api/health'));
     control.expectOne('/api/health').error(new ProgressEvent('error'));
-    await expect(primera).rejects.toBeTruthy();
-    expect(disponibilidad.sinServidor()).toBe(true);
+    await expect(first).rejects.toBeTruthy();
+    expect(availability.withoutServer()).toBe(true);
 
-    // Y se quita en cuanto el backend vuelve a contestar.
+    // And it goes away as soon as the backend answers again.
     const segunda = firstValueFrom(http.get('/api/health'));
     control.expectOne('/api/health').flush({ status: 'ok', database: 'ok' });
     await segunda;
-    expect(disponibilidad.sinServidor()).toBe(false);
+    expect(availability.withoutServer()).toBe(false);
   });
 
-  it('no confunde una dependencia de IA caída con una caída del backend', async () => {
+  it('does not mistake a down AI dependency for a backend outage', async () => {
     for (const url of [
       '/api/setup/ai/models',
       '/api/settings/ai/models',
@@ -144,7 +144,7 @@ describe('apiInterceptor', () => {
         .expectOne(url)
         .flush({ error: 'settings.ai.managerUnavailable' }, { status: 503, statusText: 'Unavailable' });
       await expect(llamada).rejects.toBeTruthy();
-      expect(disponibilidad.sinServidor()).toBe(false);
+      expect(availability.withoutServer()).toBe(false);
     }
   });
 });

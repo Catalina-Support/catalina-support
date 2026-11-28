@@ -2,42 +2,43 @@ import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../i18n/translation.service';
-import { BrandService, logoDeFabrica, type Marca } from '../services/brand.service';
+import { BrandService, logoOfFactory, type Brand } from '../services/brand.service';
 import { SessionService } from '../services/session.service';
 import { SetupService } from '../services/setup.service';
-import type { CorreoEscrito } from '../services/setup.service';
+import type { EmailWritten } from '../services/setup.service';
 import {
   SettingsService,
-  type Configuracion,
-  type CatalogoLocalDeIA,
-  type BorradorDeIdioma,
-  type DirectorioEscrito,
-  type KeycloakEscrito,
+  type Configuration,
+  type LocalAICatalog,
+  type DraftOfLanguage,
+  type DirectoryWritten,
+  type KeycloakWritten,
+  type TypeOfRequest,
 } from '../services/settings.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Selector, type OpcionSelector } from '../../shared/components/selector';
-import { Tarjeta } from '../../shared/components/tarjeta';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Select, type SelectOption } from '../../shared/components/select';
+import { Card } from '../../shared/components/card';
 import { Toast } from '../../shared/components/toast';
-import { Dialogo } from '../../shared/components/dialogo';
-import { claveDelError, memoriaDelError } from '../../shared/errores';
-import { interpolar } from '../../shared/textos';
+import { Dialog } from '../../shared/components/dialog';
+import { errorKey, memoryOfError } from '../../shared/errors';
+import { interpolate } from '../../shared/texts';
 
 /**
- * La lista corta de zonas horarias, **sólo si el navegador no sabe darlas**.
+ * The short list of time zones, **only if the browser cannot provide them**.
  *
- * `Intl.supportedValuesOf('timeZone')` existe en los navegadores modernos y trae el catálogo IANA
- * entero, que es lo que se quiere. Un navegador que no lo traiga —o que lo anuncie y falle— se queda
- * con esta docena de zonas habituales, elegidas para que las horas de la casa estén: `America/Guayaquil`
- * y `Etc/GMT+5`, que es su desfase. **La pantalla no se queda sin poder configurarse** por eso.
+ * `Intl.supportedValuesOf('timeZone')` exists in modern browsers and brings the whole IANA catalogue,
+ * which is what we want. A browser without it —or one that advertises it and fails— keeps this dozen
+ * common zones, chosen to cover local times: `America/Guayaquil` and `Etc/GMT+5`, which is its offset.
+ * **The screen does not lose the ability to be configured** because of that.
  */
-/** Los desfases fijos, que el catálogo del navegador no ofrece: `Etc/GMT+5` es UTC-5. */
-const DESFASES_FIJOS: readonly string[] = Array.from({ length: 12 }, (_, i) => i + 1).flatMap(
-  (horas) => [`Etc/GMT+${horas}`, `Etc/GMT-${horas}`],
+/** The fixed offsets, which the browser catalogue does not offer: `Etc/GMT+5` is UTC-5. */
+const FIXED_OFFSETS: readonly string[] = Array.from({ length: 12 }, (_, i) => i + 1).flatMap(
+  (hours) => [`Etc/GMT+${hours}`, `Etc/GMT-${hours}`],
 );
 
-const ZONAS_DE_RESPALDO: readonly string[] = [
+const FALLBACK_ZONES: readonly string[] = [
   'UTC',
   'Etc/GMT+5',
   'America/Guayaquil',
@@ -55,384 +56,403 @@ const ZONAS_DE_RESPALDO: readonly string[] = [
 ];
 
 /**
- * Las zonas que ofrece el navegador, o la lista corta si no las sabe dar.
+ * The zones the browser offers, or the short list if it cannot provide them.
  *
- * Se comprueba que exista **y que devuelva algo**: hay entornos que exponen la función y contestan
- * vacío, y una lista vacía dejaría el campo sin nada que elegir. En cualquier duda, la lista corta.
+ * It checks that it exists **and returns something**: some environments expose the function and answer
+ * empty, and an empty list would leave the field with nothing to choose. When in doubt, the short list.
  */
-function zonasDelNavegador(): readonly string[] {
+function zonesOfBrowser(): readonly string[] {
   try {
-    const soportado = (Intl as unknown as { supportedValuesOf?: (clave: string) => string[] })
+    const supported = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] })
       .supportedValuesOf;
-    const zonas = soportado?.('timeZone');
-    if (zonas && zonas.length > 0) {
-      // **Los desfases fijos se añaden a mano**: `Intl.supportedValuesOf` sólo trae zonas canónicas y
-      // deja fuera `Etc/GMT±N`, que es como se expresa «UTC-5» sin horario de verano. Se ofrecen los
-      // doce de cada lado, y la pantalla enseña el desfase de cada uno para no tener que adivinarlo.
-      return [...zonas, ...DESFASES_FIJOS];
+    const zones = supported?.('timeZone');
+    if (zones && zones.length > 0) {
+      // **The fixed offsets are added by hand**: `Intl.supportedValuesOf` only brings canonical zones and
+      // leaves out `Etc/GMT±N`, which is how "UTC-5" is expressed without daylight saving. Twelve on each
+      // side are offered, and the screen shows each one's offset so it does not have to be guessed.
+      return [...zones, ...FIXED_OFFSETS];
     }
   } catch {
-    // Un navegador que la anuncia pero falla cae a la lista corta: esto no puede romper la pantalla.
+    // A browser that advertises it but fails falls back to the short list: this must not break the screen.
   }
 
-  return ZONAS_DE_RESPALDO;
+  return FALLBACK_ZONES;
 }
 
 /**
- * Un texto de zona listo para buscar: en minúsculas y con los separadores del nombre (`/`, `_`, `-`)
- * convertidos en espacios, para que «new york» encuentre `America/New_York`.
+ * A zone text ready for search: lowercase and with the name separators (`/`, `_`, `-`) turned into
+ * spaces, so "new york" finds `America/New_York`.
  */
-function paraBuscar(texto: string): string {
-  return texto.toLowerCase().replace(/_/g, ' ').replace(/\//g, ' ').replace(/-/g, ' ');
+function forSearch(text: string): string {
+  return text.toLowerCase().replace(/_/g, ' ').replace(/\//g, ' ').replace(/-/g, ' ');
 }
 
 /**
- * La pantalla de Configuración: la marca de la instalación.
+ * The Settings screen: the installation brand.
  *
- * Vive en `core` porque **es de la instalación y no de un módulo**: es la excepción que recoge
- * `docs/arquitectura.md`, sección 4. La ve sólo un Administrador, y lo comprueba el backend en cada
- * petición: la guarda de la ruta es comodidad, no seguridad.
+ * It lives in `core` because **it belongs to the installation, not to a module**: it is the exception
+ * recorded in `docs/arquitectura.md`, section 4. Only an Administrator sees it, and the backend checks
+ * that on every request: the route guard is convenience, not security.
  *
- * Tiene **el nombre de la instalación** —lo que se lee donde antes decía «Catalina Support»—, **el
- * logo** con sus dos huecos, **el color institucional** con vista previa antes de guardar, **el
- * idioma** y **el prefijo y el reparto** de los tickets (`docs/modules/settings.md`).
+ * It holds **the installation name** —what is read where it used to say "Catalina Support"—, **the
+ * logo** with its two slots, **the institutional color** with a preview before saving, **the language**
+ * and the ticket **prefix and assignment** (`docs/modules/settings.md`).
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [RouterLink, Aviso, Boton, Campo, Dialogo, Selector, Tarjeta, Toast],
+  imports: [RouterLink, Notice, Button, Field, Dialog, Select, Card, Toast],
   templateUrl: './settings-page.html',
 })
 export class SettingsPage implements OnDestroy {
-  protected readonly interpolar = interpolar;
-  private readonly ajustes = inject(SettingsService);
-  private readonly textos = inject(TranslationService);
-  private readonly marca = inject(BrandService);
-  private readonly sesion = inject(SessionService);
+  protected readonly interpolate = interpolate;
+  private readonly settings = inject(SettingsService);
+  private readonly texts = inject(TranslationService);
+  private readonly brand = inject(BrandService);
+  private readonly session = inject(SessionService);
   private readonly setup = inject(SetupService);
 
-  protected readonly configuracion = signal<Configuracion | null>(null);
-  protected readonly cargando = signal(true);
-  protected readonly guardando = signal(false);
-  protected readonly mensaje = signal<{ forma: 'exito' | 'error'; texto: string } | null>(null);
-  protected readonly borradoresIdioma = signal<readonly BorradorDeIdioma[]>([]);
-  protected readonly confirmacionCosto = signal(false);
+  protected readonly configuration = signal<Configuration | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly message = signal<{ variant: 'exito' | 'error'; text: string } | null>(null);
+  protected readonly draftsLanguage = signal<readonly DraftOfLanguage[]>([]);
+  protected readonly confirmationCost = signal(false);
 
-  /** El nombre que se está escribiendo, antes de guardarlo. */
-  protected readonly nombreElegido = signal('');
+  /** The name being typed, before it is saved. */
+  protected readonly nameChosen = signal('');
 
   /**
-   * **Si hay algo que guardar en la instalación**: el nombre o el idioma. La tarjeta lleva los dos
-   * (decisión del responsable, 2026-09-29) y tiene un solo botón, así que el botón se enciende con
-   * cualquiera de los dos.
+   * **Whether there is something to save in the installation**: the name or the language. The card
+   * holds both (owner's decision, 2026-09-29) and has a single button, so the button turns on with
+   * either of them.
    */
-  protected readonly cambioDeInstalacionPendiente = computed(() => {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  protected readonly changeOfInstallationPending = computed(() => {
+    const configuration = this.configuration();
+    if (!configuration) {
       return false;
     }
 
     return (
-      this.nombreElegido().trim() !== configuracion.name || this.idioma() !== configuracion.language
+      this.nameChosen().trim() !== configuration.name || this.language() !== configuration.language
     );
   });
 
-  /** El color que se está eligiendo, y **cómo quedaría de verdad**, resuelto por el backend. */
-  protected readonly colorElegido = signal('#1d4ed8');
-  protected readonly colorResuelto = signal<Marca['colors'] | null>(null);
+  /** The color being chosen, and **how it would really look**, resolved by the backend. */
+  protected readonly colorChosen = signal('#1d4ed8');
+  protected readonly colorResolved = signal<Brand['colors'] | null>(null);
 
-  /** El archivo elegido para cada hueco, antes de subirlo. */
+  /** The file chosen for each slot, before uploading it. */
 
-  protected readonly cambioDeColorPendiente = computed(
+  protected readonly changeOfColorPending = computed(
     () =>
-      this.colorElegido().toLowerCase() !==
-      (this.configuracion()?.primaryColor ?? '').toLowerCase(),
+      this.colorChosen().toLowerCase() !==
+      (this.configuration()?.primaryColor ?? '').toLowerCase(),
   );
 
-  // --- Cómo se entra: el método y las dos configuraciones ---
-  protected readonly metodo = signal('local');
-  protected readonly dirServidor = signal('');
-  protected readonly dirPuerto = signal('');
+  // --- How the installation is entered: the method and the two configurations ---
+  protected readonly method = signal('local');
+  protected readonly dirServer = signal('');
+  protected readonly dirPort = signal('');
   protected readonly dirTls = signal(false);
-  protected readonly dirCuenta = signal('');
-  protected readonly dirContrasena = signal('');
+  protected readonly dirAccount = signal('');
+  protected readonly dirPassword = signal('');
   protected readonly dirBase = signal('');
-  protected readonly dirFiltro = signal('');
-  protected readonly dirUsuario = signal('');
-  protected readonly dirCorreo = signal('');
-  protected readonly dirNombre = signal('');
-  protected readonly dirApellidos = signal('');
+  protected readonly dirFilter = signal('');
+  protected readonly dirUser = signal('');
+  protected readonly dirEmail = signal('');
+  protected readonly dirName = signal('');
+  protected readonly dirLastNames = signal('');
   protected readonly dirId = signal('');
-  protected readonly kcEmisor = signal('');
-  protected readonly kcInterno = signal('');
-  protected readonly kcCliente = signal('');
-  protected readonly kcSecreto = signal('');
-  protected readonly kcVuelta = signal('');
-  protected readonly correoHost = signal('');
-  protected readonly correoPuerto = signal('');
-  protected readonly correoModo = signal<'starttls' | 'tls_direct' | 'plain'>('starttls');
-  protected readonly correoInseguroAceptado = signal(false);
-  protected readonly correoUsuario = signal('');
-  protected readonly correoContrasena = signal('');
-  protected readonly correoNombre = signal('');
-  protected readonly correoCorreo = signal('');
-  protected readonly correoDestinoPrueba = signal('');
+  protected readonly kcSender = signal('');
+  protected readonly kcInternal = signal('');
+  protected readonly kcClient = signal('');
+  protected readonly kcSecret = signal('');
+  protected readonly kcReturn = signal('');
+  protected readonly emailHost = signal('');
+  protected readonly emailPort = signal('');
+  protected readonly emailMode = signal<'starttls' | 'tls_direct' | 'plain'>('starttls');
+  protected readonly emailInsecureAccepted = signal(false);
+  protected readonly emailUser = signal('');
+  protected readonly emailPassword = signal('');
+  protected readonly emailName = signal('');
+  protected readonly emailEmail = signal('');
+  protected readonly emailTargetTest = signal('');
 
-  /** Indica si los campos escritos están completos y permite mostrar el aviso antes de guardar. */
-  protected readonly directorioConfigurado = computed(
-    () => this.dirServidor().trim() !== '' && this.dirBase().trim() !== '',
+  /** Indicates whether the written fields are complete and allows showing a warning before saving. */
+  protected readonly directoryConfigured = computed(
+    () => this.dirServer().trim() !== '' && this.dirBase().trim() !== '',
   );
 
-  /** Lo mismo con Keycloak: sin emisor, cliente y vuelta no hay camino. */
-  protected readonly keycloakConfigurado = computed(
+  /** The same for Keycloak: without issuer, client and return there is no path. */
+  protected readonly keycloakConfigured = computed(
     () =>
-      this.kcEmisor().trim() !== '' &&
-      this.kcCliente().trim() !== '' &&
-      this.kcVuelta().trim() !== '',
+      this.kcSender().trim() !== '' &&
+      this.kcClient().trim() !== '' &&
+      this.kcReturn().trim() !== '',
   );
 
-  /** Si hay algo que guardar en cómo se entra. */
-  protected readonly cambioDeEntradaPendiente = computed(() => {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  /** Whether there is something to save in how the installation is entered. */
+  protected readonly changeOfEntryPending = computed(() => {
+    const configuration = this.configuration();
+    if (!configuration) {
       return false;
     }
 
-    // La contraseña y el secreto cuentan **sólo si se han escrito**: vacío quiere decir «no lo
-    // cambies», y por eso dejarlos vacíos no marca el cambio como pendiente.
+    // The password and secret count **only if they have been typed**: empty means "do not change
+    // it", so leaving them empty does not mark a pending change.
     return (
-      this.metodo() !== configuracion.entryMethod ||
-      this.dirServidor().trim() !== configuracion.directory.host ||
-      this.dirPuerto().trim() !== configuracion.directory.port ||
-      this.dirTls() !== configuracion.directory.useTls ||
-      this.dirCuenta().trim() !== configuracion.directory.bindDn ||
-      this.dirBase().trim() !== configuracion.directory.searchBase ||
-      this.dirFiltro().trim() !== configuracion.directory.userFilter ||
-      this.dirUsuario().trim() !== (configuracion.directory.attrUsername ?? '') ||
-      this.dirCorreo().trim() !== configuracion.directory.attrEmail ||
-      this.dirNombre().trim() !== configuracion.directory.attrName ||
-      this.dirApellidos().trim() !== configuracion.directory.attrLastName ||
-      this.dirId().trim() !== configuracion.directory.attrId ||
-      this.dirContrasena() !== '' ||
-      this.kcEmisor().trim() !== configuracion.keycloak.issuer ||
-      this.kcInterno().trim() !== (configuracion.keycloak.internalIssuer ?? '') ||
-      this.kcCliente().trim() !== configuracion.keycloak.clientId ||
-      this.kcVuelta().trim() !== configuracion.keycloak.redirectUri ||
-      this.kcSecreto() !== ''
+      this.method() !== configuration.entryMethod ||
+      this.dirServer().trim() !== configuration.directory.host ||
+      this.dirPort().trim() !== configuration.directory.port ||
+      this.dirTls() !== configuration.directory.useTls ||
+      this.dirAccount().trim() !== configuration.directory.bindDn ||
+      this.dirBase().trim() !== configuration.directory.searchBase ||
+      this.dirFilter().trim() !== configuration.directory.userFilter ||
+      this.dirUser().trim() !== (configuration.directory.attrUsername ?? '') ||
+      this.dirEmail().trim() !== configuration.directory.attrEmail ||
+      this.dirName().trim() !== configuration.directory.attrName ||
+      this.dirLastNames().trim() !== configuration.directory.attrLastName ||
+      this.dirId().trim() !== configuration.directory.attrId ||
+      this.dirPassword() !== '' ||
+      this.kcSender().trim() !== configuration.keycloak.issuer ||
+      this.kcInternal().trim() !== (configuration.keycloak.internalIssuer ?? '') ||
+      this.kcClient().trim() !== configuration.keycloak.clientId ||
+      this.kcReturn().trim() !== configuration.keycloak.redirectUri ||
+      this.kcSecret() !== ''
     );
   });
 
-  /** El idioma de la instalación y la numeración */
-  protected readonly idioma = signal('es');
-  protected readonly prefijo = signal('');
-  protected readonly asignacionPrincipal = signal('por_turnos');
-  protected readonly avisoPrincipal = signal('al_asignado');
-  protected readonly asignacionInterno = signal('ninguna');
-  protected readonly avisoInterno = signal('a_nadie');
+  /** The installation language and numbering */
+  protected readonly language = signal('es');
+  protected readonly prefix = signal('');
+  protected readonly typesRequest = signal<readonly TypeOfRequest[]>([]);
+  protected readonly savingTypes = signal(false);
+  protected readonly typesOriginales = signal('');
+  private typesLoaded = false;
+  protected readonly assignmentMain = signal('round_robin');
+  protected readonly noticeMain = signal('assignee');
+  protected readonly assignmentInternal = signal('none');
+  protected readonly noticeInternal = signal('nobody');
 
   /**
-   * La zona horaria de la instalación.
+   * The installation time zone.
    *
-   * **Se elige de la lista, nunca se escribe**: el buscador sólo filtra, y lo que se guarda es el
-   * nombre IANA de la opción pulsada.
+   * **It is chosen from the list, never typed**: the search field only filters, and what is saved is
+   * the IANA name of the clicked option.
    */
-  protected readonly zonaElegida = signal('');
-  /** Lo que se escribe en el buscador de zonas. No se guarda: es una lupa, no el valor. */
-  protected readonly busquedaZona = signal('');
-  /** La dirección pública que se está escribiendo, antes de guardarla. */
-  protected readonly direccionPublica = signal('');
+  protected readonly zoneChosen = signal('');
+  /** What is typed in the zone search. It is not saved: it is a magnifier, not the value. */
+  protected readonly searchZone = signal('');
+  /** The public address being typed, before it is saved. */
+  protected readonly addressPublic = signal('');
 
-  // --- El motor de IA: la dirección y el modelo ---
-  protected readonly iaDireccion = signal('http://ai:8080');
-  protected readonly iaModelo = signal('qwen2.5-1.5b-instruct');
-  protected readonly iaModo = signal<'local' | 'remote' | 'provider'>('local');
-  protected readonly iaProveedor = signal('local');
-  protected readonly iaAutenticacion = signal<'none' | 'bearer' | 'header' | 'basic'>('none');
-  protected readonly iaCabecera = signal('');
-  protected readonly iaCredencial = signal('');
-  protected readonly iaPrivacidad = signal(false);
-  protected readonly iaAceleracion = signal<'auto' | 'cpu' | 'nvidia'>('auto');
-  protected readonly iaCredencialPuesta = signal(false);
-  protected readonly catalogoIA = signal<CatalogoLocalDeIA | null>(null);
-  protected readonly errorCatalogoIA = signal('');
-  protected readonly refrescandoCatalogo = signal(false);
-  protected readonly licenciasAceptadas = signal<ReadonlySet<string>>(new Set());
-  protected readonly confirmacionModelo = signal<{ id: string; parcial: boolean } | null>(null);
-  private refrescoIA: ReturnType<typeof setInterval> | null = null;
+  // --- The AI engine: the address and the model ---
+  protected readonly iaAddress = signal('http://ai:8080');
+  protected readonly iaModel = signal('qwen2.5-1.5b-instruct');
+  protected readonly iaMode = signal<'local' | 'remote' | 'provider'>('local');
+  protected readonly iaProvider = signal('local');
+  protected readonly iaAuthentication = signal<'none' | 'bearer' | 'header' | 'basic'>('none');
+  protected readonly iaHeader = signal('');
+  protected readonly iaCredential = signal('');
+  protected readonly iaPrivacy = signal(false);
+  protected readonly iaAcceleration = signal<'auto' | 'cpu' | 'nvidia'>('auto');
+  protected readonly iaCredentialSet = signal(false);
+  protected readonly catalogIA = signal<LocalAICatalog | null>(null);
+  protected readonly errorCatalogIA = signal('');
+  protected readonly refreshingCatalog = signal(false);
+  protected readonly licensesAccepted = signal<ReadonlySet<string>>(new Set());
+  protected readonly confirmationModel = signal<{ id: string; partial: boolean } | null>(null);
+  private refreshIA: ReturnType<typeof setInterval> | null = null;
 
-  /** Las zonas que se ofrecen: las del navegador, o la lista corta si no las sabe dar. */
-  protected readonly zonas = signal<readonly string[]>(zonasDelNavegador());
+  /** The zones offered: the browser ones, or the short list if it cannot provide them. */
+  protected readonly zones = signal<readonly string[]>(zonesOfBrowser());
 
-  /** Las zonas que pasan el buscador. Sin texto se enseña la lista entera, dentro de su tope. */
-  protected readonly zonasFiltradas = computed(() => {
-    const texto = this.busquedaZona().trim();
-    if (texto === '') {
-      return this.zonas();
+  /** The zones that pass the search. With no text, the whole list is shown, within its limit. */
+  protected readonly zonesFiltered = computed(() => {
+    const text = this.searchZone().trim();
+    if (text === '') {
+      return this.zones();
     }
 
-    const buscado = paraBuscar(texto);
-    return this.zonas().filter((zona) => paraBuscar(zona).includes(buscado));
+    const searched = forSearch(text);
+    return this.zones().filter((zone) => forSearch(zone).includes(searched));
   });
 
   /**
-   * La hora que es ahora mismo en la zona elegida, con su desfase respecto a UTC.
+   * The current time in the chosen zone, with its offset from UTC.
    *
-   * El desfase sale de `Intl.DateTimeFormat` con `timeZoneName: 'shortOffset'` —así el horario de
-   * verano de quien lo tenga se respeta solo, porque lo resuelve el navegador— y la hora con el
-   * mismo formateador. **Si la zona no vale, no se enseña nada**: `Intl` lanza y aquí se recoge, que
-   * una zona rara en la base no puede dejar la pantalla a medias.
+   * The offset comes from `Intl.DateTimeFormat` with `timeZoneName: 'shortOffset'` —this way daylight
+   * saving is respected automatically, since the browser resolves it— and the time from the same
+   * formatter. **If the zone is invalid, nothing is shown**: `Intl` throws and it is caught here, so an
+   * odd zone in the database cannot leave the screen half-rendered.
    */
-  protected readonly horaDeLaZona = computed(() => {
-    const zona = this.zonaElegida().trim();
-    if (zona === '') {
+  protected readonly hourOfTheZone = computed(() => {
+    const zone = this.zoneChosen().trim();
+    if (zone === '') {
       return '';
     }
 
     try {
-      const ahora = new Date();
-      const idioma = this.textos.idioma();
-      const hora = new Intl.DateTimeFormat(idioma, {
+      const now = new Date();
+      const language = this.texts.language();
+      const hour = new Intl.DateTimeFormat(language, {
         hour: '2-digit',
         minute: '2-digit',
-        timeZone: zona,
-      }).format(ahora);
-      const desfase =
-        new Intl.DateTimeFormat(idioma, { timeZoneName: 'shortOffset', timeZone: zona })
-          .formatToParts(ahora)
-          .find((parte) => parte.type === 'timeZoneName')?.value ?? '';
+        timeZone: zone,
+      }).format(now);
+      const offset =
+        new Intl.DateTimeFormat(language, { timeZoneName: 'shortOffset', timeZone: zone })
+          .formatToParts(now)
+          .find((part) => part.type === 'timeZoneName')?.value ?? '';
 
-      return desfase === ''
+      return offset === ''
         ? ''
-        : interpolar(this.t().configuracion.horaDeLaZona, { hora, desfase });
+        : interpolate(this.t().configuracion.horaDeLaZona, { hour, offset });
     } catch {
       return '';
     }
   });
 
   /**
-   * Si la dirección está puesta y **no va cifrada**.
+   * Whether the address is set and **is not encrypted**.
    *
-   * El aviso **no bloquea nada**: se puede guardar igual —para probarlo en local, por ejemplo—, pero
-   * quien configura la instalación tiene que saber que así la contraseña y la sesión viajan sin
-   * cifrar. Vacío no avisa: no hay nada que decir todavía.
+   * The warning **blocks nothing**: it can still be saved —to test locally, for example—, but whoever
+   * configures the installation must know that this way the password and session travel unencrypted.
+   * Empty does not warn: there is nothing to say yet.
    */
-  protected readonly direccionInsegura = computed(() => {
-    const direccion = this.direccionPublica().trim();
-    return direccion !== '' && !direccion.toLowerCase().startsWith('https://');
+  protected readonly addressInsecure = computed(() => {
+    const address = this.addressPublic().trim();
+    return address !== '' && !address.toLowerCase().startsWith('https://');
   });
 
-  /** Elige una zona de la lista. Se limpia el buscador para que la elegida se vea en su sitio. */
-  protected elegirZona(zona: string): void {
-    this.zonaElegida.set(zona);
-    this.busquedaZona.set('');
+  /** Chooses a zone from the list. The search field is cleared so the chosen one appears in place. */
+  protected chooseZone(zone: string): void {
+    this.zoneChosen.set(zone);
+    this.searchZone.set('');
   }
 
-  /** Si hay algo que guardar en la numeración o el idioma: sin cambios, el botón está apagado. */
-  protected readonly cambioDeIdiomaPendiente = computed(
-    () => this.idioma() !== (this.configuracion()?.language ?? ''),
+  /** Whether there is something to save in numbering or language: with no changes, the button is off. */
+  protected readonly changeOfLanguagePending = computed(
+    () => this.language() !== (this.configuration()?.language ?? ''),
   );
 
-  /** Si hay algo que guardar en la numeración: sin cambios, el botón está apagado. */
-  protected readonly cambioDeNumeracionPendiente = computed(() => {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  /** Whether there is something to save in numbering: with no changes, the button is off. */
+  protected readonly changeOfNumberingPending = computed(() => {
+    const configuration = this.configuration();
+    if (!configuration) {
       return false;
     }
 
     return (
-      this.prefijo().trim() !== configuracion.numberPrefix ||
-      this.asignacionPrincipal() !== configuracion.mainAssignment ||
-      this.avisoPrincipal() !== configuracion.mainNotification ||
-      this.asignacionInterno() !== configuracion.internalAssignment ||
-      this.avisoInterno() !== configuracion.internalNotification
+      this.assignmentMain() !== configuration.mainAssignment ||
+      this.noticeMain() !== configuration.mainNotification ||
+      this.assignmentInternal() !== configuration.internalAssignment ||
+      this.noticeInternal() !== configuration.internalNotification
     );
   });
 
-  protected readonly reporteCritica = signal(4);
-  protected readonly reporteAlta = signal(24);
-  protected readonly reporteMedia = signal(72);
-  protected readonly reporteBaja = signal(120);
-  protected readonly cambioDeReporteriaPendiente = computed(() => {
-    const c = this.configuracion();
+  protected readonly reportCritical = signal(4);
+  protected readonly reportCreation = signal(24);
+  protected readonly reportMedia = signal(72);
+  protected readonly reportLow = signal(168);
+  protected readonly reportNotice1Critical = signal(2);
+  protected readonly reportNotice1Creation = signal(8);
+  protected readonly reportNotice1Media = signal(36);
+  protected readonly reportNotice1Low = signal(72);
+  protected readonly reportNotice2Critical = signal(1);
+  protected readonly reportNotice2Creation = signal(2);
+  protected readonly reportNotice2Media = signal(18);
+  protected readonly reportNotice2Low = signal(24);
+  protected readonly changeOfReportingPending = computed(() => {
+    const c = this.configuration();
     return (
       !!c &&
-      (this.reporteCritica() !== c.reportOverdueCriticalHours ||
-        this.reporteAlta() !== c.reportOverdueHighHours ||
-        this.reporteMedia() !== c.reportOverdueMediumHours ||
-        this.reporteBaja() !== c.reportOverdueLowHours)
+      (this.reportCritical() !== c.reportOverdueCriticalHours ||
+        this.reportCreation() !== c.reportOverdueHighHours ||
+        this.reportMedia() !== c.reportOverdueMediumHours ||
+        this.reportLow() !== c.reportOverdueLowHours ||
+        this.reportNotice1Critical() !== (c.slaNotice1CriticalHours ?? 2) ||
+        this.reportNotice1Creation() !== (c.slaNotice1HighHours ?? 8) ||
+        this.reportNotice1Media() !== (c.slaNotice1MediumHours ?? 36) ||
+        this.reportNotice1Low() !== (c.slaNotice1LowHours ?? 72) ||
+        this.reportNotice2Critical() !== (c.slaNotice2CriticalHours ?? 1) ||
+        this.reportNotice2Creation() !== (c.slaNotice2HighHours ?? 2) ||
+        this.reportNotice2Media() !== (c.slaNotice2MediumHours ?? 18) ||
+        this.reportNotice2Low() !== (c.slaNotice2LowHours ?? 24))
     );
   });
 
-  /** **Si hay algo que guardar en la región y la dirección**: es la otra tarjeta, con su botón. */
-  protected readonly cambioDeRegionPendiente = computed(() => {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  /** **Whether there is something to save in region and address**: it is the other card, with its button. */
+  protected readonly changeOfRegionPending = computed(() => {
+    const configuration = this.configuration();
+    if (!configuration) {
       return false;
     }
 
     return (
-      this.zonaElegida().trim() !== configuracion.timeZone ||
-      this.direccionPublica().trim() !== configuracion.publicAppUrl
+      this.zoneChosen().trim() !== configuration.timeZone ||
+      this.addressPublic().trim() !== configuration.publicAppUrl
     );
   });
 
-  /** **Si hay algo que guardar en el motor de IA**: su tarjeta, con su botón. */
-  protected readonly cambioDeIAPendiente = computed(() => {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  /** **Whether there is something to save in the AI engine**: its card, with its button. */
+  protected readonly changeOfIAPending = computed(() => {
+    const configuration = this.configuration();
+    if (!configuration) {
       return false;
     }
 
     return (
-      this.iaDireccion().trim() !== configuracion.aiUrl ||
-      this.iaModelo().trim() !== configuracion.aiModel ||
-      this.iaAceleracion() !== (configuracion.ai?.accelerationMode || 'auto')
+      this.iaAddress().trim() !== configuration.aiUrl ||
+      this.iaModel().trim() !== configuration.aiModel ||
+      this.iaAcceleration() !== (configuration.ai?.accelerationMode || 'auto')
     );
   });
 
-  /** La dirección del logo propio que se está enseñando, con su sello para no ver el viejo. */
-  protected readonly versionDeLaMarca = this.marca.version;
+  /** The address of the custom logo being shown, with its stamp so the old one is not seen. */
+  protected readonly versionOfTheBrand = this.brand.version;
 
   constructor() {
-    void this.cargar();
+    void this.load();
   }
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
   /**
-   * La dirección de la vista previa de un hueco: la de la marca, o el logo de fábrica de ese tema.
+   * The preview address for a slot: the brand one, or that theme's factory logo.
    *
-   * **El de fábrica que toca al hueco**, y no siempre el mismo: si la instalación no tiene logo
-   * propio, lo que se ve en el hueco oscuro es el de fábrica oscuro.
+   * **The factory one that matches the slot**, not always the same: if the installation has no custom
+   * logo, what appears in the dark slot is the dark factory one.
    */
-  protected vistaPrevia(oscuro: boolean): string {
-    if (!this.marca.hayLogoPropio()) {
-      return logoDeFabrica(oscuro);
+  protected viewPreview(oscuro: boolean): string {
+    if (!this.brand.thereAreLogoOwn()) {
+      return logoOfFactory(oscuro);
     }
 
-    return this.marca.urlDelLogo(oscuro);
+    return this.brand.urlOfLogo(oscuro);
   }
 
-  protected hayLogoPropio(oscuro: boolean): boolean {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  protected thereAreLogoOwn(oscuro: boolean): boolean {
+    const configuration = this.configuration();
+    if (!configuration) {
       return false;
     }
 
-    return oscuro ? configuracion.brand.dark.filled : configuracion.brand.light.filled;
+    return oscuro ? configuration.brand.dark.filled : configuration.brand.light.filled;
   }
 
-  protected hayIconoPropio(): boolean {
-    return this.configuracion()?.brand.siteIcon.filled ?? false;
+  protected thereAreIconOwn(): boolean {
+    return this.configuration()?.brand.siteIcon.filled ?? false;
   }
 
-  protected vistaPreviaIcono(): string {
-    return this.marca.urlDelIcono();
+  protected viewPreviewIcon(): string {
+    return this.brand.urlOfIcon();
   }
 
-  /** Un tamaño en algo que se lee: «203 KB», «1,2 MB». */
-  protected peso(bytes: number | undefined): string {
+  /** A size in a readable form: "203 KB", "1.2 MB". */
+  protected size(bytes: number | undefined): string {
     if (!bytes) {
       return '';
     }
@@ -441,155 +461,155 @@ export class SettingsPage implements OnDestroy {
       : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
 
-  /** Elige un archivo desde la vista previa y lo guarda inmediatamente. */
-  protected elegirArchivo(oscuro: boolean, evento: Event): void {
-    const entrada = evento.target as HTMLInputElement;
-    const archivo = entrada.files?.[0] ?? null;
-    if (!archivo) {
+  /** Chooses a file from the preview and saves it immediately. */
+  protected chooseFile(oscuro: boolean, event: Event): void {
+    const entry = event.target as HTMLInputElement;
+    const file = entry.files?.[0] ?? null;
+    if (!file) {
       return;
     }
-    void this.pedir(
-      () => this.marca.subirLogo(oscuro, archivo),
+    void this.request(
+      () => this.brand.uploadLogo(oscuro, file),
       this.t().configuracion.logoSubido,
       () => {
-        entrada.value = '';
+        entry.value = '';
       },
     );
   }
 
-  /** Quita el logo propio de un hueco y lo devuelve al de fábrica. */
-  protected async volverAlDeFabrica(oscuro: boolean): Promise<void> {
-    await this.pedir(() => this.marca.restablecerLogo(oscuro), this.t().configuracion.logoQuitado);
+  /** Removes a slot's custom logo and returns it to the factory one. */
+  protected async returnToOfFactory(oscuro: boolean): Promise<void> {
+    await this.request(() => this.brand.resetLogo(oscuro), this.t().configuracion.logoQuitado);
   }
 
-  protected elegirIcono(evento: Event): void {
-    const entrada = evento.target as HTMLInputElement;
-    const archivo = entrada.files?.[0] ?? null;
-    if (!archivo) return;
-    void this.pedir(
-      () => this.marca.subirIcono(archivo),
+  protected chooseIcon(event: Event): void {
+    const entry = event.target as HTMLInputElement;
+    const file = entry.files?.[0] ?? null;
+    if (!file) return;
+    void this.request(
+      () => this.brand.uploadIcon(file),
       this.t().configuracion.iconoSubido,
-      () => (entrada.value = ''),
+      () => (entry.value = ''),
     );
   }
 
-  protected async restaurarIcono(): Promise<void> {
-    await this.pedir(() => this.marca.restablecerIcono(), this.t().configuracion.iconoQuitado);
+  protected async restoreIcon(): Promise<void> {
+    await this.request(() => this.brand.resetIcon(), this.t().configuracion.iconoQuitado);
   }
 
   /**
-   * Pide al backend cómo quedaría ese color, **sin guardarlo**.
+   * Asks the backend how that color would look, **without saving it**.
    *
-   * La vista previa la resuelve el backend a propósito: la regla de qué se lee y qué no es una sola,
-   * y tener una copia en el frontend es la forma segura de que un día digan cosas distintas.
+   * The preview is resolved by the backend on purpose: the rule for what is readable and what is not is
+   * a single one, and keeping a copy in the frontend is the sure way for them to disagree some day.
    */
-  protected async previsualizarColor(valor: string): Promise<void> {
-    this.colorElegido.set(valor);
+  protected async previewColor(value: string): Promise<void> {
+    this.colorChosen.set(value);
 
-    if (!/^#[0-9a-fA-F]{6}$/.test(valor)) {
-      this.colorResuelto.set(null);
+    if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
+      this.colorResolved.set(null);
       return;
     }
 
     try {
-      const marca = await this.marca.previsualizarColor(valor);
-      this.colorResuelto.set(marca.colors);
-      this.aplicarVistaPrevia(marca.colors);
+      const brand = await this.brand.previewColor(value);
+      this.colorResolved.set(brand.colors);
+      this.applyViewPreview(brand.colors);
     } catch {
-      // Si la vista previa no llega, se enseña el color elegido tal cual: la pantalla no se rompe.
-      this.colorResuelto.set(null);
+      // If the preview does not arrive, the chosen color is shown as is: the screen does not break.
+      this.colorResolved.set(null);
     }
   }
 
-  /** Guarda la configuración entera, como manda un `PUT`. */
-  protected async guardarColor(): Promise<void> {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  /** Saves the whole configuration, as a `PUT` requires. */
+  protected async saveColor(): Promise<void> {
+    const configuration = this.configuration();
+    if (!configuration) {
       return;
     }
 
-    await this.pedir(
+    await this.request(
       () =>
-        this.ajustes.guardar({
-          ...configuracion,
-          primaryColor: this.colorElegido(),
+        this.settings.save({
+          ...configuration,
+          primaryColor: this.colorChosen(),
         }),
       this.t().configuracion.marcaGuardada,
       () => {
-        this.colorResuelto.set(null);
-        // Y la marca se relee, para que el cambio se aplique en toda la aplicación ahora mismo.
-        void this.marca.cargar();
+        this.colorResolved.set(null);
+        // And the brand is read again, so the change applies across the application right away.
+        void this.brand.load();
       },
     );
   }
 
   /**
-   * Guarda el nombre de la instalación.
+   * Saves the installation name.
    *
-   * Es un `PUT`: va la configuración entera con el nombre nuevo. **Se vuelve a leer la marca** al
-   * guardar, que es lo que hace que el nombre nuevo se vea en el menú, en la pantalla de entrada y en
-   * la pestaña del navegador **sin recargar** (decisión del responsable, 2026-09-25).
+   * It is a `PUT`: the whole configuration travels with the new name. **The brand is read again** on
+   * save, which makes the new name visible in the menu, on the entry screen and in the browser tab
+   * **without a reload** (owner's decision, 2026-09-25).
    *
-   * Si el campo se deja vacío, el backend guarda el nombre de fábrica: es lo que dice la ayuda del
-   * campo, y por eso no se avisa de nada raro.
+   * If the field is left empty, the backend stores the factory name: that is what the field help says,
+   * so no odd warning is shown.
    */
-  protected async guardarNombre(): Promise<void> {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  protected async saveName(): Promise<void> {
+    const configuration = this.configuration();
+    if (!configuration) {
       return;
     }
 
-    if (this.idioma() !== configuracion.language) {
-      if (this.nombreElegido().trim() !== configuracion.name) {
+    if (this.language() !== configuration.language) {
+      if (this.nameChosen().trim() !== configuration.name) {
         try {
-          const saved = await this.ajustes.guardar({
-            ...configuracion,
-            name: this.nombreElegido().trim(),
-            language: configuracion.language,
+          const saved = await this.settings.save({
+            ...configuration,
+            name: this.nameChosen().trim(),
+            language: configuration.language,
           });
-          this.configuracion.set(saved);
+          this.configuration.set(saved);
         } catch (error) {
-          this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+          this.message.set({ variant: 'error', text: this.errorText(error) });
           return;
         }
       }
-      await this.prepararIdioma(false, false);
+      await this.prepareLanguage(false, false);
       return;
     }
-    await this.pedir(
+    await this.request(
       () =>
-        this.ajustes.guardar({
-          ...configuracion,
-          name: this.nombreElegido().trim(),
-          // El idioma sólo cambia mediante la aplicación atómica de las catorce plantillas.
-          language: configuracion.language,
+        this.settings.save({
+          ...configuration,
+          name: this.nameChosen().trim(),
+          // The language only changes through the atomic application of the fourteen templates.
+          language: configuration.language,
         }),
       this.t().configuracion.instalacionGuardada,
     );
   }
 
-  protected async prepararIdioma(manual: boolean, confirmarCosto: boolean): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
-    this.confirmacionCosto.set(false);
+  protected async prepareLanguage(manual: boolean, confirmCost: boolean): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
+    this.confirmationCost.set(false);
     try {
-      this.borradoresIdioma.set(
-        await this.ajustes.borradoresDeIdioma(this.idioma(), {
+      this.draftsLanguage.set(
+        await this.settings.draftsOfLanguage(this.language(), {
           manual,
-          confirmCommercialCost: confirmarCosto,
+          confirmCommercialCost: confirmCost,
         }),
       );
     } catch (error) {
-      if (claveDelError(error) === 'mail.translation.costConfirmationRequired')
-        this.confirmacionCosto.set(true);
-      else this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      if (errorKey(error) === 'mail.translation.costConfirmationRequired')
+        this.confirmationCost.set(true);
+      else this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
-  protected editarBorrador(index: number, field: 'subject' | 'body', value: string): void {
-    this.borradoresIdioma.update((items) =>
+  protected editDraft(index: number, field: 'subject' | 'body', value: string): void {
+    this.draftsLanguage.update((items) =>
       items.map((item, i) =>
         i === index
           ? { ...item, [field === 'subject' ? 'draftSubject' : 'draftBody']: value }
@@ -598,267 +618,312 @@ export class SettingsPage implements OnDestroy {
     );
   }
 
-  protected async aplicarCambioDeIdioma(): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
+  protected async applyChangeOfLanguage(): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
     try {
-      await this.ajustes.aplicarIdioma(
-        this.idioma(),
-        this.borradoresIdioma().map((d) => ({
+      await this.settings.applyLanguage(
+        this.language(),
+        this.draftsLanguage().map((d) => ({
           key: d.key,
           subject: d.draftSubject,
           body: d.draftBody,
         })),
       );
-      const current = this.configuracion();
-      if (current) this.configuracion.set({ ...current, language: this.idioma() });
-      this.borradoresIdioma.set([]);
-      await this.marca.cargar();
-      this.mensaje.set({ forma: 'exito', texto: this.t().configuracion.instalacionGuardada });
+      const current = this.configuration();
+      if (current) this.configuration.set({ ...current, language: this.language() });
+      this.draftsLanguage.set([]);
+      await this.brand.load();
+      this.message.set({ variant: 'exito', text: this.t().configuracion.instalacionGuardada });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
   /**
-   * Guarda el prefijo y el reparto.
+   * Saves the prefix and assignment.
    *
-   * Es un `PUT`: va la configuración entera. El prefijo **no toca los números ya emitidos** —cada
-   * ticket guarda el suyo— y eso se avisa antes de guardarlo, que es la duda que tiene cualquiera.
+   * It is a `PUT`: the whole configuration travels. The prefix **does not touch already issued
+   * numbers** —each ticket keeps its own— and that is warned before saving, which is everyone's doubt.
    */
   /**
-   * Guarda la región y la dirección. El `PUT` manda **la configuración entera** —es un documento,
-   * no un parche—, así que es el mismo guardado que el de la numeración: lo que cambia es qué botón
-   * lo pide y qué se ha tocado.
+   * Saves the region and address. The `PUT` sends **the whole configuration** —it is a document, not a
+   * patch— so it is the same save as numbering: what changes is which button requests it and what was
+   * touched.
    */
-  protected async guardarRegion(): Promise<void> {
-    await this.guardarLaConfiguracion(this.t().configuracion.regionGuardada);
+  protected async saveRegion(): Promise<void> {
+    await this.saveTheConfiguration(this.t().configuracion.regionGuardada);
   }
 
-  protected async guardarNumeracion(): Promise<void> {
-    await this.guardarLaConfiguracion(this.t().configuracion.numeracionGuardada);
-  }
+  protected readonly changeTypesPending = computed(
+    () => JSON.stringify(this.typesRequest()) !== this.typesOriginales(),
+  );
 
-  protected async guardarReporteria(): Promise<void> {
-    await this.guardarLaConfiguracion(this.t().configuracion.reporteriaGuardada);
-  }
-
-  /** Guarda el motor de IA: la dirección y el modelo. */
-  protected async guardarIA(): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
-    try {
-      const ia = await this.ajustes.probarYActivarIA({
-        mode: this.iaModo(),
-        provider: this.iaProveedor(),
-        baseUrl: this.iaDireccion().trim(),
-        model: this.iaModelo().trim(),
-        authType: this.iaAutenticacion(),
-        authHeader: this.iaCabecera().trim(),
-        credential: this.iaCredencial(),
-        privacyConfirmed: this.iaModo() === 'local' || this.iaPrivacidad(),
-        language: this.configuracion()?.language ?? this.idioma(),
-        accelerationMode: this.iaAceleracion(),
-      });
-      this.ponerConfiguracionDeIA(ia);
-      this.setup.marcarIAConfigurada();
-      this.mensaje.set({ forma: 'exito', texto: this.t().configuracion.motorGuardado });
-    } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
-    } finally {
-      this.guardando.set(false);
-    }
-  }
-
-  /**
-   * Guarda lo que pida la tarjeta que lo pide. El `PUT` manda **la configuración entera** —es un
-   * documento, no un parche—, así que sólo cambia **el mensaje con el que se confirma**, que es lo que
-   * lee quien acaba de pulsar.
-   */
-  private async guardarLaConfiguracion(mensaje: string): Promise<void> {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
-      return;
-    }
-
-    await this.pedir(
-      () =>
-        this.ajustes.guardar({
-          ...configuracion,
-          primaryColor: this.colorElegido(),
-          language: configuracion.language,
-          timeZone: this.zonaElegida().trim(),
-          publicAppUrl: this.direccionPublica().trim(),
-          numberPrefix: this.prefijo().trim(),
-          mainAssignment: this.asignacionPrincipal(),
-          mainNotification: this.avisoPrincipal(),
-          internalAssignment: this.asignacionInterno(),
-          internalNotification: this.avisoInterno(),
-          reportOverdueCriticalHours: this.reporteCritica(),
-          reportOverdueHighHours: this.reporteAlta(),
-          reportOverdueMediumHours: this.reporteMedia(),
-          reportOverdueLowHours: this.reporteBaja(),
-          // **El motor de IA también va aquí**: es un `PUT` entero, así que la configuración se
-          // manda completa con lo que hay en pantalla, y guardar la región no borra lo escrito en
-          // la tarjeta del motor.
-          aiUrl: this.iaDireccion().trim(),
-          aiModel: this.iaModelo().trim(),
-        }),
-      mensaje,
+  protected changePrefixType(code: string, value: string): void {
+    this.typesRequest.update((types) =>
+      types.map((t) => (t.code === code ? { ...t, prefix: value.toUpperCase() } : t)),
     );
   }
 
-  /** Los dos idiomas de la instalación. */
-  protected opcionesDeIdioma(): readonly OpcionSelector[] {
+  protected changeActiveType(code: string, active: boolean): void {
+    this.typesRequest.update((types) =>
+      types.map((t) => (t.code === code ? { ...t, active: active } : t)),
+    );
+  }
+
+  protected markDefault(code: string): void {
+    this.typesRequest.update((types) =>
+      types.map((t) => ({ ...t, isDefault: t.code === code })),
+    );
+  }
+
+  protected async saveTypes(): Promise<void> {
+    this.savingTypes.set(true);
+    this.message.set(null);
+    try {
+      const response = await this.settings.saveTypesOfRequest(this.typesRequest());
+      this.typesRequest.set(response.types);
+      this.typesOriginales.set(JSON.stringify(response.types));
+      this.message.set({ variant: 'exito', text: this.t().configuracion.tiposGuardados });
+    } catch (error) {
+      this.message.set({ variant: 'error', text: this.errorText(error) });
+    } finally {
+      this.savingTypes.set(false);
+    }
+  }
+
+  protected async saveNumbering(): Promise<void> {
+    await this.saveTheConfiguration(this.t().configuracion.numeracionGuardada);
+  }
+
+  protected async saveReporting(): Promise<void> {
+    await this.saveTheConfiguration(this.t().configuracion.reporteriaGuardada);
+  }
+
+  /** Saves the AI engine: the address and the model. */
+  protected async saveIA(): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
+    try {
+      const ia = await this.settings.testYActivateIA({
+        mode: this.iaMode(),
+        provider: this.iaProvider(),
+        baseUrl: this.iaAddress().trim(),
+        model: this.iaModel().trim(),
+        authType: this.iaAuthentication(),
+        authHeader: this.iaHeader().trim(),
+        credential: this.iaCredential(),
+        privacyConfirmed: this.iaMode() === 'local' || this.iaPrivacy(),
+        language: this.configuration()?.language ?? this.language(),
+        accelerationMode: this.iaAcceleration(),
+      });
+      this.putConfigurationOfIA(ia);
+      this.setup.markIAConfigured();
+      this.message.set({ variant: 'exito', text: this.t().configuracion.motorGuardado });
+    } catch (error) {
+      this.message.set({ variant: 'error', text: this.errorText(error) });
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /**
+   * Saves whatever the requesting card asks for. The `PUT` sends **the whole configuration** —it is a
+   * document, not a patch— so only **the confirmation message** changes, which is what the person who
+   * just clicked reads.
+   */
+  private async saveTheConfiguration(message: string): Promise<void> {
+    const configuration = this.configuration();
+    if (!configuration) {
+      return;
+    }
+
+    await this.request(
+      () =>
+        this.settings.save({
+          ...configuration,
+          primaryColor: this.colorChosen(),
+          language: configuration.language,
+          timeZone: this.zoneChosen().trim(),
+          publicAppUrl: this.addressPublic().trim(),
+          numberPrefix: this.prefix().trim(),
+          mainAssignment: this.assignmentMain(),
+          mainNotification: this.noticeMain(),
+          internalAssignment: this.assignmentInternal(),
+          internalNotification: this.noticeInternal(),
+          reportOverdueCriticalHours: this.reportCritical(),
+          reportOverdueHighHours: this.reportCreation(),
+          reportOverdueMediumHours: this.reportMedia(),
+          reportOverdueLowHours: this.reportLow(),
+          slaNotice1CriticalHours: this.reportNotice1Critical(),
+          slaNotice1HighHours: this.reportNotice1Creation(),
+          slaNotice1MediumHours: this.reportNotice1Media(),
+          slaNotice1LowHours: this.reportNotice1Low(),
+          slaNotice2CriticalHours: this.reportNotice2Critical(),
+          slaNotice2HighHours: this.reportNotice2Creation(),
+          slaNotice2MediumHours: this.reportNotice2Media(),
+          slaNotice2LowHours: this.reportNotice2Low(),
+          // **The AI engine is also here**: it is a whole `PUT`, so the configuration is
+          // sent complete with what is on screen, and saving the region does not erase what was written in
+          // the engine card.
+          aiUrl: this.iaAddress().trim(),
+          aiModel: this.iaModel().trim(),
+        }),
+      message,
+    );
+  }
+
+  /** The two languages of the installation. */
+  protected optionsOfLanguage(): readonly SelectOption[] {
     return [
-      { valor: 'es', etiqueta: this.t().idioma.es, grupo: this.t().configuracion.idioma },
-      { valor: 'en', etiqueta: this.t().idioma.en, grupo: this.t().configuracion.idioma },
+      { value: 'es', label: this.t().idioma.es, group: this.t().configuracion.idioma },
+      { value: 'en', label: this.t().idioma.en, group: this.t().configuracion.idioma },
     ];
   }
 
-  /** Las opciones del reparto: repartir o no repartir, y nada más. */
-  protected opcionesDeAsignacion(): readonly OpcionSelector[] {
+  /** The assignment options: assign or do not assign, and nothing else. */
+  protected optionsOfAssignment(): readonly SelectOption[] {
     return [
       {
-        valor: 'por_turnos',
-        etiqueta: this.t().configuracion.asignacionPorTurnos,
-        grupo: this.t().configuracion.asignacion,
+        value: 'round_robin',
+        label: this.t().configuracion.asignacionPorTurnos,
+        group: this.t().configuracion.asignacion,
       },
       {
-        valor: 'ninguna',
-        etiqueta: this.t().configuracion.asignacionNinguna,
-        grupo: this.t().configuracion.asignacion,
+        value: 'none',
+        label: this.t().configuracion.asignacionNinguna,
+        group: this.t().configuracion.asignacion,
       },
     ];
   }
 
   /**
-   * Las opciones del aviso.
+   * The notice options.
    *
-   * **Avisar «al asignado» sin repartir no tiene sentido** —no hay a quién avisar—, así que esa opción
-   * sale desactivada: la base tampoco la acepta, y la pantalla no ofrece algo que va a fallar
-   * (`docs/modules/settings.md`, sección 5).
+   * **Notifying "the assignee" without assignment makes no sense** —there is nobody to notify— so that
+   * option is disabled: the database does not accept it either, and the screen does not offer something
+   * that would fail (`docs/modules/settings.md`, section 5).
    */
-  protected opcionesDeAviso(asignacion: string): readonly OpcionSelector[] {
-    const reparte = asignacion === 'por_turnos';
+  protected optionsOfNotice(assignment: string): readonly SelectOption[] {
+    const distributes = assignment === 'round_robin';
 
     return [
       {
-        valor: 'a_nadie',
-        etiqueta: this.t().configuracion.avisoANadie,
-        grupo: this.t().configuracion.aviso,
+        value: 'nobody',
+        label: this.t().configuracion.avisoANadie,
+        group: this.t().configuracion.aviso,
       },
       {
-        valor: 'a_todo_el_equipo',
-        etiqueta: this.t().configuracion.avisoATodoElEquipo,
-        grupo: this.t().configuracion.aviso,
+        value: 'whole_team',
+        label: this.t().configuracion.avisoATodoElEquipo,
+        group: this.t().configuracion.aviso,
       },
       {
-        valor: 'al_asignado',
-        etiqueta: this.t().configuracion.avisoAlAsignado,
-        grupo: this.t().configuracion.aviso,
-        deshabilitado: !reparte,
+        value: 'assignee',
+        label: this.t().configuracion.avisoAlAsignado,
+        group: this.t().configuracion.aviso,
+        disabled: !distributes,
       },
     ];
   }
 
-  /** Cambiar el reparto arrastra el aviso: sin reparto, no se puede avisar al asignado. */
-  protected cambiarAsignacion(tipo: 'principal' | 'interno', valor: string): void {
-    if (tipo === 'principal') {
-      this.asignacionPrincipal.set(valor);
-      if (valor === 'ninguna' && this.avisoPrincipal() === 'al_asignado') {
-        this.avisoPrincipal.set('a_nadie');
+  /** Changing assignment drags the notice with it: without assignment, the assignee cannot be notified. */
+  protected changeAssignment(type: 'principal' | 'interno', value: string): void {
+    if (type === 'principal') {
+      this.assignmentMain.set(value);
+      if (value === 'none' && this.noticeMain() === 'assignee') {
+        this.noticeMain.set('nobody');
       }
       return;
     }
 
-    this.asignacionInterno.set(valor);
-    if (valor === 'ninguna' && this.avisoInterno() === 'al_asignado') {
-      this.avisoInterno.set('a_nadie');
+    this.assignmentInternal.set(value);
+    if (value === 'none' && this.noticeInternal() === 'assignee') {
+      this.noticeInternal.set('nobody');
     }
   }
 
-  /** Elegir muestra los campos; el método vigente sólo cambia al guardar datos válidos. */
-  protected opcionesDeMetodo(): readonly OpcionSelector[] {
+  /** Choosing shows the fields; the current method only changes when valid data is saved. */
+  protected optionsOfMethod(): readonly SelectOption[] {
     return [
       {
-        valor: 'local',
-        etiqueta: this.t().configuracion.metodoLocal,
-        grupo: this.t().configuracion.metodo,
+        value: 'local',
+        label: this.t().configuracion.metodoLocal,
+        group: this.t().configuracion.metodo,
       },
       {
-        valor: 'ad',
-        etiqueta: this.t().configuracion.metodoAD,
-        grupo: this.t().configuracion.metodo,
+        value: 'ad',
+        label: this.t().configuracion.metodoAD,
+        group: this.t().configuracion.metodo,
       },
       {
-        valor: 'keycloak',
-        etiqueta: this.t().configuracion.metodoKeycloak,
-        grupo: this.t().configuracion.metodo,
+        value: 'keycloak',
+        label: this.t().configuracion.metodoKeycloak,
+        group: this.t().configuracion.metodo,
       },
     ];
   }
 
-  protected opcionesDeCorreo(): readonly OpcionSelector[] {
+  protected optionsOfEmail(): readonly SelectOption[] {
     return [
       {
-        valor: 'starttls',
-        etiqueta: this.t().instalacion.correoStarttls,
-        grupo: this.t().instalacion.correoSeguridad,
+        value: 'starttls',
+        label: this.t().instalacion.correoStarttls,
+        group: this.t().instalacion.correoSeguridad,
       },
       {
-        valor: 'tls_direct',
-        etiqueta: this.t().instalacion.correoTlsDirecto,
-        grupo: this.t().instalacion.correoSeguridad,
+        value: 'tls_direct',
+        label: this.t().instalacion.correoTlsDirecto,
+        group: this.t().instalacion.correoSeguridad,
       },
       {
-        valor: 'plain',
-        etiqueta: this.t().instalacion.correoSinCifrar,
-        grupo: this.t().instalacion.correoSeguridad,
+        value: 'plain',
+        label: this.t().instalacion.correoSinCifrar,
+        group: this.t().instalacion.correoSeguridad,
       },
     ];
   }
 
-  protected cambiarModoCorreo(valor: string): void {
-    this.correoModo.set(valor as 'starttls' | 'tls_direct' | 'plain');
-    if (valor !== 'plain') this.correoInseguroAceptado.set(false);
+  protected changeModeEmail(value: string): void {
+    this.emailMode.set(value as 'starttls' | 'tls_direct' | 'plain');
+    if (value !== 'plain') this.emailInsecureAccepted.set(false);
   }
 
-  protected async probarCorreo(): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
+  protected async testEmail(): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
     try {
-      const resultado = await this.ajustes.probarCorreo(this.correoEscrito());
-      this.mensaje.set({
-        forma: 'exito',
-        texto: interpolar(this.t().instalacion.correoOk, { destinatario: resultado.recipient }),
+      const result = await this.settings.testEmail(this.emailWritten());
+      this.message.set({
+        variant: 'exito',
+        text: interpolate(this.t().instalacion.correoOk, { recipient: result.recipient }),
       });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
-  private correoEscrito(): CorreoEscrito {
+  private emailWritten(): EmailWritten {
     return {
-      host: this.correoHost().trim(),
-      port: this.correoPuerto().trim(),
-      securityMode: this.correoModo(),
-      insecureAccepted: this.correoModo() === 'plain' && this.correoInseguroAceptado(),
-      user: this.correoUsuario().trim(),
-      password: this.correoContrasena(),
-      fromName: this.correoNombre().trim(),
-      fromEmail: this.correoCorreo().trim(),
-      testRecipient: this.correoDestinoPrueba().trim(),
+      host: this.emailHost().trim(),
+      port: this.emailPort().trim(),
+      securityMode: this.emailMode(),
+      insecureAccepted: this.emailMode() === 'plain' && this.emailInsecureAccepted(),
+      user: this.emailUser().trim(),
+      password: this.emailPassword(),
+      fromName: this.emailName().trim(),
+      fromEmail: this.emailEmail().trim(),
+      testRecipient: this.emailTargetTest().trim(),
     };
   }
 
-  /** La explicación del método que está elegido, para que se lea qué significa. */
-  protected ayudaDelMetodo(): string {
-    switch (this.metodo()) {
+  /** The explanation of the chosen method, so it is clear what it means. */
+  protected helpOfMethod(): string {
+    switch (this.method()) {
       case 'ad':
         return this.t().configuracion.metodoADAyuda;
       case 'keycloak':
@@ -869,479 +934,507 @@ export class SettingsPage implements OnDestroy {
   }
 
   /**
-   * Guarda cómo se entra: el método y las dos configuraciones.
+   * Saves how the installation is entered: the method and the two configurations.
    *
-   * Va en el mismo `PUT` que lo demás —la configuración es una— y **es lo que hace que el cambio valga
-   * sin reiniciar nada**: el camino de entrada lee la base en cada intento
-   * (`docs/modules/settings.md`, sección 5.8).
+   * It goes in the same `PUT` as everything else —configuration is one— and **this is what makes the
+   * change take effect without restarting anything**: the entry path reads the database on every
+   * attempt (`docs/modules/settings.md`, section 5.8).
    */
-  protected async guardarEntrada(): Promise<void> {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  protected async saveEntry(): Promise<void> {
+    const configuration = this.configuration();
+    if (!configuration) {
       return;
     }
 
-    await this.pedir(
+    await this.request(
       () =>
-        this.ajustes.guardar({
-          ...configuracion,
-          entryMethod: this.metodo(),
-          directory: { ...configuracion.directory, ...this.directorioEscrito() },
-          keycloak: { ...configuracion.keycloak, ...this.keycloakEscrito() },
+        this.settings.save({
+          ...configuration,
+          entryMethod: this.method(),
+          directory: { ...configuration.directory, ...this.directoryWritten() },
+          keycloak: { ...configuration.keycloak, ...this.keycloakWritten() },
         }),
       this.t().configuracion.entradaGuardada,
     );
   }
 
   /**
-   * Prueba la conexión con el directorio **con lo que hay en pantalla**, antes de guardarlo.
+   * Tests the connection to the directory **with what is on screen**, before saving it.
    *
-   * Es lo que evita guardar una configuración que no funciona y quedarse sin poder entrar: la prueba
-   * la contesta el módulo `auth`, que es el que sabe hablar con un directorio
-   * (`docs/modules/settings.md`, sección 5.8).
+   * This prevents saving a configuration that does not work and being locked out: the test is answered
+   * by the `auth` module, which knows how to talk to a directory
+   * (`docs/modules/settings.md`, section 5.8).
    */
-  protected async probarDirectorio(): Promise<void> {
-    await this.probar(
-      () => this.ajustes.probarDirectorio(this.directorioEscrito()),
+  protected async testDirectory(): Promise<void> {
+    await this.test(
+      () => this.settings.testDirectory(this.directoryWritten()),
       this.t().configuracion.directorioOk,
     );
   }
 
-  /** Lo mismo con Keycloak: se lee el reino y se comprueba que dice dónde está su pantalla. */
-  protected async probarKeycloak(): Promise<void> {
-    await this.probar(
-      () => this.ajustes.probarKeycloak(this.keycloakEscrito()),
+  /** The same for Keycloak: the realm is read and checked to see where its screen is. */
+  protected async testKeycloak(): Promise<void> {
+    await this.test(
+      () => this.settings.testKeycloak(this.keycloakWritten()),
       this.t().configuracion.keycloakOk,
     );
   }
 
   /**
-   * Prueba el motor de IA **con lo que hay en pantalla**: se le pregunta a su comprobación de salud.
+   * Tests the AI engine **with what is on screen**: its health check is queried.
    *
-   * Si el campo está vacío, el backend prueba **la dirección guardada**, que es lo que permite
-   * comprobar el motor ya configurado sin volver a escribirlo.
+   * If the field is empty, the backend tests **the stored address**, which allows checking an already
+   * configured engine without writing it again.
    */
-  protected async probarIA(): Promise<void> {
-    await this.guardarIA();
+  protected async testIA(): Promise<void> {
+    await this.saveIA();
   }
 
-  protected opcionesDeModoIA(): readonly OpcionSelector[] {
+  protected optionsOfModeIA(): readonly SelectOption[] {
     return [
       {
-        valor: 'local',
-        etiqueta: this.t().configuracion.iaLocal,
-        grupo: this.t().configuracion.motorDeIA,
+        value: 'local',
+        label: this.t().configuracion.iaLocal,
+        group: this.t().configuracion.motorDeIA,
       },
       {
-        valor: 'remote',
-        etiqueta: this.t().configuracion.iaRemota,
-        grupo: this.t().configuracion.motorDeIA,
+        value: 'remote',
+        label: this.t().configuracion.iaRemota,
+        group: this.t().configuracion.motorDeIA,
       },
       {
-        valor: 'provider',
-        etiqueta: this.t().configuracion.iaProveedor,
-        grupo: this.t().configuracion.motorDeIA,
+        value: 'provider',
+        label: this.t().configuracion.iaProveedor,
+        group: this.t().configuracion.motorDeIA,
       },
     ];
   }
-  protected cambiarModoIA(valor: string): void {
-    const modo = valor as 'local' | 'remote' | 'provider';
-    this.iaModo.set(modo);
-    this.iaProveedor.set(
-      modo === 'local' ? 'local' : modo === 'remote' ? 'openai-compatible' : 'openai',
+  protected changeModeIA(value: string): void {
+    const mode = value as 'local' | 'remote' | 'provider';
+    this.iaMode.set(mode);
+    this.iaProvider.set(
+      mode === 'local' ? 'local' : mode === 'remote' ? 'openai-compatible' : 'openai',
     );
-    if (modo === 'local') {
-      this.iaDireccion.set('http://ai:8080');
-      this.iaModelo.set('qwen2.5-1.5b-instruct');
-      this.iaAutenticacion.set('none');
-      this.iaPrivacidad.set(false);
-      void this.cargarCatalogoIA();
+    if (mode === 'local') {
+      this.iaAddress.set('http://ai:8080');
+      this.iaModel.set('qwen2.5-1.5b-instruct');
+      this.iaAuthentication.set('none');
+      this.iaPrivacy.set(false);
+      void this.loadCatalogIA();
     } else {
-      this.iaDireccion.set('');
-      this.iaAutenticacion.set('bearer');
+      this.iaAddress.set('');
+      this.iaAuthentication.set('bearer');
     }
   }
-  protected opcionesDeProveedorIA(): readonly OpcionSelector[] {
-    return ['openai', 'claude', 'deepseek', 'openai-compatible'].map((valor) => ({
-      valor,
-      etiqueta: valor === 'openai-compatible' ? this.t().configuracion.iaCompatible : valor,
-      grupo: this.t().configuracion.iaProveedor,
+  protected optionsOfProviderIA(): readonly SelectOption[] {
+    return ['openai', 'claude', 'deepseek', 'openai-compatible'].map((value) => ({
+      value,
+      label: value === 'openai-compatible' ? this.t().configuracion.iaCompatible : value,
+      group: this.t().configuracion.iaProveedor,
     }));
   }
-  protected opcionesDeAceleracionIA(): readonly OpcionSelector[] {
+  protected optionsOfAccelerationIA(): readonly SelectOption[] {
     const t = this.t().configuracion;
     return [
-      { valor: 'auto', etiqueta: t.iaAceleracionAuto, grupo: t.iaAceleracion },
-      { valor: 'cpu', etiqueta: t.iaAceleracionCPU, grupo: t.iaAceleracion },
-      { valor: 'nvidia', etiqueta: t.iaAceleracionNVIDIA, grupo: t.iaAceleracion },
+      { value: 'auto', label: t.iaAceleracionAuto, group: t.iaAceleracion },
+      { value: 'cpu', label: t.iaAceleracionCPU, group: t.iaAceleracion },
+      { value: 'nvidia', label: t.iaAceleracionNVIDIA, group: t.iaAceleracion },
     ];
   }
-  protected opcionesDeModeloLocal(): readonly OpcionSelector[] {
+  protected optionsOfModelLocal(): readonly SelectOption[] {
     return [
       {
-        valor: 'qwen2.5-1.5b-instruct',
-        etiqueta: 'Qwen2.5 1.5B · RAM 2 GiB · disk ~1.1 GB',
-        grupo: this.t().configuracion.iaLocal,
+        value: 'qwen2.5-1.5b-instruct',
+        label: 'Qwen2.5 1.5B · RAM 2 GiB · disk ~1.1 GB',
+        group: this.t().configuracion.iaLocal,
       },
       {
-        valor: 'qwen2.5-3b-instruct',
-        etiqueta: 'Qwen2.5 3B · RAM 4 GiB · disk ~2.0 GB',
-        grupo: this.t().configuracion.iaLocal,
+        value: 'qwen2.5-3b-instruct',
+        label: 'Qwen2.5 3B · RAM 4 GiB · disk ~2.0 GB',
+        group: this.t().configuracion.iaLocal,
       },
       {
-        valor: 'qwen2.5-7b-instruct',
-        etiqueta: 'Qwen2.5 7B · RAM 6 GiB · disk ~4.7 GB',
-        grupo: this.t().configuracion.iaLocal,
+        value: 'qwen2.5-7b-instruct',
+        label: 'Qwen2.5 7B · RAM 6 GiB · disk ~4.7 GB',
+        group: this.t().configuracion.iaLocal,
       },
     ];
   }
-  protected opcionesDeAuthIA(): readonly OpcionSelector[] {
+  protected optionsOfAuthIA(): readonly SelectOption[] {
     const t = this.t().configuracion;
     return [
-      { valor: 'none', etiqueta: t.iaAuth_none, grupo: t.iaAutenticacion },
-      { valor: 'bearer', etiqueta: t.iaAuth_bearer, grupo: t.iaAutenticacion },
-      { valor: 'header', etiqueta: t.iaAuth_header, grupo: t.iaAutenticacion },
-      { valor: 'basic', etiqueta: t.iaAuth_basic, grupo: t.iaAutenticacion },
+      { value: 'none', label: t.iaAuth_none, group: t.iaAutenticacion },
+      { value: 'bearer', label: t.iaAuth_bearer, group: t.iaAutenticacion },
+      { value: 'header', label: t.iaAuth_header, group: t.iaAutenticacion },
+      { value: 'basic', label: t.iaAuth_basic, group: t.iaAutenticacion },
     ];
   }
-  protected formatoBytes(bytes: number): string {
+  protected formatBytes(bytes: number): string {
     return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GiB`;
   }
-  protected descripcionAceleracion(catalogo: CatalogoLocalDeIA): string {
+  protected descriptionAcceleration(catalog: LocalAICatalog): string {
     const configured =
-      catalogo.accelerationMode === 'auto'
+      catalog.accelerationMode === 'auto'
         ? this.t().configuracion.iaAceleracionAuto
-        : catalogo.accelerationMode === 'nvidia'
+        : catalog.accelerationMode === 'nvidia'
           ? 'NVIDIA'
           : 'CPU';
-    const effective = catalogo.effectiveAcceleration === 'nvidia' ? 'NVIDIA' : 'CPU';
-    return `${configured} · ${effective}${catalogo.deviceName && catalogo.deviceName !== effective ? ` · ${catalogo.deviceName}` : ''}`;
+    const effective = catalog.effectiveAcceleration === 'nvidia' ? 'NVIDIA' : 'CPU';
+    return `${configured} · ${effective}${catalog.deviceName && catalog.deviceName !== effective ? ` · ${catalog.deviceName}` : ''}`;
   }
-  protected aceptarLicencia(id: string, accepted: boolean): void {
-    const next = new Set(this.licenciasAceptadas());
+  protected acceptLicense(id: string, accepted: boolean): void {
+    const next = new Set(this.licensesAccepted());
     accepted ? next.add(id) : next.delete(id);
-    this.licenciasAceptadas.set(next);
+    this.licensesAccepted.set(next);
   }
-  protected async cargarCatalogoIA(): Promise<void> {
-    if (this.refrescandoCatalogo()) return;
-    this.refrescandoCatalogo.set(true);
-    this.errorCatalogoIA.set('');
+  protected async loadCatalogIA(): Promise<void> {
+    if (this.refreshingCatalog()) return;
+    this.refreshingCatalog.set(true);
+    this.errorCatalogIA.set('');
     try {
-      await this.refrescarCatalogo();
+      await this.refreshCatalog();
     } catch (error) {
-      this.errorCatalogoIA.set(this.textoDelError(error));
+      this.errorCatalogIA.set(this.errorText(error));
     } finally {
-      this.refrescandoCatalogo.set(false);
+      this.refreshingCatalog.set(false);
     }
   }
-  protected async descargarModelo(id: string): Promise<void> {
-    await this.accionIA(async () => {
-      this.iaModelo.set(id);
-      await this.ajustes.descargarModelo(id, this.licenciasAceptadas().has(id));
-      await this.refrescarCatalogo();
+  protected async downloadModel(id: string): Promise<void> {
+    await this.actionIA(async () => {
+      this.iaModel.set(id);
+      await this.settings.downloadModel(id, this.licensesAccepted().has(id));
+      await this.refreshCatalog();
     });
   }
-  protected async activarModelo(id: string): Promise<void> {
-    await this.accionIA(async () => {
-      await this.ajustes.activarModelo(id);
-      this.iaModelo.set(id);
-      this.iaDireccion.set('http://ai:8080');
-      this.catalogoIA.set(await this.ajustes.modelosLocales());
+  protected async activateModel(id: string): Promise<void> {
+    await this.actionIA(async () => {
+      await this.settings.activateModel(id);
+      this.iaModel.set(id);
+      this.iaAddress.set('http://ai:8080');
+      this.catalogIA.set(await this.settings.modelsLocales());
     });
   }
-  protected async desactivarModelo(id: string): Promise<void> {
-    await this.accionIA(async () => {
-      await this.ajustes.desactivarModelo(id);
-      this.iaModelo.set('');
-      this.catalogoIA.set(await this.ajustes.modelosLocales());
+  protected async deactivateModel(id: string): Promise<void> {
+    await this.actionIA(async () => {
+      await this.settings.deactivateModel(id);
+      this.iaModel.set('');
+      this.catalogIA.set(await this.settings.modelsLocales());
     });
   }
-  protected pedirEliminarModelo(id: string): void {
-    this.confirmacionModelo.set({ id, parcial: false });
+  protected requestRemoveModel(id: string): void {
+    this.confirmationModel.set({ id, partial: false });
   }
-  protected async cancelarDescarga(id: string): Promise<void> {
-    await this.accionIA(async () => {
-      await this.ajustes.cancelarDescarga(id);
-      await this.refrescarCatalogo();
+  protected async cancelDownload(id: string): Promise<void> {
+    await this.actionIA(async () => {
+      await this.settings.cancelDownload(id);
+      await this.refreshCatalog();
     });
   }
-  protected pedirEliminarParcial(id: string): void {
-    this.confirmacionModelo.set({ id, parcial: true });
+  protected requestRemovePartial(id: string): void {
+    this.confirmationModel.set({ id, partial: true });
   }
-  protected async confirmarEliminacion(): Promise<void> {
-    const pendiente = this.confirmacionModelo();
-    if (!pendiente) return;
-    this.confirmacionModelo.set(null);
-    await this.accionIA(async () => {
-      if (pendiente.parcial) {
-        await this.ajustes.eliminarParcial(pendiente.id);
-        await this.refrescarCatalogo();
+  protected async confirmRemoval(): Promise<void> {
+    const pending = this.confirmationModel();
+    if (!pending) return;
+    this.confirmationModel.set(null);
+    await this.actionIA(async () => {
+      if (pending.partial) {
+        await this.settings.removePartial(pending.id);
+        await this.refreshCatalog();
       } else {
-        await this.ajustes.eliminarModelo(pendiente.id);
-        this.catalogoIA.set(await this.ajustes.modelosLocales());
+        await this.settings.removeModel(pending.id);
+        this.catalogIA.set(await this.settings.modelsLocales());
       }
     });
   }
-  protected async probarModeloActivo(): Promise<void> {
-    await this.accionIA(async () => {
-      const saludo = await this.ajustes.probarModeloActivo();
-      this.mensaje.set({
-        forma: 'exito',
-        texto: this.interpolar(this.t().configuracion.iaSaludo, {
-          modelo: saludo.modelName,
-          saludo: saludo.greeting,
-          aceleracion: `${saludo.effectiveAcceleration === 'nvidia' ? 'NVIDIA' : 'CPU'} · ${saludo.deviceName}`,
+  protected async testModelActive(): Promise<void> {
+    await this.actionIA(async () => {
+      const greeting = await this.settings.testModelActive();
+      this.message.set({
+        variant: 'exito',
+        text: this.interpolate(this.t().configuracion.iaSaludo, {
+          model: greeting.modelName,
+          greeting: greeting.greeting,
+          acceleration: `${greeting.effectiveAcceleration === 'nvidia' ? 'NVIDIA' : 'CPU'} · ${greeting.deviceName}`,
         }),
       });
     });
   }
-  protected progreso(modelo: { downloadedBytes: number; downloadBytes: number }): number {
-    return modelo.downloadBytes > 0
-      ? Math.min(100, Math.round((modelo.downloadedBytes * 100) / modelo.downloadBytes))
+  protected progress(model: { downloadedBytes: number; downloadBytes: number }): number {
+    return model.downloadBytes > 0
+      ? Math.min(100, Math.round((model.downloadedBytes * 100) / model.downloadBytes))
       : 0;
   }
-  private async refrescarCatalogo(): Promise<void> {
-    const c = await this.ajustes.modelosLocales();
-    this.catalogoIA.set(c);
-    const activo = c.models.find((m) => m.active);
-    if (activo) this.iaModelo.set(activo.id);
+  private async refreshCatalog(): Promise<void> {
+    const c = await this.settings.modelsLocales();
+    this.catalogIA.set(c);
+    const active = c.models.find((m) => m.active);
+    if (active) this.iaModel.set(active.id);
     const busy = c.models.some((m) =>
       ['downloading', 'validating', 'activating', 'testing'].includes(m.phase),
     );
-    if (busy && !this.refrescoIA)
-      this.refrescoIA = setInterval(() => void this.refrescarCatalogo(), 1000);
-    if (!busy && this.refrescoIA) {
-      clearInterval(this.refrescoIA);
-      this.refrescoIA = null;
+    if (busy && !this.refreshIA)
+      this.refreshIA = setInterval(() => void this.refreshCatalog(), 1000);
+    if (!busy && this.refreshIA) {
+      clearInterval(this.refreshIA);
+      this.refreshIA = null;
     }
   }
   ngOnDestroy(): void {
-    if (this.refrescoIA) clearInterval(this.refrescoIA);
+    if (this.refreshIA) clearInterval(this.refreshIA);
   }
-  private async accionIA(action: () => Promise<void>): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
+  private async actionIA(action: () => Promise<void>): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
     try {
       await action();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
-  /** Lo que se ha escrito del directorio, sin los campos que la API no acepta de vuelta. */
-  private directorioEscrito(): DirectorioEscrito {
+  /** What was written for the directory, without the fields the API does not accept back. */
+  private directoryWritten(): DirectoryWritten {
     return {
-      host: this.dirServidor().trim(),
-      port: this.dirPuerto().trim(),
+      host: this.dirServer().trim(),
+      port: this.dirPort().trim(),
       useTls: this.dirTls(),
-      bindDn: this.dirCuenta().trim(),
+      bindDn: this.dirAccount().trim(),
       searchBase: this.dirBase().trim(),
-      userFilter: this.dirFiltro().trim(),
-      attrUsername: this.dirUsuario().trim(),
-      attrEmail: this.dirCorreo().trim(),
-      attrName: this.dirNombre().trim(),
-      attrLastName: this.dirApellidos().trim(),
+      userFilter: this.dirFilter().trim(),
+      attrUsername: this.dirUser().trim(),
+      attrEmail: this.dirEmail().trim(),
+      attrName: this.dirName().trim(),
+      attrLastName: this.dirLastNames().trim(),
       attrId: this.dirId().trim(),
-      // Vacío quiere decir «no la cambies» y no «bórrala»: es lo mismo que hace el backend al guardar.
-      bindPassword: this.dirContrasena(),
+      // Empty means "do not change it", not "delete it": this is what the backend does on save.
+      bindPassword: this.dirPassword(),
     };
   }
 
-  private keycloakEscrito(): KeycloakEscrito {
+  private keycloakWritten(): KeycloakWritten {
     return {
-      issuer: this.kcEmisor().trim(),
-      internalIssuer: this.kcInterno().trim(),
-      clientId: this.kcCliente().trim(),
-      redirectUri: this.kcVuelta().trim(),
-      clientSecret: this.kcSecreto(),
+      issuer: this.kcSender().trim(),
+      internalIssuer: this.kcInternal().trim(),
+      clientId: this.kcClient().trim(),
+      redirectUri: this.kcReturn().trim(),
+      clientSecret: this.kcSecret(),
     };
   }
 
-  /** Una prueba de conexión: no guarda nada y cuenta lo que ha pasado en el aviso de arriba. */
-  private async probar(peticion: () => Promise<unknown>, exito: string): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
+  /** A connection test: it saves nothing and reports what happened in the notice above. */
+  private async test(request: () => Promise<unknown>, success: string): Promise<void> {
+    this.saving.set(true);
+    this.message.set(null);
 
     try {
-      await peticion();
-      this.mensaje.set({ forma: 'exito', texto: exito });
+      await request();
+      this.message.set({ variant: 'exito', text: success });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
-  /** Deshace la vista previa: se vuelve al color que hay guardado. */
-  protected descartarColor(): void {
-    const configuracion = this.configuracion();
-    if (!configuracion) {
+  /** Undoes the preview: returns to the stored color. */
+  protected discardColor(): void {
+    const configuration = this.configuration();
+    if (!configuration) {
       return;
     }
 
-    this.colorElegido.set(configuracion.primaryColor);
-    this.colorResuelto.set(null);
-    this.aplicarVistaPrevia({
-      light: configuracion.primaryColor,
-      dark: configuracion.primaryColor,
+    this.colorChosen.set(configuration.primaryColor);
+    this.colorResolved.set(null);
+    this.applyViewPreview({
+      light: configuration.primaryColor,
+      dark: configuration.primaryColor,
       onLight: '#ffffff',
       onDark: '#0d0f12',
       isDefault: false,
     });
   }
 
-  private async cargar(): Promise<void> {
-    this.cargando.set(true);
+  private async load(): Promise<void> {
+    this.loading.set(true);
     try {
-      const configuracion = await this.ajustes.cargar();
-      this.configuracion.set(configuracion);
-      this.ponerEntrada(configuracion);
-      this.ponerCorreo(configuracion);
-      this.nombreElegido.set(configuracion.name);
-      this.colorElegido.set(configuracion.primaryColor);
-      this.ponerNumeracion(configuracion);
-      this.ponerReporteria(configuracion);
-      this.ponerIA(configuracion);
-      if (configuracion.ai?.mode) {
-        this.ponerConfiguracionDeIA(configuracion.ai);
+      const configuration = await this.settings.load();
+      this.configuration.set(configuration);
+      if (!this.typesLoaded) {
+        try {
+          const types = await this.settings.typesOfRequest();
+          this.typesRequest.set(types.types);
+          this.typesOriginales.set(JSON.stringify(types.types));
+          this.typesLoaded = true;
+        } catch {
+          // The request types card stays empty; the rest of the configuration remains available.
+        }
       }
-      if (this.iaModo() === 'local') {
-        await this.cargarCatalogoIA();
+      this.putEntry(configuration);
+      this.putEmail(configuration);
+      this.nameChosen.set(configuration.name);
+      this.colorChosen.set(configuration.primaryColor);
+      this.putNumbering(configuration);
+      this.putReporting(configuration);
+      this.putIA(configuration);
+      if (configuration.ai?.mode) {
+        this.putConfigurationOfIA(configuration.ai);
+      }
+      if (this.iaMode() === 'local') {
+        await this.loadCatalogIA();
       }
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.cargando.set(false);
+      this.loading.set(false);
     }
   }
 
-  /** Hace una petición que devuelve la configuración, y deja la pantalla al día. */
-  private async pedir(
-    peticion: () => Promise<Configuracion>,
-    exito: string,
-    despues?: () => void,
+  /** Makes a request that returns the configuration and leaves the screen up to date. */
+  private async request(
+    request: () => Promise<Configuration>,
+    success: string,
+    after?: () => void,
   ): Promise<void> {
-    this.guardando.set(true);
-    this.mensaje.set(null);
+    this.saving.set(true);
+    this.message.set(null);
 
     try {
-      const configuracion = await peticion();
-      this.configuracion.set(configuracion);
-      this.ponerEntrada(configuracion);
-      this.ponerCorreo(configuracion);
-      this.nombreElegido.set(configuracion.name);
-      this.colorElegido.set(configuracion.primaryColor);
-      this.ponerNumeracion(configuracion);
-      this.ponerReporteria(configuracion);
-      this.ponerIA(configuracion);
-      despues?.();
-      this.mensaje.set({ forma: 'exito', texto: exito });
-      void this.marca.cargar();
+      const configuration = await request();
+      this.configuration.set(configuration);
+      if (!this.typesLoaded) {
+        try {
+          const types = await this.settings.typesOfRequest();
+          this.typesRequest.set(types.types);
+          this.typesOriginales.set(JSON.stringify(types.types));
+          this.typesLoaded = true;
+        } catch {
+          // The request types card stays empty; the rest of the configuration remains available.
+        }
+      }
+      this.putEntry(configuration);
+      this.putEmail(configuration);
+      this.nameChosen.set(configuration.name);
+      this.colorChosen.set(configuration.primaryColor);
+      this.putNumbering(configuration);
+      this.putReporting(configuration);
+      this.putIA(configuration);
+      after?.();
+      this.message.set({ variant: 'exito', text: success });
+      void this.brand.load();
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textoDelError(error) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 
-  private ponerReporteria(c: Configuracion): void {
-    this.reporteCritica.set(c.reportOverdueCriticalHours);
-    this.reporteAlta.set(c.reportOverdueHighHours);
-    this.reporteMedia.set(c.reportOverdueMediumHours);
-    this.reporteBaja.set(c.reportOverdueLowHours);
+  private putReporting(c: Configuration): void {
+    this.reportCritical.set(c.reportOverdueCriticalHours);
+    this.reportCreation.set(c.reportOverdueHighHours);
+    this.reportMedia.set(c.reportOverdueMediumHours);
+    this.reportLow.set(c.reportOverdueLowHours);
+    this.reportNotice1Critical.set(c.slaNotice1CriticalHours ?? 2);
+    this.reportNotice1Creation.set(c.slaNotice1HighHours ?? 8);
+    this.reportNotice1Media.set(c.slaNotice1MediumHours ?? 36);
+    this.reportNotice1Low.set(c.slaNotice1LowHours ?? 72);
+    this.reportNotice2Critical.set(c.slaNotice2CriticalHours ?? 1);
+    this.reportNotice2Creation.set(c.slaNotice2HighHours ?? 2);
+    this.reportNotice2Media.set(c.slaNotice2MediumHours ?? 18);
+    this.reportNotice2Low.set(c.slaNotice2LowHours ?? 24);
   }
 
-  /** Deja los campos de la numeración con lo que hay guardado. */
-  private ponerNumeracion(configuracion: Configuracion): void {
-    this.idioma.set(configuracion.language);
-    this.zonaElegida.set(configuracion.timeZone);
-    this.direccionPublica.set(configuracion.publicAppUrl);
-    this.prefijo.set(configuracion.numberPrefix);
-    this.asignacionPrincipal.set(configuracion.mainAssignment);
-    this.avisoPrincipal.set(configuracion.mainNotification);
-    this.asignacionInterno.set(configuracion.internalAssignment);
-    this.avisoInterno.set(configuracion.internalNotification);
+  /** Fills the numbering fields with what is stored. */
+  private putNumbering(configuration: Configuration): void {
+    this.language.set(configuration.language);
+    this.zoneChosen.set(configuration.timeZone);
+    this.addressPublic.set(configuration.publicAppUrl);
+    this.prefix.set(configuration.numberPrefix);
+    this.assignmentMain.set(configuration.mainAssignment);
+    this.noticeMain.set(configuration.mainNotification);
+    this.assignmentInternal.set(configuration.internalAssignment);
+    this.noticeInternal.set(configuration.internalNotification);
   }
 
-  /** Deja los campos del motor de IA con lo que hay guardado. */
-  private ponerIA(configuracion: Configuracion): void {
-    this.iaDireccion.set(configuracion.aiUrl ?? '');
-    this.iaModelo.set(configuracion.aiModel ?? '');
+  /** Fills the AI engine fields with what is stored. */
+  private putIA(configuration: Configuration): void {
+    this.iaAddress.set(configuration.aiUrl ?? '');
+    this.iaModel.set(configuration.aiModel ?? '');
   }
 
-  private ponerCorreo(configuracion: Configuracion): void {
-    this.correoHost.set(configuracion.mail.host);
-    this.correoPuerto.set(configuracion.mail.port);
-    this.correoModo.set(configuracion.mail.securityMode || 'starttls');
-    this.correoInseguroAceptado.set(configuracion.mail.insecureAccepted);
-    this.correoUsuario.set(configuracion.mail.user);
-    this.correoContrasena.set('');
-    this.correoNombre.set(configuracion.mail.fromName);
-    this.correoCorreo.set(configuracion.mail.fromEmail);
+  private putEmail(configuration: Configuration): void {
+    this.emailHost.set(configuration.mail.host);
+    this.emailPort.set(configuration.mail.port);
+    this.emailMode.set(configuration.mail.securityMode || 'starttls');
+    this.emailInsecureAccepted.set(configuration.mail.insecureAccepted);
+    this.emailUser.set(configuration.mail.user);
+    this.emailPassword.set('');
+    this.emailName.set(configuration.mail.fromName);
+    this.emailEmail.set(configuration.mail.fromEmail);
   }
 
-  private ponerConfiguracionDeIA(
-    ia: import('../services/settings.service').ConfiguracionDeIA,
+  private putConfigurationOfIA(
+    ia: import('../services/settings.service').ConfigurationOfIA,
   ): void {
-    if (ia.mode) this.iaModo.set(ia.mode);
-    this.iaProveedor.set(ia.provider || (ia.mode === 'provider' ? 'openai' : 'local'));
-    this.iaDireccion.set(ia.baseUrl || this.iaDireccion());
-    this.iaModelo.set(ia.model || this.iaModelo());
-    this.iaAutenticacion.set(ia.authType);
-    this.iaCabecera.set(ia.authHeader);
-    this.iaCredencial.set('');
-    this.iaCredencialPuesta.set(ia.credentialSet);
-    this.iaPrivacidad.set(ia.privacyConfirmed);
-    this.iaAceleracion.set(ia.accelerationMode || 'auto');
+    if (ia.mode) this.iaMode.set(ia.mode);
+    this.iaProvider.set(ia.provider || (ia.mode === 'provider' ? 'openai' : 'local'));
+    this.iaAddress.set(ia.baseUrl || this.iaAddress());
+    this.iaModel.set(ia.model || this.iaModel());
+    this.iaAuthentication.set(ia.authType);
+    this.iaHeader.set(ia.authHeader);
+    this.iaCredential.set('');
+    this.iaCredentialSet.set(ia.credentialSet);
+    this.iaPrivacy.set(ia.privacyConfirmed);
+    this.iaAcceleration.set(ia.accelerationMode || 'auto');
   }
 
   /**
-   * Deja los campos de cómo se entra con lo que hay guardado.
+   * Fills the entry fields with what is stored.
    *
-   * **La contraseña y el secreto se dejan vacíos a propósito**: lo que llega es «hay uno puesto», nunca
-   * el valor. Escribir en esos campos es cambiarlo; dejarlos vacíos es no tocarlo.
+   * **The password and secret are left empty on purpose**: what arrives is "one is set", never the
+   * value. Typing in those fields changes it; leaving them empty leaves it untouched.
    */
-  private ponerEntrada(configuracion: Configuracion): void {
-    this.metodo.set(configuracion.entryMethod);
-    this.dirServidor.set(configuracion.directory.host);
-    this.dirPuerto.set(configuracion.directory.port);
-    this.dirTls.set(configuracion.directory.useTls);
-    this.dirCuenta.set(configuracion.directory.bindDn);
-    this.dirContrasena.set('');
-    this.dirBase.set(configuracion.directory.searchBase);
-    this.dirFiltro.set(configuracion.directory.userFilter);
-    this.dirUsuario.set(configuracion.directory.attrUsername ?? '');
-    this.dirCorreo.set(configuracion.directory.attrEmail);
-    this.dirNombre.set(configuracion.directory.attrName);
-    this.dirApellidos.set(configuracion.directory.attrLastName);
-    this.dirId.set(configuracion.directory.attrId);
-    this.kcEmisor.set(configuracion.keycloak.issuer);
-    this.kcInterno.set(configuracion.keycloak.internalIssuer ?? '');
-    this.kcCliente.set(configuracion.keycloak.clientId);
-    this.kcSecreto.set('');
-    this.kcVuelta.set(configuracion.keycloak.redirectUri);
+  private putEntry(configuration: Configuration): void {
+    this.method.set(configuration.entryMethod);
+    this.dirServer.set(configuration.directory.host);
+    this.dirPort.set(configuration.directory.port);
+    this.dirTls.set(configuration.directory.useTls);
+    this.dirAccount.set(configuration.directory.bindDn);
+    this.dirPassword.set('');
+    this.dirBase.set(configuration.directory.searchBase);
+    this.dirFilter.set(configuration.directory.userFilter);
+    this.dirUser.set(configuration.directory.attrUsername ?? '');
+    this.dirEmail.set(configuration.directory.attrEmail);
+    this.dirName.set(configuration.directory.attrName);
+    this.dirLastNames.set(configuration.directory.attrLastName);
+    this.dirId.set(configuration.directory.attrId);
+    this.kcSender.set(configuration.keycloak.issuer);
+    this.kcInternal.set(configuration.keycloak.internalIssuer ?? '');
+    this.kcClient.set(configuration.keycloak.clientId);
+    this.kcSecret.set('');
+    this.kcReturn.set(configuration.keycloak.redirectUri);
   }
 
-  /** La vista previa se hace con las variables del tema: es exactamente lo que se va a ver. */
-  private aplicarVistaPrevia(colors: Marca['colors']): void {
-    const raiz = document.documentElement.style;
-    raiz.setProperty('--institucional-claro', colors.light);
-    raiz.setProperty('--institucional-oscuro', colors.dark);
-    raiz.setProperty('--institucional-texto-claro', colors.onLight);
-    raiz.setProperty('--institucional-texto-oscuro', colors.onDark);
+  /** The preview uses the theme variables: it is exactly what will be seen. */
+  private applyViewPreview(colors: Brand['colors']): void {
+    const root = document.documentElement.style;
+    root.setProperty('--institucional-claro', colors.light);
+    root.setProperty('--institucional-oscuro', colors.dark);
+    root.setProperty('--institucional-texto-claro', colors.onLight);
+    root.setProperty('--institucional-texto-oscuro', colors.onDark);
   }
 
-  private textoDelError(error: unknown): string {
-    const key = claveDelError(error);
-    const memory = memoriaDelError(error);
+  private errorText(error: unknown): string {
+    const key = errorKey(error);
+    const memory = memoryOfError(error);
     if (key === 'settings.ai.insufficientMemory' && memory) {
-      return interpolar(this.textos.error(key), {
-        requerida: this.formatoBytes(memory.requiredBytes),
-        disponible: this.formatoBytes(memory.availableBytes),
+      return interpolate(this.texts.error(key), {
+        required: this.formatBytes(memory.requiredBytes),
+        available: this.formatBytes(memory.availableBytes),
       });
     }
-    return this.textos.error(key);
+    return this.texts.error(key);
   }
 }

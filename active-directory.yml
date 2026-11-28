@@ -1,40 +1,40 @@
 # =====================================================================================
-#  El directorio de pruebas (OpenLDAP) — el camino de Active Directory, en su propio archivo
+#  The test directory (OpenLDAP) — the Active Directory path, in its own file
 #
-#  **Va aparte y es opcional** (como Keycloak; el motor local de `ai.yml` también va aparte):
-#  se levanta **con su propio comando**, la mesa de ayuda funciona sin él, y sólo hace falta
-#  para probar el camino de entrada por AD (`docs/modules/auth.md`, sección 11).
+#  **It is separate and optional** (like Keycloak; the local engine in `ai.yml` is also separate):
+#  it is started **with its own command**, the help desk works without it, and it is only needed
+#  to test the AD sign-in path (`docs/modules/auth.md`, section 11).
 #
-#  La red `catalina-support-dev` **la posee `dev.yml`** (nombre fijo, sin `external`). Aquí es
-#  **externa**: el directorio entra en ella y no la toca, para que levantarlo **después** —con
-#  el entorno en marcha— no intente recrearla, y para que el backend lo alcance por su nombre
-#  de servicio (`ldap`). Por eso **primero se levanta el entorno**:
+#  The `catalina-support-dev` network **is owned by `dev.yml`** (fixed name, without `external`). Here it is
+#  **external**: the directory joins it and does not touch it, so starting it **afterwards** —with
+#  the environment already running— does not try to recreate it, and so the backend reaches it by its
+#  service name (`ldap`). That is why **the environment is started first**:
 #
 #    docker compose -f dev.yml up -d
 #    docker compose -f active-directory.yml up -d
 #    docker compose -f active-directory.yml logs -f ldap
 #    docker compose -f active-directory.yml down
 # =====================================================================================
-# Nombre de proyecto propio, para que no comparta «proyecto» con los otros archivos sueltos
-# (`ai.yml`, `keycloak.yml`) y no los tome por contenedores huérfanos.
+# Own project name, so it does not share a "project" with the other standalone files
+# (`ai.yml`, `keycloak.yml`) and does not take them for orphan containers.
 name: catalina-support-active-directory
 
 services:
   ldap:
     image: osixia/openldap:1.5.0
-    container_name: catalina_support_dev_ldap
-    # **Sin `restart: always`, y a propósito**: los guiones de arranque de este contenedor no son
-    # idempotentes —al volver a arrancarlo intenta copiar los LDIF a una carpeta que ya no está y
-    # muere—, así que reiniciarlo solo lo dejaría en un bucle de arranques fallidos y el camino de AD
-    # caído. Se levanta a mano y, si hay que reiniciarlo, recreándolo
-    # (docs/modules/auth.md, sección 11).
+    container_name: dev_catalina_ldap
+    # **No `restart: always`, on purpose**: this container's startup scripts are not
+    # idempotent —starting it again tries to copy the LDIFs to a folder that is no longer there and
+    # dies—, so restarting it alone would leave it in a loop of failed starts and the AD path
+    # down. It is started by hand and, if it must be restarted, by recreating it
+    # (docs/modules/auth.md, section 11).
     environment:
       LDAP_ORGANISATION: Catalina Support
       LDAP_DOMAIN: ejemplo.com
       LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:-admin-directorio}
-      # Las personas de prueba viven en el repositorio, no en un volumen que haya que mantener.
+      # Test people live in the repository, not in a volume that must be maintained.
       LDAP_SEED_INTERNAL_LDIF_PATH: /ldifs
-      # La configuración de arranque no se queda en el contenedor: es de las pruebas, no del servicio.
+      # Startup configuration is not kept in the container: it belongs to the tests, not to the service.
       LDAP_REMOVE_CONFIG_AFTER_SETUP: "true"
       LDAP_NOFILE: "1024"
     volumes:
@@ -45,7 +45,7 @@ services:
       - catalina-support-dev
 
 networks:
-  # La red la crea `dev.yml`; aquí es **externa**: el directorio entra en ella y no la toca.
+  # The network is created by `dev.yml`; here it is **external**: the directory joins it and does not touch it.
   catalina-support-dev:
     name: catalina-support-dev
     external: true

@@ -1,9 +1,9 @@
-// Package authz decide si quien llama puede hacer lo que pide.
+// Package authz decides whether the caller can do what they ask for.
 //
-// La autorización vive aquí y no en cada módulo: los controladores no deciden permisos por su cuenta,
-// se aplican como middleware sobre las rutas, y la misma comprobación sirve dentro de los servicios
-// para lo que no se puede expresar como una ruta
-// (docs/usuarios-y-permisos.md, sección 10).
+// Authorization lives here and not in each module: controllers do not decide permissions on their own,
+// they are applied as middleware on the routes, and the same check serves inside services
+// for what cannot be expressed as a route
+// (docs/usuarios-y-permisos.md, section 10).
 package authz
 
 import (
@@ -13,19 +13,19 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// KeyForbidden es la clave única del 403. La usan todos los módulos: el frontend la traduce una vez
-// (docs/modules/auth.md, sección 10).
+// KeyForbidden is the single key for 403. Every module uses it: the frontend translates it once
+// (docs/modules/auth.md, section 10).
 const KeyForbidden = "auth.forbidden"
 
-// RequireRole deja pasar sólo a los papeles indicados. Va **detrás** de `middleware.Auth`, que es
-// quien deja la identidad en el contexto.
+// RequireRole lets only the given roles through. It goes **behind** `middleware.Auth`, which is
+// what leaves the identity in the context.
 func RequireRole(roles ...string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			identity, ok := auth.FromContext(r.Context())
 			if !ok {
-				// Sin identidad no se puede decidir nada. Pasa sólo si la ruta se montó mal (sin
-				// `middleware.Auth` delante), y responder 403 es lo prudente: no se deja pasar.
+				// Without an identity nothing can be decided. It only happens if the route was wired wrong
+				// (without `middleware.Auth` in front), and responding 403 is the prudent choice: do not let it through.
 				httpx.WriteError(w, http.StatusForbidden, KeyForbidden)
 				return
 			}
@@ -54,7 +54,7 @@ func RequireAdmin(next http.Handler) http.Handler {
 func RequireStaff(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		identity, ok := auth.FromContext(r.Context())
-		if !ok || (!identity.IsAdministrator() && identity.Role != auth.RoleSoporte) {
+		if !ok || (!identity.IsAdministrator() && identity.Role != auth.RoleSupport) {
 			httpx.WriteError(w, http.StatusForbidden, KeyForbidden)
 			return
 		}
@@ -62,8 +62,8 @@ func RequireStaff(next http.Handler) http.Handler {
 	})
 }
 
-// Allowed dice si esa identidad puede, para comprobaciones dentro de un servicio —las que dependen
-// de los datos y no sólo de la ruta, como «Soporte sólo puede dar de alta usuarios»—.
+// Allowed reports whether that identity can, for checks inside a service —the ones that depend
+// on the data and not only on the route, such as "Support can only create users".
 func Allowed(identity auth.Identity, roles ...string) bool {
 	return identity.Can(roles...)
 }

@@ -6,56 +6,56 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-type asistenteDeRedaccionDePrueba struct{ configurado bool }
+type asistenteOfWritingOfTest struct{ configurado bool }
 
-func (a asistenteDeRedaccionDePrueba) Configured() bool { return a.configurado }
-func (a asistenteDeRedaccionDePrueba) ImproveDraft(string, string, string, string, string) (WritingSuggestion, error) {
+func (a asistenteOfWritingOfTest) Configured() bool { return a.configurado }
+func (a asistenteOfWritingOfTest) ImproveDraft(string, string, string, string, string) (WritingSuggestion, error) {
 	return WritingSuggestion{}, nil
 }
 
-func TestPuedeMejorarRedaccionRespetaPapelEditorYCierre(t *testing.T) {
-	principal := Ticket{State: "en progreso"}
-	interno := Ticket{Internal: true, State: "en progreso"}
+func TestCanImproveWritingPreservesRoleEditorAndClosure(t *testing.T) {
+	main := Ticket{State: "in_progress"}
+	internal := Ticket{Internal: true, State: "in_progress"}
 
-	casos := []struct {
-		nombre string
+	cases := []struct {
+		name   string
 		actor  auth.Identity
 		ticket Ticket
 		quiere bool
 	}{
-		{"Soporte en principal", auth.Identity{Role: auth.RoleSoporte}, principal, true},
-		{"Desarrollo en principal", auth.Identity{Role: auth.RoleDesarrollo}, principal, false},
-		{"Soporte en interno", auth.Identity{Role: auth.RoleSoporte}, interno, true},
-		{"Desarrollo en interno", auth.Identity{Role: auth.RoleDesarrollo}, interno, true},
-		{"Usuario", auth.Identity{Role: auth.RoleUsuario}, principal, false},
-		{"Administrador", auth.Identity{Role: auth.RoleAdministrador}, principal, false},
-		{"Cerrado", auth.Identity{Role: auth.RoleSoporte}, Ticket{State: "cerrado"}, false},
+		{"Soporte en principal", auth.Identity{Role: auth.RoleSupport}, main, true},
+		{"Desarrollo en principal", auth.Identity{Role: auth.RoleDevelopment}, main, true},
+		{"Soporte en interno", auth.Identity{Role: auth.RoleSupport}, internal, true},
+		{"Desarrollo en interno", auth.Identity{Role: auth.RoleDevelopment}, internal, true},
+		{"Usuario", auth.Identity{Role: auth.RoleUser}, main, false},
+		{"Administrador", auth.Identity{Role: auth.RoleAdministrator}, main, false},
+		{"Cerrado", auth.Identity{Role: auth.RoleSupport}, Ticket{State: "closed"}, false},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			if obtenido := puedeMejorarRedaccion(caso.actor, caso.ticket); obtenido != caso.quiere {
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			if obtenido := canImproveWriting(caso.actor, caso.ticket); obtenido != caso.quiere {
 				t.Fatalf("puedeMejorarRedaccion() = %v; se esperaba %v", obtenido, caso.quiere)
 			}
 		})
 	}
 }
 
-func TestCapacidadDeRedaccionExigeConfiguracion(t *testing.T) {
-	actor := auth.Identity{Role: auth.RoleSoporte}
-	ticket := Ticket{State: "en progreso"}
+func TestWritingCapabilityRequiresSettings(t *testing.T) {
+	actor := auth.Identity{Role: auth.RoleSupport}
+	ticket := Ticket{State: "in_progress"}
 	for _, caso := range []struct {
-		nombre    string
+		name      string
 		asistente WritingAssistant
 		quiere    bool
 	}{
 		{"sin adaptador", nil, false},
-		{"sin configuración", asistenteDeRedaccionDePrueba{configurado: false}, false},
-		{"configurada", asistenteDeRedaccionDePrueba{configurado: true}, true},
+		{"sin configuración", asistenteOfWritingOfTest{configurado: false}, false},
+		{"configurada", asistenteOfWritingOfTest{configurado: true}, true},
 	} {
-		t.Run(caso.nombre, func(t *testing.T) {
+		t.Run(caso.name, func(t *testing.T) {
 			servicio := &Service{writing: caso.asistente}
-			if obtenido := servicio.capacidadDeRedaccion(actor, ticket); obtenido != caso.quiere {
+			if obtenido := servicio.capacidadOfWriting(actor, ticket); obtenido != caso.quiere {
 				t.Fatalf("capacidadDeRedaccion() = %v; se esperaba %v", obtenido, caso.quiere)
 			}
 		})

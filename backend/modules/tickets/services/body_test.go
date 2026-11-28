@@ -6,17 +6,17 @@ import (
 	"testing"
 )
 
-// TestSaneadoDelCuerpo recorre la lista blanca de docs/modules/tickets.md, sección 2.3: lo que entra se
-// guarda **igual** —el saneador no reescribe nada, sólo deja pasar o rechaza— y lo que no, se rechaza
-// con su clave en vez de limpiarse en silencio.
-func TestSaneadoDelCuerpo(t *testing.T) {
-	casos := []struct {
-		nombre   string
-		cuerpo   string
-		esperado bool
+// TestSanitizedBody walks the allowlist in docs/modules/tickets.md, section 2.3: what enters is
+// stored **as is** —the sanitizer rewrites nothing, it only lets through or rejects— and what does not, is rejected
+// with its key instead of being silently cleaned.
+func TestSanitizedBody(t *testing.T) {
+	cases := []struct {
+		name     string
+		body     string
+		expected bool
 	}{
-		// Las etiquetas de la lista, que son las del editor: párrafo, salto, negrita, cursiva,
-		// subrayado, tachado, las dos listas y el enlace.
+		// The tags in the list, which are the editor's: paragraph, line break, bold, italic,
+		// underline, strikethrough, the two lists, and the link.
 		{"un párrafo", `<p>Hola</p>`, true},
 		{"un salto de línea", `<p>Hola<br>qué tal</p>`, true},
 		{"la negrita", `<p><strong>Hola</strong> y <b>adiós</b></p>`, true},
@@ -31,22 +31,22 @@ func TestSaneadoDelCuerpo(t *testing.T) {
 		{"texto a secas, que es HTML válido", `Hola, mi PC no funciona`, true},
 		{"un texto vacío, que es un comentario sin escribir", ``, true},
 		{"un menor suelto, que no es una etiqueta", `<p>Compara: 5 < 3</p>`, true},
-		// Un HTML que no cierra bien no es peligroso: lo que entra son etiquetas de la lista.
+		// HTML that does not close properly is not dangerous: what enters consists of tags from the list.
 		{"sin cerrar la etiqueta", `<p>Hola`, true},
 
-		// El adjunto va **por su nombre**, y lo llevan la imagen, el vídeo y el enlace.
+		// The attachment goes **by its name**, and the image, video, and link carry it.
 		{`una imagen adjunta`, `<img data-adjunto="captura.png">`, true},
 		{`un vídeo adjunto`, `<video data-adjunto="grabacion.mp4"></video>`, true},
 		{`un enlace a un adjunto`, `<a data-adjunto="informe.pdf">el informe</a>`, true},
 
-		// **La mención**: un `span` con su `data-mencion` por identificador, que es lo que etiqueta a
-		// una persona y la hace observadora del ticket (docs/modules/tickets.md, decisión 58). El
-		// nombre que se enseña es un adorno; el dato es el número.
+		// **The mention**: a `span` with its `data-mencion` by identifier, which is what tags a
+		// person and makes them an observer of the ticket (docs/modules/tickets.md, decision 58). The
+		// name shown is decoration; the datum is the number.
 		{`una mención`, `<p><span data-mencion="12">María Pérez</span>, ¿lo ves?</p>`, true},
 		{`una mención con el identificador más largo`, `<span data-mencion="123456789012345678">x</span>`, true},
 
-		// Y esto es lo que se rechaza. Se nombra uno a uno porque es lo que hay que poder decirle a
-		// quien escribe: qué es lo que no entra.
+		// And this is what is rejected. Each one is named because it is what must be said to
+		// whoever writes: what is it that does not enter.
 		{"un script", `<p>Hola</p><script>alert(1)</script>`, false},
 		{"un style", `<style>p{color:red}</style>`, false},
 		{"un iframe", `<iframe src="https://ejemplo.com"></iframe>`, false},
@@ -56,7 +56,7 @@ func TestSaneadoDelCuerpo(t *testing.T) {
 		{"una imagen con onerror", `<img data-adjunto="captura.png" onerror="alert(1)">`, false},
 		{"un enlace con onclick", `<a href="https://ejemplo.com" onclick="alert(1)">x</a>`, false},
 		{"una etiqueta con style", `<p style="position:fixed">Hola</p>`, false},
-		// **Ninguna `src`**: la dirección se resuelve al pintar, con la lista de adjuntos del ticket.
+		// **No `src`**: the address is resolved when rendering, with the ticket's attachment list.
 		{"una imagen con src", `<img src="https://ejemplo.com/x.png">`, false},
 		{"una imagen con src de datos", `<img src="data:image/png;base64,AAAA">`, false},
 		{"un vídeo con src", `<video src="https://ejemplo.com/x.mp4"></video>`, false},
@@ -67,15 +67,16 @@ func TestSaneadoDelCuerpo(t *testing.T) {
 		{"un enlace con blob", `<a href="blob:https://ejemplo.com/1234">x</a>`, false},
 		{"un enlace con un espacio antes del esquema", `<a href=" javascript:alert(1)">x</a>`, false},
 		{"un enlace relativo, que no es de los tres esquemas", `<a href="/tickets/1">x</a>`, false},
-		// Una etiqueta que no está en la lista tampoco, y sin que importe cuál sea.
+		{"un enlace a la ficha de un ticket", `<a href="/tickets/IN-2026-0005">x</a>`, true},
+		// A tag that is not in the list either, regardless of which one it is.
 		{"una tabla", `<table><tr><td>x</td></tr></table>`, false},
 		{"un div", `<div>Hola</div>`, false},
 		{"una imagen sin su adjunto", `<img>`, false},
 		{"un adjunto sin nombre", `<img data-adjunto="">`, false},
 		{"un atributo de más en un párrafo", `<p class="grande">Hola</p>`, false},
 		{"una etiqueta en mayúsculas", `<SCRIPT>alert(1)</SCRIPT>`, false},
-		// Y lo mismo con la mención: un `data-mencion` que no sea un identificador de cuenta —ni el
-		// cero, ni ceros a la izquierda, ni letras, ni vacío— se rechaza, y con él el cuerpo entero.
+		// And the same with the mention: a `data-mencion` that is not an account identifier —neither
+		// zero, nor leading zeros, nor letters, nor empty— is rejected, and the whole body with it.
 		{"una mención al cero", `<span data-mencion="0">x</span>`, false},
 		{"una mención con ceros a la izquierda", `<span data-mencion="007">x</span>`, false},
 		{"una mención que no es un número", `<span data-mencion="abc">x</span>`, false},
@@ -86,48 +87,48 @@ func TestSaneadoDelCuerpo(t *testing.T) {
 		{"una mención en otra etiqueta", `<p data-mencion="12">x</p>`, false},
 	}
 
-	for _, caso := range casos {
-		obtenido, err := SanearCuerpo(caso.cuerpo)
+	for _, caso := range cases {
+		obtenido, err := SanitizeBody(caso.body)
 
-		if !caso.esperado {
+		if !caso.expected {
 			if !errors.Is(err, ErrBodyNotAllowed) {
-				t.Fatalf("%s: se esperaba %v y salió %v", caso.nombre, ErrBodyNotAllowed, err)
+				t.Fatalf("%s: se esperaba %v y salió %v", caso.name, ErrBodyNotAllowed, err)
 			}
 
 			continue
 		}
 
 		if err != nil {
-			t.Fatalf("%s: se esperaba que pasara y se rechazó con %v", caso.nombre, err)
+			t.Fatalf("%s: se esperaba que pasara y se rechazó con %v", caso.name, err)
 		}
 
-		// Lo que entra se guarda **tal cual**: ni se completa el HTML ni se le quitan etiquetas.
-		if obtenido != caso.cuerpo {
-			t.Fatalf("%s: se esperaba guardar %q y se guardó %q", caso.nombre, caso.cuerpo, obtenido)
+		// What enters is stored **as is**: neither is the HTML completed nor are tags removed.
+		if obtenido != caso.body {
+			t.Fatalf("%s: se esperaba guardar %q y se guardó %q", caso.name, caso.body, obtenido)
 		}
 	}
 }
 
-// TestTextoDelCuerpo comprueba que el texto de un HTML permitido se lee por lo que dice: es lo que hace
-// que una descripción con formato siga diciendo lo mismo que decía sin él.
-func TestTextoDelCuerpo(t *testing.T) {
-	cuerpo := `<p>Hola mi PC <strong>no funciona</strong>, me aparece esto:</p><img data-adjunto="captura.png"><ul><li>Error 1</li></ul>`
+// TestTextOfBody checks that the text of an allowed HTML is read for what it says: it is what makes
+// a formatted description still say the same as it did without formatting.
+func TestTextOfBody(t *testing.T) {
+	body := `<p>Hola mi PC <strong>no funciona</strong>, me aparece esto:</p><img data-adjunto="captura.png"><ul><li>Error 1</li></ul>`
 
-	texto := TextoPlano(cuerpo)
+	text := TextPlano(body)
 
-	if !strings.Contains(texto, "no funciona") {
-		t.Fatalf("el texto plano no lleva lo que se escribió: %q", texto)
+	if !strings.Contains(text, "no funciona") {
+		t.Fatalf("el texto plano no lleva lo que se escribió: %q", text)
 	}
-	if strings.Contains(texto, "data-adjunto") || strings.Contains(texto, "<p>") {
-		t.Fatalf("el texto plano lleva etiquetas: %q", texto)
+	if strings.Contains(text, "data-adjunto") || strings.Contains(text, "<p>") {
+		t.Fatalf("el texto plano lleva etiquetas: %q", text)
 	}
 }
 
-// TestTextoComoHtml comprueba la conversión del texto plano a HTML, que es la que necesita el motivo de
-// un re-escalado: se guarda como comentario del interno, y un motivo con un `<` no puede leerse como
-// una etiqueta. El `&` va primero, o los `&lt;` recién escritos se volverían a escapar.
-func TestTextoComoHtml(t *testing.T) {
-	convertido := TextoComoHtml(`El error <NULL> sale con & y "comillas"`)
+// TestTextLikeHtml checks the conversion of plain text to HTML, which is what the reason for
+// a re-escalation needs: it is stored as a comment on the internal ticket, and a reason with a `<` cannot be read as
+// a tag. The `&` goes first, or the newly written `&lt;` would be escaped again.
+func TestTextLikeHtml(t *testing.T) {
+	convertido := TextLikeHtml(`El error <NULL> sale con & y "comillas"`)
 
 	quiere := `El error &lt;NULL&gt; sale con &amp; y "comillas"`
 	if convertido != quiere {
@@ -135,43 +136,43 @@ func TestTextoComoHtml(t *testing.T) {
 	}
 }
 
-// TestExtensionesDeVideo comprueba las cuatro que se añadieron el 2026-09-26 (decisión 47), que se
-// sirven **en línea** para poder verlas dentro del ticket.
-func TestExtensionesDeVideo(t *testing.T) {
-	tipos := map[string]string{
+// TestVideoExtensions checks the four added on 2026-09-26 (decision 47), which are
+// served **inline** so they can be viewed inside the ticket.
+func TestVideoExtensions(t *testing.T) {
+	kinds := map[string]string{
 		"grabacion.mp4":  "video/mp4",
 		"grabacion.webm": "video/webm",
 		"grabacion.mov":  "video/quicktime",
 		"grabacion.avi":  "video/x-msvideo",
 	}
 
-	for nombre, tipo := range tipos {
-		if !extensionAdmitida(nombre) {
-			t.Fatalf("%s debería estar en la lista cerrada de extensiones", nombre)
+	for name, kind := range kinds {
+		if !extensionAdmitida(name) {
+			t.Fatalf("%s debería estar en la lista cerrada de extensiones", name)
 		}
 
-		// El guion y el reparto del adjunto van en mayúsculas sin cambiar nada: la extensión se compara
-		// en minúsculas.
-		if !extensionAdmitida(strings.ToUpper(nombre)) {
-			t.Fatalf("%s debería admitirse también en mayúsculas", strings.ToUpper(nombre))
+		// The attachment's hyphen and distribution are uppercased without changing anything: the extension is compared
+		// in lowercase.
+		if !extensionAdmitida(strings.ToUpper(name)) {
+			t.Fatalf("%s debería admitirse también en mayúsculas", strings.ToUpper(name))
 		}
 
-		if obtenido := tipoDeArchivo(nombre); obtenido != tipo {
-			t.Fatalf("tipoDeArchivo(%s) = %q, se esperaba %q", nombre, obtenido, tipo)
+		if obtenido := kindOfFile(name); obtenido != kind {
+			t.Fatalf("tipoDeArchivo(%s) = %q, se esperaba %q", name, obtenido, kind)
 		}
 
-		if !sePuedePrevisualizar(nombre) {
-			t.Fatalf("%s debería servirse en línea", nombre)
+		if !itselfCanPrevisualizar(name) {
+			t.Fatalf("%s debería servirse en línea", name)
 		}
 
-		if _, disposicion := ServirCon(nombre, true); disposicion != "inline" {
-			t.Fatalf("%s debería servirse en línea y se sirve como %q", nombre, disposicion)
+		if _, disposicion := ServirWith(name, true); disposicion != "inline" {
+			t.Fatalf("%s debería servirse en línea y se sirve como %q", name, disposicion)
 		}
 	}
 
-	// El `svg` se admite **sólo como descarga**: puede llevar código dentro y el navegador lo ejecuta al
-	// abrirlo en línea.
-	if _, disposicion := ServirCon("dibujo.svg", true); disposicion != "attachment" {
+	// `svg` is accepted **only as a download**: it can carry code inside and the browser executes it when
+	// opening it inline.
+	if _, disposicion := ServirWith("dibujo.svg", true); disposicion != "attachment" {
 		t.Fatalf("el svg debería descargarse siempre y se sirve como %q", disposicion)
 	}
 }

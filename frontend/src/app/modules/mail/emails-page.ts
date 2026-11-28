@@ -1,0 +1,340 @@
+import { Icon } from '../../shared/components/icon';
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { TranslationService } from '../../core/i18n/translation.service';
+import { Notice, type ScreenMessage } from '../../shared/components/notice';
+import { ToastService } from '../../shared/components/toast';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Dialog } from '../../shared/components/dialog';
+import { Editor, type Insertion, type EditorTexts } from '../../shared/components/editor';
+import { errorKey } from '../../shared/errors';
+import { MailService, type Template, type ViewPreview } from './mail.service';
+
+/** The two installation languages, in the order the columns are painted. */
+const LANGUAGES = ['es', 'en'] as const;
+
+type Language = (typeof LANGUAGES)[number];
+
+/** What is being written in one language, not saved yet. */
+interface Draft {
+  subject: string;
+  body: string;
+}
+
+/** How long is waited after the last keystroke before asking for the preview. */
+const WAIT_OF_VIEW_PREVIEW = 700;
+
+/**
+ * The email editor: the screen of the `mail` module.
+ *
+ * **Settings leads here**, and does not edit the emails itself: calling `/api/mail/**` from
+ * `settings` would break the hard modularity rule (`docs/modules/mail.md`, decision 15).
+ *
+ * The fourteen emails on the left, and the chosen one on the right **with its two languages side by side** —on desktop—
+ * or stacked on mobile: it is the same letter told twice, and seeing them together is what lets you
+ * check that they say the same thing (`docs/interfaz-y-experiencia.md`, section 3.8).
+ *
+ * **The backend renders the preview** with the sample data from the test, and it is requested with the
+ * draft being written: this way it warns about the made-up marker **while it is being written**, and not
+ * when the email has already gone out.
+ */
+@Component({
+  selector: 'app-emails-page',
+  imports: [RouterLink, Notice, Button, Field, Dialog, Editor, Icon],
+  templateUrl: './emails-page.html',
+})
+export class EmailsPage {
+  private readonly mail = inject(MailService);
+  private readonly texts = inject(TranslationService);
+  private readonly toast = inject(ToastService);
+
+  protected readonly templates = signal<readonly Template[]>([]);
+  protected readonly chosen = signal('ticket.created');
+  protected readonly loading = signal(true);
+  protected readonly working = signal(false);
+  protected readonly message = signal<ScreenMessage | null>(null);
+
+  /** What is being written, by language. */
+  protected readonly drafts = signal<Record<string, Draft>>({
+    es: { subject: '', body: '' },
+    en: { subject: '', body: '' },
+  });
+
+  /** The preview for each language, already rendered by the backend. */
+  protected readonly views = signal<Record<string, ViewPreview | null>>({ es: null, en: null });
+
+  /** The language waiting for confirmation to go back to the factory text. */
+  protected readonly restoring = signal<string>('');
+
+  private timers: Record<string, ReturnType<typeof setTimeout> | null> = {
+    es: null,
+    en: null,
+  };
+
+  protected readonly languages = LANGUAGES;
+
+  /** The fourteen emails, without duplicates: the templates come in two languages. */
+  protected readonly emails = computed(() => {
+    const seen = new Set<string>();
+
+    return this.templates().filter((template) => {
+      if (seen.has(template.key)) {
+        return false;
+      }
+      seen.add(template.key);
+      return true;
+    });
+  });
+
+  /** The markers of that email, which are the same in both languages. */
+  protected readonly markers = computed<readonly Insertion[]>(() => {
+    const template = this.templateOf('es');
+    if (!template?.markers) {
+      return [];
+    }
+
+    return template.markers.map((marker) => ({
+      label: `{{${marker.name}}}`,
+      value: `{{${marker.name}}}`,
+      help: marker.essential
+        ? `${marker.name} · ${this.t().correos.marcadorImprescindible}`
+        : marker.name,
+    }));
+  });
+
+  /** Whether that template is edited: the backend says so by comparing the text. */
+  protected readonly edited = computed(() => this.templateOf('es')?.edited === true);
+
+  constructor() {
+    void this.load();
+  }
+
+  protected t() {
+    return this.texts.texts();
+  }
+
+  /** What an email is called in the interface: "New ticket, to the technician". */
+  protected name(key: string): string {
+    const names = this.t().plantillas as Record<string, string>;
+    return names[key] ?? key;
+  }
+
+  /** The language name, in its own language. */
+  protected language(language: string): string {
+    return language === 'en' ? 'English' : 'Español';
+  }
+
+  protected marker(language: string): string {
+    return this.t().correos[language === 'en' ? 'idiomaEn' : 'idiomaEs'];
+  }
+
+  protected subjectOf(language: string): string {
+    return this.drafts()[language]?.subject ?? '';
+  }
+
+  protected bodyOf(language: string): string {
+    return this.drafts()[language]?.body ?? '';
+  }
+
+  protected viewOf(language: string): ViewPreview | null {
+    return this.views()[language] ?? null;
+  }
+
+  /** What that language is missing: the essential markers that are not in its text. */
+  protected missing(language: string): string {
+    const template = this.templateOf(language);
+    if (!template?.missing?.length) {
+      return '';
+    }
+
+    return template.missing.join(', ');
+  }
+
+  protected editorTexts(): EditorTexts {
+    return {
+      toolbar: this.t().correos.barraDeFormato,
+      bold: this.t().correos.negrita,
+      italic: this.t().correos.cursiva,
+      list: this.t().correos.lista,
+      link: this.t().correos.enlace,
+      viewPreview: this.t().correos.vistaPrevia,
+    };
+  }
+
+  /** Changes email: its two languages and its two previews are fetched. */
+  protected async choose(key: string): Promise<void> {
+    this.chosen.set(key);
+    this.message.set(null);
+    this.putDrafts();
+    await this.requestViews();
+  }
+
+  /** Writes in one language, and requests the preview when typing stops. */
+  protected write(language: string, field: 'subject' | 'body', value: string): void {
+    this.drafts.update((drafts) => ({
+      ...drafts,
+      [language]: { ...drafts[language], [field]: value },
+    }));
+
+    if (this.timers[language]) {
+      clearTimeout(this.timers[language]!);
+    }
+
+    this.timers[language] = setTimeout(
+      () => void this.requestView(language),
+      WAIT_OF_VIEW_PREVIEW,
+    );
+  }
+
+  protected async save(language: string): Promise<void> {
+    const draft = this.drafts()[language];
+    if (!draft) {
+      return;
+    }
+
+    this.working.set(true);
+    this.toast.close();
+
+    try {
+      const response = await this.mail.save(
+        this.chosen(),
+        language,
+        draft.subject,
+        draft.body,
+      );
+
+      this.putTemplate(response.template, response.missing);
+      this.toast.show({ variant: 'exito', text: this.t().correos.guardado });
+      await this.requestView(language);
+    } catch (error) {
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  /** Going back to the factory one asks first: the text there now is lost. */
+  protected async restore(): Promise<void> {
+    const language = this.restoring();
+    if (!language) {
+      return;
+    }
+
+    this.restoring.set('');
+    this.working.set(true);
+    this.toast.close();
+
+    try {
+      const response = await this.mail.restore(this.chosen(), language);
+      this.putTemplate(response.template, response.missing);
+      this.toast.show({ variant: 'exito', text: this.t().correos.restaurarHecho });
+      await this.requestView(language);
+    } catch (error) {
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  /** Sends a test **to your own email**: it is the only thing the endpoint accepts. */
+  protected async sendTest(language: string): Promise<void> {
+    this.working.set(true);
+    this.toast.close();
+
+    try {
+      const response = await this.mail.sendTest(this.chosen(), language);
+      this.toast.show({
+        variant: 'exito',
+        text: this.t().correos.pruebaEnviada.replace('{correo}', response.sentTo),
+      });
+    } catch (error) {
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.working.set(false);
+    }
+  }
+
+  private templateOf(language: string): Template | undefined {
+    return this.templates().find(
+      (template) => template.key === this.chosen() && template.language === language,
+    );
+  }
+
+  private putTemplate(template: Template, missing: readonly string[] | undefined): void {
+    this.templates.update((templates) =>
+      templates.map((current) =>
+        current.key === template.key && current.language === template.language
+          ? { ...template, missing: missing ?? template.missing }
+          : current,
+      ),
+    );
+
+    this.drafts.update((drafts) => ({
+      ...drafts,
+      [template.language]: { subject: template.subject, body: template.body },
+    }));
+  }
+
+  private putDrafts(): void {
+    const drafts: Record<string, Draft> = {};
+
+    for (const language of LANGUAGES) {
+      const template = this.templateOf(language);
+      drafts[language] = {
+        subject: template?.subject ?? '',
+        body: template?.body ?? '',
+      };
+    }
+
+    this.drafts.set(drafts);
+  }
+
+  private async requestViews(): Promise<void> {
+    for (const language of LANGUAGES) {
+      await this.requestView(language);
+    }
+  }
+
+  /**
+   * Requests the preview of the current draft.
+   *
+   * If the draft uses a marker that email does not accept, the backend answers with its key and
+   * the notice is shown here: **it is the same notice that would be seen when saving, but before saving**.
+   */
+  private async requestView(language: string): Promise<void> {
+    const draft = this.drafts()[language];
+    if (!draft) {
+      return;
+    }
+
+    try {
+      const view = await this.mail.preview(
+        this.chosen(),
+        language,
+        draft.subject,
+        draft.body,
+      );
+
+      this.views.update((views) => ({ ...views, [language]: view }));
+    } catch (error) {
+      this.views.update((views) => ({ ...views, [language]: null }));
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    }
+  }
+
+  private async load(): Promise<void> {
+    this.loading.set(true);
+
+    try {
+      this.templates.set(await this.mail.list());
+      this.putDrafts();
+      await this.requestViews();
+    } catch (error) {
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+    } finally {
+      this.loading.set(false);
+    }
+  }
+}

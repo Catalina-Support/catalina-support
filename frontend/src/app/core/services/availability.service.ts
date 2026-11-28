@@ -1,31 +1,31 @@
 import { Injectable, signal } from '@angular/core';
 
 /**
- * Si el backend está respondiendo.
+ * Whether the backend is responding.
  *
- * Existe porque «servidor caído» es una de las seis pantallas del armazón y no es de nadie en
- * concreto: cualquier petición, de cualquier módulo, puede descubrir que no hay con quién hablar
- * (docs/modules/auth.md, sección 9). Lo levanta y lo baja el interceptor, que es el único que ve
- * todas las respuestas.
+ * It exists because "server down" is one of the six screens of the shell and belongs to no one in
+ * particular: any request, from any module, can discover there is nobody to talk to
+ * (docs/modules/auth.md, section 9). The interceptor raises and lowers it, since it is the only one
+ * that sees every response.
  */
 @Injectable({ providedIn: 'root' })
 export class AvailabilityService {
-  private readonly caido = signal(false);
+  private readonly down = signal(false);
 
-  /** Si el servidor no está respondiendo. */
-  readonly sinServidor = this.caido.asReadonly();
+  /** Whether the server is not responding. */
+  readonly withoutServer = this.down.asReadonly();
 
-  /** El backend ha contestado: se quita el aviso. */
-  disponible(): void {
-    if (this.caido()) {
-      this.caido.set(false);
+  /** The backend answered: the notice is cleared. */
+  available(): void {
+    if (this.down()) {
+      this.down.set(false);
     }
   }
 
-  /** No hay respuesta, o la que hay dice que el servidor no puede atender. */
-  noDisponible(): void {
-    if (!this.caido()) {
-      this.caido.set(true);
+  /** No response, or the response says the server cannot serve. */
+  noAvailable(): void {
+    if (!this.down()) {
+      this.down.set(true);
     }
   }
 }

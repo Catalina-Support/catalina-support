@@ -16,8 +16,8 @@ type limitEntry struct {
 	reset time.Time
 }
 
-// Limiter es un contador en memoria por proceso. La demo usa una sola réplica; reiniciar sólo
-// vuelve el contador más permisivo y no afecta ningún dato.
+// Limiter is an in-memory per-process counter. The demo uses a single replica; restarting only
+// makes the counter more permissive and does not affect any data.
 type Limiter struct {
 	mu      sync.Mutex
 	entries map[string]limitEntry

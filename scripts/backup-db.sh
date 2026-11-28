@@ -1,120 +1,120 @@
 #!/usr/bin/env bash
 #
-# Copia de seguridad de la base de datos de Catalina-Support.
+# Catalina-Support database backup.
 #
-#   ./scripts/backup-db.sh            # el entorno de desarrollo
-#   ./scripts/backup-db.sh prod       # producción
+#   ./scripts/backup-db.sh            # the development environment
+#   ./scripts/backup-db.sh prod       # production
 #
-# Qué hace, en este orden:
+# What it does, in this order:
 #
-#   1. Comprueba que la base está levantada. Sin ella no hay nada que copiar, y fallar aquí es mejor
-#      que dejar un archivo vacío que parece una copia.
-#   2. Vuelca la base con `pg_dump -Fc` **dentro del contenedor** —el formato comprimido de PostgreSQL,
-#      que se restaura con `pg_restore`— y lo deja en la carpeta de copias con la fecha en el nombre.
-#   3. **Comprueba que el volcado se puede leer** (`pg_restore --list`). Una copia que no se puede
-#      restaurar no es una copia, y es lo que hay que saber hoy y no el día que haga falta.
-#   4. Borra las copias de más de 14 días (docs/ambientes.md, decisión 3).
+#   1. Checks that the database is up. Without it there is nothing to copy, and failing here is better
+#      than leaving an empty file that looks like a backup.
+#   2. Dumps the database with `pg_dump -Fc` **inside the container** —PostgreSQL's compressed format,
+#      which is restored with `pg_restore`— and leaves it in the backups folder with the date in the name.
+#   3. **Checks that the dump can be read** (`pg_restore --list`). A backup that cannot be
+#      restored is not a backup, and that is what must be known today and not on the day it is needed.
+#   4. Deletes backups older than 14 days (docs/ambientes.md, decision 3).
 #
-# **No copia `_files`**, y es a propósito (decisión del responsable, 2026-09-25): los adjuntos de los
-# tickets y los documentos que sube la gente se copian a mano cuando Soporte lo pida. Este script se
-# ocupa de la base y de nada más, que es lo que no se puede reconstruir.
+# **It does not copy `_files`**, and that is on purpose (decision of the maintainer, 2026-09-25): ticket
+# attachments and documents uploaded by people are copied by hand when Support asks for it. This script
+# handles the database and nothing else, which is what cannot be rebuilt.
 #
-# Lo que cuenta va saliendo por la salida estándar, para que lo recoja el `cron`:
+# What it reports goes out through standard output, so that `cron` can collect it:
 #
 #   30 3 * * * /srv/catalina-support/source/scripts/backup-db.sh dev >> /srv/catalina-support/backups/copias.log 2>&1
 #
 set -euo pipefail
 
-# Los días que se guardan las copias de la base. Lo dice el documento, y está aquí a la vista para
-# que cambiarlo sea cambiar un número y volver a leer esta línea.
-DIAS_DE_RETENCION=14
+# The days backups are kept. The document says so, and it is here in plain sight so
+# that changing it means changing a number and re-reading this line.
+RETENTION_DAYS=14
 
-# Dónde se dejan: fuera del repositorio, con las copias de los otros proyectos de la máquina.
-CARPETA_DE_COPIAS="${CARPETA_DE_COPIAS:-/srv/catalina-support/backups}"
+# Where they are left: outside the repository, with the other projects' backups on the machine.
+BACKUP_DIR="${BACKUP_DIR:-/srv/catalina-support/backups}"
 
-ENTORNO="${1:-dev}"
+ENVIRONMENT="${1:-dev}"
 
-case "$ENTORNO" in
+case "$ENVIRONMENT" in
     dev)
-        PROYECTO="$(cd "$(dirname "$0")/.." && pwd)"
-        COMPOSE="$PROYECTO/dev.yml"
-        ENV="$PROYECTO/config/env/dev.env"
+        PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
+        COMPOSE="$PROJECT/dev.yml"
+        ENV="$PROJECT/config/env/dev.env"
         ;;
     prod)
-        # **El `prod.yml` y su entorno viven en el repositorio**, no con los artefactos: lo que está
-        # en /srv/catalina-support es el código construido (frontend, backend, `_logs` y
-        # `_files`), y el compose los monta desde ahí (docs/ambientes.md, secciones 4.1 y 4.2).
-        PROYECTO="$(cd "$(dirname "$0")/.." && pwd)"
-        COMPOSE="$PROYECTO/prod.yml"
-        ENV="$PROYECTO/config/env/prod.env"
+        # **`prod.yml` and its environment live in the repository**, not with the artifacts: what is
+        # in /srv/catalina-support is the built code (frontend, backend, `_logs` and
+        # `_files`), and the compose file mounts them from there (docs/ambientes.md, sections 4.1 and 4.2).
+        PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
+        COMPOSE="$PROJECT/prod.yml"
+        ENV="$PROJECT/config/env/prod.env"
         ;;
     *)
-        echo "Entorno desconocido: $ENTORNO. Se usa «dev» o «prod»." >&2
+        echo "Unknown environment: $ENVIRONMENT. Use dev or prod." >&2
         exit 2
         ;;
 esac
 
-# Se leen del archivo de entorno **sin ejecutarlo**, que es un archivo de configuración y no un
-# programa: aquí no se le da de comer a `source`.
-valor() {
+# The environment file is read **without executing it**, because it is a configuration file and not a
+# program: `source` is not fed here.
+read_value() {
     sed -n "s/^$1=//p" "$ENV" | head -1
 }
 
-USUARIO="$(valor POSTGRES_USER)"
-BASE="$(valor POSTGRES_DB)"
-PUERTO="$(valor PGPORT)"
+DB_USER="$(read_value POSTGRES_USER)"
+DB_NAME="$(read_value POSTGRES_DB)"
+DB_PORT="$(valor PGPORT)"
 
-if [ -z "$USUARIO" ] || [ -z "$BASE" ] || [ -z "$PUERTO" ]; then
-    echo "Faltan POSTGRES_USER, POSTGRES_DB o PGPORT en $ENV: no se puede copiar nada." >&2
+if [ -z "$DB_USER" ] || [ -z "$DB_NAME" ] || [ -z "$DB_PORT" ]; then
+    echo "Missing POSTGRES_USER, POSTGRES_DB or PGPORT in $ENV: nothing can be copied." >&2
     exit 1
 fi
 
 if [ ! -f "$COMPOSE" ]; then
-    echo "No está el compose del entorno $ENTORNO: $COMPOSE" >&2
+    echo "The compose file for $ENVIRONMENT is missing: $COMPOSE" >&2
     exit 1
 fi
 
-ahora="$(date +%Y%m%d_%H%M%S)"
-destino="$CARPETA_DE_COPIAS/${BASE}_${ahora}.dump"
+timestamp="$(date +%Y%m%d_%H%M%S)"
+destination="$BACKUP_DIR/${DB_NAME}_${timestamp}.dump"
 
-mkdir -p "$CARPETA_DE_COPIAS"
+mkdir -p "$BACKUP_DIR"
 
-# El contenedor tiene que estar levantado: `docker compose exec` no arranca nada.
+# The container must be up: `docker compose exec` does not start anything.
 if ! docker compose -f "$COMPOSE" ps --status running --format '{{.Service}}' | grep -qx database; then
-    echo "$(date '+%F %T')  La base del entorno $ENTORNO no está levantada: no se copia nada." >&2
+    echo "$(date '+%F %T')  The database for $ENVIRONMENT is not running: nothing is copied." >&2
     exit 1
 fi
 
-echo "$(date '+%F %T')  Copiando la base «$BASE» del entorno $ENTORNO…"
+echo "$(date '+%F %T')  Copying database $DB_NAME from $ENVIRONMENT…"
 
-# El volcado sale por la salida estándar del contenedor y se escribe aquí: así no hay que copiar
-# archivos de dentro a fuera, y `-T` quita el terminal para que la salida sea el volcado y nada más.
+# The dump goes out through the container's standard output and is written here: thus there is no need to copy
+# files from inside to outside, and `-T` removes the terminal so that the output is the dump and nothing else.
 if ! docker compose -f "$COMPOSE" exec -T database \
-    pg_dump -U "$USUARIO" -d "$BASE" -p "$PUERTO" -Fc >"$destino"; then
-    rm -f "$destino"
-    echo "$(date '+%F %T')  La copia ha fallado: no se deja ningún archivo a medias." >&2
+    pg_dump -U "$DB_USER" -d "$DB_NAME" -p "$DB_PORT" -Fc >"$destination"; then
+    rm -f "$destination"
+    echo "$(date '+%F %T')  Backup failed: no partial file is left behind." >&2
     exit 1
 fi
 
-# Un volcado de cero bytes es un fallo que no se ve hasta que hace falta.
-if [ ! -s "$destino" ]; then
-    rm -f "$destino"
-    echo "$(date '+%F %T')  La copia ha salido vacía: se borra." >&2
+# A zero-byte dump is a failure that is not seen until it is needed.
+if [ ! -s "$destination" ]; then
+    rm -f "$destination"
+    echo "$(date '+%F %T')  Backup is empty: removing it." >&2
     exit 1
 fi
 
-# Y que se pueda leer, que es lo que separa una copia de un archivo.
-if ! docker compose -f "$COMPOSE" exec -T database pg_restore --list <"$destino" >/dev/null; then
-    echo "$(date '+%F %T')  La copia no se puede leer con pg_restore: se queda para poder mirarla, pero esto hay que arreglarlo." >&2
+# And that it can be read, which is what separates a backup from a file.
+if ! docker compose -f "$COMPOSE" exec -T database pg_restore --list <"$destination" >/dev/null; then
+    echo "$(date '+%F %T')  The backup cannot be read by pg_restore: it is kept for inspection, but this must be fixed." >&2
     exit 1
 fi
 
-echo "$(date '+%F %T')  Copia hecha: $destino ($(du -h "$destino" | cut -f1))"
+echo "$(date '+%F %T')  Backup complete: $destination ($(du -h "$destination" | cut -f1))"
 
-# Y se limpia lo viejo. Sólo las copias de la base: los adjuntos no los toca nadie.
-borradas="$(find "$CARPETA_DE_COPIAS" -maxdepth 1 -type f -name "${BASE}_*.dump" -mtime "+$DIAS_DE_RETENCION" -print -delete | wc -l)"
-if [ "$borradas" -gt 0 ]; then
-    echo "$(date '+%F %T')  Se han borrado $borradas copias de más de $DIAS_DE_RETENCION días."
+# And the old ones are cleaned up. Only database backups: attachments are not touched by anyone.
+deleted="$(find "$BACKUP_DIR" -maxdepth 1 -type f -name "${DB_NAME}_*.dump" -mtime "+$RETENTION_DAYS" -print -delete | wc -l)"
+if [ "$deleted" -gt 0 ]; then
+    echo "$(date '+%F %T')  Deleted $deleted backups older than $RETENTION_DAYS days."
 fi
 
-echo "$(date '+%F %T')  Quedan $(find "$CARPETA_DE_COPIAS" -maxdepth 1 -type f -name "${BASE}_*.dump" | wc -l) copias de «$BASE»."
+echo "$(date '+%F %T')  $(find "$BACKUP_DIR" -maxdepth 1 -type f -name "${DB_NAME}_*.dump" | wc -l) backups of $DB_NAME remain."

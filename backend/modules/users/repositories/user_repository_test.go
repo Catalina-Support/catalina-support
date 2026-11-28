@@ -14,27 +14,27 @@ import (
 	"catalina-support/backend/shared/database"
 )
 
-type loggerDePrueba struct {
-	errores []error
+type loggerOfTest struct {
+	errors []error
 }
 
-func (l *loggerDePrueba) LogMode(logger.LogLevel) logger.Interface { return l }
-func (l *loggerDePrueba) Info(context.Context, string, ...any)     {}
-func (l *loggerDePrueba) Warn(context.Context, string, ...any)     {}
-func (l *loggerDePrueba) Error(_ context.Context, _ string, args ...any) {
+func (l *loggerOfTest) LogMode(logger.LogLevel) logger.Interface { return l }
+func (l *loggerOfTest) Info(context.Context, string, ...any)     {}
+func (l *loggerOfTest) Warn(context.Context, string, ...any)     {}
+func (l *loggerOfTest) Error(_ context.Context, _ string, args ...any) {
 	for _, arg := range args {
 		if err, ok := arg.(error); ok {
-			l.errores = append(l.errores, err)
+			l.errors = append(l.errors, err)
 		}
 	}
 }
-func (l *loggerDePrueba) Trace(_ context.Context, _ time.Time, _ func() (string, int64), err error) {
+func (l *loggerOfTest) Trace(_ context.Context, _ time.Time, _ func() (string, int64), err error) {
 	if err != nil {
-		l.errores = append(l.errores, err)
+		l.errors = append(l.errors, err)
 	}
 }
 
-func TestBusquedaDeIdentidadAusenteNoSeRegistraComoError(t *testing.T) {
+func TestMissingIdentityLookupIsNotLoggedAsError(t *testing.T) {
 	cfg, err := config.Load()
 	if err != nil {
 		t.Skip("sin configuración de base de datos: " + err.Error())
@@ -48,10 +48,10 @@ func TestBusquedaDeIdentidadAusenteNoSeRegistraComoError(t *testing.T) {
 		t.Cleanup(func() { _ = sqlDB.Close() })
 	}
 	if !db.Migrator().HasTable(&User{}) {
-		t.Skip("falta la tabla users: aplica backend/migrations/v1.0.0.sql")
+		t.Skip("falta la tabla users: aplica backend/migrations/v1.0.sql")
 	}
 
-	registro := &loggerDePrueba{}
+	registro := &loggerOfTest{}
 	db = db.Session(&gorm.Session{Logger: registro})
 	repositorio := NewUserRepository(db)
 	sufijo := strconv.FormatInt(time.Now().UnixNano(), 36)
@@ -62,14 +62,14 @@ func TestBusquedaDeIdentidadAusenteNoSeRegistraComoError(t *testing.T) {
 	if _, err := repositorio.FindByExternalID("ad", "ausente-"+sufijo); !errors.Is(err, ErrUserNotFound) {
 		t.Fatalf("la identidad ausente debería devolver %v y devolvió %v", ErrUserNotFound, err)
 	}
-	if len(registro.errores) != 0 {
-		t.Fatalf("las ausencias esperadas se registraron como error: %v", registro.errores)
+	if len(registro.errors) != 0 {
+		t.Fatalf("las ausencias esperadas se registraron como error: %v", registro.errors)
 	}
 
 	if err := db.Table("tabla_que_no_existe_para_prueba").Find(&[]struct{}{}).Error; err == nil {
 		t.Fatal("la consulta inválida tenía que fallar")
 	}
-	if len(registro.errores) == 0 {
+	if len(registro.errors) == 0 {
 		t.Fatal("un error SQL real no llegó al logger")
 	}
 }

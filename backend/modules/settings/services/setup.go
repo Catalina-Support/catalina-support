@@ -12,48 +12,48 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// ErrYaInstalada: la instalación ya tiene su sello, así que **el asistente no se puede volver a
-// recorrer** ni por la pantalla ni por la API. Es lo que impide que alguien reescriba la configuración
-// de una instalación en marcha (docs/primer-arranque.md, sección 2).
-var ErrYaInstalada = errors.New("setup.alreadyInstalled")
+// ErrAlreadyInstalada: the installation already has its seal, so **the wizard cannot be run
+// again** from the screen or from the API. It is what prevents someone from rewriting the configuration
+// of a running installation (docs/primer-arranque.md, section 2).
+var ErrAlreadyInstalled = errors.New("setup.alreadyInstalled")
 
-// ErrPasoIncompleto: al paso le falta algo de lo suyo. Cada paso comprueba **sólo lo suyo**, porque el
-// resto de la configuración todavía no está puesta: el asistente va de vacío a completo.
+// ErrPasoIncompleto: the step is missing something of its own. Each step checks **only its own part**, because the
+// rest of the configuration is not set yet: the wizard goes from empty to complete.
 var ErrPasoIncompleto = errors.New("setup.step.incomplete")
 
-// ErrCorreoIncompleto: los datos del correo saliente no están completos o no son válidos.
-var ErrCorreoIncompleto = errors.New("setup.mail.incomplete")
+// ErrEmailIncompleto: the outgoing mail data is not complete or is not valid.
+var ErrEmailIncompleto = errors.New("setup.mail.incomplete")
 
-// ErrCorreoInalcanzable: el servidor de correo no ha contestado, o no ha aceptado la autenticación.
-// El detalle queda en el log; a la pantalla le llega que esa configuración no sirve.
-var ErrCorreoInalcanzable = errors.New("setup.mail.unreachable")
-var ErrCorreoDestinoInvalido = errors.New("setup.mail.recipientInvalid")
-var ErrCorreoLimite = errors.New("setup.mail.rateLimited")
+// ErrEmailInalcanzable: the mail server did not answer, or did not accept authentication.
+// The detail stays in the log; the screen is told that configuration is not usable.
+var ErrEmailInalcanzable = errors.New("setup.mail.unreachable")
+var ErrEmailDestinationInvalid = errors.New("setup.mail.recipientInvalid")
+var ErrEmailLimit = errors.New("setup.mail.rateLimited")
 
-// ProberDeIA es lo que este módulo necesita para poder decir si el motor de IA responde, y para
-// probarlo desde Configuración. Lo declara quien lo usa y lo cumple el módulo `ai`, que es el que
-// sabe hablar con el motor.
-type ProberDeIA interface {
-	Disponible() bool
-	// Probar comprueba que el motor de esa dirección contesta. Se le pasa la dirección a propósito:
-	// la prueba es de **lo que hay en pantalla**, y no de lo que esté guardado.
+// ProberOfIA is what this module needs to be able to say whether the AI engine responds, and to
+// test it from Settings. It is declared by the consumer and implemented by the `ai` module, which is the one
+// that knows how to talk to the engine.
+type ProberOfIA interface {
+	Available() bool
+	// Probar checks that the engine at that address answers. The address is passed on purpose:
+	// the test is of **what is on the screen**, not of what is saved.
 	Probar(url string) error
-	ProbarConfiguracion(url, model, provider, authType, authHeader, credential, language string) error
-	ProbarSaludo(url, model, language, current string) (string, error)
+	ProbarSettings(url, model, provider, authType, authHeader, credential, language string) error
+	ProbarGreeting(url, model, language, current string) (string, error)
 }
 
-// ProberDeCorreo es lo que este módulo necesita para **probar el correo saliente sin mandar ningún
-// correo**: abre la conexión y valida la autenticación —host, puerto, TLS, usuario y contraseña— y
-// no entrega ningún mensaje. Lo declara quien lo usa y lo cumple el módulo `mail`, que es el que sabe
-// hablar con un servidor de correo (docs/primer-arranque.md, sección 3).
-type ProberDeCorreo interface {
-	ProbarCorreo(correo CorreoSaliente, destinatario, idioma, instalacion string) error
+// ProberOfEmail is what this module needs to **test outgoing mail without sending any
+// email**: it opens the connection and validates authentication —host, port, TLS, user and password— and
+// delivers no message. It is declared by the consumer and implemented by the `mail` module, which is the one that knows
+// how to talk to a mail server (docs/primer-arranque.md, section 3).
+type ProberOfEmail interface {
+	ProbarEmail(email EmailSaliente, recipient, language, installation string) error
 }
 
-// CorreoSaliente es el correo saliente **con sus secretos**, para probarlo: lo que se le manda al
-// módulo de correo es lo que hay en pantalla, no lo que esté guardado. Declarado aquí y traducido en
-// el cableado, como todo lo que cruza de un módulo a otro.
-type CorreoSaliente struct {
+// EmailSaliente is outgoing mail **with its secrets**, for testing: what is sent to the
+// mail module is what is on the screen, not what is saved. Declared here and translated in
+// the wiring, like everything that crosses from one module to another.
+type EmailSaliente struct {
 	Host             string
 	Port             string
 	SecurityMode     string
@@ -64,12 +64,12 @@ type CorreoSaliente struct {
 	FromEmail        string
 }
 
-// EstadoDeInstalacion es lo que la vista de instalación necesita para empezar: si ya está instalada
-// —y entonces no se enseña— y qué hay puesto, para poder **seguir donde se dejó**.
+// StateOfInstallation is what the installation view needs to start: whether it is already installed
+// —and then it is not shown— and what is set, so it can **continue where it left off**.
 //
-// **Sin secretos**: ni la contraseña del directorio ni la de Keycloak ni la del correo salen de aquí;
-// sólo se dice **si** hay una puesta, que es lo que la pantalla necesita para no pedirla de nuevo.
-type EstadoDeInstalacion struct {
+// **Without secrets**: neither the directory password nor the Keycloak one nor the outgoing mail one leave here;
+// it only says **whether** one is set, which is what the screen needs so as not to ask for it again.
+type StateOfInstallation struct {
 	Installed    bool
 	AIRequired   bool
 	Name         string
@@ -82,7 +82,7 @@ type EstadoDeInstalacion struct {
 	Directory DirectoryView
 	Keycloak  KeycloakView
 
-	// Mail dice si el correo saliente ya está puesto, y con qué remitente.
+	// Mail says whether outgoing mail is already set, and with which sender.
 	MailSet              bool
 	MailHost             string
 	MailPort             string
@@ -92,34 +92,34 @@ type EstadoDeInstalacion struct {
 	MailFromName         string
 	MailFromEmail        string
 
-	// AiAvailable es el estado actual del motor. Una caída posterior no deshace la activación válida
-	// guardada ni impide sellar la instalación (docs/primer-arranque.md, sección 11).
+	// AiAvailable is the current state of the engine. A later outage does not undo the valid saved
+	// activation or prevent sealing the installation (docs/primer-arranque.md, section 11).
 	AiAvailable bool
 	AI          AIConfigurationView
 }
 
-// PasoDeInstalacion es lo que trae **un paso** del asistente. Cada paso usa lo suyo y deja lo demás
-// como está.
-type PasoDeInstalacion struct {
-	// Paso 1: la instalación.
+// PasoOfInstallation is what **one step** of the wizard brings. Each step uses its own part and leaves the rest
+// as it is.
+type PasoOfInstallation struct {
+	// Step 1: the installation.
 	Name         string
 	Language     string
 	PrimaryColor string
-	// Paso 2: cómo se entra.
+	// Step 2: how one signs in.
 	EntryMethod string
 	Directory   DirectoryInput
 	Keycloak    KeycloakInput
-	// Paso 3: dónde está.
+	// Step 3: where it is.
 	TimeZone     string
 	PublicAppURL string
-	// Paso 4: el correo saliente.
+	// Step 4: outgoing mail.
 	Mail MailInput
-	// Paso 5: el motor de IA. Se prueba y activa como una sola operación.
+	// Step 5: the AI engine. It is tested and activated as a single operation.
 	AI AIConfigurationInput
 }
 
-// MailInput es el correo saliente tal y como llega de la pantalla. `Password` vacío quiere decir
-// **«no la cambies»**, como en el directorio: la contraseña guardada no sale nunca por la API.
+// MailInput is outgoing mail as it arrives from the screen. An empty `Password` means
+// **"do not change it"**, as in the directory: the saved password never leaves through the API.
 type MailInput struct {
 	Host             string
 	Port             string
@@ -132,144 +132,144 @@ type MailInput struct {
 	TestRecipient    string
 }
 
-type intentoCorreo struct {
-	desde time.Time
-	usos  int
+type intentoEmail struct {
+	from time.Time
+	usos int
 }
 
-var limitesCorreo = struct {
+var limitsEmail = struct {
 	sync.Mutex
-	porClave map[string]intentoCorreo
-}{porClave: make(map[string]intentoCorreo)}
+	byKey map[string]intentoEmail
+}{byKey: make(map[string]intentoEmail)}
 
-// EstáInstalada dice si el asistente ya se terminó.
-func (s *Service) EstáInstalada() (bool, error) {
-	instalacion, err := s.repo.Installation()
+// IsInstalled says whether the wizard has already been completed.
+func (s *Service) IsInstalled() (bool, error) {
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return false, traducir(err)
+		return false, translate(err)
 	}
 
-	return instalacion.InstalledAt != nil, nil
+	return installation.InstalledAt != nil, nil
 }
 
-// EstadoDeInstalacion lee lo que hay para que el asistente pueda continuar donde se quedó.
-func (s *Service) EstadoDeInstalacion() (EstadoDeInstalacion, error) {
-	instalacion, err := s.repo.Installation()
+// StateOfInstallation reads what is there so the wizard can continue where it left off.
+func (s *Service) StateOfInstallation() (StateOfInstallation, error) {
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 	directorio, err := s.repo.Directory()
 	if err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 	keycloak, err := s.repo.Keycloak()
 	if err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 
-	estado := EstadoDeInstalacion{
-		Installed:            instalacion.InstalledAt != nil,
-		Name:                 nombreDeLaInstalacion(instalacion.InstallationName),
-		Language:             instalacion.Language,
-		PrimaryColor:         colorDeInstalacion(instalacion.PrimaryColor),
-		EntryMethod:          instalacion.EntryMethod,
-		TimeZone:             zonaHorariaDe(instalacion.TimeZone),
-		PublicAppURL:         direccionPublicaDe(instalacion.PublicAppURL),
-		Directory:            vistaDeDirectorio(directorio),
-		Keycloak:             vistaDeKeycloak(keycloak),
-		MailHost:             instalacion.SMTPHost,
-		MailPort:             instalacion.SMTPPort,
-		MailSecurityMode:     instalacion.SMTPSecurityMode,
-		MailInsecureAccepted: instalacion.SMTPInsecureAck,
-		MailUser:             instalacion.SMTPUser,
-		MailFromName:         instalacion.SMTPFromName,
-		MailFromEmail:        instalacion.SMTPFromEmail,
-		MailSet:              strings.TrimSpace(instalacion.SMTPHost) != "",
+	state := StateOfInstallation{
+		Installed:            installation.InstalledAt != nil,
+		Name:                 nameOfTheInstallation(installation.InstallationName),
+		Language:             installation.Language,
+		PrimaryColor:         colorOfInstallation(installation.PrimaryColor),
+		EntryMethod:          installation.EntryMethod,
+		TimeZone:             timeZoneOf(installation.TimeZone),
+		PublicAppURL:         addressPublicOf(installation.PublicAppURL),
+		Directory:            viewOfDirectorio(directorio),
+		Keycloak:             viewOfKeycloak(keycloak),
+		MailHost:             installation.SMTPHost,
+		MailPort:             installation.SMTPPort,
+		MailSecurityMode:     installation.SMTPSecurityMode,
+		MailInsecureAccepted: installation.SMTPInsecureAck,
+		MailUser:             installation.SMTPUser,
+		MailFromName:         installation.SMTPFromName,
+		MailFromEmail:        installation.SMTPFromEmail,
+		MailSet:              strings.TrimSpace(installation.SMTPHost) != "",
 	}
-	if !estado.Installed && !estado.MailSet && strings.TrimSpace(s.correoInicial.Host) != "" {
-		estado.MailHost = s.correoInicial.Host
-		estado.MailPort = s.correoInicial.Port
-		estado.MailSecurityMode = s.correoInicial.SecurityMode
-		estado.MailInsecureAccepted = s.correoInicial.InsecureAccepted
-		estado.MailUser = s.correoInicial.User
-		estado.MailFromName = s.correoInicial.FromName
-		estado.MailFromEmail = s.correoInicial.FromEmail
+	if !state.Installed && !state.MailSet && strings.TrimSpace(s.emailInicial.Host) != "" {
+		state.MailHost = s.emailInicial.Host
+		state.MailPort = s.emailInicial.Port
+		state.MailSecurityMode = s.emailInicial.SecurityMode
+		state.MailInsecureAccepted = s.emailInicial.InsecureAccepted
+		state.MailUser = s.emailInicial.User
+		state.MailFromName = s.emailInicial.FromName
+		state.MailFromEmail = s.emailInicial.FromEmail
 	}
 	if s.ia != nil {
-		estado.AiAvailable = s.ia.Disponible()
+		state.AiAvailable = s.ia.Available()
 	}
 	if _, ok := s.repo.(aiRepository); ok {
-		estado.AI, err = s.AIConfiguration()
+		state.AI, err = s.AIConfiguration()
 		if err != nil {
-			return EstadoDeInstalacion{}, err
+			return StateOfInstallation{}, err
 		}
-		if estado.Installed {
-			estado.AIRequired, err = s.AIConfigurationRequired()
+		if state.Installed {
+			state.AIRequired, err = s.AIConfigurationRequired()
 			if err != nil {
-				return EstadoDeInstalacion{}, err
+				return StateOfInstallation{}, err
 			}
 		}
 	}
 
-	return estado, nil
+	return state, nil
 }
 
-func colorDeInstalacion(color string) string {
+func colorOfInstallation(color string) string {
 	color = strings.ToLower(strings.TrimSpace(color))
 	if !colorPattern.MatchString(color) {
-		return colorInstitucionalDeFabrica
+		return colorInstitucionalOfFabrica
 	}
 	return color
 }
 
-// SetProberDeIA fija quién dice si el motor de IA responde. Lo llama el cableado.
-func (s *Service) SetProberDeIA(ia ProberDeIA) { s.ia = ia }
+// SetProberOfIA sets who says whether the AI engine responds. It is called by the wiring.
+func (s *Service) SetProberOfIA(ia ProberOfIA) { s.ia = ia }
 
-// SetProberDeCorreo fija quién prueba el correo saliente. Lo llama el cableado.
-func (s *Service) SetProberDeCorreo(correo ProberDeCorreo) { s.correo = correo }
+// SetProberOfEmail sets who tests outgoing mail. It is called by the wiring.
+func (s *Service) SetProberOfEmail(email ProberOfEmail) { s.email = email }
 
-// ProbarPasoDeLaEntrada prueba **el directorio o Keycloak con los datos que llegan**, según el método
-// elegido, **sin guardar nada**: es lo que hace el botón «Probar la conexión» del paso 2 del
-// asistente. Con el método local no hay nada que probar y no se sale a ninguna parte.
+// ProbarPasoOfTheInput tests **the directory or Keycloak with the data that arrives**, according to the chosen
+// method, **without saving anything**: it is what the "Test connection" button in step 2 of the
+// wizard does. With the local method there is nothing to test and nothing is contacted.
 //
-// Los datos se validan **igual que al guardar** —mismo método, mismas configuraciones y mismas
-// claves—, y después se llama **a la misma prueba que usa Configuración**: el módulo `auth` es el
-// único que sabe hablar con un directorio y con un reino, y aquí no se duplica nada.
-func (s *Service) ProbarPasoDeLaEntrada(entrada PasoDeInstalacion) error {
-	if instalada, err := s.EstáInstalada(); err != nil {
+// The data is validated **the same as when saving** —same method, same configurations and same
+// keys—, and then **the same test that Settings uses** is called: the `auth` module is the
+// only one that knows how to talk to a directory and to a realm, and nothing is duplicated here.
+func (s *Service) ProbarPasoOfTheInput(input PasoOfInstallation) error {
+	if installed, err := s.IsInstalled(); err != nil {
 		return err
-	} else if instalada {
-		return ErrYaInstalada
+	} else if installed {
+		return ErrAlreadyInstalled
 	}
 
-	metodo := strings.TrimSpace(entrada.EntryMethod)
-	if !metodoValido(metodo) {
+	method := strings.TrimSpace(input.EntryMethod)
+	if !methodValid(method) {
 		return ErrMethodUnknown
 	}
 
-	// La contraseña vacía usa la guardada, como en Configuración: el secreto no sale nunca por la API,
-	// así que la pantalla no puede mandarlo de vuelta.
-	directorio, err := s.directoryDeInput(entrada.Directory, true)
+	// An empty password uses the saved one, as in Settings: the secret never leaves through the API,
+	// so the screen cannot send it back.
+	directorio, err := s.directoryOfInput(input.Directory, true)
 	if err != nil {
 		return err
 	}
-	keycloak, err := s.keycloakDeInput(entrada.Keycloak, true)
+	keycloak, err := s.keycloakOfInput(input.Keycloak, true)
 	if err != nil {
 		return err
 	}
-	if err := s.metodoEstaConfigurado(metodo, directorio, keycloak); err != nil {
+	if err := s.methodConfigured(method, directorio, keycloak); err != nil {
 		return err
 	}
 
-	// El método local no tiene a qué conectarse: no hay nada que probar.
-	if metodo == auth.MethodLocal {
+	// The local method has nothing to connect to: there is nothing to test.
+	if method == auth.MethodLocal {
 		return nil
 	}
 	if s.prober == nil {
 		return errors.New("no hay quien pruebe la entrada")
 	}
 
-	switch metodo {
+	switch method {
 	case auth.MethodAD:
 		if err := s.prober.ProbeDirectory(directorio); err != nil {
 			logs.LogWarning("la prueba del directorio del asistente ha fallado: " + err.Error())
@@ -285,118 +285,118 @@ func (s *Service) ProbarPasoDeLaEntrada(entrada PasoDeInstalacion) error {
 	return nil
 }
 
-// ProbarCorreoDeInstalacion envía el mensaje técnico con los datos y el destinatario efímero que
-// llegan, sin guardar nada.
+// ProbarEmailOfInstallation sends the technical message with the data and the ephemeral recipient that
+// arrive, without saving anything.
 //
-// Los datos se validan **igual que al guardar**: sin servidor, sin puerto o sin remitente con arroba
-// se contesta la misma clave que guardaría.
-func (s *Service) ProbarCorreoDeInstalacion(entrada MailInput, ip string) (string, error) {
-	if instalada, err := s.EstáInstalada(); err != nil {
+// The data is validated **the same as when saving**: without a server, without a port or without a sender with an at sign
+// the same key that saving would return is returned.
+func (s *Service) ProbarEmailOfInstallation(input MailInput, ip string) (string, error) {
+	if installed, err := s.IsInstalled(); err != nil {
 		return "", err
-	} else if instalada {
-		return "", ErrYaInstalada
+	} else if installed {
+		return "", ErrAlreadyInstalled
 	}
-	correo, err := s.correoDeInput(entrada, true)
+	email, err := s.emailOfInput(input, true)
 	if err != nil {
 		return "", err
 	}
-	destinatario, err := validarDestinatario(entrada.TestRecipient)
+	recipient, err := validateRecipient(input.TestRecipient)
 	if err != nil {
 		return "", err
 	}
-	if !s.admitirPruebaCorreo(ip, destinatario) {
-		return "", ErrCorreoLimite
+	if !s.admitirTestEmail(ip, recipient) {
+		return "", ErrEmailLimit
 	}
-	if s.correo == nil {
+	if s.email == nil {
 		return "", errors.New("no hay quien pruebe el correo")
 	}
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return "", traducir(err)
+		return "", translate(err)
 	}
-	if err := s.correo.ProbarCorreo(correo, destinatario, instalacion.Language, nombreDeLaInstalacion(instalacion.InstallationName)); err != nil {
-		// El motivo —no contesta, o no acepta las credenciales— va al log, que es donde lo ve quien
-		// administra. A la pantalla le llega una clave, nunca un secreto.
-		logs.LogWarning("prueba SMTP fallida servidor=" + correo.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarCorreo(destinatario) + ": " + err.Error())
-		return "", ErrCorreoInalcanzable
+	if err := s.email.ProbarEmail(email, recipient, installation.Language, nameOfTheInstallation(installation.InstallationName)); err != nil {
+		// The reason —no answer, or it does not accept the credentials— goes to the log, which is where the
+		// administrator sees it. The screen receives a key, never a secret.
+		logs.LogWarning("prueba SMTP fallida servidor=" + email.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarEmail(recipient) + ": " + err.Error())
+		return "", ErrEmailInalcanzable
 	}
-	logs.LogSuccess("prueba SMTP aceptada servidor=" + correo.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarCorreo(destinatario))
-	return destinatario, nil
+	logs.LogSuccess("prueba SMTP aceptada servidor=" + email.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarEmail(recipient))
+	return recipient, nil
 }
 
-// ProbarCorreoDeConfiguracion ejecuta la misma prueba real desde la ruta administrativa, sin el
-// límite del endpoint público y sin guardar los valores escritos.
-func (s *Service) ProbarCorreoDeConfiguracion(entrada MailInput, ip string) (string, error) {
-	destinatario, err := validarDestinatario(entrada.TestRecipient)
+// ProbarEmailOfSettings runs the same real test from the administrative route, without the
+// public endpoint limit and without saving the written values.
+func (s *Service) ProbarEmailOfSettings(input MailInput, ip string) (string, error) {
+	recipient, err := validateRecipient(input.TestRecipient)
 	if err != nil {
 		return "", err
 	}
-	correo, err := s.correoDeInput(entrada, true)
+	email, err := s.emailOfInput(input, true)
 	if err != nil {
 		return "", err
 	}
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return "", traducir(err)
+		return "", translate(err)
 	}
-	if s.correo == nil {
+	if s.email == nil {
 		return "", errors.New("no hay quien pruebe el correo")
 	}
-	if err := s.correo.ProbarCorreo(correo, destinatario, instalacion.Language, nombreDeLaInstalacion(instalacion.InstallationName)); err != nil {
-		logs.LogWarning("prueba SMTP administrativa fallida servidor=" + correo.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarCorreo(destinatario) + ": " + err.Error())
-		return "", ErrCorreoInalcanzable
+	if err := s.email.ProbarEmail(email, recipient, installation.Language, nameOfTheInstallation(installation.InstallationName)); err != nil {
+		logs.LogWarning("prueba SMTP administrativa fallida servidor=" + email.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarEmail(recipient) + ": " + err.Error())
+		return "", ErrEmailInalcanzable
 	}
-	logs.LogSuccess("prueba SMTP administrativa aceptada servidor=" + correo.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarCorreo(destinatario))
-	return destinatario, nil
+	logs.LogSuccess("prueba SMTP administrativa aceptada servidor=" + email.Host + " ip=" + strings.TrimSpace(ip) + " destino=" + ocultarEmail(recipient))
+	return recipient, nil
 }
 
-func validarDestinatario(valor string) (string, error) {
-	valor = strings.TrimSpace(valor)
-	direccion, err := mail.ParseAddress(valor)
-	if err != nil || direccion.Address != valor {
-		return "", ErrCorreoDestinoInvalido
+func validateRecipient(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	address, err := mail.ParseAddress(value)
+	if err != nil || address.Address != value {
+		return "", ErrEmailDestinationInvalid
 	}
-	return direccion.Address, nil
+	return address.Address, nil
 }
 
-func (s *Service) admitirPruebaCorreo(ip, destinatario string) bool {
-	ahora := s.now()
-	clave := strings.TrimSpace(ip) + "\x00" + strings.ToLower(destinatario)
-	limitesCorreo.Lock()
-	defer limitesCorreo.Unlock()
-	for guardada, intento := range limitesCorreo.porClave {
-		if ahora.Sub(intento.desde) >= 15*time.Minute {
-			delete(limitesCorreo.porClave, guardada)
+func (s *Service) admitirTestEmail(ip, recipient string) bool {
+	now := s.now()
+	key := strings.TrimSpace(ip) + "\x00" + strings.ToLower(recipient)
+	limitsEmail.Lock()
+	defer limitsEmail.Unlock()
+	for guardada, intento := range limitsEmail.byKey {
+		if now.Sub(intento.from) >= 15*time.Minute {
+			delete(limitsEmail.byKey, guardada)
 		}
 	}
-	intento := limitesCorreo.porClave[clave]
-	if intento.desde.IsZero() || ahora.Sub(intento.desde) >= 15*time.Minute {
-		limitesCorreo.porClave[clave] = intentoCorreo{desde: ahora, usos: 1}
+	intento := limitsEmail.byKey[key]
+	if intento.from.IsZero() || now.Sub(intento.from) >= 15*time.Minute {
+		limitsEmail.byKey[key] = intentoEmail{from: now, usos: 1}
 		return true
 	}
 	if intento.usos >= 5 {
 		return false
 	}
 	intento.usos++
-	limitesCorreo.porClave[clave] = intento
+	limitsEmail.byKey[key] = intento
 	return true
 }
 
-func ocultarCorreo(valor string) string {
-	partes := strings.SplitN(valor, "@", 2)
+func ocultarEmail(value string) string {
+	partes := strings.SplitN(value, "@", 2)
 	if len(partes) != 2 || partes[0] == "" {
 		return "***"
 	}
 	return string([]rune(partes[0])[0]) + "***@" + partes[1]
 }
 
-// correoDeInput arma el correo saliente a partir de lo que llega de la pantalla.
+// emailOfInput builds outgoing mail from what arrives from the screen.
 //
-// Con `usarLaGuardada`, la contraseña vacía se rellena con la que hay en la base: es lo que permite
-// probar una configuración sin volver a escribir el secreto. Al guardar, en cambio, vacío quiere
-// decir «no la cambies» y se resuelve en el propio paso.
-func (s *Service) correoDeInput(input MailInput, usarLaGuardada bool) (CorreoSaliente, error) {
-	correo := CorreoSaliente{
+// With `usarTheGuardada`, an empty password is filled with the one in the database: that is what allows
+// testing a configuration without writing the secret again. When saving, on the other hand, empty means
+// "do not change it" and is resolved in the step itself.
+func (s *Service) emailOfInput(input MailInput, usarTheGuardada bool) (EmailSaliente, error) {
+	email := EmailSaliente{
 		Host:             strings.TrimSpace(input.Host),
 		Port:             strings.TrimSpace(input.Port),
 		SecurityMode:     strings.TrimSpace(input.SecurityMode),
@@ -406,254 +406,254 @@ func (s *Service) correoDeInput(input MailInput, usarLaGuardada bool) (CorreoSal
 		FromName:         strings.TrimSpace(input.FromName),
 		FromEmail:        strings.TrimSpace(input.FromEmail),
 	}
-	if correo.SecurityMode == "" {
-		correo.SecurityMode = "starttls"
+	if email.SecurityMode == "" {
+		email.SecurityMode = "starttls"
 	}
 
-	if usarLaGuardada && correo.Password == "" {
+	if usarTheGuardada && email.Password == "" {
 		guardada, err := s.repo.Installation()
 		if err != nil {
-			return CorreoSaliente{}, traducir(err)
+			return EmailSaliente{}, translate(err)
 		}
-		correo.Password = guardada.SMTPPassword
+		email.Password = guardada.SMTPPassword
 	}
 
-	// Sin servidor, sin puerto y sin remitente con arroba no hay nada que probar: es la misma
-	// condición que exige el guardado.
-	if correo.Host == "" || correo.Port == "" || !strings.Contains(correo.FromEmail, "@") {
-		return CorreoSaliente{}, ErrCorreoIncompleto
+	// Without a server, without a port and without a sender with an at sign there is nothing to test: it is the same
+	// condition that saving requires.
+	if email.Host == "" || email.Port == "" || !strings.Contains(email.FromEmail, "@") {
+		return EmailSaliente{}, ErrEmailIncompleto
 	}
-	if correo.SecurityMode != "starttls" && correo.SecurityMode != "tls_direct" && correo.SecurityMode != "plain" {
-		return CorreoSaliente{}, ErrCorreoIncompleto
+	if email.SecurityMode != "starttls" && email.SecurityMode != "tls_direct" && email.SecurityMode != "plain" {
+		return EmailSaliente{}, ErrEmailIncompleto
 	}
-	if correo.SecurityMode == "plain" && !correo.InsecureAccepted {
-		return CorreoSaliente{}, ErrCorreoIncompleto
+	if email.SecurityMode == "plain" && !email.InsecureAccepted {
+		return EmailSaliente{}, ErrEmailIncompleto
 	}
 
-	return correo, nil
+	return email, nil
 }
 
-// GuardarPasoDeInstalacion guarda **un paso** del asistente. Se niega si la instalación ya está
-// sellada, y cada paso comprueba **sólo lo suyo**: el resto todavía no está puesto.
-func (s *Service) GuardarPasoDeInstalacion(paso int, entrada PasoDeInstalacion) (EstadoDeInstalacion, error) {
-	if instalada, err := s.EstáInstalada(); err != nil {
-		return EstadoDeInstalacion{}, err
-	} else if instalada {
-		return EstadoDeInstalacion{}, ErrYaInstalada
+// SavePasoOfInstallation saves **one step** of the wizard. It refuses if the installation is already
+// sealed, and each step checks **only its own part**: the rest is not set yet.
+func (s *Service) SavePasoOfInstallation(paso int, input PasoOfInstallation) (StateOfInstallation, error) {
+	if installed, err := s.IsInstalled(); err != nil {
+		return StateOfInstallation{}, err
+	} else if installed {
+		return StateOfInstallation{}, ErrAlreadyInstalled
 	}
 
 	var err error
 	switch paso {
 	case 1:
-		err = s.guardarPasoDeLaInstalacion(entrada)
+		err = s.savePasoOfTheInstallation(input)
 	case 2:
-		err = s.guardarPasoDeLaEntrada(entrada)
+		err = s.savePasoOfTheInput(input)
 	case 3:
-		err = s.guardarPasoDeDondeEsta(entrada)
+		err = s.savePasoOfWhereThis(input)
 	case 4:
-		err = s.guardarPasoDelCorreo(entrada)
+		err = s.savePasoOfEmail(input)
 	case 5:
-		_, err = s.TestAndActivateAI(entrada.AI, nil, true)
+		_, err = s.TestAndActivateAI(input.AI, nil, true)
 	default:
 		err = ErrPasoIncompleto
 	}
 	if err != nil {
-		return EstadoDeInstalacion{}, err
+		return StateOfInstallation{}, err
 	}
 
-	return s.EstadoDeInstalacion()
+	return s.StateOfInstallation()
 }
 
-// TerminarInstalacion sella la instalación: **es el paso que hace que el asistente no vuelva a
-// aparecer**. Comprueba lo imprescindible antes de sellar, para no dejar una instalación sin puerta.
-func (s *Service) TerminarInstalacion() (EstadoDeInstalacion, error) {
-	if instalada, err := s.EstáInstalada(); err != nil {
-		return EstadoDeInstalacion{}, err
-	} else if instalada {
-		return EstadoDeInstalacion{}, ErrYaInstalada
+// FinishInstallation seals the installation: **it is the step that makes the wizard never
+// appear again**. It checks the essentials before sealing, so as not to leave an installation without a door.
+func (s *Service) FinishInstallation() (StateOfInstallation, error) {
+	if installed, err := s.IsInstalled(); err != nil {
+		return StateOfInstallation{}, err
+	} else if installed {
+		return StateOfInstallation{}, ErrAlreadyInstalled
 	}
 
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 	directorio, err := s.repo.Directory()
 	if err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 	keycloak, err := s.repo.Keycloak()
 	if err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 
-	if err := s.metodoEstaConfigurado(instalacion.EntryMethod, directorioDe(directorio), keycloakDe(keycloak)); err != nil {
-		return EstadoDeInstalacion{}, err
+	if err := s.methodConfigured(installation.EntryMethod, directorioOf(directorio), keycloakOf(keycloak)); err != nil {
+		return StateOfInstallation{}, err
 	}
-	if strings.TrimSpace(instalacion.InstallationName) == "" || !contiene(languages, instalacion.Language) {
-		return EstadoDeInstalacion{}, ErrPasoIncompleto
+	if strings.TrimSpace(installation.InstallationName) == "" || !contains(languages, installation.Language) {
+		return StateOfInstallation{}, ErrPasoIncompleto
 	}
-	if strings.TrimSpace(instalacion.TimeZone) == "" {
-		return EstadoDeInstalacion{}, ErrPasoIncompleto
+	if strings.TrimSpace(installation.TimeZone) == "" {
+		return StateOfInstallation{}, ErrPasoIncompleto
 	}
-	if _, err := time.LoadLocation(instalacion.TimeZone); err != nil {
-		return EstadoDeInstalacion{}, ErrTimeZoneUnknown
+	if _, err := time.LoadLocation(installation.TimeZone); err != nil {
+		return StateOfInstallation{}, ErrTimeZoneUnknown
 	}
-	if strings.TrimSpace(instalacion.PublicAppURL) == "" {
-		return EstadoDeInstalacion{}, ErrPasoIncompleto
+	if strings.TrimSpace(installation.PublicAppURL) == "" {
+		return StateOfInstallation{}, ErrPasoIncompleto
 	}
-	if err := validarDireccionPublica(instalacion.PublicAppURL); err != nil {
-		return EstadoDeInstalacion{}, err
+	if err := validateAddressPublic(installation.PublicAppURL); err != nil {
+		return StateOfInstallation{}, err
 	}
-	if strings.TrimSpace(instalacion.SMTPHost) == "" || strings.TrimSpace(instalacion.SMTPPort) == "" || !strings.Contains(instalacion.SMTPFromEmail, "@") {
-		return EstadoDeInstalacion{}, ErrCorreoIncompleto
+	if strings.TrimSpace(installation.SMTPHost) == "" || strings.TrimSpace(installation.SMTPPort) == "" || !strings.Contains(installation.SMTPFromEmail, "@") {
+		return StateOfInstallation{}, ErrEmailIncompleto
 	}
 	ai, err := s.AIConfiguration()
 	if err != nil {
-		return EstadoDeInstalacion{}, err
+		return StateOfInstallation{}, err
 	}
 	if !ai.Tested || ai.Mode == "" {
-		return EstadoDeInstalacion{}, ErrPasoIncompleto
+		return StateOfInstallation{}, ErrPasoIncompleto
 	}
 
 	if err := s.repo.UpdateInstallation(map[string]any{"installed_at": time.Now()}, nil); err != nil {
-		return EstadoDeInstalacion{}, traducir(err)
+		return StateOfInstallation{}, translate(err)
 	}
 
-	return s.EstadoDeInstalacion()
+	return s.StateOfInstallation()
 }
 
-// --- los pasos -------------------------------------------------------------------------------
+// --- the steps -------------------------------------------------------------------------------
 
-func (s *Service) guardarPasoDeLaInstalacion(entrada PasoDeInstalacion) error {
-	nombre := strings.TrimSpace(entrada.Name)
-	if nombre == "" {
-		nombre = NombreDeFabrica
+func (s *Service) savePasoOfTheInstallation(input PasoOfInstallation) error {
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		name = NameOfFabrica
 	}
-	if len([]rune(nombre)) > MaxNameLength {
+	if len([]rune(name)) > MaxNameLength {
 		return ErrNameTooLong
 	}
-	if !contiene(languages, entrada.Language) {
+	if !contains(languages, input.Language) {
 		return ErrLanguageUnknown
 	}
-	color := strings.ToLower(strings.TrimSpace(entrada.PrimaryColor))
+	color := strings.ToLower(strings.TrimSpace(input.PrimaryColor))
 	if !colorPattern.MatchString(color) {
 		return ErrPrimaryColorInvalid
 	}
 
-	return traducir(s.repo.UpdateInstallation(map[string]any{
-		"installation_name": nombre,
-		"language":          entrada.Language,
+	return translate(s.repo.UpdateInstallation(map[string]any{
+		"installation_name": name,
+		"language":          input.Language,
 		"primary_color":     color,
 	}, nil))
 }
 
-func (s *Service) guardarPasoDeLaEntrada(entrada PasoDeInstalacion) error {
-	metodo := strings.TrimSpace(entrada.EntryMethod)
-	if !metodoValido(metodo) {
+func (s *Service) savePasoOfTheInput(input PasoOfInstallation) error {
+	method := strings.TrimSpace(input.EntryMethod)
+	if !methodValid(method) {
 		return ErrMethodUnknown
 	}
 
-	directorio, err := s.directoryDeInput(entrada.Directory, false)
+	directorio, err := s.directoryOfInput(input.Directory, false)
 	if err != nil {
 		return err
 	}
-	keycloak, err := s.keycloakDeInput(entrada.Keycloak, false)
+	keycloak, err := s.keycloakOfInput(input.Keycloak, false)
 	if err != nil {
 		return err
 	}
-	if err := s.metodoEstaConfigurado(metodo, directorio, keycloak); err != nil {
+	if err := s.methodConfigured(method, directorio, keycloak); err != nil {
 		return err
 	}
 
-	if err := s.repo.UpdateInstallation(map[string]any{"entry_method": metodo}, nil); err != nil {
-		return traducir(err)
+	if err := s.repo.UpdateInstallation(map[string]any{"entry_method": method}, nil); err != nil {
+		return translate(err)
 	}
-	if err := s.repo.UpdateDirectory(s.cambiosDeDirectorio(directorio), nil); err != nil {
-		return traducir(err)
+	if err := s.repo.UpdateDirectory(s.cambiosOfDirectorio(directorio), nil); err != nil {
+		return translate(err)
 	}
 
-	return traducir(s.repo.UpdateKeycloak(s.cambiosDeKeycloak(keycloak), nil))
+	return translate(s.repo.UpdateKeycloak(s.cambiosOfKeycloak(keycloak), nil))
 }
 
-func (s *Service) guardarPasoDeDondeEsta(entrada PasoDeInstalacion) error {
-	zona := strings.TrimSpace(entrada.TimeZone)
-	if zona == "" {
+func (s *Service) savePasoOfWhereThis(input PasoOfInstallation) error {
+	zone := strings.TrimSpace(input.TimeZone)
+	if zone == "" {
 		return ErrTimeZoneUnknown
 	}
-	if _, err := time.LoadLocation(zona); err != nil {
+	if _, err := time.LoadLocation(zone); err != nil {
 		return ErrTimeZoneUnknown
 	}
 
-	direccion := direccionPublicaDe(entrada.PublicAppURL)
-	if direccion != "" {
-		if err := validarDireccionPublica(direccion); err != nil {
+	address := addressPublicOf(input.PublicAppURL)
+	if address != "" {
+		if err := validateAddressPublic(address); err != nil {
 			return err
 		}
 	}
 
-	return traducir(s.repo.UpdateInstallation(map[string]any{
-		"time_zone":      zona,
-		"public_app_url": direccion,
+	return translate(s.repo.UpdateInstallation(map[string]any{
+		"time_zone":      zone,
+		"public_app_url": address,
 	}, nil))
 }
 
-func (s *Service) guardarPasoDelCorreo(entrada PasoDeInstalacion) error {
-	correo := entrada.Mail
-	anfitrion := strings.TrimSpace(correo.Host)
-	puesto := strings.TrimSpace(correo.FromEmail)
+func (s *Service) savePasoOfEmail(input PasoOfInstallation) error {
+	email := input.Mail
+	anfitrion := strings.TrimSpace(email.Host)
+	puesto := strings.TrimSpace(email.FromEmail)
 
 	if anfitrion == "" {
-		return ErrCorreoIncompleto
+		return ErrEmailIncompleto
 	}
-	if !strings.Contains(puesto, "@") || strings.TrimSpace(correo.Port) == "" {
-		return ErrCorreoIncompleto
+	if !strings.Contains(puesto, "@") || strings.TrimSpace(email.Port) == "" {
+		return ErrEmailIncompleto
 	}
 
 	cambios := map[string]any{
 		"smtp_host":          anfitrion,
-		"smtp_port":          strings.TrimSpace(correo.Port),
-		"smtp_security_mode": correo.SecurityMode,
-		"smtp_insecure_ack":  correo.SecurityMode == "plain" && correo.InsecureAccepted,
-		"smtp_user":          strings.TrimSpace(correo.User),
-		"smtp_from_name":     strings.TrimSpace(correo.FromName),
+		"smtp_port":          strings.TrimSpace(email.Port),
+		"smtp_security_mode": email.SecurityMode,
+		"smtp_insecure_ack":  email.SecurityMode == "plain" && email.InsecureAccepted,
+		"smtp_user":          strings.TrimSpace(email.User),
+		"smtp_from_name":     strings.TrimSpace(email.FromName),
 		"smtp_from_email":    puesto,
 	}
-	// **Vacío es «no la cambies»**, como en el directorio: la contraseña guardada no sale por la API.
-	if contrasena := strings.TrimSpace(correo.Password); contrasena != "" {
-		cambios["smtp_password"] = contrasena
+	// **Empty means "do not change it"**, as in the directory: the saved password does not leave through the API.
+	if password := strings.TrimSpace(email.Password); password != "" {
+		cambios["smtp_password"] = password
 	}
 
-	return traducir(s.repo.UpdateInstallation(cambios, nil))
+	return translate(s.repo.UpdateInstallation(cambios, nil))
 }
 
-// SMTP es el correo saliente ya resuelto, para el módulo de correo: lo de la configuración y, si no
-// hay, **el respaldo del entorno**. Declarado aquí y consumido por quien lo necesita
-// (docs/primer-arranque.md, sección 5).
-func (s *Service) SMTP() (SMTPResuelto, error) {
-	instalacion, err := s.repo.Installation()
+// SMTP is outgoing mail already resolved, for the mail module: the configuration and, if there is
+// none, **the environment fallback**. Declared here and consumed by whoever needs it
+// (docs/primer-arranque.md, section 5).
+func (s *Service) SMTP() (SMTPResolved, error) {
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return SMTPResuelto{}, traducir(err)
+		return SMTPResolved{}, translate(err)
 	}
-	if strings.TrimSpace(instalacion.SMTPHost) != "" {
-		return SMTPResuelto{
-			Host:             instalacion.SMTPHost,
-			Port:             instalacion.SMTPPort,
-			SecurityMode:     instalacion.SMTPSecurityMode,
-			InsecureAccepted: instalacion.SMTPInsecureAck,
-			User:             instalacion.SMTPUser,
-			Password:         instalacion.SMTPPassword,
-			FromName:         instalacion.SMTPFromName,
-			FromEmail:        instalacion.SMTPFromEmail,
+	if strings.TrimSpace(installation.SMTPHost) != "" {
+		return SMTPResolved{
+			Host:             installation.SMTPHost,
+			Port:             installation.SMTPPort,
+			SecurityMode:     installation.SMTPSecurityMode,
+			InsecureAccepted: installation.SMTPInsecureAck,
+			User:             installation.SMTPUser,
+			Password:         installation.SMTPPassword,
+			FromName:         installation.SMTPFromName,
+			FromEmail:        installation.SMTPFromEmail,
 			Set:              true,
 		}, nil
 	}
 
-	return SMTPResuelto{}, nil
+	return SMTPResolved{}, nil
 }
 
-// SMTPResuelto es el correo saliente que se le da al módulo de correo. `Set` en falso quiere decir
-// «no hay nada configurado»: el módulo usa entonces lo del entorno.
-type SMTPResuelto struct {
+// SMTPResolved is the outgoing mail given to the mail module. `Set` false means
+// "nothing is configured": the module then uses the environment one.
+type SMTPResolved struct {
 	Host             string
 	Port             string
 	SecurityMode     string
@@ -665,7 +665,7 @@ type SMTPResuelto struct {
 	Set              bool
 }
 
-// El sello lo pone el asistente, y **con la identidad de nadie**: no hay sesión todavía. Se marca el
-// actor como vacío a propósito, y queda dicho aquí para que no sorprenda: es la única escritura de la
-// aplicación que no tiene detrás a una cuenta (docs/primer-arranque.md, sección 6).
+// The seal is set by the wizard, and **with no one's identity**: there is no session yet. The
+// actor is marked empty on purpose, and it is stated here so it does not surprise anyone: it is the only write in the
+// application that does not have an account behind it (docs/primer-arranque.md, section 6).
 var _ = auth.Identity{}

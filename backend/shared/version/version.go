@@ -1,28 +1,28 @@
-// Package version dice qué versión es este software.
+// Package version says which version this software is.
 //
-// **Es una constante escrita a mano y no la fecha de compilación**: una fecha cambia en cada
-// compilación sin decir nada nuevo, y dos instalaciones con el mismo código dirían cosas distintas.
-// Lo que hace falta saber —qué versión está puesta— lo dice el número.
+// **It is a hand-written constant, not the build date**: a date changes on every
+// build without saying anything new, and two installations with the same code would say different things.
+// What needs to be known —which version is installed— is said by the number.
 //
-// **Se cambia al cerrar una versión**, en el mismo trabajo en que se etiqueta el repositorio: la
-// versión de la aplicación y la del esquema de la base son la misma cosa, y `1.0.2` es la que nombra
-// `backend/migrations/v1.0.2.sql` (docs/ambientes.md, sección 5).
+// **It changes when a version is closed**, in the same work in which the repository is tagged: the
+// application version and the database schema version are the same thing, and `1.0` is the one that names
+// `backend/migrations/v1.0.sql` (docs/ambientes.md, section 5).
 //
-// Vive en `shared` porque lo lee el módulo que publica la marca y lo puede leer cualquiera: no depende
-// de nadie y nadie depende de él (docs/arquitectura.md, sección 4).
+// The format is **FEATURE.PATCH**: the first number identifies a feature and the second a
+// patch. It lives in `shared` because the module that publishes the brand reads it and anyone can read it.
 package version
 
-// Version es la versión de esta instalación, sin la `v`: la `v` la pone la interfaz al enseñarla
-// (docs/modules/settings.md, sección 5.9).
-const Version = "1.0.2"
+// Version is the version of this installation, without the `v`: the interface adds the `v` when showing it
+// (docs/modules/settings.md, section 5.9).
+const Version = "1.0"
 
-// Development distingue el árbol todavía abierto de una versión publicada con etiqueta. Al cerrar
-// una versión pasa a false en el mismo cambio que crea la etiqueta y actualiza SourceURL.
+// Development distinguishes the still-open tree from a published, tagged version. When a
+// version is closed it turns false in the same change that creates the tag and updates SourceURL.
 const Development = true
 
-// License es el identificador SPDX de la licencia aplicable a este árbol.
+// License is the SPDX identifier of the license applicable to this tree.
 const License = "AGPL-3.0-only"
 
-// SourceURL identifica el código fuente correspondiente. Durante el desarrollo lleva al repositorio;
-// una versión publicada debe llevar a la etiqueta exacta de Version.
+// SourceURL identifies the corresponding source code. During development it points to the repository;
+// a published version must point to the exact tag for Version.
 const SourceURL = "https://github.com/Catalina-Support/catalina-support"

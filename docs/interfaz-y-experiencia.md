@@ -1,590 +1,40 @@
-# Interfaz y experiencia
+# Interface and experience
 
-> **Estado:** as-built
-> **Última actualización:** 2026-11-05
->
-> **Decisión del responsable, 2026-11-05.** Las fechas se leen en **ISO `AAAA-MM-DD hh:mm`**, en 24
-> horas y con el mismo orden en español y en inglés. En móvil y tableta vertical el conmutador de la
-> vista doble conserva **Principal** e **Interno**; «Los dos» no se ofrece porque no caben dos
-> columnas. `/setup` sigue volviendo al paso 1 al recargar y no promete recordar la posición.
->
-> **Corrección de QA, 2026-11-03.** El pie del menú lateral repetía «Administrador» tres veces
-> cuando el nombre, el papel y la capacidad coincidían. La capacidad sólo se añade cuando aporta
-> algo distinto del papel.
->
-> **Cambio coordinado aprobado, implementado y verificado el 2026-10-22.** La sección 51 reduce a 16 px el margen horizontal de las
-> cuatro bandejas, elimina su máximo de ancho y fija Ticket y Action en los extremos con aire
-> interior. El responsable cerró y aprobó el repaso con 1A–4A; la implementación coincide con
-> `modules/tickets.md` y `modules/ai.md`.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 50 añade la tarjeta **Icono del sitio** y define
-> la actualización inmediata del favicon en todas las pestañas. El responsable cerró 1A–14A y
-> corrigió el fallback: sin icono propio se usa el logo claro efectivo. Pasaron 253 pruebas frontend,
-> las fronteras y la compilación de producción.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 49 sustituye las dos
-> entradas generales por **Tickets**, reserva Usuarios y Clasificación a Admin y repasa la
-> terminología visible completa del área de tickets.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** El diálogo de alta de `/users`
-> incorpora búsqueda de Active Directory por usuario o correo cuando AD es el método vigente,
-> resultados seleccionables y confirmación explícita al vincular una cuenta local. Keycloak se
-> muestra deshabilitado explicando que la cuenta nace en el primer acceso. Decisiones 4A–15A, con
-> 6B, cerradas por el responsable.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 47 añade el selector **Public / Private** al
-> editor del principal, distingue visualmente las notas privadas y garantiza su ausencia total en la
-> vista del Usuario. El responsable cerró y aprobó 1A–26A; se verificó el flujo real con ambos papeles.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 46 lleva `All · Assigned · Watching` a la
-> primera fila de **My tickets** y abre en `All`. La lista representa exclusivamente asignación u
-> observación actuales, separada por nivel y sin ampliarse por la capacidad Admin. El responsable
-> cerró 4A y 6A–9A y aprobó el documento.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 45 corrige el estado activo del menú lateral.
-> El hallazgo es que `/tickets` se evalúa hoy como prefijo y queda seleccionado a la vez que
-> **Tickets principales**, **Tickets internos** o **Clasificación**. El responsable eligió 1A–4A:
-> una sola entrada activa, fondo suave sin sombra, pertenencia de alta y detalle a **Mis tickets**,
-> y pertenencia de las fichas de usuario y correo a **Usuarios** y **Configuración**. La función
-> de resolución se cubre con pruebas unitarias; la compilación y las 246 pruebas del frontend pasan.
-> El navegador confirmó selección única en todas las entradas y en alta y detalle de ticket, ficha
-> de usuario y editor de correos.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 43 corrige la
-> composición del papel operativo y la insignia administrativa en la lista de usuarios. El
-> responsable eligió 1A–4A: el papel ocupa
-> la primera fila y la insignia **Admin / Administrador** una segunda, alineada a la izquierda y con
-> una separación vertical pequeña y constante, tanto en la tabla de escritorio como en las tarjetas
-> de pantallas estrechas. Pasaron las 243 pruebas del frontend, sus fronteras y la compilación. Se
-> añadió una regresión Playwright común a PC y móvil; el entorno aislado no llegó a ejecutarla por un
-> fallo de montaje de su volumen `node_modules`, ajeno a esta interfaz.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-19.** La sección 44 retira la tabla y las tarjetas
-> del Dashboard, reduce sus filtros, corrige los tokens de color transparentes en los ocho temas,
-> evita el solapamiento de fechas y sustituye CSV por un XLSX agregado de seis hojas. El responsable
-> cerró 1A–4A, propuso XLSX en 5, eligió 6A–14A, corrigió el nombre en 15A y eligió 16A. No quedan
-> decisiones abiertas. Pasaron las 241 pruebas del frontend, fronteras y compilación; el navegador
-> confirmó las barras en los ocho temas, los cuatro filtros y la ausencia de detalle individual.
->
-> **Implementado y verificado el 2026-10-18.** La sección 44 define la navegación y presentación
-> accesible del nuevo Dashboard.
->
-> **Implementado el 2026-10-18.** La sección 43 adapta cuentas, navegación y avisos al papel
-> operativo más capacidad administrativa.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-17.** La sección 42 aprovecha el alto
-> disponible en las tablas operativas de tickets y usuarios: 16 px exteriores arriba y abajo, 12 px
-> entre cabecera y tabla, fila de acciones de 42 px y contenedor estable hasta el borde inferior.
-> El hallazgo es que hoy el armazón reserva 32 px arriba y 40 px abajo, la bandeja añade 24 px entre
-> bloques y sólo tickets calcula el alto restante; Usuarios conserva el flujo normal de página. El
-> responsable cerró el repaso con 1A–15A; no quedan decisiones abiertas. Pasaron las 238 pruebas
-> del frontend, sus fronteras y la compilación. El navegador confirmó en las bandejas de tickets y
-> Usuarios la cabecera compacta, el uso del alto disponible y la conservación de las tarjetas móviles.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-17.** La sección 41 reduce y
-> recompone el menú lateral: 208 px abierto y 56 px plegado, marca vertical centrada, logo mayor y
-> un único control de plegado en la parte superior. También adopta **Classification / Clasificación**
-> como nombre breve de la pantalla conjunta de categorías y etiquetas. El hallazgo de partida es que
-> esta sección todavía documentaba y la implementación todavía usa 240/64 px y una cabecera
-> horizontal que desplaza el logo al plegarse. El responsable cerró el repaso con 1A, 2A, 3B, 4C,
-> 5A–14A; no quedan decisiones abiertas. Pasaron las 238 pruebas del frontend, sus fronteras y la
-> compilación. El navegador confirmó escritorio abierto y plegado, cajón móvil, el control único,
-> la marca centrada y Classification con sus dos tarjetas.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-16.** La sección 40 distingue el
-> rótulo visible de `en espera` según quien consulta el ticket: el Usuario leerá `Waiting for you` /
-> `Esperándote`, mientras Soporte, Desarrollo y el Administrador leerán `Waiting` / `Esperando`.
-> La diferencia se aplicará en toda la interfaz, sin cambiar el valor técnico, la API, la base de
-> datos ni los correos. El responsable eligió 1A–4A en el repaso previo; no quedan decisiones
-> abiertas. Pasaron 76 pruebas focalizadas, las fronteras del frontend y la compilación.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-16.** La sección 39 convierte la tabla
-> de las bandejas en el área desplazable que ocupa el alto restante, fija verticalmente sus
-> encabezados, repara el separador de Ticket y elimina los tooltips duplicados. El responsable eligió
-> 1A–13A. Como hallazgos, la sección 37 prohibía fijar verticalmente el encabezado y la sección 36.2
-> combinaba el tooltip propio con `title`; ambos contratos quedaron corregidos. Pasaron nueve pruebas
-> focalizadas, las fronteras y la compilación. El navegador verificó PC, tableta y móvil, scroll en
-> ambos ejes, carga 20→27, restauración interna, ayuda única sólo al truncar y los ocho temas.
-> **Corrección de compatibilidad del 2026-10-16:** Action/Acción declara `text-left` directamente en
-> su `th`; depender de la herencia de la fila permitía que Firefox aplicara su alineación nativa.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-16.** La sección 38 sustituye la
-> paginación visible de las bandejas por carga progresiva con scroll, acorta el estado inglés del
-> usuario a `Waiting` y alinea a la izquierda el encabezado Action/Acción. El responsable eligió
-> 1A–10A y no quedaron decisiones abiertas. Pasaron siete pruebas focalizadas y la compilación del
-> frontend. El navegador confirmó 20 elementos iniciales y 27 tras llegar al final, sin paginación,
-> en PC, tableta y móvil; también confirmó `Waiting`, las dos alineaciones y la restauración de los
-> 27 elementos y de la posición al volver desde el detalle.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-15.** La sección 37 mantiene
-> visible la columna Ticket durante el desplazamiento horizontal de las tablas amplia e intermedia.
-> El responsable eligió 1A–7A: sólo se fija Ticket, únicamente en el eje horizontal, con su ancho
-> actual, fondo opaco del tema y borde derecho; se comprobarán los ocho temas. Durante la preparación
-> se detectó que la sección 36 impedía el desplazamiento que esta decisión necesita. El responsable
-> corrigió el contrato con 1A–3A: desde 768 px se conserva una tabla con desplazamiento nativo, sin
-> aviso adicional, y sólo por debajo se cambia a tarjetas. No quedan decisiones abiertas. La prueba
-> específica y la compilación pasaron. En navegador, la
-> tabla aparece a 768 px y las tarjetas a 767 px; al desplazar 165.5 px, la segunda columna se movió
-> pero Ticket conservó exactamente su posición. Los ocho temas mostraron fondo opaco y borde de 1 px.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-15.** La sección 36 hace
-> visible el encabezado de la última columna de las bandejas de PC. La comprobación real confirmó
-> que «Abrir» sí vive dentro de un `td`, pero su `th` estaba oculto visualmente y por eso parecía
-> quedar fuera de la tabla. El responsable eligió 1B, 2A, 3A, 4A, 5A, 6A, 7A–10A y, en el repaso
-> integral de esta tabla, 1A–12A, 13B+13C, 14A–24A. Corrigió expresamente el orden de las columnas.
-> No quedaron decisiones abiertas. Pasaron la prueba específica y la compilación del frontend; el
-> navegador confirmó once columnas en ancho amplio, nueve en intermedio y tarjetas antes de que
-> aparezca desplazamiento horizontal.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-15.** La sección 35 cambia
-> Motivo/Reason por Resumen/Summary en todas las vistas, elimina los dos botones de reintento y deja
-> estados discretos sólo en la ficha. El responsable eligió 1A–20B y no quedan decisiones abiertas.
-> La interfaz quedó sin acciones manuales, presenta `—` sin resultado vigente y reserva el estado
-> discreto para la ficha. Pasaron las 231 pruebas del frontend, sus fronteras y la compilación.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-15.** La sección 34
-> iguala todos los desplegables a los 42 px reales del conmutador Main/Both/Internal. El responsable
-> eligió 1A–5A: altura fija y global, sin modificar el conmutador ni la configuración de recarga del
-> entorno. Pasaron las 232 pruebas del frontend y la compilación; un navegador limpio midió 42 px,
-> fuente de 14 px y padding de 12 × 8 px. No quedan decisiones abiertas.
->
-> **Ajuste implementado y verificado el 2026-10-15, con aprobación explícita del responsable.** La
-> sección 33 registra que los 52 px se comprobaron correctamente en un navegador limpio, pero
-> resultaron demasiado grandes. El responsable eligió 1A, 2A y 3A: todos los desplegables usan ahora
-> 48 px, con el padding y la tipografía actuales. Pasaron las 232 pruebas del frontend, la
-> compilación y la medición en una pestaña nueva; no quedan decisiones abiertas.
->
-> **Corrección implementada y verificada el 2026-10-15, con aprobación explícita del responsable.**
-> La sección 32 registra que los 44 px de la sección 31 sí llegaron al navegador, pero aún se
-> percibían demasiado delgados. El responsable eligió 1A, 2A y 3A: todos los desplegables usan
-> ahora 52 px y conservan la tipografía actual. Pasaron las 232 pruebas del frontend, la compilación
-> y la medición real; no quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-15, con aprobación explícita del responsable.** La sección
-> 31 alinea la altura y el espaciado de todos los desplegables con los campos de texto y los botones.
-> El responsable eligió 1A–5A; pasaron las 232 pruebas del frontend, la compilación y la revisión
-> real en PC y móvil. No quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-15, con aprobación explícita del responsable.** La sección 30 hace visibles la calidad de
-> las propuestas y los errores de cada resumen sin perder borradores durante el refresco. El
-> responsable cerró 1A–15A, con 8B, y corrigió la propuesta retirando dos ayudas redundantes del
-> editor y del panel de revisión; no quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección 29 sustituye el modal y sus cinco
-> tonalidades por generación profesional inmediata y revisión inline independiente en cada editor.
-> El responsable cerró 1A–15A con 3B, 6B, 7A, 10B y 11B; no quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 28 corrige el espacio interno
-> que la vista doble todavía reserva para una ficha oculta y hace que cada conversación use por
-> completo su mitad y habilita la comparación desde 1152 px. El responsable eligió 1A–6A, 7B y
-> 8B; el repaso está cerrado sin decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 27 da desplazamiento y ancho independientes a los dos tickets de la vista doble, sin estrecharlos
-> en pantallas pequeñas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 26 hace visible el catálogo local desde que se abre la pantalla y convierte su botón en una
-> actualización sin salto visual.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 25 elimina las confirmaciones nativas del navegador y añade al paso 1 el selector completo de tema
-> y el control institucional de color, reutilizando los componentes y reglas existentes.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección 24 convierte cada ficha de
-> modelo en el único punto de activación o desactivación, lleva el saludo a un toast que identifica
-> el modelo y convierte la propia vista previa del logo en el control de carga. También enmienda la
-> política general de toast: todos admiten cierre manual y duran como máximo diez segundos.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección 23 corrige el catálogo local que
-> hoy sólo muestra «Descargando», bloquea el avance prematuro del asistente, añade la prueba manual
-> fechada y lleva los dos logos al primer paso. El comportamiento se cerró con el responsable antes
-> de escribir esta propuesta.
->
-> **Enmienda implementada para 1.0.0, 2026-10-14.** La sección 22 define selección, chip accesible,
-> edición en el lugar, filtro múltiple y orden de prioridades en PC y móvil. No se modifica código
-> antes de implementarla. El responsable la aprobó explícitamente.
->
-> **Corrección aprobada y verificada el 2026-10-10:** el repaso de la sección 21 encontró que el
-> documento prometía conservar el enlace de fuente en el menú plegado, mientras la implementación
-> y su prueba lo ocultan hasta volver a desplegarlo. El responsable eligió 39A: documentar el
-> comportamiento actual, sin añadir otro icono a la barra plegada. El responsable aprobó
-> explícitamente 39A.
->
-> **Enmienda implementada y verificada el 2026-10-10: fuente y licencia visibles.** La sección 21
-> incorpora un enlace discreto en la entrada y el menú, alimentado por la marca pública. Pasó las
-> pruebas de componente y el recorrido aislado en PC y móvil.
->
-> **Enmienda implementada y verificada el 2026-10-08: ocultar la ayuda sin IA configurada.** La
-> sección 20 hace que el botón y su modal dependan de la capacidad recibida con el detalle del
-> ticket. El responsable aprobó 1A–3A y confirmó mantener la IA obligatoria.
->
-> **Corrección aprobada e implementada el 2026-10-08.** No existe un recorrido real de ticket sin IA configurada:
-> la obligatoriedad vigente lleva antes a Configuración. El responsable decidió conservarla. El
-> estado falso se probará en el componente y el recorrido de navegador verificará el estado
-> configurado. Las pruebas finales respetan esta frontera.
->
-> **Enmienda implementada y verificada el 2026-10-08: modal «Mejorar con IA».** La sección 19
-> describe el botón con icono, el editor sencillo, las cinco tonalidades, la revisión y sus estados.
-> Pasó pruebas unitarias y el recorrido real en PC y móvil, en el entorno desechable.
->
-> **Enmienda implementada y verificada el 2026-10-08 (bloque 6).** El único fleco visual registrado en
-> `docs/arquitectura.md` era un repaso de formato sin alcance ni criterio de cierre. La sección 18
-> define la revisión completa elegida por el responsable en 1A–14C. Lo existente continúa
-> as-built; el responsable aprobó explícitamente esta enmienda el 2026-10-08.
->
-> **Hallazgo corregido y verificado el 2026-10-08.** El bloque 5 encontró cifras de RAM distintas entre
-> los selectores y el administrador, y un error genérico cuando un modelo no cabe. La sección 17
-> alinea las cifras y define el toast elegido en 17A y 22A. La corrección fue aprobada explícitamente
-> el 2026-10-08.
->
-> **Enmienda propuesta el 2026-10-06.** Lo existente continúa as-built. La sección 16 define el
-> idioma global como primer control y la experiencia para configurar, descargar y activar la IA
-> obligatoria. El repaso quedó cerrado, la propuesta fue aprobada y la implementación fue verificada.
->
-> **Enmendado el 2026-10-06**, con aprobación explícita del responsable. Los resultados de guardar y
-> probar conexiones en `/settings` y `/setup` se mostraban en un aviso al principio del documento. En una pantalla
-> larga, el resultado queda fuera de la parte visible y parece que la acción no respondió. El
-> responsable confirmó un toast compartido, fijo en la ventana, para esos resultados. Los avisos que
-> explican una condición de la pantalla permanecen dentro de su sección. Se implementó y verificó en
-> PC y móvil.
->
-> **Enmendado el 2026-10-05**, con aprobación explícita del responsable. Configuración tenía el mismo
-> problema visual que tuvo el paso 3 de `/setup`: una lista larga puede ocultar la opción resaltada.
-> El responsable confirmó aplicar en `/settings` el mismo campo de sólo lectura antes del buscador,
-> con el identificador IANA exacto, actualización inmediata y la hora y el desfase debajo. Se
-> implementó y se verificó en PC y móvil.
->
-> **Enmendado el 2026-10-05**, con aprobación explícita del responsable. Al revisar todas las vistas se
-> encontró que los controles de navegación de cabecera ya están a la izquierda en el alta y el
-> detalle de tickets y en la ficha de usuario, pero `/mail` coloca a la derecha su vuelta a
-> Configuración aunque este mismo documento dice desde el 2026-09-29 que debe ir a la izquierda.
-> El responsable confirmó que se unifiquen los controles de cabecera como icono antes del título y
-> que los enlaces de flujo dentro del contenido conserven su presentación. Se corrigió `/mail` y se
-> verificó la posición y el regreso a Configuración en PC y móvil.
->
-> **Enmendado el 2026-10-05**, conforme a `docs/primer-arranque.md` aprobado: el paso 3 de `/setup`
-> muestra antes del buscador un campo de sólo lectura con la zona seleccionada. Enseña el
-> identificador IANA exacto, se actualiza en el acto al elegir en la lista y permite seleccionar y
-> copiar el texto; la hora y el desfase continúan debajo. Se verificó en PC y móvil.
->
-> **Enmendado el 2026-10-04**, conforme a `docs/prueba-local.md` aprobado: `/setup` es la excepción
-> inicial al idioma del navegador. Una instalación nueva se presenta entera en inglés; su selector
-> cambia todos los textos, `html[lang]` y el valor recordado al instante. Al reanudar manda el idioma
-> ya guardado en la instalación.
->
-> **Enmendado el 2026-10-03**, conforme a `docs/prueba-local.md` aprobado: Los formularios de
-> Keycloak en Configuración y primer arranque incorporan la dirección interna opcional, separada del
-> emisor público, con ayuda ES/EN. El selector de Configuración permite elegir métodos todavía
-> vacíos para mostrar sus campos; la selección es un borrador hasta guardar con éxito (enmienda
-> §5.1.b aprobada).
->
-> **Enmendado el 2026-09-30 (novena vez)**: **las tarjetas de Configuración se ordenaron y cada una
-> lleva lo que su título dice**. Estaban descolocadas desde el cambio anterior: «La numeración y el
-> reparto» tenía dentro sólo el idioma, y el prefijo y el reparto vivían en «Región horaria y dirección
-> pública». Ahora son seis, en este orden: **La instalación** (nombre e idioma) · **La marca** (logo y
-> color) · **Método de autenticación** · **La numeración y el reparto** · **Región horaria y dirección
-> pública** · **Los correos** (`docs/modules/settings.md`, sección 5.11).
->
-> **Enmendado el 2026-09-29 (octava vez)**: en **Configuración** entran **la región de la instalación** y
-> **la dirección pública** (decisiones 13 a 15 de `docs/modules/settings.md`). La región se elige de una
-> **lista de zonas con buscador** y la pantalla enseña **la hora que es en ella y su desfase**; la
-> dirección se escribe con su esquema, su host y —si hace falta— su puerto, con **`localhost` permitido**
-> y **un aviso, sin bloquear nada, cuando no es https**.
->
-> **Enmendado el 2026-09-29 (séptima vez)**, a petición del responsable, al usar el producto: (1) el
-> **número del ticket manda** —más grande, y crece en pantallas anchas— y **se retira el cartel «El ticket
-> interno»**; (2) los **botones de sólo icono se achican** (de 44 px a 36, que sigue por encima de lo que
-> se puede pulsar); (3) en **Configuración**, «Cómo se entra» pasa a llamarse **«Método de
-> autenticación»**; (4) el botón **«Configuración» de la pantalla de correos** se cambia por **el botón de
-> atrás** —la flecha, a la izquierda—, igual que en las listas de tickets; y (5) en **Usuarios**, el botón
-> de mandar el enlace pasa a llamarse **«Cambiar contraseña»** y **sólo se enseña en las cuentas locales**
-> (decisión 90 y `docs/usuarios-y-permisos.md`).
->
-> **Enmendado el 2026-09-29 (sexta vez)**, a petición del responsable, al usar el producto: (1) en la
-> cabecera del ticket, **el número de tu equipo va primero y con más peso** —Desarrollo ve primero el
-> **interno**; Soporte y el Administrador, el **principal**— y **se retiran los enlaces «Ver el ticket
-> interno» y «Ver el principal»**, porque para eso está el conmutador (decisión 87); (2) **«En espera»
-> sólo se confirma**, sin pedir texto, y **cerrar sigue exigiendo el comentario** (decisión 88); y (3) la
-> **lista de a quién etiquetar sale junto al cursor**, donde se está escribiendo, en vez de encima del
-> bloque del comentario (decisión 89).
->
-> **Enmendado el 2026-09-29 (quinta vez)**, a petición del responsable, al usar el producto: (1) en las
-> tablas de resumen, **la columna «Ticket» enseña sólo el número** y **la categoría y las etiquetas se
-> agrupan en una columna nueva, «Clasificación»** (decisión 86); (2) **el responsable se reasigna con un
-> botón junto a su nombre**, que abre un modal —el campo «Asignar a» suelto desaparece—; (3) **los
-> botones de volver van a la izquierda y son sólo un icono** (una flecha del proyecto, cuadrada); (4) el
-> **área de trabajo es más ancha** en pantallas grandes —`px-5`, o `px-10` a partir de tablet—, sin llegar
-> a ocupar todo el ancho; y (5) **los dos resúmenes del motor se refrescan solos** mientras están
-> pendientes, después de **cualquier** cambio (antes sólo tras pulsar «Volver a resumir», y el campo se
-> quedaba en «Generando…» hasta recargar: lo reportó el responsable como un cuelgue). **La mención, de
-> paso, se ve como una mención**: con su `@` delante y con un color del tema que la distingue.
->
-> **Enmendado el 2026-09-29 (cuarta vez)**, al aclararse quién etiqueta (decisión 85): el **modal de
-> etiquetas** lo tienen **los dos equipos**, cada uno desde el ticket en el que trabaja —Soporte en el
-> principal, Desarrollo en el interno—, y **las etiquetas son del principal** (el interno las hereda):
-> cambiarlas desde cualquiera de los dos cambia las mismas. Es lo que quiere decir «clasificar es de los
-> dos equipos», y **no** toca la regla de que Desarrollo no escribe el texto del principal.
->
-> **Enmendado el 2026-09-29 (tercera vez)**, al comprobarse que dos decisiones se contradecían: **el
-> catálogo se cura** (decisión 84). Escribir una etiqueta nueva en un ticket **ya no la crea**: quien
-> etiqueta **elige de las que hay** —el modal de la ficha sólo ofrece las del catálogo— y **los nombres
-> nuevos los estrena el Administrador** en la pantalla del catálogo. A quien no lo es, poner una
-> etiqueta que no existe le responde **422** con su aviso, en vez de estrenarla sin querer.
->
-> **Enmendado el 2026-09-29 (segunda vez)**, a petición del responsable: **el usuario no pone etiquetas**
-> (decisión 82) —**el alta no lleva ese campo** y **la línea de etiquetas de la ficha no se le enseña**—,
-> porque etiquetar es de **Soporte y Desarrollo**; y **se etiqueta en un modal**: **todas las etiquetas
-> del catálogo** con cuántos tickets lleva cada una, un **buscador**, **casillas** para marcar y
-> desmarcar varias a la vez —las del ticket salen marcadas— y **«Guardar» al final** (decisión 82). El
-> **catálogo lo mantiene sólo el Administrador** (decisión 83), así que en la pantalla del catálogo los
-> botones de crear, renombrar y retirar **no se le enseñan a Soporte**. Y **salir de la aplicación se
-> confirma**: el botón de salir del menú abre su ventana antes de cerrar la sesión.
->
-> **Enmendado el 2026-09-29**, **corrección del responsable** sobre la decisión 78: el desplegable del
-> ticket **no es una lista de acciones, es para cambiar de estado**, y enseña **la lista de estados** —la
-> misma en los principales y en los internos—, con **el estado actual como primera opción**, marcado y
-> sin poder elegirlo, y **sólo los estados a los que el ticket puede pasar ahora** (decisión 80). Elegir
-> uno abre **una sola ventana** que dice a cuál se pasa y, **si esa transición necesita un texto, lo pide
-> ahí**: el motivo al escalar, qué se ha hecho al resolver, la pregunta al ponerse en espera y **el
-> comentario al cerrar, que es obligatorio** (decisión 81). Y las acciones que tenían nombre **son esos
-> mismos estados**: en un interno, «En espera» devuelve el caso a Soporte sin cerrarlo y «Cerrado» sin
-> resolver lo devuelve y lo cierra; en un principal, «En espera» es preguntarle al usuario y «Cerrado»
-> desde cerrado es reabrirlo.
->
-> **Enmendado el 2026-09-28 (sexta vez)**, a petición del responsable: **la entrada, cuadrada**
-> (decisión 79). El recuadro del logo no medía lo mismo que el formulario, y el idioma y el tema medían
-> cada uno lo suyo —**medido: logo 136 px, formulario 329, controles 256, idioma 104 y tema 140**—. La
-> causa era doble: el logo llevaba **tope de ancho propio** (288 y 320 px) y, sobre todo, **la columna
-> de la entrada centra a sus hijos**, así que un componente **encoge hasta lo que mida su contenido**
-> aunque por dentro ocupe el 100 %. El ancho se pide ahora **en el elemento** —el logo, la tarjeta y los
-> controles—, y los dos desplegables **se reparten a medias**. Medido después: **380 = 380 = 380**, y
-> 184 cada desplegable. Hay una prueba que lo mide.
->
-> **Enmendado el 2026-09-28 (quinta vez)**, a petición del responsable: **las acciones del ticket, en un
-> solo desplegable** (decisión 78). Eran cuatro botones sueltos en la ficha —«Preguntar al usuario»,
-> «Escalar», «Resolver», «Cerrar» en el principal; «Pedir algo a Soporte», «No es un cambio de código»,
-> «Resolver» y «Cerrar» en el interno— y el responsable no les veía el sentido sueltos. Ahora es **un
-> desplegable de acciones**, nombradas **por lo que hacen** —no por el estado al que llevan, que sigue
-> en su chip—, y **las que piden algo (el motivo, la pregunta) siguen abriendo su ventana**. Vive **en
-> la fila de arriba cuando se ve un solo ticket** y **en la cabecera de cada columna cuando se ven los
-> dos**. Y **«Escalar a Desarrollo» pasa a «Escalar»**.
->
-> **Enmendado el 2026-09-28 (cuarta vez)**, a petición del responsable: **las ventanas salen centradas**
-> (decisión 77). No salían: el `<dialog>` nativo se centra con el `margin: auto` de la hoja del
-> navegador, y **la preparación de Tailwind pone `margin: 0` a todo**, así que aparecían en la esquina
-> —medido: `x: 0, y: 0`—. Se les devuelve el `auto`, con altura máxima y desplazamiento propio para que
-> una ventana alta no se salga. Y **el ✕ de la ventana se llama «Cerrar»**, no «Cancelar»: se llamaba
-> igual que el botón de cancelar de dentro, y eran dos botones con el mismo nombre.
->
-> **Enmendado el 2026-09-28 (tercera vez)**, a petición del responsable: **los iconos del ticket son los
-> del proyecto** (decisión 76). El de copiar el número era el carácter `⧉` —un cuadrado con otro detrás,
-> que a 16 px se lee como un cuadrado— y el lápiz de editar, `✏`, que **según la fuente del equipo sale
-> como emoji de colores**: los dos se parecían. Ahora son **svg propios** —como los del menú y sin
-> bibliotecas—: **dos hojas superpuestas** para copiar, un **visto** para confirmarlo y un **lápiz
-> inclinado** para editar. El botón los recibe **por su nombre**, no por su carácter.
->
-> **Enmendado el 2026-09-28 (segunda vez)**, a petición del responsable: en las listas, **el nombre del
-> módulo, los filtros y «Nuevo ticket» van en una sola fila** (decisión 75), que era lo que faltaba para
-> no gastar un renglón de cabecera: la tabla gana ese alto. En un ancho corto se reparten solos —el
-> nombre, los filtros y el botón a la derecha si caben, y lo que no quepa, debajo—.
->
-> **Enmendado el 2026-09-28**, a petición del responsable, al usar el ticket: **todo se edita donde se
-> muestra** (decisión 74). En la ficha, la **categoría** es un desplegable en su propia línea, las
-> **etiquetas** son fichas con su aspa y un campo pequeño para añadir, los **observadores** llevan su
-> **«Añadir»** con el buscador de personas además del aspa de cada uno, y el **asunto** y la
-> **descripción** llevan su lápiz que los convierte **en el sitio** en un campo con «Guardar» y
-> «Cancelar». **Se van los formularios aparte** —el de «cambiar la clasificación» y el diálogo de
-> editar el ticket—, que era lo que hacía que no se encontrara. Además: el número y el estado del
-> ticket **se enseñaban dos veces** —los pintaba la cabecera de la página y la del propio ticket— y
-> ahora los pinta sólo la de la página; y en el editor se puede **etiquetar escribiendo `@`**, con la
-> lista filtrada **por nombre o por correo** mientras se escribe.
->
-> **Enmendado el 2026-09-27 (quinta vez)**, a petición del responsable, al usarlo: **la lista lleva un
-> solo botón «Buscar»**, que abre un modal con todos los criterios —texto, vista, tipo, estado,
-> categoría y etiqueta—, y en su cabecera queda **el resumen de lo que está filtrado** con su botón de
-> quitar; las tres filas de filtros se comían la pantalla y **la de categorías se salía** (sección 3.3).
-> El título **«Qué se puede hacer»** de la tarjeta de acciones de la ficha **se retira**, porque se
-> malinterpretaba. La **vista del ticket** pasa a ser **la del papel** —principal para Soporte, interno
-> para Desarrollo—, «Los dos» enseña **sólo las dos conversaciones** sin las fichas, y el botón
-> **«Retirar» de una categoría sólo se le enseña al Administrador**. La pantalla del catálogo pasa a
-> tener **dos mitades con el mismo peso**, con las etiquetas pudiéndose **crear, renombrar y retirar**.
->
-> **Enmendado el 2026-09-27 (cuarta vez)**, a petición del responsable: en Configuración, **cada
-> método de entrada enseña sólo su configuración** —«Cuentas de la aplicación» no enseña ninguna, el
-> directorio sale con la organización y el reino con Keycloak—. Antes se veían las dos a la vez
-> (sección 3.8).
->
-> **Enmendado el 2026-09-27 (tercera vez)**, a petición del responsable: **copiar el número** de un
-> ticket es un **botón de sólo icono**, y al copiar **se cambia por un visto verde unos segundos**. El
-> inventario de componentes (sección 6.3) recoge las dos cosas que hicieron falta: una **cuarta forma**
-> de botón —la verde de la confirmación— y que un botón pueda ser **sólo un icono**, con su nombre
-> accesible obligatorio.
->
-> **Enmendado el 2026-09-27 (segunda vez)**, al entrar **las categorías y las etiquetas**
-> (`docs/modules/tickets.md`, decisiones 64 a 68): el **alta pide la categoría** —es obligatoria: sin
-> ella no se crea el ticket— y acepta **etiquetas** en minúsculas con guion medio y sugerencias; la
-> **lista** las enseña como **chips en el renglón, debajo del número** (y en las tarjetas del móvil),
-> con **chip de categoría y de etiqueta para filtrar**; la **ficha** deja cambiarlas a quien puede
-> editar el ticket; y el menú del Administrador y de Soporte estrena la pantalla **«Categorías y
-> etiquetas»**, que es donde se mantiene el catálogo.
->
-> **Enmendado el 2026-09-27**, al entrar **las menciones y los observadores** (`docs/modules/tickets.md`,
-> decisiones 58 a 63): el editor estrena un botón **«Etiquetar»** —y basta escribir `@`— que mete el
-> nombre de un técnico o de un desarrollador **dentro del comentario, resaltado**; eso lo convierte en
-> **observador** del ticket, que **no es lo mismo que el asignado**. «Mis tickets» lleva un chip nuevo
-> —actualmente **Todos · Asignados · Observo**, según la sección 46—, la ficha tiene su lista de **«Observadores»** con su aspa para
-> quitarlos (Soporte y Desarrollo), y quitar a alguien **se cuenta en la línea de tiempo**.
->
-> **Enmendado el 2026-09-27**, al pedir el responsable **dos columnas nuevas en la lista de tickets**,
-> que redacta un motor de inteligencia artificial (`docs/modules/ai.md`): **«Motivo»** —de qué va el
-> ticket— y **«Última acción»** —qué fue lo último que pasó—, las dos **en el idioma de quien mira**.
-> Y con ellas, **dos nombres que cambian**: la columna «Número» pasa a llamarse **«Ticket»** y «Última
-> actualización» pasa a **«Fecha actualización»** (sección 3.3).
->
-> **Enmendado el 2026-09-26**, al pedir el responsable que **la imagen y el vídeo no ocupen todo el
-> ancho**: en la descripción y en los comentarios se ven **como mucho a 480 × 360** —una captura a
-> pantalla completa se comía la conversación— y **al pulsarlos se abren en el visor grande**, que es
-> donde se ven enteros y se descargan. **El vídeo pasa a ser una miniatura con su botón de
-> reproducir**, y se reproduce en el visor (sección 6.5). Es la decisión 55 de `tickets.md`.
->
-> **Enmendado el 2026-09-26**, al pedir el responsable que **la bandeja sea «lo mío»** y que existan
-> **dos módulos nuevos para ver todo**: la Bandeja pasa a ser **Mis tickets** —su semántica vigente
-> está en la sección 46—, y nacen **Tickets principales** y **Tickets internos**, sólo para
-> Soporte y Desarrollo (secciones 3.2, 3.3 y 3.7). **«Nuevo ticket» sale del menú** —se confundía con
-> un módulo— y se queda donde se crea, en el botón de la bandeja. **«Asignármelo» desaparece de la
-> bandeja**: la reasignación se hace dentro del ticket, que es donde se ve a quién se le pasa. Las
-> filas de la bandeja dicen **«Abrir»** y no «Abrir el ticket», sobra el texto «Lo que lleva más tiempo
-> esperando va primero…» —la regla sigue, callada—, y **el idioma pasa a ser un desplegable como el del
-> tema**, con su ancho y sin etiqueta a la vista (secciones 3.1 y 6.3).
->
-> **Enmendado el 2026-09-26**, al implementar el editor con adjuntos: **pegar texto pega
-> sin formato** —con los saltos de línea—, y **un archivo pegado sí entra como adjunto**, porque pegar
-> el HTML de un correo traería etiquetas que el backend rechaza y se perdería el comentario entero por
-> algo que la persona no ha escrito (sección 6.5). Y **el hueco de un archivo que no subió se ve
-> marcado**, en el sitio donde iba.
->
-> **Enmendado el 2026-09-26**, al pedir el responsable que **los adjuntos se vean dentro del texto** y
-> que **la vista previa se vea también al escribir**: el cuadro de escribir pasa a ser un **editor con
-> formato** (sección 6.5), el **visor** se agranda y gana **Descargar** y **Abrir en una pestaña**, y
-> **se retira** la pieza de subida de archivos, porque adjuntar ya no es un recuadro aparte.
->
-> **Enmendado el 2026-09-25**, al pedir el responsable que **la versión del sistema se
-> vea**: en la fila de salir del menú lateral, alineada a la derecha, y **también en el pie de la
-> pantalla de entrada** (secciones 3.1 y 6.4). **Es elección suya y no mi recomendación**: yo proponía
-> sólo el menú, y decidió que también se vea antes de entrar, que es donde sirve para decir qué versión
-> se está mirando al reportar un fallo.
->
-> **Pasa a as-built el 2026-09-25**, y **enmendado el mismo día**: la **tarjeta de cómo se entra** en
-> la pantalla de Configuración —el método, las dos configuraciones y sus dos pruebas de conexión— y lo
-> que la pantalla de entrada ofrece según el método (sección 4.4). La forma de las pantallas que este
-> documento fija está toda construida.
->
-> **Enmendado el 2026-09-25**: la instalación tiene **nombre propio**, configurable, y
-> **es él quien lo lee todo el mundo** —la pantalla de entrada, el menú lateral y **la pestaña del
-> navegador**— en lugar del texto de fábrica (sección 6.4 y `docs/modules/settings.md`, sección 5.7).
-> **El responsable corrigió dos cosas al pedirlo**: los correos y su remitente no cambian.
->
-> **Enmendado el 2026-09-25**, al implementar las tres acciones que dependían del
-> directorio: en las pantallas de usuarios, **reactivar sólo se ofrece donde puede funcionar** —en una
-> cuenta de AD sí, y en una de Keycloak no, con lo que pasa contado en su lugar— y **la nota del
-> origen** distingue lo que ocurre: AD puede consultarse desde el alta cuando es el método vigente;
-> Keycloak continúa creando la cuenta al entrar (`docs/modules/users.md`, sección 15).
->
-> Aprobado por el responsable el 2026-09-22, tras repasarlo en forma de preguntas mientras se
-> escribía: **no hay barra superior** —el menú lateral lleva el producto, las opciones del papel y,
-> abajo y separados, los controles (perfil, tema y salir)— y el papel `administrador` **ve los
-> tickets en sólo lectura**. Fija los principios (intuitivo antes que bonito), la forma de la
-> aplicación, la experiencia de los cuatro papeles, la vista doble principal/interno, el lenguaje
-> visual con **Tailwind v4 y componentes propios**, los ocho temas y lo que se espera en cada
-> dispositivo.
->
-> Con este documento, la **documentación está completa**: siete documentos que cubren qué se
-> construye, cómo se comporta, cómo se ve y cómo se despliega.
-> **Enmendado el 2026-09-23**, al escribir el armazón de la sesión: se añade **de dónde sale el
-> idioma de la interfaz** (principio 6: del navegador, y si no pide ninguno de los dos, inglés).
-> Es una **corrección del responsable**: yo había propuesto español por defecto
-> (`docs/modules/auth.md`, decisión 25).
->
-> **Enmendado el 2026-09-24**, al construir el armazón: la sección 3.1 dice que **el
-> estado plegado del menú se recuerda** y que **el menú enseña sólo lo que existe** —las entradas de
-> la tabla 3.2 llegan con sus pantallas—, y la 6.4 recoge el logo en el menú.
->
-> **Enmendado el 2026-09-24**, al entrar el logo de la institución: la sección 6.4 dice **dónde se
-> enseña la marca** (entrada, menú lateral y Configuración) y **cómo se enseña cualquier logo**
-> —entero, sin recortar y en un recuadro con el borde del tema—, para que sirva igual uno con fondo
-> opaco que uno con transparencia. El logo y su reemplazo son del módulo `settings`
-> (`docs/modules/settings.md`).
->
-> **Enmendado el 2026-09-24**, al construir el editor de los correos: la sección 3.8 fija
-> **su pantalla**, con los dos idiomas al lado, los marcadores que se insertan al pulsarlos y una vista
-> previa que **renderiza el backend** con los datos de ejemplo de la prueba, para que lo que se ve sea
-> lo que va a salir.
->
-> **Enmendado el 2026-09-24**, al construir las pantallas de tickets: la sección 3.7 fija
-> **las cuatro rutas** y quién ve cada una, y recoge que **el detalle es la misma pantalla para los
-> cuatro papeles** y que **el prefijo y el reparto se configuran en Configuración**, no en una pantalla
-> de `tickets`. La tabla de la sección 3.2 estrena **«Nuevo ticket» para Soporte** —tres entradas—:
-> puede crear un ticket en nombre de otra persona y ese permiso necesitaba su puerta (**corrección del
-> responsable**). El escalado se escribe **en un diálogo**, porque el motivo es obligatorio y la acción
-> es deliberada, y los adjuntos se ven **con vista previa** cuando son imágenes o PDF.
->
-> **Enmendado el 2026-09-24**, al empezar los tickets: la sección 3.3 añade el **chip de
-> tipo** (Principales · Internos · Todos) en la bandeja del Administrador, que es el único papel que
-> ve los dos tipos de ticket.
->
-> **Enmendado el 2026-09-24**, al construir las pantallas de usuarios: la sección 3.6
-> fija **las tres pantallas de `users`** —la lista, la ficha y el perfil propio—, sus direcciones y
-> quién ve cada una. Las cinco decisiones son del responsable, del 2026-09-24, y salen de un hallazgo:
-> **Soporte puede cambiar el nombre y los apellidos de otra cuenta, pero no ve la ficha de nadie**, así
-> que ese permiso se ejerce **en línea, desde la propia lista**. La sección 3.1 recoge además que **el
-> menú mide la zona visible y se desplaza por dentro** —medía el alto del documento, y en móvil dejaba
-> el botón de salir fuera de la pantalla—, y la 6.3 que la tarjeta **elige el nivel de su título**,
-> porque una pantalla con tres `h1` no se navega con un lector de pantalla. Los dos los encontró la capa
-> de Playwright, no las pruebas de unidad.
->
-> **Enmendado el 2026-09-23**, al montar el tema: la sección 6.2 dice **cómo se implementa**
-> (un atributo en `html`, las paletas escritas una vez con `light-dark()`, la elección recordada en
-> el navegador y el tema aplicado por código nuestro **porque la CSP de producción no admite scripts
-> incrustados**). El conmutador tiene **dos opciones, claro y oscuro**: **«automático» no se muestra
-> ni se elige**, porque seguir al sistema es no haber elegido. Las seis paletas fijas quedan para el
-> armazón completo, cuando se aprueben sus nombres y sus colores.
+## 1. Scope of this document
 
-## 1. Alcance de este documento
+It fixes **how it looks, how it is navigated and what each role feels**: the structure of the screens, the
+visual language, the behaviour on each device and the experience of the four roles.
 
-Fija **cómo se ve, cómo se navega y qué siente cada papel**: la estructura de las pantallas, el
-lenguaje visual, el comportamiento en cada dispositivo y la experiencia de los cuatro papeles.
+It **does not repeat** what each role can do (`docs/usuarios-y-permisos.md`), nor the flows
+(`docs/flujo_incidente.md`), nor the data model (`docs/modules/tickets.md`). When this document and those do not
+match, those govern: here only how it is presented is decided.
 
-**No repite** lo que cada papel puede hacer (`docs/usuarios-y-permisos.md`), ni los recorridos
-(`docs/flujos.md`), ni el modelo de datos (`docs/modules/tickets.md`). Cuando este documento y aquellos no
-coincidan, mandan ellos: aquí sólo se decide cómo se presenta.
+It is **approved**, so it enables writing code (Rule 0). Section 11
+records what I proposed.
 
-Está **aprobado**, así que habilita escribir código (Regla 0). La sección 11
-recoge lo que he propuesto yo.
+## 2. The principles, in order
 
-## 2. Los principios, en orden
+The order matters: when two clash, the one higher up wins.
 
-El orden importa: cuando dos choquen, gana el de más arriba.
+1. **Intuitive before beautiful.** If you have to choose between something understood without explanation and
+   something that looks better, the former wins. A product that has to be explained is a product that is
+   used badly.
+2. **No noise** (the project's criterion, `docs/propósito-y-alcance.md`): what does not contribute is not
+   there. No decorative animations, no counters nobody looks at, no notices closed without
+   being read.
+3. **Each person sees their work, not the entire application.** The user does not need to know that an
+   internal ticket exists, nor does a developer need to see user administration.
+4. **The state is read at a glance.** Look at the list and know what is waiting for whom.
+5. **Nothing important is done by accident.** Closing, escalating or deleting are confirmed; everything else
+   is not.
+6. **Language is global.** A new installation opens `/setup` in English and its first control can
+   change the whole screen. Afterwards the language saved by the installation always governs, also
+   before signing in and in open sessions; there is no selector or per-account preference.
+7. **What fails is explained.** An error says what happened and what to do, in the language of the reader.
 
-1. **Intuitivo antes que bonito.** Si hay que elegir entre algo que se entiende sin explicación y
-   algo que se ve mejor, gana lo primero. Un producto que hay que explicar es un producto que se
-   usa mal.
-2. **Sin ruido** (el criterio del proyecto, `docs/propósito-y-alcance.md`): lo que no aporta, no
-   está. Ni animaciones decorativas, ni contadores que nadie mira, ni avisos que se cierran sin
-   leer.
-3. **Cada uno ve su trabajo, no la aplicación entera.** El usuario no necesita saber que existe un
-   ticket interno, ni un desarrollo necesita ver la administración de usuarios.
-4. **El estado se lee de un vistazo.** Mirar la lista y saber qué está esperando a quién.
-5. **Nada importante se hace por accidente.** Cerrar, escalar o borrar se confirman; lo demás, no.
-6. **El idioma es global.** Una instalación nueva abre `/setup` en inglés y su primer control puede
-   cambiar toda la pantalla. Después manda siempre el idioma guardado por la instalación, también
-   antes de entrar y en sesiones abiertas; no hay selector ni preferencia por cuenta.
-7. **Lo que falla, se explica.** Un error dice qué pasó y qué hacer, en el idioma de quien lo lee.
+## 3. The shape of the application
 
-## 3. La forma de la aplicación
-
-### 3.1 El armazón
+### 3.1 The shell
 
 ```text
 ┌───────────┬───────────────────────────────────────────────┐
@@ -598,181 +48,180 @@ El orden importa: cuando dos choquen, gana el de más arriba.
 └───────────┴───────────────────────────────────────────────┘
 ```
 
-- **No hay barra superior.** El menú lateral lo lleva todo, y el contenido gana todo el ancho: en
-  una mesa de ayuda la pantalla se llena de listas, conversaciones y adjuntos, y una franja
-  superior es espacio que se le quita a lo que importa.
-- **El menú lateral tiene tres zonas**, separadas visualmente:
-  1. **Arriba**: el producto —**el logo de la instalación y el nombre**—. Es lo único que no se mueve.
-  2. **En medio**: las **opciones del papel** (sección 3.2). Es lo que cambia de una persona a otra.
-  3. **Abajo, separado por una línea**: los **controles**, que son los mismos para todos —**tu
-     nombre (y tu perfil)**, **el idioma**, **el tema** y **salir**—. Es el mismo reparto que usa
-     Calibyou, y evita mezclar «lo que hago aquí» con «quién soy».
-- **El idioma y el tema son el mismo control, uno debajo del otro** (decisión del responsable,
-  2026-09-26): los dos son **desplegables**, ocupan **el mismo ancho** y **ninguno lleva la etiqueta a
-  la vista** —se lee «Español» o «Claro»—, porque el valor ya dice qué es. El idioma se cambia
-  **eligiendo cualquier valor de la lista**, y el nombre accesible sigue ahí, oculto, para quien navega
-  con lector de pantalla. Antes el idioma eran dos botones segmentados y el tema un desplegable: dos
-  formas para lo mismo, y dos anchos distintos en la misma columna.
-- **La versión del sistema se lee en la fila de salir, alineada a la derecha** (2026-09-25): es un
-  dato de la instalación, no una opción, así que **no es un botón ni ocupa una fila propia**: va con el
-  control que ya está en esa fila. En el menú plegado se pierde con el texto, que es lo correcto: un
-  número suelto al lado de un icono no dice nada. **En móvil se lee dentro del cajón**, que es donde
-  vive esa fila.
-- En PC el menú se puede **plegar** y queda una tira de iconos; en tablet se plegará solo. **El
-  estado se recuerda** en el navegador, como el tema: quien trabaja con el menú plegado no tiene que
-  plegarlo cada mañana.
-- **Mide 13 rem (208 px)** y **3,5 rem (56 px) plegado**. La reducción entrega más ancho al
-  contenido sin estrechar los blancos táctiles. El nombre de la instalación se muestra completo,
-  centrado y en las líneas que necesite debajo del logo; no ensancha el menú y la cabecera puede
-  crecer verticalmente.
-- **El menú enseña lo que existe**: cada entrada llega **con su pantalla**, no antes —un menú que
-  lleva a ninguna parte es peor que un menú corto—, y no se enseña a quien no le toca. El usuario ve
-  una sola opción, **Mis tickets**, y eso es todo lo que necesita: pedir y seguir lo suyo.
-- **El menú mide la zona visible, no el documento, y se desplaza por dentro si su contenido no cabe**
-  (decisión del responsable, 2026-09-24, al construir las pantallas de usuarios). El cajón medía el
-  alto del documento: en un móvil con barra de navegador lo visible son 839 px de 890, así que **el
-  botón de salir quedaba por debajo de lo que se ve**, imposible de pulsar; y en PC, con una lista
-  larga, la barra se estiraba a todo el contenido y sus controles acababan al final de la página. En
-  PC la barra va **pegada arriba** mientras el contenido se desplaza, que es lo que la sección 7 llama
-  «fijo».
-- **En móvil sí hay una tira superior mínima**, con el botón de menú y el nombre del producto: sin
-  ella no habría dónde poner el disparador. Todo lo demás vive en el menú, que se abre como cajón.
+- **There is no top bar.** The sidebar carries everything, and the content gains the full width: in
+  a help desk the screen fills with lists, conversations and attachments, and a top strip
+  is space taken away from what matters.
+- **The sidebar has three zones**, visually separated:
+  1. **Top**: the product —**the installation logo and name**—. It is the only thing that does not move.
+  2. **Middle**: the **role options** (section 3.2). It is what changes from one person to another.
+  3. **Bottom, separated by a line**: the **controls**, which are the same for everyone —**your
+     name (and your profile)**, **the language**, **the theme** and **sign out**—. It is the same distribution used by
+     Calibyou, and it avoids mixing “what I do here” with “who I am”.
+- **Language and theme are the same control, one below the other** (owner's decision,
+  2026-09-26): both are **dropdowns**, they take **the same width** and **neither carries the label
+  visible** —it reads “Spanish” or “Light”—, because the value already says what it is. The language is changed
+  **by choosing any value from the list**, and the accessible name remains there, hidden, for those who navigate
+  with a screen reader. Before, the language was two segmented buttons and the theme a dropdown: two
+  forms for the same thing, and two different widths in the same column.
+- **The system version is read in the sign-out row, right-aligned** (2026-09-25): it is a
+  piece of installation data, not an option, so **it is not a button nor does it occupy its own row**: it goes with the
+  control that is already in that row. In the collapsed menu it is lost with the text, which is correct: a
+  loose number next to an icon says nothing. **On mobile it is read inside the drawer**, which is where
+  that row lives.
+- On PC the menu can be **collapsed** and a strip of icons remains; on tablet it will collapse by itself. **The
+  state is remembered** in the browser, like the theme: those who work with the menu collapsed do not have to
+  collapse it every morning.
+- **It measures 12 rem (192 px)** and **3.5 rem (56 px) collapsed**. The reduction gives more width to
+  the content without narrowing the touch targets. The installation name is shown complete,
+  centred and in as many lines as needed below the logo; it does not widen the menu and the header can
+  grow vertically.
+- **The menu shows what exists**: each entry arrives **with its screen**, not before —a menu that
+  leads nowhere is worse than a short menu—, and it is not shown to those it does not belong to. The user sees
+  a single option, **My tickets**, and that is all they need: to ask and follow their own.
+- **The menu measures the visible area, not the document, and scrolls internally if its content does not fit**
+  (owner's decision, 2026-09-24, when building the user screens). The drawer measured the
+  document height: on a mobile with a browser bar, the visible area is 839 px of 890, so **the
+  sign-out button was below what is seen**, impossible to tap; and on PC, with a long list, the bar stretched to the whole
+  content and its controls ended up at the end of the page. On
+  PC the bar goes **stuck to the top** while the content scrolls, which is what section 7 calls
+  “fixed”.
+- **On mobile there is a minimal top strip**, with the menu button and the product name: without
+  it there would be nowhere to put the trigger. Everything else lives in the menu, which opens as a drawer.
 
-### 3.2 Las entradas del menú, por papel
+### 3.2 Menu entries by role
 
-| Papel | Opciones del menú |
+| Role | Menu options |
 | --- | --- |
-| **Usuario** | Mis tickets |
-| **Soporte** | Mis tickets · Tickets principales · Tickets internos · **Clasificación** · Usuarios |
-| **Desarrollo** | Mis tickets · Tickets principales · Tickets internos |
-| **Administrador** | Bandeja (sólo lectura) · **Clasificación** · Usuarios · Configuración |
+| **User** | My tickets |
+| **Support** | My tickets · Main tickets · Internal tickets · **Classification** · Users |
+| **Development** | My tickets · Main tickets · Internal tickets |
+| **Administrator** | Tickets (read-only) · Systems · **Classification** · Users · Settings |
 
-**Cinco entradas como máximo** en el caso más cargado —Soporte— y cuatro el Administrador, y **los
-controles no cuentan**: el perfil, **el idioma**, el tema y salir van abajo y son iguales para todos.
-**Eran cuatro hasta el 2026-09-27**, que entró la pantalla hoy llamada **«Clasificación»** con las categorías: es una
-pantalla de tickets —el catálogo son datos de los tickets, no configuración de la instalación— y por eso
-vive en el menú y no dentro de Configuración (`docs/modules/tickets.md`, decisión 64). Si algún papel
-llegara a necesitar más opciones, es señal de que algo se ha complicado en otro sitio.
+**The menu shows only the entries each role can use**, and **the controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
+**They were four until 2026-09-27**, when the screen now called **“Classification”** entered with the categories: it is a
+ticket screen —the catalogue is ticket data, not installation configuration— and that is why
+it lives in the menu and not inside Settings (`docs/modules/tickets.md`, decision 64). If any role
+were to need more options, it would be a sign that something has become complicated elsewhere.
 
-**«Nuevo ticket» ya no está en el menú** (decisión del responsable, 2026-09-26): se confundía con un
-módulo, y crear un ticket es una acción de la bandeja, no un sitio al que ir. El botón vive **dentro
-de la bandeja** —arriba y también cuando está vacía—, así que **no se pierde nada**: la ruta
-`/tickets/new` sigue existiendo y sigue siendo la misma pantalla.
+**“New ticket” is no longer in the menu** (owner's decision, 2026-09-26): it was confused with a
+module, and creating a ticket is an action of the inbox, not a place to go. The button lives **inside
+the inbox** —at the top and also when it is empty—, so **nothing is lost**: the route
+`/tickets/new` still exists and is still the same screen.
 
-**Soporte tiene cinco** porque, además de lo suyo, es el único papel —con Desarrollo— que ve **todo
-lo que hay**, y ahora eso se ve en dos sitios de una vez: los principales y los internos. Antes estaba
-todo junto en la bandeja, que es lo que dejaba de funcionar cuando la bandeja pasó a ser «lo mío».
+**Support has five** because, in addition to its own, it is the only role —with Development— that sees **everything
+there is**, and now that is seen in two places at once: main and internal. Before, everything was together
+in the inbox, which is what stopped working when the inbox became “mine”.
 
-### 3.3 Las bandejas
+### 3.3 The inboxes
 
-**Tres bandejas y una pantalla.** La misma pantalla de lista sirve para las tres —cambia el contenido
-y el título—, porque separarlas en tres pantallas sería triplicar la tabla, los filtros y la paginación
-para cambiar una condición (`docs/modules/tickets.md`, sección 8).
+**Three inboxes and one screen.** The same list screen serves the personal inboxes and the
+Administrator list —the content and the title change—, because separating them into three screens would triple the table, the filters and the pagination
+to change one condition (`docs/modules/tickets.md`, section 8).
 
-| Bandeja | Quién | Qué enseña |
+| Inbox | Who | What it shows |
 | --- | --- | --- |
-| **Mis tickets** (`/tickets`) | Usuario, Soporte y Desarrollo | Usuario: sus principales solicitados. Equipos: lo asignado o actualmente observado, limitado a su nivel operativo |
-| **Tickets principales** (`/tickets/main`) | Soporte y Desarrollo | **Todos** los principales |
-| **Tickets internos** (`/tickets/internal`) | Soporte y Desarrollo | **Todos** los internos |
-| **Bandeja del Administrador** (`/tickets`) | Administrador | Los dos tipos, con su chip y de sólo lectura |
+| **My tickets** (`/tickets`) | User, Support and Development | User: their requested main tickets. Teams: assigned or currently watched, limited to their operational level |
+| **Main tickets** (`/tickets/main`) | Support and Development | **All** main tickets |
+| **Internal tickets** (`/tickets/internal`) | Support and Development | **All** internal tickets |
+| **Administrator list** (`/tickets`) | Administrator | Both types, with their chip and read-only |
 
-- **«Lo mío» es una relación vigente** (actualizado el 2026-10-19): para Soporte y Desarrollo es lo
-  asignado o actualmente observado. Abrir o comentar no añade el ticket, y dejar de observarlo lo
-  elimina salvo que permanezca asignado. Soporte ve aquí sólo principales y Desarrollo sólo internos.
-- **La lista es una tabla** en PC y **tarjetas** en móvil, donde una tabla de ocho columnas no se lee.
-  Las columnas son: **Ticket** · **Asunto** · **Motivo** · **Última acción** · **Clasificación** ·
-  **Estado** · **Solicitante** · **Responsable** · **Fecha actualización** (los dos nombres de los
-  extremos y las dos columnas del medio son del 2026-09-27: «Número» era lo que se lee como un ticket, y
-  «Última actualización» es una fecha, no un suceso; **«Clasificación» es del 2026-09-29** y lleva la
-  categoría y las etiquetas, decisión 86 — y **«Ticket» se queda con el número solo**—).
-- **Todo se edita donde se muestra** (decisión del responsable, 2026-09-28): la categoría, las
-  **etiquetas**, los observadores, el asunto y la descripción **se cambian en el sitio donde se leen**,
-  no en un formulario aparte. El reparto, para **el texto y la categoría**, es el de siempre: **el
-  solicitante en su ticket y Soporte**; Desarrollo no escribe el principal y el Administrador no toca
-  nada, así que **a ellos no se les enseña el lápiz**. **Lo único que sí hace Desarrollo en un principal es seguir a quien lo sigue**: la
-  lista de observadores —añadir y quitar— es de **los dos equipos** (decisión 63), porque seguir un
-  ticket no es escribirlo. **Y las etiquetas también son de los dos** (decisión 85): se ponen, se cambian
-  y se quitan **desde el ticket en el que trabaja cada uno** —Soporte en el principal, Desarrollo en el
-  interno—, y como **son del principal** (el interno las hereda, decisión 67), cambiarlas desde cualquiera
-  de los dos cambia las mismas. Lo encontró la prueba de interfaz al comprobar que no le dejábamos nada —la interfaz no ofrece lo que el backend rechazaría—. Cada control dice lo que
-  hace y **el cambio se guarda al confirmarlo**, nunca al escribir.
-- **Etiquetar escribiendo `@`** (decisión del responsable, 2026-09-28): en el editor, escribir `@` abre
-  la lista **filtrada por lo que se sigue escribiendo**, y vale **el nombre o el correo** —el buscador
-  enseña **los dos**, que es lo que permite distinguir a dos personas que se llaman igual—. La mención
-  **se lee con el nombre**, como hasta ahora, y el botón «Etiquetar» sigue estando para quien no se
-  acuerde del atajo.
-- **Mandar el enlace pregunta antes** (decisión del responsable, 2026-09-28): el enlace es el de alta
-  para quien nunca ha entrado y el de **recuperación** para quien ya tiene contraseña —la que tuviera
-  deja de valer—, así que la pantalla **pregunta antes con una ventana**, y el aviso dice **cuál de los
-  dos es** y cuánto caduca: 24 horas el de alta, 1 hora el de recuperación. No se usa un `confirm()` del
-  navegador, como en el resto de las acciones que preguntan.
-- **En la cabecera del ticket, el número del interno** (decisión del responsable, 2026-09-28): abriendo
-  un interno, esa fila enseñaba sólo el número del principal y no se sabía cuál de los dos se estaba
-  mirando. Va en apagado, porque es la referencia y no el título, y **el botón de volver es un icono con su nombre accesible «Volver»**
-  —decía «Volver a la bandeja», y a la bandeja se vuelve desde muchos sitios—.
-- **Los observadores se añaden también a mano** (decisión del responsable, 2026-09-28): además de
-  llegar por una mención, se pueden **añadir desde su lista** con el buscador de personas y **quitar**
-  con su aspa. Quien se añade así **queda igual** que quien llegó por una mención: todos son
-  observadores, y la lista no distingue de dónde vino cada uno.
-- **La tarjeta de acciones de la ficha no lleva título** (decisión del responsable, 2026-09-27): decía
-  «Qué se puede hacer», que **se malinterpreta** —parece una promesa de lo que el sistema hará, y es
-  sólo dónde están los botones—. Los botones siguen diciendo lo que hacen, que es lo que hacía falta.
-- **La vista del ticket, por papel** (decisión del responsable, 2026-09-27): al abrir un ticket,
-  **Soporte ve el principal** y **Desarrollo el interno**; los dos pueden cambiar a **Principal · Los
-  dos · Interno** cuando quieran, y **abrir el número de un interno enseña el interno** aunque seas
-  Soporte. **«Los dos» enseña sólo las dos conversaciones** —la columna de cada ticket—: con las cuatro
-  columnas (dos conversaciones y dos fichas) «se ve muy saturado». Para actuar sobre uno, se elige ese.
-- **Copiar el número es un botón de sólo icono** (decisión del responsable, 2026-09-27): el
-  portapapeles, y **al copiar se cambia por un visto verde durante dos segundos** y vuelve solo. **El
-  dibujo es el del proyecto** —dos hojas superpuestas—, y no se confunde con el lápiz de editar
-  (2026-09-28). El
-  nombre accesible **cambia con el estado** («Copiar el número» → «Copiado»), así que quien no ve el
-  color sí oye la confirmación; el verde sale del tema (`--exito`), no escrito a mano.
-- **El renglón lleva sus chips de clasificación** (2026-09-27, **movidos el 2026-09-29**, decisión 86):
-  **un chip de categoría** —el *qué es* del ticket— y los de sus etiquetas. En la **tabla** viven en su
-  propia columna, **«Clasificación»**; en las **tarjetas del móvil**, donde no hay columnas, siguen
-  debajo del número. Un chip ocupa lo que mide su nombre y se lee de un vistazo. **La categoría no se
-  recorta**: es una palabra o dos.
-- **Un solo botón de búsqueda, y todo dentro** (decisión del responsable, 2026-09-27): la lista lleva
-  **«Buscar»**, y el modal que abre tiene **todos los criterios** —el texto, la vista, el tipo, el
-  estado, la categoría y la etiqueta— con sus botones de **buscar** y **limpiar** dentro. En su lugar
-  no queda nada más que **el resumen de lo que está filtrado** —«3 filtros»— con su botón de quitar:
-  la lista se ve limpia y **se entiende por qué salen pocos tickets**. Antes eran **tres filas de
-  filtros** para cuatro criterios, y la de categorías **se salía de la pantalla** cuando el catálogo
-  crecía; un modal no crece, se llena.
-- **Y las dos (categoría y etiqueta) entran en la búsqueda**: buscar «red» encuentra la categoría «Red»
-  y la etiqueta `red`, que es para lo que se pidieron.
-- **«Motivo» y «Última acción» son redacciones del motor de IA** (`docs/modules/ai.md`), y se enseñan
-  **recortadas a dos líneas**, porque son un resumen para barrer la lista y no el texto del ticket: el
-  completo se lee en la ficha. Mientras el motor no ha contestado, dicen **«Generando…»**; si no hay
-  motor o falló, lo dicen y **no se inventan nada** (decisiones 2 y 8 de `docs/modules/ai.md`).
-- **En las tarjetas del móvil van las dos**, como dos líneas más: en móvil es donde más se agradece
-  saber de qué va un ticket sin abrirlo.
-- **La fila lleva «Abrir»**, no «Abrir el ticket» (2026-09-26): en una columna de acciones la palabra
-  «ticket» sobra, y la fila entera ya habla de un ticket.
-- **No hay «Asignármelo»** (2026-09-26). Se quitó de la tabla y de las tarjetas: **la reasignación se
-  hace dentro del ticket**, en su ficha, donde se ve a quién se le pasa, y con las reglas de siempre
-  (`docs/modules/tickets.md`, decisión 50). El atajo de la lista asignaba sin más, y eso es lo que
-  dejaba sin hacer la reasignación a otro compañero.
-- Los filtros son **chips visibles** encima de la lista, no un formulario escondido: estado, texto y
-  nada más.
-- **«Mis tickets» lleva en la primera fila el selector —Todos · Asignados · Observo—** para Soporte
-  y Desarrollo (actualizado el 2026-10-19), y **arranca en «Todos»**. «Todos» es la unión sin
-  duplicados de asignación y observación vigentes; el selector visible no se cuenta como búsqueda.
-- **El nivel no se elige en «Mis tickets»**: Soporte ve sólo principales y Desarrollo sólo internos,
-  incluso cuando la cuenta acumula capacidad Admin. **El usuario no lleva selector** y el
-  Administrador puro mantiene su bandeja general de sólo lectura con el selector de tipo.
-- **Las dos bandejas del «todo» no llevan chip de tipo** por lo de arriba: «Tickets principales»
-  enseña principales y «Tickets internos», internos. Sí llevan el chip de **estado** y la búsqueda.
-- El **estado va con color y con texto**: el color ayuda a barrer la lista, el texto dice qué es.
-  Nunca sólo color (sección 8).
-- Orden por defecto: **lo que lleva más tiempo esperando, primero**, dentro de lo que no está
-  cerrado. Lo cerrado no estorba. **La regla sigue escrita aquí y ya no se escribe en la pantalla**
-  (2026-09-26): el orden se ve en la lista, y una frase que explica lo que ya se ve es ruido.
+- **“Mine” is a current relationship** (updated on 2026-10-19): for Support and Development it is what is
+  assigned or currently watched. Opening or commenting does not add the ticket, and ceasing to watch it
+  removes it unless it remains assigned. Support sees only main tickets here and Development only internal ones.
+- **The list is a table** on PC and **cards** on mobile, where a table of eight columns cannot be read.
+  The columns are: **Ticket** · **Subject** · **Reason** · **Last action** · **Classification** ·
+  **State** · **Requested by** · **Assignee** · **Update date** (the two names at the
+  ends and the two middle columns are from 2026-09-27: “Number” was what is read as a ticket, and
+  “Last update” is a date, not an event; **“Classification” is from 2026-09-29** and carries the
+  category and tags, decision 86 — and **“Ticket” keeps only the number**—).
+- **Everything is edited where it is shown** (owner's decision, 2026-09-28): the category, the
+  **tags**, the watchers, the subject and the description **are changed in the place where they are read**,
+  not in a separate form. The distribution, for **the text and the category**, is the usual one: **the
+  requester in their ticket and Support**; Development does not write the main ticket and the Administrator touches
+  nothing, so **they are not shown the pencil**. **The only thing Development does do in a main ticket is follow whoever follows it**: the
+  watcher list —add and remove— belongs to **both teams** (decision 63), because following a
+  ticket is not writing it. **And tags also belong to both** (decision 85): they are added, changed
+  and removed **from the ticket each one works in** —Support in the main one, Development in the
+  internal one—, and since **they belong to the main ticket** (the internal one inherits them, decision 67), changing them from either
+  of the two changes the same ones. The interface test found it when checking that we were not leaving them anything —the interface does not offer what the backend would reject—. Each control says what it
+  does and **the change is saved on confirmation**, never while typing.
+- **Tag by typing `@`** (owner's decision, 2026-09-28): in the editor, typing `@` opens
+  the list **filtered by what is still being typed**, and **the name or the email** works —the search
+  shows **both**, which is what makes it possible to distinguish two people with the same name—. The mention
+  **is read with the name**, as until now, and the “Tag” button is still there for those who do not
+  remember the shortcut.
+- **Sending the link asks first** (owner's decision, 2026-09-28): the link is the sign-up one
+  for those who have never signed in and the **recovery** one for those who already have a password —the one they had
+  stops working—, so the screen **asks first with a window**, and the notice says **which of the
+  two it is** and how long it lasts: 24 hours for sign-up, 1 hour for recovery. No browser `confirm()` is used,
+  as in the rest of the actions that ask.
+- **In the ticket header, the internal number** (owner's decision, 2026-09-28): when opening
+  an internal ticket, that row showed only the main number and it was not known which of the two was being
+  viewed. It goes in muted text, because it is the reference and not the title, and **the back button is an icon with its accessible name “Back”**
+  —it said “Back to the inbox”, and you return to the inbox from many places—.
+- **Watchers are also added by hand** (owner's decision, 2026-09-28): in addition to
+  arriving through a mention, they can be **added from their list** with the people search and **removed**
+  with their cross. Whoever is added this way **is the same** as whoever arrived through a mention: all are
+  watchers, and the list does not distinguish where each one came from.
+- **The details panel's actions card has no title** (owner's decision, 2026-09-27): it said
+  “What can be done”, which **is misunderstood** —it seems a promise of what the system will do, and it is
+  only where the buttons are—. The buttons still say what they do, which is what was needed.
+- **The ticket view, by role** (owner's decision, 2026-09-27): when opening a ticket,
+  **Support sees the main one** and **Development the internal one**; both can switch to **Main · Both
+  · Internal** whenever they want, and **opening an internal number shows the internal one** even if you are
+  Support. **“Both” shows only the two conversations** —each ticket's column—: with the four
+  columns (two conversations and two details panels) “it looks very saturated”. To act on one, that one is chosen.
+- **Copying the number is an icon-only button** (owner's decision, 2026-09-27): the
+  clipboard, and **when copied it changes to a green check for two seconds** and returns by itself. **The
+  drawing is the project's** —two overlapping sheets—, and it is not confused with the edit pencil
+  (2026-09-28). The
+  accessible name **changes with the state** (“Copy the number” → “Copied”), so whoever does not see the
+  colour does hear the confirmation; the green comes from the theme (`--exito`), not written by hand.
+- **The row carries its classification chips** (2026-09-27, **moved on 2026-09-29**, decision 86):
+  **a category chip** —the ticket's *what it is*— and those of its tags. In the **table** they live in their
+  own column, **“Classification”**; in the **mobile cards**, where there are no columns, they remain
+  below the number. A chip takes what its name measures and is read at a glance. **The category is not
+  clipped**: it is one word or two.
+- **A single search button, and everything inside** (owner's decision, 2026-09-27): the list carries
+  **“Search”**, and the modal it opens has **all the criteria** —the text, the view, the type, the
+  state, the category and the tag— with its **search** and **clear** buttons inside. In its place
+  nothing remains but **the summary of what is filtered** —“3 filters”— with its clear button:
+  the list looks clean and **it is understood why few tickets appear**. Before there were **three rows of
+  filters** for four criteria, and the category one **overflowed the screen** when the catalogue
+  grew; a modal does not grow, it fills.
+- **And both (category and tag) enter the search**: searching “network” finds the category “Network”
+  and the tag `red`, which is what they were requested for.
+- **“Reason” and “Last action” are writings of the AI engine** (`docs/modules/ai.md`), and they are shown
+  **clipped to two lines**, because they are a summary for scanning the list and not the ticket text: the
+  full text is read in the details panel. While the engine has not answered, they say **“Generating…”**; if there is no
+  engine or it failed, they say so and **nothing is invented** (decisions 2 and 8 of `docs/modules/ai.md`).
+- **Both appear on the mobile cards**, as two more lines: on mobile is where knowing what a ticket is about
+  without opening it is most appreciated.
+- **The row says “Open”**, not “Open the ticket” (2026-09-26): in an actions column the word
+  “ticket” is unnecessary, and the whole row already speaks of a ticket.
+- **There is no “Assign to me”** (2026-09-26). It was removed from the table and the cards: **reassignment is
+  done inside the ticket**, in its details panel, where you see who it is being passed to, and with the usual rules
+  (`docs/modules/tickets.md`, decision 50). The list shortcut assigned without more, and that is what
+  left reassignment to another colleague undone.
+- The filters are **visible chips** above the list, not a hidden form: state, text and
+  nothing else.
+- **“My tickets” carries the selector in its first row —All · Assigned · Watching—** for Support
+  and Development (updated on 2026-10-19), and **starts on “All”**. “All” is the union, without
+  duplicates, of current assignment and watching; the visible selector does not count as search.
+- **The level is not chosen in “My tickets”**: Support sees only main tickets and Development only internal ones,
+  even when the account accumulates the Admin capability. **The user does not carry the selector** and the
+  pure Administrator keeps their general read-only inbox with the type selector.
+- **The two “everything” inboxes do not carry a type chip** for the reason above: “Main tickets”
+  shows main tickets and “Internal tickets”, internal ones. They do carry the **state** chip and the search.
+- The **state goes with colour and text**: colour helps scan the list, the text says what it is.
+  Never colour alone (section 8).
+- Default order: **what has been waiting longest, first**, within what is not
+  closed. Closed tickets do not get in the way. **The rule remains written here and is no longer written on the screen**
+  (2026-09-26): the order is seen in the list, and a sentence explaining what is already seen is noise.
 
-### 3.4 El detalle del ticket: la pieza central
+### 3.4 The ticket detail: the central piece
 
-Es la pantalla donde se pasa el tiempo, así que se lleva la mayor parte del diseño.
+It is the screen where time is spent, so it takes most of the design.
 
 ```text
 ┌──────────────────────────────────────────────────────────────┐
@@ -787,2231 +236,2806 @@ Es la pantalla donde se pasa el tiempo, así que se lleva la mayor parte del dis
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Una sola línea de tiempo**: los comentarios de las personas y lo que hizo el sistema, en orden.
-  El historial no es una pestaña aparte: si cambió el estado, se ve ahí, entre los mensajes.
-- **La ficha y las acciones van a la derecha** en PC: quién lo pidió, quién lo lleva, desde cuándo, y
-  los botones de estado, asignación y escalado. En móvil bajan debajo, plegadas.
-- **El número del ticket siempre visible y con un botón de copiar**: es lo que se dice en voz alta y
-  lo que se pega en un correo.
-- La caja de comentario está **siempre a la vista** al final de la conversación. Escribir es la
-  acción más frecuente del sistema; esconderla detrás de un botón es un error de principiante.
-- Un ticket **cerrado no admite comentarios** (`docs/flujos.md`): en su lugar aparece la explicación de
-  por qué, y **reabrir se elige en el desplegable de acciones** (decisión 78), que es donde viven todas
-  las acciones del ticket; no hay dos controles para lo mismo.
+- **A single timeline**: people's comments and what the system did, in order.
+  The history is not a separate tab: if the state changed, it is seen there, among the messages.
+- **The details panel and the actions go on the right** on PC: who requested it, who is handling it, since when, and
+  the state, assignment and escalation buttons. On mobile they go below, collapsed.
+- **The ticket number always visible and with a copy button**: it is what is said aloud and
+  what is pasted into an email.
+- The comment box is **always visible** at the end of the conversation. Writing is the
+  most frequent action in the system; hiding it behind a button is a beginner's mistake.
+- A **closed ticket does not accept comments** (`docs/flujo_incidente.md`): in its place the explanation of
+  why appears, and **reopening is chosen in the actions dropdown** (decision 78), which is where all
+  the ticket actions live; there are not two controls for the same thing.
 
-### 3.5 El usuario no lee jerga interna
+### 3.5 The user does not read internal jargon
 
-El usuario **nunca** ve el ticket interno ni la palabra `escalado`. Y sus estados se le cuentan en
-lenguaje llano:
+The user **never** sees the internal ticket or the word `escalado`. And their states are told in
+plain language:
 
-| Estado interno | Lo que ve el usuario |
+| Internal state | What the user sees |
 | --- | --- |
-| `nuevo` | Recibido |
-| `en progreso` | En curso |
-| `en espera` | Esperándote |
-| `escalado` | En curso *(el usuario no tiene por qué saber que ha pasado a Desarrollo)* |
-| `resuelto` | Resuelto |
-| `cerrado` | Cerrado |
+| `nuevo` | Received |
+| `en progreso` | In progress |
+| `en espera` | Waiting for you |
+| `escalado` | In progress *(the user has no reason to know it has gone to Development)* |
+| `resuelto` | Resolved |
+| `cerrado` | Closed |
 
-### 3.6 Las pantallas de usuarios: la lista, la ficha y el perfil
+### 3.6 The user screens: the list, the record and the profile
 
-Son **las primeras pantallas de producto**, y son tres, cada una con su dirección:
+They are **the first product screens**, and there are three, each with its address:
 
-| Pantalla | Ruta | Quién la ve |
+| Screen | Route | Who sees it |
 | --- | --- | --- |
-| La lista de cuentas | `/users` | Soporte y Administrador |
-| La ficha de una cuenta | `/users/{id}` | Administrador |
-| El perfil propio | `/profile` | Cualquiera que haya entrado, menos la cuenta de fábrica |
+| The account list | `/users` | Support and Administrator |
+| An account's record | `/users/{id}` | Administrator |
+| The own profile | `/profile` | Anyone who has signed in, except the factory account |
 
-- **La lista es una tabla en PC** —nombre, correo, papel, origen, estado y última entrada, más las
-  acciones de la fila— y **tarjetas en móvil**: una tabla de seis columnas no se lee en un teléfono, y
-  no se arrastra de lado (sección 7).
-- **Los filtros son chips visibles encima de la lista**, como los de las bandejas (sección 3.3): papel,
-  origen y estado, más la búsqueda por nombre o correo. Nada escondido detrás de un botón.
-- **El orden es fijo —apellidos y nombre— y la lista se pagina**, con el total a la vista. **Ordenar
-  por columna no se ofrece**: eso es de la tabla de las bandejas, que es donde hace falta.
-- **El alta es un diálogo sobre la lista**, no una pantalla: seis campos y un botón. Al guardar, la
-  lista se refresca con la cuenta nueva en su sitio, sin salir de donde se estaba.
-- **Soporte edita el nombre y los apellidos en línea, desde la propia lista** (decisión del
-  responsable, 2026-09-24). Soporte **no ve la ficha de nadie** (`docs/modules/users.md`, sección 4,
-  decisión 2), y ese permiso tiene que poder ejercerse en algún sitio: el hallazgo fue justamente que,
-  sin ficha, no había dónde. El Administrador cambia lo mismo desde la ficha.
-- **La ficha** enseña la cuenta —nombre, correo, papel, origen, estado y cuándo entró por última
-  vez— y **sus acciones**: cambiar el nombre, el correo, el papel y el idioma, desactivar o reactivar,
-  cambiar el origen y **lanzar otra vez el enlace de contraseña**. Toda acción sensible dice lo que va
-  a pasar antes de hacerlo (sección 4.4).
-- **Reactivar se ofrece sólo donde puede funcionar**, y no es un detalle de forma: en una cuenta de
-  **AD** el botón pregunta al directorio antes de devolver el acceso, y en una de **Keycloak** no se
-  ofrece —se cuenta que **vuelve sola al entrar**, que es lo que pasa de verdad— porque su camino no
-  tiene forma de comprobar quién sigue allí sin una cuenta de servicio en el reino
-  (`docs/modules/users.md`, sección 5, punto 4). **La interfaz no ofrece lo que no se puede hacer.**
-- **El botón de desactivar no se ofrece sobre uno mismo** (`docs/modules/users.md`, sección 7):
-  desactivarse es quedarse fuera al instante y sin poder volver.
-- **El origen se ofrece con sus tres valores**: `ad` se habilita sólo cuando es el método vigente y
-  abre la búsqueda del directorio; `keycloak` permanece desactivado y explica que la cuenta se crea
-  en el primer acceso (`docs/modules/users.md`, sección 15).
-- **El perfil propio se abre desde tu nombre**, en la zona de controles del menú (sección 3.1), y
-  lleva **tu nombre, tus apellidos y tu idioma**, más el enlace a cambiar la contraseña. El idioma se
-  cambia aquí y en los controles: es el mismo ajuste, y es el que decide en qué idioma se te escriben
-  los correos (`docs/modules/users.md`, sección 8).
-- **La cuenta de fábrica no tiene perfil**: no está en la tabla de cuentas, así que **su nombre en el
-  menú no lleva a ninguna parte** y la pantalla no se le enseña.
+- **The list is a table on PC** —name, email, role, origin, state and last sign-in, plus the row's
+  actions— and **cards on mobile**: a table of six columns cannot be read on a phone, and
+  it is not dragged sideways (section 7).
+- **The filters are visible chips above the list**, like those of the inboxes (section 3.3): role,
+  origin and state, plus search by name or email. Nothing hidden behind a button.
+- **The order is fixed —surnames and first name— and the list is paginated**, with the total visible. **Sorting
+  by column is not offered**: that belongs to the inbox table, which is where it is needed.
+- **Creation is a dialog over the list**, not a screen: six fields and a button. On saving, the
+  list refreshes with the new account in its place, without leaving where you were.
+- **Support edits the first and last names inline, from the list itself** (owner's decision,
+  2026-09-24). Support **does not see anyone's record** (`docs/modules/users.md`, section 4,
+  decision 2), and that permission must be exercisable somewhere: the finding was precisely that,
+  without a record, there was nowhere to do it. The Administrator changes the same from the record.
+- **The record** shows the account —name, email, role, origin, state and when they last signed
+  in— and **its actions**: change the name, email, role and language, deactivate or reactivate,
+  change the origin and **send the password link again**. Every sensitive action says what is going
+  to happen before doing it (section 4.4).
+- **Reactivation is offered only where it can work**, and it is not a cosmetic detail: on an
+  **AD** account the button asks the directory before returning access, and on a **Keycloak** one it is not
+  offered —it is explained that **it comes back by itself on sign-in**, which is what actually happens— because its path has
+  no way to check who is still there without a service account in the realm
+  (`docs/modules/users.md`, section 5, point 4). **The interface does not offer what cannot be done.**
+- **The deactivate button is not offered on yourself** (`docs/modules/users.md`, section 7):
+  deactivating yourself is being left out instantly and with no way back.
+- **The origin is offered with its three values**: `ad` is enabled only when it is the current method and
+  opens the directory search; `keycloak` remains disabled and explains that the account is created
+  on first sign-in (`docs/modules/users.md`, section 15).
+- **Your own profile opens from your name**, in the menu's controls zone (section 3.1), and
+  carries **your first name, your surnames and your language**, plus the link to change the password. The language is
+  changed here and in the controls: it is the same setting, and it is the one that decides in which language
+  emails are written to you (`docs/modules/users.md`, section 8).
+- **The factory account has no profile**: it is not in the account table, so **its name in the
+  menu leads nowhere** and the screen is not shown to it.
 
-### 3.7 Las pantallas de tickets: la bandeja, el alta y el detalle
+### 3.7 The ticket screens: the inbox, creation and the detail
 
-Cuatro rutas para las listas, y **el detalle es la misma pantalla para los cuatro papeles**: lo que
-cambia es lo que cada uno puede hacer dentro, no la pantalla.
+Four routes for the lists, and **the detail is the same screen for the four roles**: what
+changes is what each one can do inside, not the screen.
 
-| Pantalla | Ruta | Quién la ve | Cómo se llama en el menú |
+| Screen | Route | Who sees it | What it is called in the menu |
 | --- | --- | --- | --- |
-| **Mis tickets** | `/tickets` | Usuario, Soporte y Desarrollo | **Mis tickets** |
-| **Tickets principales** | `/tickets/main` | Soporte y Desarrollo | **Tickets principales** |
-| **Tickets internos** | `/tickets/internal` | Soporte y Desarrollo | **Tickets internos** |
-| **La bandeja del Administrador** | `/tickets` | Administrador | **Bandeja** |
-| El alta | `/tickets/new` | Usuario, Soporte y Desarrollo | — (se entra por el botón de la bandeja) |
-| El detalle | `/tickets/{numero}` | Quien pueda verlo | — |
-| **Clasificación** | `/tickets/categories` | Soporte (consulta el catálogo) y Administrador (lo mantiene) | **Clasificación** |
-| El prefijo y el reparto | `/settings` | Administrador | **Configuración** |
+| **My tickets** | `/tickets` | User, Support and Development | **My tickets** |
+| **Main tickets** | `/tickets/main` | Support and Development | **Main tickets** |
+| **Internal tickets** | `/tickets/internal` | Support and Development | **Internal tickets** |
+| **The Administrator list** | `/tickets` | Administrator | **Tickets** |
+| Creation | `/tickets/new` | User, Support and Development | — (it is entered from the inbox button) |
+| Detail | `/tickets/{numero}` | Whoever can see it | — |
+| **Classification** | `/tickets/categories` | Support (consults the catalogue) and Administrator (maintains it) | **Classification** |
+| The prefix and dispatch | `/settings` | Administrator | **Settings** |
 
-- **Una sola pantalla de lista con cuatro nombres**: es el papel el que decide qué se ve dentro, y el
-  documento ya lo llama distinto por papel. El nombre es lo único que cambia.
-- **Las cuatro direcciones son del módulo `tickets`** y ninguna pide nada nuevo al backend: las listas
-  ya se distinguen por su tipo y por de quién es el ticket (`docs/modules/tickets.md`, sección 5).
-- **La pantalla del catálogo tiene dos mitades con el mismo peso** (decisión del responsable,
-  2026-09-27): **categorías** y **etiquetas**, cada una con su lista, su cuenta de tickets y sus
-  botones. Las etiquetas se pueden **crear**, **renombrar** —lo que vale para todos los tickets que la
-  llevan— y **retirar** —lo que las quita de ellos, avisando antes—; el botón de retirar **sólo se le
-  enseña al Administrador** y el de crear y renombrar, a Soporte y al Administrador.
-- **La pantalla del catálogo es de `tickets` y no de Configuración** (2026-09-27): lista las
-  categorías con su nombre y **cuántos tickets tiene cada una**, deja **crear y renombrar** a Soporte y
-  al Administrador, y **retirar o volver a poner** sólo al Administrador —retirar una categoría en uso
-  se permite y **no toca los tickets que la tienen**: deja de ofrecerse al crear—. Debajo, **la lista de
-  etiquetas que se están usando**, con su cuenta, que es lo que hace que la gente vea que `red-wifi` ya
-  existe y no escriba `wifi-red`.
-- **El Administrador se queda con la bandeja de siempre**, con su chip de tipo y de sólo lectura
-  (decisión del responsable, 2026-09-26): **no tiene tickets propios**, así que «Mis tickets» no
-  significa nada para él, y las dos bandejas del «todo» le darían lo mismo que ya tiene, repartido en
-  dos.
-- **El alta es una pantalla y no un diálogo**, al revés que el alta de una cuenta: aquí se escribe un
-  texto largo y se adjuntan archivos, y eso necesita sitio. En móvil es una pantalla completa.
-- **Las direcciones las fijó el backend antes que la pantalla**: los correos que ya salen llevan
-  `/tickets/ACME-2026-0042`, así que esa ruta no se elige aquí, se respeta.
-- **El detalle de un ticket interno es el mismo detalle**, con su número (`INT-…`) y su conversación:
-  no hay una pantalla aparte para los internos.
-- **El prefijo de la numeración y el reparto se configuran en Configuración**, no en una pantalla de
-  `tickets`: viven en la instalación y sus endpoints son de `settings`. Una pantalla del módulo
-  `tickets` que llamara a `/api/settings` rompería la regla dura de modularidad. `tickets.md`, sección
-  8, los listaba como pantalla suya y queda corregido (2026-09-24).
+- **A single list screen with different names**: it is the role that decides what is seen inside. The name is the only thing that changes.
+- **The four addresses belong to the `tickets` module** and none of them asks the backend for anything new: the lists
+  are already distinguished by their type and by whose ticket it is (`docs/modules/tickets.md`, section 5).
+- **The catalogue screen has two halves with the same weight** (owner's decision,
+  2026-09-27): **categories** and **tags**, each with its list, its ticket count and its
+  buttons. Tags can be **created**, **renamed** —which applies to all tickets that carry
+  it— and **retired** —which removes them from them, warning first—; the retire button **is only
+  shown to the Administrator** and the create and rename ones to Support and the Administrator.
+- **The catalogue screen belongs to `tickets` and not to Settings** (2026-09-27): it lists the
+  categories with their name and **how many tickets each one has**, leaves **create and rename** to Support and
+  the Administrator, and **retire or restore** only to the Administrator —retiring a category in use
+  is allowed and **does not touch the tickets that have it**: it stops being offered on creation—. Below, **the list of
+  tags that are being used**, with their count, which is what makes people see that `red-wifi` already
+  exists and not write `wifi-red`.
+- **The Administrator uses the single Tickets list**, with its type chip and read-only
+  (owner's decision, 2026-09-26): **they do not have their own tickets**, so “My tickets” means
+  nothing to them, and the two “everything” inboxes would give them the same as they already have, split in
+  two.
+- **Creation is a screen and not a dialog**, unlike creating an account: here a long
+  text is written and files are attached, and that needs room. On mobile it is a full screen.
+- **The addresses were fixed by the backend before the screen**: the emails that already go out carry
+  `/tickets/ACME-2026-0042`, so that route is not chosen here, it is respected.
+- **The detail of an internal ticket is the same detail**, with its number (`INT-…`) and its conversation:
+  there is no separate screen for internal tickets.
+- **The numbering prefix and dispatch are configured in Settings**, not on a
+  `tickets` screen: they live in the installation and their endpoints belong to `settings`. A screen of the `tickets` module
+  that called `/api/settings` would break the hard modularity rule. `tickets.md`, section
+  8, listed them as its own screen and it is corrected (2026-09-24).
 
-### 3.8 El editor de los correos
+### 3.8 The mail editor
 
-Vive en el módulo `mail`, en `/mail`, y **Configuración lleva hasta él**: es una pantalla de otro
-módulo a propósito, porque llamar a `/api/mail/**` desde `settings` rompería la regla dura de
-modularidad (sección 4.4).
+It lives in the `mail` module, at `/mail`, and **Settings leads to it**: it is a screen of another
+module on purpose, because calling `/api/mail/**` from `settings` would break the hard modularity
+rule (section 4.4).
 
-| Pantalla | Ruta | Quién la ve |
+| Screen | Route | Who sees it |
 | --- | --- | --- |
-| El editor de los correos | `/mail` | Administrador |
+| The mail editor | `/mail` | Administrator |
 
-- **A la izquierda, los catorce correos**; a la derecha, el que se está editando: su **asunto**, su
-  **cuerpo** y sus **marcadores**, con los imprescindibles marcados.
-- **Los dos idiomas van al lado** —el mismo correo en español y en inglés, para ver que dicen lo
-  mismo— **y en móvil se apilan**: en un teléfono no caben dos columnas.
-- **El cuerpo se edita con formato, no escribiendo etiquetas**: negrita, cursiva, lista y enlace
-  **sobre el texto seleccionado**, y el HTML lo escribe la aplicación. También **acepta HTML escrito a
-  mano**, porque quien administra la instalación sabe lo que hace.
-- **Los marcadores se insertan al pulsarlos**, en el punto donde esté el cursor.
-- **La vista previa va al lado, y la renderiza el backend** con datos de ejemplo: no es una
-  aproximación, es el correo que va a salir. Debajo, el botón de **«enviarme una prueba»**, que manda
-  el correo de verdad a la dirección de quien lo pide.
-- **Restaurar el texto de fábrica** está en cada plantilla, y el aviso de que falta un marcador
-  imprescindible **no impide guardar**: hay avisos legítimos sin enlace.
+- **On the left, the fourteen emails**; on the right, the one being edited: its **subject**, its
+  **body** and its **placeholders**, with the essential ones marked.
+- **The two languages go side by side** —the same email in Spanish and English, to see that they say the
+  same— **and on mobile they stack**: two columns do not fit on a phone.
+- **The body is edited with formatting, not by writing tags**: bold, italic, list and link
+  **over the selected text**, and the HTML is written by the application. It also **accepts HTML written by
+  hand**, because whoever administers the installation knows what they are doing.
+- **Placeholders are inserted when clicked**, at the point where the cursor is.
+- **The preview goes beside it, and the backend renders it** with sample data: it is not an
+  approximation, it is the email that will go out. Below, the **“send me a test”** button, which sends
+  the real email to the address of whoever asks for it.
+- **Restoring the factory text** is in each template, and the notice that an essential placeholder is missing
+  **does not prevent saving**: there are legitimate notices without a link.
 
-## 4. Los cuatro enfoques
+## 4. The four approaches
 
-### 4.1 Usuario: pedir y seguir
+### 4.1 User: ask and follow
 
-Lo que hace un usuario es **crear un ticket y responder**. Todo lo demás sobra.
+What a user does is **create a ticket and reply**. Everything else is superfluous.
 
-- **Al entrar**: sus tickets, los abiertos primero. Un botón grande y visible de **Nuevo ticket**.
-- **Crear**: asunto, descripción y adjuntos. Tres campos, ninguno con jerga. Si se puede arrastrar
-  una captura sobre la ventana, mejor que buscarla.
-- **Seguir**: la conversación, con sus comentarios y los de Soporte. Cuando Soporte le pide algo, el
-  estado lo dice —«Esperándote»— y el correo se lo ha avisado.
-- **Cerrar y reabrir**: las dos, en el **desplegable de acciones** del ticket, y la de cerrar pregunta
-  antes (`docs/usuarios-y-permisos.md`: cierra también el usuario).
-- **Lo que no ve**: comentarios privados del principal, el ticket interno, la lista de usuarios, nada de
-  administración. Su mundo son sus tickets.
+- **On signing in**: their tickets, open ones first. A large, visible **New ticket** button.
+- **Create**: subject, description and attachments. Three fields, none with jargon. If a screenshot
+  can be dragged onto the window, better than looking for it.
+- **Follow**: the conversation, with their comments and Support's. When Support asks them something, the
+  state says it —“Waiting for you”— and the email has warned them.
+- **Close and reopen**: both, in the ticket's **actions dropdown**, and closing asks
+  first (`docs/usuarios-y-permisos.md`: the user also closes).
+- **What they do not see**: private comments on the main ticket, the internal ticket, the user list, anything
+  administrative. Their world is their tickets.
 
-### 4.2 Soporte: atender y escalar
+### 4.2 Support: attend and escalate
 
-Su problema no es entender la aplicación, es **no perder de vista qué le toca**.
+Their problem is not understanding the application, it is **not losing sight of what is theirs to do**.
 
-- **Al entrar**: la **bandeja**, y dentro de ella lo que reclama atención primero — `nuevo`,
-  `en espera` y `escalado`. Un vistazo y se sabe por dónde empezar.
-- **Asignarse**: un clic desde la lista, sin abrir el ticket.
-- **Atender**: comentar, mover el estado, pedir información al usuario (un botón que dice
-  **«Preguntar al usuario»**, no «pasar a `en espera`»), resolver o **escalar**.
-- **Escalar**: un formulario con **el motivo como campo principal** y obligatorio. Es lo que
-  convierte una escalación en trabajo y no en un «pásalo tú»; la interfaz tiene que dejar claro que
-  sin ese texto no se escala.
-- **La vista doble** (sección 5) es suya: es quien traduce entre el usuario y Desarrollo.
-- **Usuarios**: alta, desactivación y reseteo de contraseña, sin salir de la aplicación.
+- **On signing in**: the **inbox**, and within it what demands attention first — `nuevo`,
+  `en espera` and `escalado`. One glance and you know where to start.
+- **Assign to yourself**: one click from the list, without opening the ticket.
+- **Attend**: comment, move the state, ask the user for information (a button that says
+  **“Ask the user”**, not “move to `en espera`”), resolve or **escalate**.
+- **Escalate**: a form with **the reason as the main** and mandatory field. It is what
+  turns an escalation into work and not a “you pass it on”; the interface has to make clear that
+  without that text it cannot be escalated.
+- **The double view** (section 5) is theirs: they are the one who translates between the user and Development.
+- **Users**: creation, deactivation and password reset, without leaving the application.
 
-### 4.3 Desarrollo: entender y resolver
+### 4.3 Development: understand and resolve
 
-Desarrollo llega a un ticket que ya viene filtrado, y **no habla con el usuario**. Su pantalla tiene
-que dejar eso claro.
+Development arrives at a ticket that already comes filtered, and **does not speak with the user**. Their screen has
+to make that clear.
 
-- **Al entrar**: su bandeja de **tickets internos**.
-- **Contexto**: lee el **principal** (la conversación con el usuario) y el **interno** donde trabaja.
-  La vista doble es exactamente esto.
-- **Acciones**: asignarse, **pedir algo a Soporte** («Necesito algo de Soporte»), y **resolver** con
-  la explicación de qué se hizo.
-- **Devolver**: un botón que dice **«No es un cambio de código»** y devuelve el caso a Soporte con un
-  comentario. La interfaz no lo llama «cerrar sin resolver»: dice lo que significa.
-- **Lo que no hace**: escribir en el ticket principal, comentar como si fuera Soporte, ni escribirle
-  al usuario. La interfaz **no le ofrece** esas acciones, en vez de ofrecérselas y negárselas
-  después.
+- **On signing in**: their **internal tickets** inbox.
+- **Context**: they read the **main** one (the conversation with the user) and the **internal** one where they work.
+  The double view is exactly this.
+- **Actions**: assign to yourself, **ask Support for something** (“I need something from Support”), and **resolve** with
+  the explanation of what was done.
+- **Return**: a button that says **“It is not a code change”** and returns the case to Support with a
+  comment. The interface does not call it “close without resolving”: it says what it means.
+- **What they do not do**: write on the main ticket, comment as if they were Support, or write to
+  the user. The interface **does not offer** those actions, instead of offering them and denying them
+  afterwards.
 
-### 4.4 Administrador: dejar el sistema en marcha
+### 4.4 Administrator: keep the system running
 
-Su trabajo es de una vez al principio, no de todos los días.
+Their work is once at the beginning, not every day.
 
-- **La primera vez, aterriza en la puesta en marcha**: una pantalla que agrupa el **idioma de la
-  instalación**, la **apariencia** (tema y color primario) y el **prefijo de numeración**, para
-  dejarlo listo de una vez en lugar de ir a buscarlo por tres sitios. Después entra donde quiere, y
-  esa misma pantalla sigue en el menú como **Configuración**.
-- **Al entrar**: la lista de usuarios, que es lo que va a tocar.
-- **Usuarios**: alta (con el rol y el origen), desactivar, reactivar, cambiar el origen y **lanzar un
-  reseteo de contraseña**. Toda acción sensible dice lo que va a pasar antes de hacerlo.
-- **Numeración**: el prefijo, con un aviso de que **no cambia los números ya emitidos** — es la
-  duda que cualquiera tiene antes de tocarlo.
-- **Y ahora también cómo se entra** (2026-09-25): la tarjeta del **método de entrada** —los tres en un
-  desplegable, con la explicación del que está elegido— y **la configuración que toca según el método
-  elegido**, con su botón de **«Probar la conexión»**. **Cada panel sale con su método y ninguno más**
-  (decisión del responsable, 2026-09-27): con **«Cuentas de la aplicación»** no se enseña ninguna de
-  las dos —no hay nada que configurar—, con la **organización** sale el del directorio, y con
-  **Keycloak** el del reino. **Lo que no se está usando no es trabajo que toque hacer**, y las dos
-  configuraciones a la vez invitaban a tocar la que no era. **Las opciones de un
-  método sin configurar se enseñan pero no se pueden elegir**, y eso vale también para lo que se está
-  escribiendo: en cuanto se rellenan el servidor y la base de búsqueda, la opción se enciende sin
-  guardar antes. Los campos de los dos secretos **llegan siempre vacíos** y su ayuda dice si hay uno
-  puesto: la pantalla nunca enseña un secreto, porque no lo recibe (`docs/modules/settings.md`,
-  sección 5.8).
-- **Configuración tiene ya todo lo suyo** (2026-09-24 y 2026-09-25): **el nombre de la instalación**
-  —el campo, con su ayuda y su botón de guardar; se ve en toda la aplicación en cuanto se guarda—,
-  **la marca** —los dos huecos del logo, con su vista previa, subir y volver al de fábrica—, **el color institucional** con **vista previa de cómo
-  queda** antes de guardar, el **idioma global de la instalación** —primer control de la pantalla— y el
-  **prefijo de numeración** con el aviso de que **no cambia los números ya emitidos**, más el
-  **reparto y los avisos** de cada tipo de ticket. Todo lo de esta pantalla viene de un solo endpoint,
-  el del módulo `settings`, más los del logo.
-- **Los correos se editan en una pantalla del módulo `mail`**, a la que Configuración enlaza: cada
-  plantilla con su asunto y su cuerpo, el idioma al lado —se editan los dos—, **los marcadores
-  disponibles a la vista** (`{{nombre}}`, `{{enlace}}`, `{{numero}}`…), una **vista previa** y un
-  botón de **«enviarme una prueba»**. Un marcador que no exista se avisa **al guardar**, no cuando el
-  correo ha salido. `docs/modules/mail.md`, decisión 15.
-- **Es una pantalla de otro módulo a propósito**: llamar a `/api/mail/**` desde `settings` rompería
-  la regla dura de modularidad (`docs/arquitectura.md`, sección 4), así que la pantalla vive donde
-  viven sus datos y Configuración sólo lleva hasta ella.
-- **El cuerpo se edita con formato**, no escribiendo etiquetas: negrita, cursiva, lista y enlace
-  sobre el texto seleccionado, y el HTML lo genera la aplicación. Ver la decisión 1 de `mail.md`.
-- **Ve todo, sin tocar nada**: puede mirar cualquier ticket —también los internos y la vista
-  doble— pero **no comenta, no mueve estados, no asigna y no cierra**. Es el precio de ser el papel
-  que lo puede todo en configuración: donde no trabaja, mira.
+- **The first time, they land on start-up**: a screen that groups the **installation
+  language**, the **appearance** (theme and primary colour) and the **numbering prefix**, to
+  leave it ready at once instead of looking for it in three places. Afterwards they enter wherever they want, and
+  that same screen remains in the menu as **Settings**.
+- **On signing in**: the user list, which is what they are going to touch.
+- **Users**: creation (with the role and origin), deactivate, reactivate, change the origin and **send a
+  password reset**. Every sensitive action says what is going to happen before doing it.
+- **Numbering**: the prefix, with a notice that **it does not change numbers already issued** — it is the
+  doubt anyone has before touching it.
+- **And now also how to sign in** (2026-09-25): the **sign-in method** card —the three in a
+  dropdown, with the explanation of the chosen one— and **the configuration that applies according to the chosen
+  method**, with its **“Test connection”** button. **Each panel appears with its method and no other**
+  (owner's decision, 2026-09-27): with **“Application accounts”** neither of the
+  two is shown —there is nothing to configure—, with the **organisation** the directory one appears, and with
+  **Keycloak** the realm one. **What is not being used is not work to be done**, and the two
+  configurations at once invited touching the wrong one. **The options of an
+  unconfigured method are shown but cannot be chosen**, and that also applies to what is being
+  written: as soon as the server and the search base are filled in, the option turns on without
+  saving first. The fields of the two secrets **always arrive empty** and their help says whether one is
+  set: the screen never shows a secret, because it does not receive it (`docs/modules/settings.md`,
+  section 5.8).
+- **Settings already has everything of its own** (2026-09-24 and 2026-09-25): **the installation name**
+  —the field, with its help and its save button; it is seen throughout the application as soon as it is saved—,
+  **the brand** —the two logo slots, with their preview, upload and return to the factory one—, **the institutional colour** with **preview of how
+  it looks** before saving, the **global installation language** —the first control of the screen— and the
+  **numbering prefix** with the notice that **it does not change numbers already issued**, plus the
+  **dispatch and notices** of each ticket type. Everything on this screen comes from a single endpoint,
+  the `settings` module's, plus the logo ones.
+- **Emails are edited on a `mail` module screen**, to which Settings links: each
+  template with its subject and body, the language beside it —both are edited—, **the available
+  placeholders visible** (`{{nombre}}`, `{{enlace}}`, `{{numero}}`…), a **preview** and a
+  **“send me a test”** button. A placeholder that does not exist is warned about **on saving**, not when the
+  email has gone out. `docs/modules/mail.md`, decision 15.
+- **It is a screen of another module on purpose**: calling `/api/mail/**` from `settings` would break
+  the hard modularity rule (`docs/arquitectura.md`, section 4), so the screen lives where
+  its data lives and Settings only leads to it.
+- **The body is edited with formatting**, not by writing tags: bold, italic, list and link
+  over the selected text, and the HTML is generated by the application. See decision 1 of `mail.md`.
+- **They see everything, without touching anything**: they can look at any ticket —including internal ones and the double
+  view— but **they do not comment, do not move states, do not assign and do not close**. It is the price of being the role
+  that can do everything in configuration: where they do not work, they watch.
 
-## 5. La vista doble: principal e interno
+## 5. The double view: main and internal
 
-Pedida a propósito, y es la pieza que hace usable el modelo de dos tickets. **Sólo existe para
-Soporte y Desarrollo**, porque el usuario no ve el interno.
+Requested on purpose, and it is the piece that makes the two-ticket model usable. **It only exists for
+Support and Development**, because the user does not see the internal one.
 
-- **Cuándo aparece**: cuando el ticket tiene interno y el papel puede verlo. Si no hay interno, no
-  hay nada que comparar y no aparece nada.
-- **Cómo se controla**: un conmutador —**Principal**, **Los dos**, **Interno**— en la cabecera del
-  detalle. En PC tiene tres posiciones; «Los dos» es el valor por defecto cuando existe el interno,
-  porque quien está ahí quiere las dos cosas.
-- **En PC**: dos columnas, la conversación de cada ticket y su ficha. Es comparar, y comparar es leer
-  en paralelo.
-- **En móvil y tablet vertical**: no caben dos columnas, así que el mismo conmutador conserva
-  **Principal** e **Interno** y cambia entre uno y otro; **«Los dos» no se ofrece**. **Nunca dos
-  columnas estrechas**: es peor que verlas por separado.
-- **Cómo no confundirlos**: el interno lleva fondo distinto y su número `INT-…` bien visible. Si los
-  dos se ven iguales, alguien va a escribir en el ticket equivocado.
-- **Las acciones son del ticket que se está tocando**: en «Los dos» cada columna tiene su ficha y sus
-  botones, y la caja de comentario es la de la columna donde estás. Escribir en el principal desde
-  Desarrollo no es una opción que se ofrezca (sólo lectura).
+- **When it appears**: when the ticket has an internal one and the role can see it. If there is no internal one, there is
+  nothing to compare and nothing appears.
+- **How it is controlled**: a switch —**Main**, **Both**, **Internal**— in the header of the
+  detail. On PC it has three positions; “Both” is the default value when the internal one exists,
+  because whoever is there wants both things.
+- **On PC**: two columns, each ticket's conversation and its details panel. It is comparing, and comparing is reading
+  in parallel.
+- **On mobile and vertical tablet**: two columns do not fit, so the same switch keeps
+  **Main** and **Internal** and changes between one and the other; **“Both” is not offered**. **Never two
+  narrow columns**: it is worse than seeing them separately.
+- **How not to confuse them**: the internal one carries a different background and its `INT-…` number clearly visible. If the
+  two look the same, someone is going to write in the wrong ticket.
+- **The actions belong to the ticket being touched**: in “Both” each column has its details panel and its
+  buttons, and the comment box is the one of the column where you are. Writing on the main ticket from
+  Development is not an option that is offered (read-only).
 
-## 6. El lenguaje visual
+## 6. The visual language
 
-### 6.1 La base
+### 6.1 The base
 
-**Tailwind CSS v4 con componentes propios.** Se escribe el aspecto con utilidades y **los componentes
-se construyen aquí**, no se traen de una biblioteca.
+**Tailwind CSS v4 with custom components.** The look is written with utilities and **the components
+are built here**, not brought from a library.
 
-Lo que eso significa, dicho claro:
+What that means, put clearly:
 
-- **El aspecto es exactamente el que se decida**, sin pelearse con los estilos de una biblioteca
-  ajena ni con su sistema de temas.
-- **Los componentes complejos son nuestros**: tabla, diálogo, menú, pestañas, subida de archivos,
-  avisos. Cada uno hay que construirlo **y hacerlo accesible** (sección 8). Es el precio, y es un
-  precio real: no es lo mismo escribir un botón que un diálogo que atrapa el foco y lo devuelve al
-  cerrarse.
-- **Inventario cerrado de componentes** (sección 6.3): lo que no esté en esa lista, se discute antes
-  de construirlo, en lugar de aparecer por sorpresa.
+- **The look is exactly the one decided**, without fighting the styles of a foreign library
+  or its theme system.
+- **The complex components are ours**: table, dialog, menu, tabs, file upload,
+  notices. Each one has to be built **and made accessible** (section 8). It is the price, and it is a
+  real price: writing a button is not the same as a dialog that traps focus and returns it when
+  it closes.
+- **Closed inventory of components** (section 6.3): what is not on that list is discussed before
+  building it, instead of appearing by surprise.
 
-Calibyou usa Tailwind 3; aquí se usa la **4** (la actual), que define los colores como variables CSS
-y encaja mejor con el sistema de temas de la sección 6.2.
+Calibyou uses Tailwind 3; here **4** is used (the current one), which defines colours as CSS variables
+and fits better with the theme system of section 6.2.
 
-**Moderno, sobrio y sin adornos.** La tendencia de estos años —interfaces planas, tipografía grande,
-mucho espacio en blanco, bordes suaves, sombras casi inexistentes— coincide con lo que hace falta
-aquí: nada que compita con los datos.
+**Modern, sober and without ornaments.** The trend of these years —flat interfaces, large typography,
+lots of white space, soft borders, almost non-existent shadows— coincides with what is needed
+here: nothing that competes with the data.
 
 | | |
 | --- | --- |
-| **Tipografía** | Una sola familia de sistema (la que ya usa la máquina), con escala de tamaños fija. Nada de fuentes descargadas: cargan tarde y en una mesa de ayuda no aportan |
-| **Espaciado** | Escala de 4 y 8 píxeles, sin valores sueltos |
-| **Bordes** | Radio pequeño y bordes finos; el borde separa mejor que la sombra |
-| **Sombras** | Sólo en lo que flota de verdad: diálogos y menús |
-| **Color** | Neutro para casi todo y **un color de acento** para lo accionable. El color se usa para señalar, no para decorar. Los colores no se escriben a mano en los componentes: salen de los temas (sección 6.2) |
-| **Iconos** | Una sola librería, siempre con texto al lado en las acciones importantes |
-| **Movimiento** | Casi ninguno: transiciones cortas al abrir un diálogo o plegar el menú, y nada más |
+| **Typography** | A single system family (the one the machine already uses), with a fixed size scale. No downloaded fonts: they load late and on a help desk they contribute nothing |
+| **Spacing** | A 4 and 8 pixel scale, without loose values |
+| **Borders** | Small radius and thin borders; a border separates better than a shadow |
+| **Shadows** | Only on what really floats: dialogs and menus |
+| **Colour** | Neutral for almost everything and **one accent colour** for actionable things. Colour is used to signal, not to decorate. Colours are not written by hand in components: they come from the themes (section 6.2) |
+| **Icons** | A single library, always with text beside it in important actions |
+| **Motion** | Almost none: short transitions when opening a dialog or collapsing the menu, and nothing more |
 
-**El color de los estados** (siempre acompañado de su texto, nunca solo):
+**The colour of states** (always accompanied by its text, never alone):
 
-| Estado | Intención |
+| State | Intention |
 | --- | --- |
-| `nuevo` | Llama la atención: acaba de llegar |
-| `en progreso` | Neutro: alguien lo tiene |
-| `en espera` | Ámbar: bloqueado, esperando a alguien |
-| `escalado` | Distinto de todo lo demás: está en otro equipo |
-| `resuelto` | Verde suave: hecho, pendiente de cerrar |
-| `cerrado` | Gris apagado: fuera de la vista |
+| `nuevo` | Draws attention: it has just arrived |
+| `en progreso` | Neutral: someone has it |
+| `en espera` | Amber: blocked, waiting for someone |
+| `escalado` | Different from everything else: it is with another team |
+| `resuelto` | Soft green: done, pending closure |
+| `cerrado` | Muted grey: out of sight |
 
-### 6.2 Los temas: ocho, y sólo cambian los colores
+### 6.2 The themes: eight, and only the colours change
 
-La forma de los controles **no cambia nunca**: un botón es el mismo botón en todos los temas. Lo que
-cambia es la paleta. Eso es lo que hace que ocho temas no sean ocho interfaces distintas.
+The shape of the controls **never changes**: a button is the same button in all themes. What
+changes is the palette. That is what makes eight themes not eight different interfaces.
 
-| | Cuántos | Qué son |
+| | How many | What they are |
 | --- | --- | --- |
-| **Claros** | 3 | Tres paletas claras, fijas |
-| **Oscuros** | 3 | Tres paletas oscuras, fijas |
-| **Personalizables** | 1 claro y 1 oscuro | Se les cambia **el color primario**: el institucional, al gusto de quien administra |
+| **Light** | 3 | Three fixed light palettes |
+| **Dark** | 3 | Three fixed dark palettes |
+| **Customisable** | 1 light and 1 dark | **The primary colour** is changed: the institutional one, to the taste of whoever administers |
 
-- **Cómo se implementa**: los colores son **variables CSS** (`--color-primario`, `--color-fondo`,
-  `--color-texto`, los colores de estado…). Un tema es un conjunto de valores de esas variables, y
-  ningún componente sabe qué tema está activo. Añadir un tema noveno es escribir nueve líneas.
-- **Los dos personalizables son los de por defecto.** Una instalación nueva entra con el tema
-  personalizable **claro u oscuro según lo que pida el sistema operativo**, siempre con el color
-  institucional: así lo primero que ve todo el mundo es la cara de la casa, sin que nadie tenga que
-  configurar nada.
-- **El color primario lo fija el administrador**, y sólo él: es el color de la institución, y si cada
-  uno lo cambiara dejaría de serlo. Lo que cada persona puede cambiar es **el tema**, eligiendo
-  entre los ocho desde la cabecera.
-- **Elegir es opcional**: quien no toque nada se queda con el de la instalación. La elección de cada
-  persona se recuerda **en su navegador**, que es lo simple: no hace falta tocar la base de datos ni
-  añadir una pantalla de perfil.
-- La paleta de cada tema tiene que **pasar el contraste** de la sección 8, incluidos los colores de
-  estado. Un tema bonito que no se lee no entra.
+- **How it is implemented**: colours are **CSS variables** (`--color-primario`, `--color-fondo`,
+  `--color-texto`, the state colours…). A theme is a set of values for those variables, and
+  no component knows which theme is active. Adding a ninth theme is writing nine lines.
+- **The two customisable ones are the defaults.** A new installation starts with the customisable theme
+  **light or dark according to what the operating system asks for**, always with the institutional
+  colour: so the first thing everyone sees is the house's face, without anyone having to
+  configure anything.
+- **The primary colour is set by the administrator**, and only by them: it is the institution's colour, and if each
+  person changed it, it would stop being so. What each person can change is **the theme**, choosing
+  among the eight from the header.
+- **Choosing is optional**: whoever touches nothing keeps the installation's. Each person's choice
+  is remembered **in their browser**, which is the simple thing: no need to touch the database or
+  add a profile screen.
+- Each theme's palette has to **pass the contrast** of section 8, including the state
+  colours. A beautiful theme that cannot be read does not enter.
 
-**Cómo se implementa hoy** (2026-09-23, con lo que hay construido):
+**How it is implemented today** (2026-09-23, with what is built):
 
-- **Un atributo en el elemento `html`**: `data-theme="claro"`, `data-theme="oscuro"` o **ninguno**,
-  que es «seguir al sistema». Las paletas se escriben **una sola vez** con la función `light-dark()`
-  de CSS y el atributo sólo cambia `color-scheme`: así no hay dos listas de colores que se puedan
-  desincronizar, y añadir una paleta nueva son unas líneas, como dice la tabla de arriba.
-- **La elección se recuerda en el navegador** (`localStorage`), que es lo simple y lo que ya está
-  decidido: no toca la base de datos ni hace falta una pantalla de perfil.
-- **El tema lo aplica código nuestro, nunca un `script` escrito en el `index.html`**: la CSP de
-  producción es `script-src 'self'`, sin `'unsafe-inline'`, así que un script incrustado **no
-  funcionaría en producción** y ensanchar la CSP por esto sería cambiar seguridad por comodidad. Se
-  aplica antes de arrancar la aplicación, desde `main.ts`.
-- **El conmutador enseña dos opciones: claro y oscuro. Nada más.** **«Automático» no se muestra ni se
-  elige** (decisión del responsable, 2026-09-23): seguir al sistema es **no haber elegido**, que es el
-  estado de fábrica, y por eso no hace falta una tercera opción que además sería la única forma de
-  volver atrás. Mientras nadie toque nada, el conmutador **enseña marcado lo que se está viendo**
-  —claro u oscuro según el sistema—, no una opción que no existe; en cuanto alguien elige, se queda
-  con lo que eligió y el sistema deja de mandar. Si el sistema cambia con la página abierta y nadie
-  ha elegido, la aplicación cambia con él, sin recargar.
-- **Las seis paletas fijas** llegan con el armazón completo, cuando se aprueben sus nombres y sus
-  colores. Mientras no exista la cabecera del armazón, el conmutador vive **al lado del de idioma**.
-- **La paleta de fábrica sigue al sistema operativo** hasta que alguien elija otra cosa, que es la
-  decisión 5 del registro.
+- **An attribute on the `html` element**: `data-theme="claro"`, `data-theme="oscuro"` or **none**,
+  which is “follow the system”. The palettes are written **once** with CSS's `light-dark()`
+  function and the attribute only changes `color-scheme`: so there are not two colour lists that can
+  become unsynchronised, and adding a new palette is a few lines, as the table above says.
+- **The choice is remembered in the browser** (`localStorage`), which is the simple thing and what is already
+  decided: it does not touch the database or need a profile screen.
+- **The theme is applied by our code, never by a `script` written in `index.html`**: the production
+  CSP is `script-src 'self'`, without `'unsafe-inline'`, so an inline script **would not
+  work in production** and widening the CSP for this would be trading security for convenience. It is
+  applied before the application starts, from `main.ts`.
+- **The switch shows two options: light and dark. Nothing more.** **“Automatic” is neither shown nor
+  chosen** (owner's decision, 2026-09-23): following the system is **not having chosen**, which is the
+  factory state, and that is why a third option is not needed, which would also be the only way to
+  go back. As long as nobody touches anything, the switch **shows checked what is being seen**
+  —light or dark according to the system—, not an option that does not exist; as soon as someone chooses, they keep
+  what they chose and the system stops governing. If the system changes with the page open and nobody
+  has chosen, the application changes with it, without reloading.
+- **The six fixed palettes** arrive with the complete shell, when their names and
+  colours are approved. As long as the shell header does not exist, the switch lives **next to the language one**.
+- **The factory palette follows the operating system** until someone chooses something else, which is
+  decision 5 of the record.
 
-### 6.4 La marca: el logo y el nombre de la instalación
+### 6.4 The brand: the logo and the installation name
 
-La marca **es de la instalación**, no de cada persona, y la cambia un Administrador desde
-Configuración (`docs/modules/settings.md`, secciones 5 y 5.7). Son **el logo y el nombre**, y se
-enseñan juntos y siempre igual:
+The brand **belongs to the installation**, not to each person, and an Administrator changes it from
+Settings (`docs/modules/settings.md`, sections 5 and 5.7). They are **the logo and the name**, and they are
+shown together and always the same:
 
-| Dónde | El logo | El nombre |
+| Where | The logo | The name |
 | --- | --- | --- |
-| **Pantalla de entrada** | Arriba del formulario, centrado, **hasta 128 px en móvil y 160 px de tablet para arriba**: es lo primero que se ve | Debajo del título de la tarjeta, donde está el formulario: es lo primero que se lee |
-| **Primer arranque** | Junto a la cabecera, **80 px de alto**: ocupa el mismo bloque visual que el título y su explicación sin competir con el contenido del paso | El nombre todavía no se enseña aquí: se está configurando |
-| **Menú lateral** | Arriba, junto al nombre, **hasta 32 px de alto** | Arriba, junto al logo |
-| **Pestaña del navegador** | — | Es el título de la pestaña, en todas las pantallas |
-| **Configuración** | Los dos huecos con su vista previa y los botones de subir y volver al de fábrica | El campo, con su ayuda: si se deja vacío vuelve el nombre de fábrica |
+| **Entry screen** | On PC, on the left and centred in its column, **up to 256 px**; on tablet/mobile, above the form at 128/160 px. It goes **without a frame**. | **Centred under the logo**, not inside the form card; spacing between logo, name and form is tighter on tablet/mobile. |
+| **First start** | Next to the header, **80 px high**: it occupies the same visual block as the title and its explanation without competing with the step's content | The name is not shown here yet: it is being configured |
+| **Sidebar** | At the top, next to the name, **up to 32 px high** | At the top, next to the logo |
+| **Browser tab** | — | It is the tab title, on all screens |
+| **Settings** | The two slots with their preview and the upload and return-to-factory buttons | The field, with its help: if left empty, the factory name returns |
 
-**Y con la marca va la versión del sistema**, que no se configura: la escribe el código
-(`docs/modules/settings.md`, sección 5.9).
+**And with the brand goes the system version**, which is not configured: the code writes it
+(`docs/modules/settings.md`, section 5.9).
 
-| Dónde | La versión |
+| Where | The version |
 | --- | --- |
-| **Menú lateral** | En la fila de salir, **alineada a la derecha**, en texto pequeño y apagado |
-| **Pantalla de entrada** | **Debajo de los controles**, centrada y en texto pequeño y apagado: es el pie de la pantalla |
-| **En ningún otro sitio** | No va en los correos, ni en el título de la pestaña, ni en las pantallas de producto |
+| **Sidebar** | In the sign-out row, **right-aligned**, in small, muted text |
+| **Entry screen** | **Below the controls**, centred and in small, muted text: it is the footer of the screen |
+| **Nowhere else** | It does not go in emails, nor in the tab title, nor on product screens |
 
-- **Se escribe `v1.0.0`, con la `v`**: es como se lee una versión, y sin ella un `1.0.0` suelto
-  parece cualquier otra cosa.
-- **No es un enlace ni un botón**: no lleva a ningún sitio. Se lee y ya.
-- **En la pantalla de entrada sí tiene sentido** (decisión del responsable, 2026-09-25): es donde
-  alguien que no puede entrar mira para decir qué versión está usando, y la pantalla de entrada es lo
-  único que ve.
-- **No se enseña la fecha de compilación**: cambiaría en cada compilación sin decir nada nuevo, y dos
-  instalaciones con el mismo código dirían cosas distintas.
+- **It is written `v1.0`, with the `v`**: that is how a version is read, and without it a loose `1.0`
+  looks like anything else.
+- **It is not a link or a button**: it leads nowhere. It is read and that is it.
+- **On the entry screen it does make sense** (owner's decision, 2026-09-25): it is where
+  someone who cannot sign in looks to say which version they are using, and the entry screen is the
+  only thing they see.
+- **The build date is not shown**: it would change on every build without saying anything new, and two
+  installations with the same code would say different things.
 
-- **El nombre no lleva el de la pantalla**: la pestaña se llama como la instalación y nada más (todas
-  las rutas traían el mismo texto, así que no decían dónde estabas).
-- **Se cuenta en caracteres y no pasa de 60**, que es lo que cabe en el menú y en la tarjeta de la
-  entrada; el campo lo corta al escribir y el backend lo comprueba igual.
+- **The name does not carry the screen's**: the tab is called like the installation and nothing more (all
+  routes carried the same text, so they did not say where you were).
+- **It is counted in characters and does not exceed 60**, which is what fits in the menu and in the entry
+  card; the field cuts it while typing and the backend checks it the same.
 
-**El sistema tiene que servir para cualquier logo**, y eso se resuelve en cómo se enseña, no pidiendo
-un archivo concreto:
+**The system has to work for any logo**, and that is solved in how it is shown, not by asking
+for a specific file:
 
-- **No se recorta y no se estira**: se enseña entero, con su proporción, dentro del alto máximo.
-- **Va en un recuadro de esquinas redondeadas y con un borde del tema.** Así un logo con **fondo
-  opaco** —el de fábrica, por ejemplo, es un cuadrado negro— se ve como una pieza deliberada, y uno
-  **con transparencia** se integra en el fondo. Ninguno de los dos se da por supuesto.
-- **En la barra de controles, el selector de tema va sin etiqueta a la vista** (decisión del
-  responsable, 2026-09-24): el desplegable ya enseña el tema que está puesto, así que la palabra
-  «Tema» sólo ocupaba sitio. **El nombre accesible sigue ahí**, oculto a la vista: un lector de
-  pantalla tiene que poder decir de qué es el control (sección 8).
-- **Hay dos huecos, claro y oscuro, y los dos son opcionales** (sección 6.2 y
-  `docs/modules/settings.md`, sección 5.1): si sólo hay uno, se usa en los ocho temas. **Y los dos
-  logos de fábrica también son dos, uno por tema** (2026-09-26), así que una instalación sin logo
-  propio se lee igual de bien en claro que en oscuro.
-- **En los correos no va**: los correos son HTML sin imágenes (`docs/modules/mail.md`).
+- **It is not cropped and not stretched**: it is shown whole, with its proportion, within the maximum height.
+- **In the sidebar and first start it goes in a box with rounded corners and a theme border.** Thus a
+  logo with an **opaque background** looks like a deliberate piece and one with transparency
+  integrates into the background. **On the entry screen the logo goes without a frame**, larger and
+  with the installation name centred underneath.
+- **In the controls bar, the theme selector goes without a visible label** (owner's
+  decision, 2026-09-24): the dropdown already shows the theme that is set, so the word
+  “Theme” only took up space. **The accessible name remains there**, hidden from view: a screen
+  reader has to be able to say what the control is for (section 8).
+- **There are two slots, light and dark, and both are optional** (section 6.2 and
+  `docs/modules/settings.md`, section 5.1): if there is only one, it is used in the eight themes. **And the two
+  factory logos are also two, one per theme** (2026-09-26), so an installation without its own logo
+  reads just as well in light as in dark.
+- **It does not go in emails**: emails are HTML without images (`docs/modules/mail.md`).
 
-### 6.3 Inventario de componentes propios
+### 6.3 Inventory of custom components
 
-Lo que hay que construir, y nada más:
+What has to be built, and nothing more:
 
-`botón` (**cuatro formas** —principal, secundaria, peligrosa y la verde de la confirmación— **y puede
-ser sólo un icono**, que entonces necesita su nombre accesible; **el icono es uno de los del proyecto**
-—`app-icono`, `frontend/src/app/shared/components/icono.ts`, svg propios, nunca un carácter ni una
-biblioteca—) · `campo de texto` · `área de texto` · `selector` · `casilla` · `etiqueta de estado` ·
-`tabla` (con orden y paginación) · `tarjeta` (la lista en móvil) · `diálogo` · `menú` ·
-`conmutador segmentado` (la vista doble y los filtros) · **`editor de texto con formato`, con los
-adjuntos dentro** · `adjunto` (con vista previa) · `comentario` (con marcas de editado y eliminado) ·
-`aviso` (éxito, error, información) · **`toast`** (resultado fijo en la ventana) · `estado vacío` ·
-`indicador de carga` · `menú lateral` (con sus tres zonas) · `barra de móvil`.
+`button` (**four forms** —primary, secondary, danger and the green confirmation one— **and it can
+be only an icon**, which then needs its accessible name; **the icon is one of the project's**
+—`app-icono`, `frontend/src/app/shared/components/icono.ts`, custom SVGs, never a character or a
+library—) · `text field` · `text area` · `selector` · `checkbox` · `state label` ·
+`table` (with sorting and pagination) · `card` (the list on mobile) · `dialog` · `menu` ·
+`segmented switch` (the double view and the filters) · **`formatted text editor`, with the
+attachments inside** · `attachment` (with preview) · `comment` (with edited and deleted marks) ·
+`notice` (success, error, information) · **`toast`** (fixed result in the window) · `empty state` ·
+`loading indicator` · `sidebar` (with its three zones) · `mobile bar`.
 
-Veinte piezas. Eran veinte antes de que **`subida de archivos con arrastrar y soltar` se retirara**
-(2026-09-26); al integrarla en el editor quedaron diecinueve, y el toast aprobado el 2026-10-06 lleva
-el inventario de nuevo a veinte. Adjuntar dejó de ser un recuadro aparte —ahora **se adjunta dentro
-del texto**, con el editor— y tener dos sitios donde se hace lo mismo era el ruido que este producto
-evita. Lo que hacía —arrastrar, elegir y filtrar por extensión con su aviso— **lo hace el editor**,
-con las tres puertas de la sección 6.5.
+Twenty pieces. There were twenty before **`file upload with drag and drop` was removed**
+(2026-09-26); when it was integrated into the editor there were nineteen, and the toast approved on 2026-10-06 brings
+the inventory back to twenty. Attaching stopped being a separate box —now **it is attached inside
+the text**, with the editor— and having two places where the same thing is done was the noise this product
+avoids. What it did —drag, choose and filter by extension with its notice— **the editor does**,
+with the three doors of section 6.5.
 
-Cada una se construye **una vez**, con sus estados (normal, hover, foco, deshabilitado, cargando) y su
-comportamiento de teclado.
+Each one is built **once**, with its states (normal, hover, focus, disabled, loading) and its
+keyboard behaviour.
 
-**Hechas hoy**: el botón, el campo de texto, el **área de texto**, el selector, el conmutador
-segmentado, la tarjeta, el **aviso**, el **toast**, el **diálogo**, la **etiqueta de estado**, el **adjunto con su
-vista previa**, el **editor con formato —con los adjuntos dentro, sección 6.5—**, el menú lateral con
-sus tres zonas y la barra de móvil. Lo que falta —el comentario como pieza suelta y el indicador de
-carga— llega con las pantallas que lo usan.
+**Done today**: the button, the text field, the **text area**, the selector, the segmented
+switch, the card, the **notice**, the **toast**, the **dialog**, the **state label**, the **attachment with its
+preview**, the **formatted editor —with the attachments inside, section 6.5—**, the sidebar with
+its three zones and the mobile bar. What is missing —the comment as a separate piece and the loading
+indicator— arrives with the screens that use it.
 
-- **El diálogo es un `<dialog>` nativo** (2026-09-24): se cierra con **Escape**, atrapa el foco y lo
-  **devuelve a donde estaba** sin que haya que programarlo. Es lo que hace el alta de una cuenta.
-- **La tarjeta elige el nivel de su título** (2026-09-24): `h1` cuando la tarjeta *es* la pantalla —las
-  de la sesión— y `h2` cuando va debajo del título de una pantalla de producto. Sin eso, la pantalla
-  de usuarios tenía tres `h1`, y una página así no se navega con un lector de pantalla (sección 8).
-- **Adjuntar tiene tres puertas y una sola regla** (2026-09-25, y desde el 2026-09-26 con el editor):
-  **pegar**, **arrastrar** y **el botón**, y las tres **meten el archivo donde está el cursor**. Se
-  comprueba lo mismo —la lista cerrada de extensiones— y se avisa igual de lo que no vale
-  (`docs/modules/tickets.md`, secciones 2.3 y 4).
-- **El selector puede enseñar una opción que no se puede elegir** (2026-09-24), con su texto de ayuda
-  debajo: es como se enseñan hoy los orígenes de directorio, que están previstos y todavía no
-  funcionan (sección 3.6).
-- **Todos los desplegables conservan un `<select>` nativo**, pero dibujan su indicador con el color
-  del texto y lo separan del borde derecho. El texto reserva ese espacio, por lo que nunca queda
-  debajo de la flecha.
+- **The dialog is a native `<dialog>`** (2026-09-24): it closes with **Escape**, traps focus and
+  **returns it to where it was** without having to program it. It is what account creation uses.
+- **The card chooses the level of its title** (2026-09-24): `h1` when the card *is* the screen —the
+  session ones— and `h2` when it goes below the title of a product screen. Without that, the user
+  screen had three `h1`, and a page like that is not navigable with a screen reader (section 8).
+- **Attaching has three doors and a single rule** (2026-09-25, and since 2026-09-26 with the editor):
+  **paste**, **drag** and **the button**, and all three **put the file where the cursor is**. The
+  same is checked —the closed list of extensions— and the same is warned about what is not valid
+  (`docs/modules/tickets.md`, sections 2.3 and 4).
+- **The selector can show an option that cannot be chosen** (2026-09-24), with its help text
+  below: that is how directory origins are shown today, which are planned and do not yet
+  work (section 3.6).
+- **All dropdowns keep a native `<select>`**, but draw their indicator with the text
+  colour and separate it from the right border. The text reserves that space, so it never ends up
+  below the arrow.
 
-### 6.5 El cuadro de escribir: un editor con formato y los adjuntos dentro
+### 6.5 The writing box: a formatted editor with attachments inside
 
-**Escribir un ticket o un comentario no es rellenar un campo de texto**: lo que se escribe lleva
-formato y **los archivos que se adjuntan se ven dentro del texto**, en el sitio donde se ponen
-(`docs/modules/tickets.md`, sección 2.3). Un cuadro de texto normal no puede llevar una imagen dentro,
-así que **el cuadro de escribir es un editor con formato**.
+**Writing a ticket or a comment is not filling in a text field**: what is written carries
+formatting and **the files attached are seen inside the text**, in the place where they are put
+(`docs/modules/tickets.md`, section 2.3). A normal text box cannot carry an image inside,
+so **the writing box is a formatted editor**.
 
-- **La barra del editor**: negrita, cursiva, subrayado, tachado, lista con viñetas, lista numerada,
-  enlace y **Adjuntar**. Los botones actúan **sobre lo que está seleccionado** —es la misma regla del
-  editor de los correos, sección 3.8— y **Adjuntar mete el archivo donde está el cursor**.
-- **Tres puertas para adjuntar, y las tres meten el archivo en su sitio**: **pegar** (`Ctrl+V`),
-  **arrastrarlo encima del editor** y **el botón**. Se acepta lo que esté en la lista cerrada de
-  extensiones, y lo que no está se rechaza con el mismo aviso de siempre.
-- **Al pegar texto, el texto entra sin formato** (2026-09-26): lo que se pega se queda como texto plano
-  y **se respetan los saltos de línea**. Pegar el HTML de un correo o de Word traería etiquetas que no
-  están en la lista blanca, y el comentario se rechazaría entero por algo que la persona no ha escrito
-  —un `style`, un `<font>`—, que es la peor forma de perder un texto. Un **archivo** pegado (una
-  captura, lo que se copia del explorador) sí entra, y entra como adjunto. Es la misma regla de
-  `docs/modules/tickets.md`, sección 2.3.
-- **Un enlace se pide con su dirección y se comprueba antes de ponerlo**: tiene que empezar por `http`,
-  `https` o `mailto`. Lo que no, no se pone y se dice por qué, en vez de rechazar el comentario al
-  guardarlo (es la misma regla que aplica el backend).
-- **Se ve lo que va a salir**: la imagen y el vídeo **se ven de verdad** mientras se escribe, no como
-  un texto que los representa. Un PDF o un Word se ven como **su enlace**, con su nombre.
-- **Llamar a alguien se escribe en el comentario**: el editor tiene un botón **«Etiquetar»** —y
-  escribir `@` abre lo mismo—, que enseña **la lista de técnicos y desarrolladores activos** y mete el
-  nombre elegido **donde está el cursor**, resaltado como una **mención**. Quien lo lee ve a quién se
-  está llamando, y esa persona pasa a **observar** el ticket: aparece en su «Observo» y en la lista de
-  observadores de la ficha. **Sólo Soporte y Desarrollo pueden etiquetar** (el usuario no ve la lista de
-  técnicos), y a quien se etiqueta **se le avisa por correo**. En la ficha, cada observador lleva su
-  aspa para quitarlo, y quitarlo **queda en la línea de tiempo**.
-- **Con tope, y el clic los abre grandes**: en el texto —escribiendo y leyendo— la imagen y el vídeo
-  se ven **como mucho a 480 × 360** (decisión 55, del 2026-09-26), sin deformarse: lo que no puede es
-  que una captura a pantalla completa se coma la conversación. **El tope es `min(100%, 480px)` y no
-  `480px`**: un `max-width` sólo limita, así que con el valor fijo una imagen de 480 **se salía de la
-  pantalla de un móvil de 412 px** y ensanchaba el documento entero —lo encontró la capa de
-  Playwright, porque el clic en un botón de la misma tarjeta empezó a fallar con el scroll
-  horizontal—. Ahora se encoge con la pantalla en vez de desbordarla. **Al pulsarlos se abren en el visor**,
-  más grande, con **Descargar** y **Abrir en una pestaña**. Para eso el marco de lo que se ve es **un
-  `button` de verdad** —se llega con el tabulador, se pulsa con Enter y dice qué es—, y el vídeo lleva
-  encima **su botón de reproducir**: una imagen que se pulsa y no dice que se pulsa es una imagen que
-  nadie descubre con un lector de pantalla (sección 8).
-- **El vídeo se reproduce en el visor**, no en el texto: en la conversación se ve **una miniatura**
-  —sin controles— y al pulsarla se abre el visor, que es donde se ve grande, se reproduce y se
-  descarga. **Mientras se escribe sí lleva controles**, porque ahí no hay visor y lo que se está
-  haciendo es comprobar lo que se acaba de adjuntar.
-- **Los controles del reproductor los pone la pantalla**: lo que se guarda es
-  `<video data-adjunto="grabacion.mp4">`, sin `controls`, porque **ese atributo no está en la lista
-  blanca del backend** (`backend/modules/tickets/services/body.go`): con él, el texto entero se
-  rechazaría. **El tamaño tampoco se guarda**: es cómo se pinta. Queda dicho aquí porque **el hallazgo
-  fue justo el contrario**: el ejemplo de `docs/modules/tickets.md`, sección 2.3, escribía
-  `<video data-adjunto="x.mp4" controls>`, que es un texto que el backend habría rechazado; el
-  documento se corrigió en el mismo trabajo.
-- **Un archivo que se nombró y no subió deja su hueco marcado**: si una subida falla después de
-  publicar el comentario (decisión 44 de `tickets.md`), el sitio donde iba el archivo **se ve**, con su
-  nombre y un aviso, en vez de quedar un hueco mudo que parezca un fallo de la pantalla. Cuando el
-  archivo sube, el hueco se convierte en la imagen.
-- **Quitar un adjunto es quitarlo del texto**: se borra como se borra cualquier cosa que se ha
-  pegado. Y **un archivo que no está en el texto no se sube**, así que no hay que acordarse de
-  quitarlo en dos sitios: hay uno.
-- **El recuadro de archivos aparte desaparece** de estos formularios (`app-archivos` se retira, y el
-  inventario de la sección 6.3 lo refleja): tener dos sitios donde se adjunta lo mismo era justo el
-  ruido que este producto evita.
-- **Lo que se escribe se cuenta en texto, no en HTML**: las etiquetas y las direcciones de los
-  adjuntos son cosa del editor y de la pantalla, y **nadie las ve**. Eso incluye la búsqueda de la
-  bandeja, que **quita las etiquetas antes de buscar** para que buscar «p» no encuentre todos los
-  tickets con una imagen.
-- **Y lo que se manda lleva sólo lo que el backend admite**: un adjunto sale como su `data-adjunto` y
-  **nada más** —ni la dirección `blob:` de la vista previa, ni su `class`, ni un `style`—, porque el
-  saneador del backend **rechaza el texto entero** con `422 tickets.body.notAllowed` en cuanto aparece
-  algo que no está en su lista. Cuando eso pasa, la pantalla lo dice en castellano («El texto lleva algo
-  que no se admite…»), no enseña la clave. **Los controles del vídeo tampoco se guardan**: los pone la
-  pantalla al pintarlo.
-- **Al leer, lo mismo**: la conversación pinta el texto con formato y, en su sitio, la imagen o el
-  reproductor del vídeo; el PDF y los demás archivos, como enlaces. **Pulsar una imagen o un PDF abre
-  el visor** —el modal, más grande, con **Descargar** y **Abrir en una pestaña**, decisión 48 de
-  `tickets.md`—, y pulsar un Word o un Excel **lo descarga**.
+- **The editor bar**: bold, italic, underline, strikethrough, bulleted list, numbered list,
+  link and **Attach**. The buttons act **on what is selected** —it is the same rule as the
+  mail editor, section 3.8— and **Attach puts the file where the cursor is**.
+- **Three doors for attaching, and all three put the file in its place**: **paste** (`Ctrl+V`),
+  **drag it over the editor** and **the button**. What is in the closed list of
+  extensions is accepted, and what is not is rejected with the usual notice.
+- **When pasting text, the text enters without formatting** (2026-09-26): what is pasted remains as plain text
+  and **line breaks are respected**. Pasting the HTML of an email or Word would bring tags that are not
+  on the allowlist, and the comment would be rejected entirely because of something the person did not write
+  —a `style`, a `<font>`—, which is the worst way to lose a text. A **file** pasted (a
+  screenshot, what is copied from the explorer) does enter, and enters as an attachment. It is the same rule of
+  `docs/modules/tickets.md`, section 2.3.
+- **A link is requested with its address and checked before putting it in**: it has to start with `http`,
+  `https` or `mailto`. What does not, is not put in and the reason is given, instead of rejecting the comment on
+  saving (it is the same rule the backend applies).
+- **What is going to go out is seen**: the image and the video **are really seen** while writing, not as
+  a text that represents them. A PDF or a Word is seen as **its link**, with its name.
+- **Calling someone is written in the comment**: the editor has a **“Tag”** button —and
+  typing `@` opens the same—, which shows **the list of active technicians and developers** and puts the
+  chosen name **where the cursor is**, highlighted as a **mention**. Whoever reads it sees who is
+  being called, and that person becomes a **watcher** of the ticket: they appear in their “Watching” and in the
+  watcher list of the details panel. **Only Support and Development can tag** (the user does not see the list of
+  technicians), and whoever is tagged **is notified by email**. In the details panel, each watcher carries their
+  cross to remove them, and removing them **is recorded in the timeline**.
+- **With a cap, and the click opens them large**: in the text —writing and reading— the image and video
+  are seen **at most at 480 × 360** (decision 55, of 2026-09-26), without deforming: what it cannot do is
+  let a full-screen screenshot eat the conversation. **The cap is `min(100%, 480px)` and not
+  `480px`**: a `max-width` only limits, so with the fixed value a 480 image **overflowed the
+  screen of a 412 px mobile** and widened the entire document —the Playwright layer found it,
+  because clicking a button on the same card began to fail with horizontal scrolling—. Now it shrinks with
+  the screen instead of overflowing it. **When clicked they open in the viewer**,
+  larger, with **Download** and **Open in a tab**. For that, the frame of what is seen is **a
+  real `button`** —it is reached with the tab key, it is pressed with Enter and it says what it is—, and the video carries
+  **its play button** on top: an image that is clicked and does not say it is clicked is an image that
+  nobody discovers with a screen reader (section 8).
+- **Video plays in the viewer**, not in the text: in the conversation **a thumbnail** is seen
+  —without controls— and clicking it opens the viewer, which is where it is seen large, played and
+  downloaded. **While writing it does carry controls**, because there is no viewer there and what is being
+  done is checking what has just been attached.
+- **The player controls are put there by the screen**: what is saved is
+  `<video data-adjunto="grabacion.mp4">`, without `controls`, because **that attribute is not on the backend's
+  allowlist** (`backend/modules/tickets/services/body.go`): with it, the entire text would be
+  rejected. **The size is not saved either**: it is how it is painted. It is said here because **the finding
+  was exactly the opposite**: the example in `docs/modules/tickets.md`, section 2.3, wrote
+  `<video data-adjunto="x.mp4" controls>`, which is a text that the backend would have rejected; the
+  document was corrected in the same work.
+- **A file that was named and did not upload leaves its gap marked**: if an upload fails after
+  publishing the comment (decision 44 of `tickets.md`), the place where the file was going **is seen**, with its
+  name and a notice, instead of leaving a mute gap that looks like a screen failure. When the
+  file uploads, the gap becomes the image.
+- **Removing an attachment is removing it from the text**: it is deleted as anything that has been
+  pasted is deleted. And **a file that is not in the text is not uploaded**, so there is no need to remember
+  to remove it in two places: there is one.
+- **The separate file box disappears** from these forms (`app-archivos` is removed, and the
+  inventory of section 6.3 reflects it): having two places where the same thing is attached was exactly the
+  noise this product avoids.
+- **What is written is counted in text, not in HTML**: the tags and addresses of the
+  attachments are the editor's and the screen's business, and **nobody sees them**. That includes the inbox
+  search, which **removes the tags before searching** so that searching “p” does not find all the
+  tickets with an image.
+- **And what is sent carries only what the backend admits**: an attachment goes out as its `data-adjunto` and
+  **nothing more** —neither the preview's `blob:` address, nor its `class`, nor a `style`—, because the backend's
+  sanitiser **rejects the entire text** with `422 tickets.body.notAllowed` as soon as something appears
+  that is not on its list. When that happens, the screen says it in Spanish (“El texto lleva algo
+  que no se admite…”), it does not show the key. **Video controls are not saved either**: the
+  screen puts them there when painting it.
+- **When reading, the same**: the conversation paints the text with formatting and, in its place, the image or
+  the video player; the PDF and the other files, as links. **Clicking an image or a PDF opens
+  the viewer** —the modal, larger, with **Download** and **Open in a tab**, decision 48 of
+  `tickets.md`—, and clicking a Word or Excel **downloads it**.
 
-## 7. Multi-dispositivo
+## 7. Multi-device
 
-**La prioridad es el PC**: es donde se trabaja, donde hay dos columnas y donde están las bandejas
-completas. Tablet y móvil tienen que **funcionar de verdad**, no ser una promesa.
+**The priority is the PC**: it is where work is done, where there are two columns and where the complete
+inboxes are. Tablet and mobile have to **really work**, not be a promise.
 
-| | Móvil (< 768) | Tablet (768–1200) | PC (> 1200) |
+| | Mobile (< 768) | Tablet (768–1200) | PC (> 1200) |
 | --- | --- | --- | --- |
-| **Menú** | Botón en la cabecera | Plegado, se abre si se quiere | Fijo, plegable |
-| **Listas** | Tarjetas | Tabla reducida | Tabla completa |
-| **Detalle** | Una columna; la ficha baja debajo | Una columna más ancha | Conversación + ficha a la derecha |
-| **Vista doble** | Conmutador, de uno en uno | Conmutador, de uno en uno | Las dos columnas |
-| **Administración** | Consultar y acciones simples | Todo | Todo |
+| **Menu** | Button in the header | Collapsed, opens if wanted | Fixed, collapsible |
+| **Lists** | Cards | Reduced table | Full table |
+| **Detail** | One column; the details panel goes below | One wider column | Conversation + details panel on the right |
+| **Double view** | Switch, one at a time | Switch, one at a time | The two columns |
+| **Administration** | Consult and simple actions | Everything | Everything |
 
-- **Objetivos táctiles de 44 px** como mínimo en móvil: un botón que no se acierta con el dedo es un
-  botón que no existe.
-- **Nada de desplazamiento horizontal**: si una tabla no cabe, se convierte en tarjetas, no se
-  arrastra de lado.
-- **Lo que se hace en móvil** (decidido, sección 11): **todo menos la administración y la vista
-  doble**, que son lo que se deja para el PC.
+- **Touch targets of 44 px** minimum on mobile: a button that cannot be hit with a finger is a
+  button that does not exist.
+- **No horizontal scrolling**: if a table does not fit, it becomes cards, it is not
+  dragged sideways.
+- **What is done on mobile** (decided, section 11): **everything except administration and the double
+  view**, which are what is left for the PC.
 
-## 8. Accesibilidad y confianza
+## 8. Accessibility and trust
 
-- **Contraste suficiente** en texto y en los colores de estado, en claro y en oscuro.
-- **Todo se puede usar con teclado**: foco visible siempre, orden de tabulación coherente y nada que
-  sólo funcione con el ratón.
-- **Nunca sólo color** para decir algo: el estado lleva su texto y los avisos llevan su icono.
-- **Etiquetas de verdad** en los campos, no textos de ejemplo que desaparecen al escribir.
-- **Los errores dicen qué pasó y qué hacer**, en el idioma de quien los lee. Un «Error 422» no es un
-  mensaje. El backend manda una **clave** (`auth.invalidCredentials`) y la interfaz la traduce: por eso
-  no basta con tener un diccionario de pantallas —**cada clave de error necesita su texto en los dos
-  idiomas**, y una clave sin texto es un error sin mensaje.
-- **Los diálogos cierran con Escape** y no roban el foco sin devolverlo.
-- **Los adjuntos se anuncian** con su nombre y su tamaño antes de descargarlos.
+- **Sufficient contrast** in text and state colours, in light and dark.
+- **Everything can be used with the keyboard**: focus always visible, coherent tab order and nothing that
+  only works with the mouse.
+- **Never colour alone** to say something: the state carries its text and notices carry their icon.
+- **Real labels** on fields, not sample texts that disappear when typing.
+- **Errors say what happened and what to do**, in the language of the reader. A “Error 422” is not a
+  message. The backend sends a **key** (`auth.invalidCredentials`) and the interface translates it: that is why
+  having a dictionary of screens is not enough —**each error key needs its text in both
+  languages**, and a key without text is an error without a message.
+- **Dialogs close with Escape** and do not steal focus without returning it.
+- **Attachments are announced** with their name and size before downloading them.
 
-**Como los componentes son nuestros, esto no viene de serie.** Lo que hay que hacer bien una vez y
-reutilizar:
+**Since the components are ours, this does not come built in.** What has to be done well once and
+reused:
 
-| Componente | Lo que no se puede olvidar |
+| Component | What cannot be forgotten |
 | --- | --- |
-| **Diálogo** | Foco dentro al abrirse, devuelto a donde estaba al cerrarse, Escape para cerrar y el fondo sin poder tocarse |
-| **Menú** | Flechas para moverse, Enter para elegir, Escape para cerrar |
-| **Conmutador segmentado** | Se anuncia como grupo de opciones, no como botones sueltos |
-| **Tabla** | Encabezados de verdad, orden anunciado y navegación con teclado por las filas |
-| **Subida de archivos** | Se puede hacer sin ratón, y cada archivo dice qué pasó con él |
-| **Avisos** | Se anuncian solos a quien usa lector de pantalla, y no roban el foco |
+| **Dialog** | Focus inside on opening, returned to where it was on closing, Escape to close and the background unable to be touched |
+| **Menu** | Arrows to move, Enter to choose, Escape to close |
+| **Segmented switch** | It is announced as a group of options, not as loose buttons |
+| **Table** | Real headers, announced sorting and keyboard navigation through the rows |
+| **File upload** | It can be done without a mouse, and each file says what happened to it |
+| **Notices** | They announce themselves to screen reader users, and do not steal focus |
 
-## 9. Los estados que no son pantallas
+## 9. The states that are not screens
 
-Casi nadie diseña esto y es lo que más se sufre:
+Almost nobody designs this and it is what is suffered most:
 
-- **Lista vacía**: dice por qué está vacía y qué hacer. «No tienes tickets todavía» con el botón de
-  crear al lado, no una tabla en blanco.
-- **Bandeja vacía**: «No hay nada pendiente» — y que sea verdad, sin inventarse un mensaje motivador.
-- **Cargando**: un indicador discreto y sólo si tarda; nada de pantallas de carga para medio segundo.
-- **Sin permiso**: si alguien llega a una pantalla que no le toca, se le dice, no se le enseña en
-  blanco.
-- **Algo falló**: qué se intentaba, qué pasó y qué puede hacer. Y el camino de vuelta siempre visible.
-- **Sin conexión o servidor caído**: un aviso claro, sin tecnicismos.
+- **Empty list**: it says why it is empty and what to do. “You have no tickets yet” with the create
+  button beside it, not a blank table.
+- **Empty inbox**: “There is nothing pending” — and let it be true, without inventing a motivational message.
+- **Loading**: a discreet indicator and only if it takes time; no loading screens for half a second.
+- **No permission**: if someone reaches a screen that is not theirs, they are told, not shown a
+  blank screen.
+- **Something failed**: what was being attempted, what happened and what they can do. And the way back always visible.
+- **No connection or server down**: a clear notice, without technicalities.
 
-## 10. Detalles pequeños que se notan mucho
+## 10. Small details that are noticed a lot
 
-- **El número del ticket, siempre visible y copiable.**
-- **La fecha de última actualización** en la lista y en el detalle: lo que lleva días parado se ve.
-- **Las fechas** se leen `AAAA-MM-DD hh:mm`, en 24 horas y con el mismo orden en los dos idiomas;
-  nunca se enseña la `T` ni la `Z` del ISO del backend.
-- **Sin refrescos automáticos ni contadores en vivo** (no hay tiempo real, `docs/modules/tickets.md`): la
-  lista se actualiza al entrar y con un botón de refrescar. Un contador que no se actualiza solo es
-  peor que no tenerlo.
-- **Los adjuntos de imagen y PDF se previsualizan** dentro del ticket; el resto se descarga
-  (`docs/modules/tickets.md`, sección 4).
-- **Los correos son HTML, con una versión de texto automática** (`docs/modules/mail.md`): mismo tono
-  que la interfaz, sin jerga y con estilos en línea, sin imágenes externas ni fuentes de terceros.
+- **The ticket number, always visible and copyable.**
+- **The last update date** in the list and in the detail: what has been stopped for days is seen.
+- **Dates** are read `AAAA-MM-DD hh:mm`, in 24-hour format and in the same order in both languages;
+  the ISO `T` or `Z` from the backend is never shown.
+- **No automatic refreshes or live counters** (there is no real time, `docs/modules/tickets.md`): the
+  list is updated on entry and with a refresh button. A counter that does not update itself is
+  worse than not having it.
+- **Image and PDF attachments are previewed** inside the ticket; the rest are downloaded
+  (`docs/modules/tickets.md`, section 4).
+- **Emails are HTML, with an automatic text version** (`docs/modules/mail.md`): same tone
+  as the interface, without jargon and with inline styles, without external images or third-party fonts.
 
-## 11. Lo que se decidió al repasar este documento
+## 11. What was decided when reviewing this document
 
-| # | Decisión | Quedó así |
+| # | Decision | It was left like this |
 | --- | --- | --- |
-| 1 | **La base visual** | **Tailwind CSS v4 con componentes propios** (20 piezas, sección 6.3), no una biblioteca |
-| 2 | **La vista doble** | Dos columnas en PC con **«Los dos» por defecto** cuando existe el interno; conmutador en móvil |
-| 3 | **Qué se hace desde el móvil** | **Todo menos administración y vista doble** |
-| 4 | **Los temas** | **Ocho: 3 claros + 3 oscuros fijos, más 1 claro y 1 oscuro personalizables**, que son los de por defecto. El **color primario lo fija el administrador**; cada persona elige tema. Sólo cambian colores, nunca la forma |
-| 5 | **Modo claro y oscuro** | Sí desde la 1.0.0, siguiendo al sistema hasta que alguien elija |
-| 6 | **Accesibilidad** | **Requisito**: contraste, teclado y foco en todas las pantallas, con AA como referencia, y comprobado al construir cada componente |
-| 7 | **El tema, hoy** | Claro y oscuro (los dos personalizables de fábrica), con el mecanismo listo para las seis paletas fijas. De fábrica sigue al sistema, que es lo mismo que **no haber elegido** |
-| 10 | **«Automático» no se elige ni se muestra** | Decisión del responsable (2026-09-23): el conmutador tiene dos opciones y mientras nadie elija **enseña marcado lo que se está viendo**. Seguir al sistema es el estado de fábrica, no una tercera opción |
-| 11 | **El sistema manda en vivo** | Si cambia de claro a oscuro con la página abierta y nadie ha elegido, la aplicación cambia con él sin recargar |
-| 8 | **Dónde vive el conmutador mientras no hay cabecera** | Al lado del de idioma, en la entrada y en el inicio: se muda a los controles de la cabecera cuando exista el armazón |
-| 9 | **El tema no se aplica con un script incrustado** | La CSP de producción es `script-src 'self'`: se aplica desde `main.ts`, antes de arrancar |
-| 13 | **Un comentario sin texto se lee por sus adjuntos** | **Elección del responsable, 2026-09-25**, al decidir que un comentario pueda ser sólo un archivo: en la conversación aparece con su autor, su fecha y sus archivos, **sin un hueco en blanco** que parezca un fallo de la pantalla. Y **si un archivo no sube después de publicar el comentario**, se avisa de cuál falta y se puede reintentar sin volver a escribirlo (`docs/modules/tickets.md`, decisiones 41 y 44) |
-| 12 | **La versión del sistema** | **Elección del responsable, 2026-09-25**, y **no la que yo recomendaba**: se lee en la fila de salir del menú lateral, **alineada a la derecha**, y **también en el pie de la pantalla de entrada**. Es un dato, no un botón ni una fila propia, y **plegado no se enseña**. Yo proponía sólo el menú; él decidió que también se vea antes de entrar, que es donde sirve para decir qué versión se está mirando |
+| 1 | **The visual base** | **Tailwind CSS v4 with custom components** (20 pieces, section 6.3), not a library |
+| 2 | **The double view** | Two columns on PC with **“Both” by default** when the internal one exists; switch on mobile |
+| 3 | **What is done from mobile** | **Everything except administration and the double view** |
+| 4 | **The themes** | **Eight: 3 light + 3 fixed dark, plus 1 light and 1 dark customisable**, which are the defaults. **The primary colour is set by the administrator**; each person chooses a theme. Only colours change, never the shape |
+| 5 | **Light and dark mode** | Yes from 1.0.0, following the system until someone chooses |
+| 6 | **Accessibility** | **Requirement**: contrast, keyboard and focus on all screens, with AA as reference, and checked when building each component |
+| 7 | **The theme, today** | Light and dark (the two customisable factory ones), with the mechanism ready for the six fixed palettes. The factory one follows the system, which is the same as **not having chosen** |
+| 10 | **“Automatic” is not chosen or shown** | Owner's decision (2026-09-23): the switch has two options and while nobody chooses **it shows checked what is being seen**. Following the system is the factory state, not a third option |
+| 11 | **The system governs live** | If it changes from light to dark with the page open and nobody has chosen, the application changes with it without reloading |
+| 8 | **Where the switch lives while there is no header** | Next to the language one, in the entry and at the start: it moves to the header controls when the shell exists |
+| 9 | **The theme is not applied with an inline script** | The production CSP is `script-src 'self'`: it is applied from `main.ts`, before starting |
+| 13 | **A comment without text is read through its attachments** | **Owner's choice, 2026-09-25**, when deciding that a comment can be only a file: in the conversation it appears with its author, its date and its files, **without a blank gap** that looks like a screen failure. And **if a file does not upload after publishing the comment**, it warns which one is missing and it can be retried without writing it again (`docs/modules/tickets.md`, decisions 41 and 44) |
+| 12 | **The system version** | **Owner's choice, 2026-09-25**, and **not the one I recommended**: it is read in the sign-out row of the sidebar, **right-aligned**, and **also in the footer of the entry screen**. It is a datum, not a button or its own row, and **collapsed it is not shown**. I proposed only the menu; he decided that it should also be seen before signing in, which is where it serves to say which version is being looked at |
 
-## 12. Qué habilita este documento
+## 12. What this document enables
 
-Con `docs/interfaz-y-experiencia.md` aprobado, la documentación cubre **qué se construye, cómo se
-comporta y cómo se ve**. El código puede empezar por `auth` (`docs/modules/tickets.md`), y sus pantallas
-—entrar, recuperar contraseña— se diseñan ya con estas reglas, en lugar de retocarlas después.
+With `docs/interfaz-y-experiencia.md` approved, the documentation covers **what is built, how it
+behaves and how it looks**. The code can begin with `auth` (`docs/modules/tickets.md`), and its screens
+—sign in, recover password— are designed already with these rules, instead of retouching them afterwards.
 
-## 13. Navegación de regreso a la izquierda
+## 13. Back navigation on the left
 
-### 13.1 Hallazgo e inventario
+### 13.1 Finding and inventory
 
-La regla aprobada el 2026-09-29 ya dice que los botones de volver van a la izquierda y son una
-flecha de sólo icono con nombre accesible. El inventario de las vistas con ese control de cabecera
-encontró:
+The rule approved on 2026-09-29 already says that back buttons go on the left and are an
+icon-only arrow with an accessible name. The inventory of views with that header control
+found:
 
-| Vista | Destino | Posición encontrada | Cumplía la regla |
+| View | Destination | Position found | Complied with the rule |
 | --- | --- | --- | --- |
-| `/mail` | Configuración | A la derecha del título | No |
-| `/tickets/new` | Lista de tickets | A la izquierda del título | Sí |
-| `/tickets/:número` | Lista de tickets | A la izquierda del número | Sí |
-| `/users/:id` | Lista de usuarios | A la izquierda del nombre | Sí |
+| `/mail` | Settings | To the right of the title | No |
+| `/tickets/new` | Ticket list | To the left of the title | Yes |
+| `/tickets/:número` | Ticket list | To the left of the number | Yes |
+| `/users/:id` | User list | To the left of the name | Yes |
 
-El comentario del propio `correos-page.html` también afirmaba que la flecha estaba a la izquierda
-del título, pero la estructura `justify-between` la colocaba después del título y al extremo
-derecho. Era una incoherencia entre el documento, el comentario y lo que se pintaba.
+The comment in `correos-page.html` itself also claimed that the arrow was to the left
+of the title, but the `justify-between` structure placed it after the title and at the right
+edge. It was an inconsistency between the document, the comment and what was painted.
 
-### 13.2 Regla
+### 13.2 Rule
 
-Todo control que **regresa desde una vista secundaria y vive en su cabecera** aparece como primer
-elemento de esa cabecera, inmediatamente antes del título o identificador principal. Es una flecha
-de sólo icono, conserva un nombre accesible y mantiene su destino actual.
+Every control that **returns from a secondary view and lives in its header** appears as the first
+element of that header, immediately before the title or main identifier. It is an arrow
+of only an icon, keeps an accessible name and maintains its current destination.
 
-Esta regla se aplica a los cuatro controles inventariados. Tres ya cumplían; la implementación
-reordena la cabecera de `/mail` para colocar su enlace a Configuración antes del bloque de título y
-descripción. No cambia el destino, el texto accesible, el icono ni el tamaño del control.
+This rule applies to the four inventoried controls. Three already complied; the implementation
+reorders the header of `/mail` to place its link to Settings before the title and
+description block. It does not change the destination, the accessible text, the icon or the size of the control.
 
-Quedan fuera:
+Out of scope:
 
-- los enlaces que forman parte del flujo de una pantalla, como **Volver a iniciar sesión**;
-- el botón **Volver a mi trabajo** de la vista sin permiso;
-- acciones con otra finalidad que usan la palabra «volver», como restaurar un logo o un correo;
-- añadir botones nuevos a vistas que hoy no tienen navegación de regreso;
-- el backend, las rutas y los permisos.
+- the links that are part of a screen's flow, such as **Back to sign in**;
+- the **Back to my work** button of the no-permission view;
+- actions with another purpose that use the word “back”, such as restoring a logo or an email;
+- adding new buttons to views that today have no back navigation;
+- the backend, the routes and the permissions.
 
-### 13.3 Documentos y código
+### 13.3 Documents and code
 
-- Este documento define la regla general y registra el hallazgo.
-- `docs/README.md` y `AGENTS.md` reflejan el estado final de la enmienda.
-- `frontend/src/app/modules/mail/correos-page.html` coloca la flecha antes del bloque de título y
-  descripción.
-- La prueba E2E del editor de correos comprueba que la flecha es el primer elemento de la cabecera,
-  antes del título, y que sigue regresando a Configuración. La suite la ejecuta en PC y móvil.
+- This document defines the general rule and records the finding.
+- `docs/README.md` and `AGENTS.md` reflect the final state of the amendment.
+- `frontend/src/app/modules/mail/correos-page.html` places the arrow before the title and
+  description block.
+- The E2E test of the mail editor checks that the arrow is the first element of the header,
+  before the title, and that it still returns to Settings. The suite runs it on PC and mobile.
 
-`docs/modules/mail.md` no cambia: describe las funciones del editor y no fija la composición de su
-cabecera. Además, su comportamiento funcional no cambia.
+`docs/modules/mail.md` does not change: it describes the editor's functions and does not fix the composition of its
+header. Moreover, its functional behaviour does not change.
 
-### 13.4 Criterios de aceptación
+### 13.4 Acceptance criteria
 
-1. En `/mail`, la flecha aparece inmediatamente a la izquierda del título **Los correos**.
-2. En anchos de PC y móvil, el control permanece antes del título cuando la cabecera se reparte en
-   más de una línea.
-3. Su nombre accesible sigue siendo **Volver / Back** y su destino sigue siendo `/settings`.
-4. Los tres controles que ya cumplen conservan su posición y su destino.
-5. Los enlaces y acciones excluidos no cambian.
+1. In `/mail`, the arrow appears immediately to the left of the title **The emails**.
+2. At PC and mobile widths, the control remains before the title when the header is distributed over
+   more than one line.
+3. Its accessible name remains **Back / Volver** and its destination remains `/settings`.
+4. The three controls that already comply keep their position and destination.
+5. The excluded links and actions do not change.
 
-### 13.5 Decisión registrada
+### 13.5 Recorded decision
 
-El responsable confirmó el 2026-10-05 la recomendación: unificar sólo los controles de navegación
-de cabecera como icono a la izquierda del título. Los enlaces de flujo dentro del contenido quedan
-fuera.
+The owner confirmed on 2026-10-05 the recommendation: unify only the header navigation
+controls as an icon to the left of the title. Flow links inside the content remain
+out of scope.
 
-### 13.6 Registro del repaso
+### 13.6 Review record
 
-El responsable confirmó el 2026-10-05 que:
+The owner confirmed on 2026-10-05 that:
 
-1. la flecha quedaría como primer elemento de la cabecera;
-2. el título y su descripción permanecerían juntos, en un bloque a la derecha de la flecha;
-3. no se añade ninguna excepción adicional a la regla ni se amplía el alcance.
+1. the arrow would remain as the first element of the header;
+2. the title and its description would remain together, in a block to the right of the arrow;
+3. no additional exception would be added to the rule nor would the scope be widened.
 
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente la propuesta
-con «Sí». La implementación respeta el alcance aprobado y el documento vuelve a `as-built`.
+The review is closed with no open decisions. The owner explicitly approved the proposal
+with “Yes”. The implementation respects the approved scope and the document returns to `as-built`.
 
-### 13.7 Verificación
+### 13.7 Verification
 
-- Las 216 pruebas unitarias del frontend pasan.
-- Los cuatro casos E2E del editor de correos pasan: dos en PC y dos en móvil.
-- La prueba comprueba que la flecha es el primer elemento de la cabecera, que su posición horizontal
-  queda antes del título y que al pulsarla se regresa a `/settings`.
+- The 216 frontend unit tests pass.
+- The four E2E cases of the mail editor pass: two on PC and two on mobile.
+- The test checks that the arrow is the first element of the header, that its horizontal position
+  remains before the title and that pressing it returns to `/settings`.
 
-## 14. Región seleccionada visible en Configuración
+## 14. Selected time zone visible in Settings
 
-### 14.1 Hallazgo
+### 14.1 Finding
 
-La tarjeta **Región horaria y dirección pública** de `/settings` ofrece el mismo buscador y la misma
-lista desplazable que `/setup`. La opción elegida sólo se reconoce por el fondo y el peso de texto
-dentro de esa lista; si queda fuera de la parte visible, la pantalla no nombra de forma estable la
-zona que se guardará. La hora y el desfase permiten comprobarla, pero no dicen cuál es.
+The **Time zone and public address** card of `/settings` offers the same search and the same
+scrollable list as `/setup`. The chosen option is only recognised by the background and text weight
+inside that list; if it falls outside the visible part, the screen does not name in a stable way the
+zone that will be saved. The time and offset make it possible to check it, but they do not say which one it is.
 
-### 14.2 Comportamiento
+### 14.2 Behaviour
 
-Se reutiliza exactamente el patrón aprobado para `/setup`:
+The pattern approved for `/setup` is reused exactly:
 
-- campo de sólo lectura antes del buscador;
-- etiqueta **Selected time zone / Región horaria seleccionada** según el idioma de la interfaz;
-- identificador IANA exacto como valor;
-- zona guardada al cargar la pantalla y actualización inmediata al elegir otra;
-- texto seleccionable y copiable, sin edición directa;
-- hora y desfase conservados debajo de la lista.
+- a read-only field before the search;
+- label **Selected time zone / Región horaria seleccionada** according to the interface language;
+- exact IANA identifier as the value;
+- zone saved on loading the screen and immediate update when choosing another;
+- selectable and copyable text, without direct editing;
+- time and offset kept below the list.
 
-El valor del campo es el borrador actual del formulario. Elegir una zona lo cambia y habilita el
-guardado existente; guardar, recibir un error o volver a cargar siguen las reglas actuales de
-Configuración. El buscador, la lista, el resaltado, la dirección pública y el botón de guardar no
-cambian.
+The field's value is the form's current draft. Choosing a zone changes it and enables the existing
+saving; saving, receiving an error or reloading follow the current Settings rules. The search, the list, the
+highlighting, the public address and the save button do not change.
 
-### 14.3 Alcance
+### 14.3 Scope
 
-- `docs/modules/settings.md` define el comportamiento dentro de la tarjeta de región.
-- Este documento define su presentación coherente con `/setup`.
-- `docs/README.md` y `AGENTS.md` reflejan el estado final de la enmienda.
-- `frontend/src/app/core/pages/settings-page.html` muestra el campo y las pruebas existentes de
-  Configuración comprueban su comportamiento.
-- Se reutilizan los textos ES/EN actuales; no se añaden claves de traducción.
+- `docs/modules/settings.md` defines the behaviour inside the time zone card.
+- This document defines its presentation, consistent with `/setup`.
+- `docs/README.md` and `AGENTS.md` reflect the final state of the amendment.
+- `frontend/src/app/core/pages/settings-page.html` shows the field and the existing Settings tests
+  check its behaviour.
+- The current ES/EN texts are reused; no translation keys are added.
 
-Quedan fuera la API, la base de datos, la validación de zonas, `/setup`, la dirección pública y las
-demás tarjetas de Configuración.
+Out of scope are the API, the database, zone validation, `/setup`, the public address and the
+other Settings cards.
 
-### 14.4 Criterios de aceptación
+### 14.4 Acceptance criteria
 
-1. Al cargar `/settings`, el campo muestra la zona guardada.
-2. Elegir `America/Guayaquil` actualiza el campo inmediatamente antes de guardar.
-3. El campo es de sólo lectura y permite seleccionar y copiar el identificador.
-4. La búsqueda, la lista, el resaltado, la hora y el desfase conservan su comportamiento.
-5. Las pruebas unitarias comprueban el valor cargado, el cambio inmediato y el atributo de sólo
-   lectura; Playwright comprueba la presencia del campo en PC y móvil.
+1. On loading `/settings`, the field shows the saved zone.
+2. Choosing `America/Guayaquil` updates the field immediately before saving.
+3. The field is read-only and allows selecting and copying the identifier.
+4. The search, the list, the highlighting, the time and the offset keep their behaviour.
+5. The unit tests check the loaded value, the immediate change and the read-only
+   attribute; Playwright checks the presence of the field on PC and mobile.
 
-### 14.5 Decisión registrada
+### 14.5 Recorded decision
 
-El responsable confirmó el 2026-10-05 reutilizar exactamente el patrón de `/setup`, sin cambios en
-el guardado, la API ni la base de datos.
+The owner confirmed on 2026-10-05 reusing exactly the `/setup` pattern, without changes to
+saving, the API or the database.
 
-### 14.6 Registro del repaso
+### 14.6 Review record
 
-El responsable confirmó el 2026-10-05 que `/settings` usará el mismo identificador técnico, la
-misma apariencia y el mismo comportamiento de `/setup`, sin diferencias adicionales.
+The owner confirmed on 2026-10-05 that `/settings` will use the same technical identifier, the
+same appearance and the same behaviour as `/setup`, without additional differences.
 
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente las dos
-propuestas con «Sí». La implementación respeta el alcance aprobado y ambos documentos vuelven a
+The review is closed with no open decisions. The owner explicitly approved the two
+proposals with “Yes”. The implementation respects the approved scope and both documents return to
 `as-built`.
 
-### 14.7 Verificación
-
-- Las 216 pruebas unitarias del frontend pasan; las de Configuración comprueban el valor inicial,
-  el cambio inmediato y el atributo de sólo lectura.
-- Los cuatro recorridos E2E afectados pasan: dos en PC y dos en móvil.
-- Playwright comprueba el valor guardado, `America/Guayaquil` después de elegir, el atributo de sólo
-  lectura y que el campo pertenece a la tarjeta de región y dirección.
+### 14.7 Verification
+
+- The 216 frontend unit tests pass; the Settings ones check the initial value,
+  the immediate change and the read-only attribute.
+- The four affected E2E journeys pass: two on PC and two on mobile.
+- Playwright checks the saved value, `America/Guayaquil` after choosing, the read-only
+  attribute and that the field belongs to the time zone and address card.
+
+## 15. Action results in toast messages
+
+### 15.1 Finding
+
+`/settings` and `/setup` have a single screen message placed before their content. Saving
+a card or testing a connection from a lower section updates that message, but the window
+does not return to the top. The action does respond and the text does exist; it is outside the visible part.
+This explains why a failed connection test seemed to show no result.
+
+### 15.2 Component and behaviour
+
+A shared **toast** component is added for the transitory results of an action:
+
+- it remains fixed in the window, at the top right on PC and with the available width, leaving a margin, on
+  mobile;
+- only one is shown at a time and the most recent result replaces the previous one;
+- all forms disappear after **10 seconds at most**;
+- all can be closed earlier or replaced by a later action;
+- all include a close button with a translated accessible name;
+- success and information are announced as status; error and attention are announced as alert, without moving
+  focus or shifting the content;
+- it keeps the four visual forms of the existing notice —success, error, information and attention— and
+  uses the colours, icons and contrast of the active theme.
+
+The timer starts again when a different result arrives. Destroying the screen cancels
+the pending timer, so that an old message does not act after navigating.
+
+### 15.3 What is a toast and what remains inside the page
+
+The results of asynchronous actions that today feed the general message of
+`/settings` or `/setup` use toast: save, upload or restore, advance in the wizard and test a connection.
+Their loading or validation failures returned by the API also use it when they do not belong to a specific
+field.
+
+Notices that describe a state or a consequence for as long as that
+condition exists remain inside their section, including the public address without HTTPS, the explanation of the factory account
+and the informative notices of a step. Errors associated with a field keep their place
+next to the field if a screen presents them that way.
+
+### 15.4 Scope
+
+- This document defines the shared component and its accessibility.
+- `docs/modules/settings.md` defines its use in `/settings`.
+- `docs/primer-arranque.md` defines its use in `/setup`.
+- `docs/README.md` and `AGENTS.md` reflect the state of the amendment.
+- The implementation lives in `frontend/src/app/shared/components/**` and in the two affected pages.
+
+The 1.0.3 extension (section 15.9) broadens this scope to backend results across the whole product
+and replaces the previous exclusion of a global service. The backend, its codes, persistence and
+validation rules remain out; field messages keep their place.
+
+### 15.5 Acceptance criteria
+
+1. Testing a connection from a lower card or step shows its success or error inside the visible
+   part of the window, without scrolling it to the top.
+2. Saving, uploading, restoring and advancing show their results through the same component.
+3. All forms disappear after 10 seconds at most and can be closed earlier.
+4. A second result replaces the first and restarts the corresponding timer.
+5. The close button works with the keyboard, has an accessible name in Spanish and English and the message
+   keeps the appropriate semantic announcement.
+6. Persistent context notices remain inside their section.
+7. The unit tests cover replacement, closing and duration; Playwright checks the visible
+   position of the connection results in `/settings` and `/setup`, on PC and mobile.
+
+### 15.6 Recorded decision
+
+The owner confirmed on 2026-10-06 proposing the shared component for `/settings` and
+`/setup`: fixed at the top right on PC and adapted to the mobile width, one message at a time, success with
+automatic closing after 10 seconds for all forms, manual closing and context notices still
+integrated into the page.
+
+### 15.7 Review record
+
+The owner confirmed on 2026-10-06 that:
+
+1. all the transitory results described for `/settings` and `/setup` use the toast;
+2. there is no queue: the new result replaces the previous one;
+3. all forms disappear automatically after 10 seconds at most and can also
+   be closed or replaced earlier.
+
+The review is closed with no open decisions. The owner explicitly approved the three
+documents with “I approve” on 2026-10-06. The implementation respects the approved scope.
+
+### 15.8 Implementation and verification
+
+- `app-toast` wraps the shared notice, remains fixed in the window and emits manual or
+  automatic closing; when destroyed it cancels its timer.
+- `app-aviso` accepts an optional close button. Integrated notices do not receive it and keep their
+  presentation; error and attention use `alert`, success and information use `status`.
+- The 220 frontend unit tests pass; four new cases check closing, semantics,
+  duration, persistence and timer restart.
+- The production build finishes correctly.
+- The 20 selected Playwright cases pass on PC and mobile; 4 are skipped because the optional
+  directory and AI services were not running. The empty-installation preparation
+  also checked the `/setup` toast at both widths.
 
-## 15. Resultados de acciones en mensajes toast
-
-### 15.1 Hallazgo
+### 15.9 1.0.3 extension: toasts across the product
+
+Version 1.0.3 applies the same policy to **every backend result in the product**, not
+only Settings and the wizard. A single shared `ToastService` and a single host in the shell replace
+each screen's general message; screens no longer create their own toast or their own timers.
+
+- **What becomes a toast:** the success and error of a backend action —save, create, edit, delete,
+  assign, move, comment, upload an attachment, test a connection, generate an AI suggestion— with
+  the error key translated into the reader's language. It is the same message on every screen.
+- **What stays inline:** the load failure that prevents painting the screen, the empty state, a
+  form's help text, the persistent notice of a condition —such as the shared-environment notice or
+  an explanation inside a card— and the validation error already next to its field. The same text
+  is not duplicated in both places.
+- **Behaviour:** one at a time, the new one replaces the previous one, manual close, ten seconds at
+  most, success and information with `status`, error and attention with `alert`, without moving
+  focus.
+- **Coverage:** ticket queues, detail and creation, users, settings, the wizard, and AI writing. The
+  entry and password screens keep their form error next to the field, which is where it is fixed.
 
-`/settings` y `/setup` tienen un único mensaje de pantalla colocado antes de su contenido. Guardar
-una tarjeta o probar una conexión desde una sección inferior actualiza ese mensaje, pero la ventana
-no vuelve al principio. La acción sí responde y el texto sí existe; queda fuera de la parte visible.
-Esto explica por qué una prueba de conexión fallida parecía no mostrar ningún resultado.
+## 16. Implementation: global language and guided AI configuration
 
-### 15.2 Componente y comportamiento
+### 16.1 Language is the first control
 
-Se añade un componente compartido de **toast** para los resultados transitorios de una acción:
+In `/setup` and `/settings`, Español/English appears before any other datum. In the wizard
+it changes all texts when chosen. In Settings it previews the screen, but a banner
+explains that the global change has not yet been applied while emails are being translated and reviewed.
 
-- queda fijo en la ventana, arriba a la derecha en PC y con el ancho disponible, dejando margen, en
-  móvil;
-- sólo se muestra uno a la vez y el resultado más reciente sustituye al anterior;
-- todas las formas desaparecen a los **10 segundos como máximo**;
-- todas pueden cerrarse antes o ser sustituidas por una acción posterior;
-- todos incluyen un botón de cierre con nombre accesible traducido;
-- éxito e información se anuncian como estado; error y atención se anuncian como alerta, sin mover
-  el foco ni desplazar el contenido;
-- mantiene las cuatro formas visuales del aviso existente —éxito, error, información y atención— y
-  usa los colores, iconos y contraste del tema activo.
+All personal language selectors disappear: entry, shell controls, profile, creation
+and user record. The space freed in the menu is not filled with another control. The theme continues
+to be personal.
 
-El temporizador empieza de nuevo cuando llega un resultado distinto. Destruir la pantalla cancela
-el temporizador pendiente, para que un mensaje antiguo no actúe después de navegar.
+### 16.2 AI modality selector
 
-### 15.3 Qué es toast y qué sigue dentro de la página
+The card and the step use three large options with a name and explanation: **On this server**,
+**On another server** and **External provider**. Only the fields of the chosen option are shown. The
+external modality includes a persistent notice with the data that will go out and an acceptance checkbox
+before the **Test and activate** button.
 
-Usan toast los resultados de acciones asíncronas que hoy alimentan el mensaje general de
-`/settings` o `/setup`: guardar, subir o restaurar, avanzar en el asistente y probar una conexión.
-También lo usan sus fallos de carga o de validación devueltos por la API cuando no pertenecen a un
-campo concreto.
+For provider, OpenAI, Claude, DeepSeek and OpenAI-compatible are shown. The model is a
+dropdown of suggestions with **Another model…**; when chosen, the free identifier appears. Secrets
+use a password field, indicate whether one is saved and never show dots that could
+be confused with their real value.
 
-Permanecen dentro de su sección los avisos que describen un estado o una consecuencia mientras esa
-condición exista, entre ellos la dirección pública sin HTTPS, la explicación de la cuenta de fábrica
-y los avisos informativos propios de un paso. Los errores asociados a un campo conservan su lugar
-junto al campo si una pantalla los presenta así.
+### 16.3 Local catalogue and progress
 
-### 15.4 Alcance
+Each model shows name, download size, recommended RAM and state: not installed, downloading,
+installed, active or error. The current 1.5B appears first and marked as recommended. Before a
+download, available disk and RAM are shown and it is blocked with an explanation if they are not enough.
 
-- Este documento define el componente compartido y su accesibilidad.
-- `docs/modules/settings.md` define su uso en `/settings`.
-- `docs/primer-arranque.md` define su uso en `/setup`.
-- `docs/README.md` y `AGENTS.md` reflejan el estado de la enmienda.
-- La implementación vive en `frontend/src/app/shared/components/**` y en las dos páginas afectadas.
+The card links the official source and shows licence and checksum. Before the first download of a
+version the licence opens and an explicit acceptance is requested; the screen says who accepted it and
+when. A change of version, licence or checksum requests it again.
 
-Quedan fuera el backend, sus respuestas y códigos, la persistencia, las reglas de validación, los
-mensajes de las demás pantallas y un servicio global de notificaciones para toda la aplicación.
-
-### 15.5 Criterios de aceptación
+The download has a progress bar, downloaded/total bytes and a cancel action. Reloading keeps
+the real progress returned by the server. Activating shows the stages “loading”, “testing” and “active”.
+Inactive models have **Delete** with confirmation; the active one never offers that action.
 
-1. Probar una conexión desde una tarjeta o paso inferior muestra su éxito o error dentro de la parte
-   visible de la ventana, sin desplazarla al principio.
-2. Guardar, subir, restaurar y avanzar muestran sus resultados por el mismo componente.
-3. Todas las formas desaparecen después de 10 segundos como máximo y pueden cerrarse antes.
-4. Un segundo resultado sustituye al primero y reinicia el temporizador que corresponda.
-5. El botón de cierre funciona con teclado, tiene nombre accesible en español e inglés y el mensaje
-   conserva el anuncio semántico adecuado.
-6. Los avisos persistentes de contexto siguen dentro de su sección.
-7. Las pruebas unitarias cubren sustitución, cierre y duración; Playwright comprueba la posición
-   visible de los resultados de conexión en `/settings` y `/setup`, en PC y móvil.
+On mobile the cards stack, the bar takes the width and the actions remain below. No state
+depends only on colour; progress and result are announced accessibly. Brief results
+use the existing toast, while download, requirements and active state remain inside the
+card.
 
-### 15.6 Decisión registrada
+### 16.4 Review of the language change
 
-El responsable confirmó el 2026-10-06 proponer el componente compartido para `/settings` y
-`/setup`: fijo arriba a la derecha en PC y adaptado al ancho móvil, un mensaje a la vez, éxito con
-cierre automático a los 10 segundos para todas las formas, cierre manual y avisos de contexto todavía
-integrados en la página.
+The review presents the seventeen templates as a list of pending items. Opening one shows origin and
+draft side by side on PC and stacked on mobile, with subject, body and placeholders. If a custom
+destination already exists, it appears as a third version and the Administrator chooses to keep it, use the
+draft or combine them in the editor. It is not replaced silently. **Apply language** is only enabled
+when all twelve are valid; cancelling discards the drafts and returns to the persisted language.
 
-### 15.7 Registro del repaso
+After confirming, the entire interface adopts the new language. Previous summaries are kept and
+remain visible in the language in which they were written. New ones and those requested again are
+generated in the new global language; there is no mass regeneration when it changes.
+
+The economic warning appears only before translating the templates with an external
+provider and shows estimated requests, tokens and cost. Rejecting it opens the same review with
+manually editable destinations. Manual editing remains available at all times from Settings.
+
+Sessions that were already open receive the language and configuration version in the next
+authenticated response. The interceptor updates the global signal and repaints texts and dates without
+closing the session or polling periodically. Until that tab makes another request it keeps the
+view it already had.
 
-El responsable confirmó el 2026-10-06 que:
+### 16.5 Proposed acceptance criteria
 
-1. todos los resultados transitorios descritos de `/settings` y `/setup` usan el toast;
-2. no hay cola: el resultado nuevo sustituye al anterior;
-3. todas las formas desaparecen automáticamente después de 10 segundos como máximo y también
-   pueden cerrarse o ser sustituidas antes.
+Playwright will cover the three modes, hidden secret, privacy notice, failed test that keeps
+the previous configuration, download/progress/resumption, licence, insufficient resources,
+activation and deletion, review with a custom destination, commercial confirmation, global change,
+updating an open session and absence of personal selectors, on PC and mobile.
 
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente los tres
-documentos con «Apruebo» el 2026-10-06. La implementación respeta el alcance aprobado.
+### 16.6 Review record
 
-### 15.8 Implementación y verificación
+The owner closed the review on 2026-10-06. They chose a mandatory encryption key per environment,
+comparison of three versions so as not to overwrite custom templates, commercial recovery under
+the Administrator's decision, visible licence and integrity and updating the language in open sessions
+without signing out or polling. No open decisions remain; proposal approved.
 
-- `app-toast` envuelve el aviso compartido, permanece fijo en la ventana y emite el cierre manual o
-  automático; al destruirse cancela su temporizador.
-- `app-aviso` admite un botón de cierre opcional. Los avisos integrados no lo reciben y conservan su
-  presentación; error y atención usan `alert`, éxito e información usan `status`.
-- Las 220 pruebas unitarias del frontend pasan; cuatro casos nuevos comprueban cierre, semántica,
-  duración, persistencia y reinicio del temporizador.
-- La compilación de producción termina correctamente.
-- Los 20 casos Playwright seleccionados pasan en PC y móvil; 4 se omiten porque los servicios
-  opcionales de directorio e IA no estaban levantados. La preparación de la instalación vacía
-  comprobó también el toast de `/setup` en ambos anchos.
+## 17. Coherent memory when activating models
 
-## 16. Implementación: idioma global y configuración guiada de IA
+The selectors and cards show minimums of **2 GiB, 4 GiB and 6 GiB** for 1.5B, 3B and 7B. They do not mix
+decimal GB with GiB nor do they present an estimate lower than the gate the administrator applies.
 
-### 16.1 El idioma es el primer control
+When a model does not fit, the toast remains until closed and says which one was attempted, how much
+RAM it requires and how much was available, with values formatted in GiB. The previous model continues
+marked “Active · Engine available”. The message works the same in `/setup` and `/settings`, on PC and
+mobile, and does not recommend forcing swap.
 
-En `/setup` y `/settings`, Español/English aparece antes que cualquier otro dato. En el asistente
-cambia todos los textos al elegirlo. En Configuración previsualiza la pantalla, pero una banda
-explica que el cambio global todavía no se ha aplicado mientras se traducen y revisan correos.
+The real check on PC and Pixel 7 showed 2.00/4.00/6.00 GiB. When trying the 7B, the toast remained
+visible with 6.00 GiB required and between 5.06 and 5.08 GiB available, while the 3B continued marked
+“Active · Engine available”.
 
-Desaparecen todos los selectores personales de idioma: entrada, controles del armazón, perfil, alta
-y ficha de usuario. El espacio liberado en el menú no se rellena con otro control. El tema continúa
-siendo personal.
+## 18. Full formatting review
 
-### 16.2 Selector de modalidad de IA
+### 18.1 Scope
 
-La tarjeta y el paso usan tres opciones grandes con nombre y explicación: **En este servidor**,
-**En otro servidor** y **Proveedor externo**. Sólo se muestran los campos de la opción elegida. La
-modalidad externa incluye un aviso persistente con los datos que saldrán y una casilla de aceptación
-antes del botón **Probar y activar**.
+Block 6 reviews all existing screens: session, `/setup`, shell, settings, mail,
+users and tickets. It includes empty states, lists with content, forms, dialogs, toasts,
+attachments, double views and visible errors. Spanish and English are checked in Chromium at
+**1440×900**, **768×1024** and **412×915**.
 
-Para proveedor se muestran OpenAI, Claude, DeepSeek y Compatible con OpenAI. El modelo es un
-desplegable de sugerencias con **Otro modelo…**; al elegirlo aparece el identificador libre. Los
-secretos usan campo de contraseña, indican si existe uno guardado y nunca muestran puntos que puedan
-confundirse con su valor real.
+The review covers spacing, alignment, hierarchy, legibility, cut-offs, overflows, responsive
+adaptation, visible focus, keyboard navigation, accessible names, semantics, contrast and touch
+areas according to the applicable criteria of **WCAG 2.2 AA**. The eight themes keep their automated
+contrast test; the factory light and dark themes also receive the detailed visual journey.
+The six fixed themes are checked through their variables and common tests.
 
-### 16.3 Catálogo local y progreso
+### 18.2 Inventory and priority
 
-Cada modelo muestra nombre, tamaño de descarga, RAM recomendada y estado: no instalado, descargando,
-instalado, activo o error. El actual 1.5B aparece primero y marcado como recomendado. Antes de una
-descarga se muestran disco y RAM disponibles y se bloquea con una explicación si no alcanzan.
+Each finding is recorded before being corrected with screen, language, theme, resolution, way of
+reproducing it and measurable evidence. Priority means:
 
-La ficha enlaza la fuente oficial y muestra licencia y checksum. Antes de la primera descarga de una
-versión se abre la licencia y se pide una aceptación explícita; la pantalla dice quién la aceptó y
-cuándo. Un cambio de versión, licencia o checksum vuelve a pedirla.
+- **critical**: blocks a task;
+- **high**: prevents using it on a device or without a mouse;
+- **medium**: hinders reading, understanding or consistency;
+- **minor**: perceptible cosmetic defect.
 
-La descarga tiene barra de progreso, bytes descargados/total y acción de cancelar. Recargar conserva
-el avance real que devuelve el servidor. Activar enseña las etapas «cargando», «probando» y «activo».
-Los modelos inactivos tienen **Eliminar** con confirmación; el activo nunca ofrece esa acción.
+The chosen closure criterion is **zero open findings of any level**. If a change appears
+that affects behaviour, scope, data, permissions or flow, that correction stops and another
+documentary cycle opens; it is not reclassified as formatting to introduce it in this block.
 
-En móvil las fichas se apilan, la barra ocupa el ancho y las acciones quedan debajo. Ningún estado
-depende sólo del color; progreso y resultado se anuncian de forma accesible. Los resultados breves
-usan el toast existente, mientras descarga, requisitos y estado activo permanecen dentro de la
-tarjeta.
+### 18.3 Correction and evidence rule
+
+When the defect repeats, the shared component or style is corrected and all its
+uses are verified. A local adjustment is reserved for a composition specific to a single screen. Reproducible
+measurements and assertions are preferred over reference screenshots: width, position, overflow,
+focus order, accessible name, contrast and target size are automated when they provide a stable
+signal. The manual journey remains documented with its result.
 
-### 16.4 Revisión del cambio de idioma
+No visual screenshot library is introduced, no Firefox or WebKit is added, no journeys are
+redesigned and backend, API, persistence, permissions and product rules do not change. Production remains
+parked until the closure of version 1.0.0.
 
-La revisión presenta las catorce plantillas como lista de pendientes. Al abrir una se ven origen y
-borrador lado a lado en PC y apilados en móvil, con asunto, cuerpo y marcadores. Si ya existe un
-destino personalizado, aparece como tercera versión y el Administrador elige conservarlo, usar el
-borrador o combinarlos en el editor. No se reemplaza en silencio. **Aplicar idioma** sólo se habilita
-cuando las doce están válidas; cancelar descarta los borradores y vuelve al idioma persistido.
+### 18.4 Decisions and review
+
+The owner chose 1A–4A: all screens; formatting, accessibility and responsive; PC, tablet and
+mobile; complete inventory and correction by priority. They chose 5A–9A: eight themes with a detailed
+journey in the two factory ones; both languages; Chromium; measurable evidence; and common correction for
+repeated defects. They closed the review with 10A–13A and 14C: applicable WCAG 2.2 AA, four priorities,
+disposable data with seeders, no functional changes and zero open findings. No open
+decisions remain.
 
-Tras confirmar, la interfaz completa adopta el nuevo idioma. Los resúmenes anteriores se conservan y
-siguen visibles en el idioma en que fueron redactados. Los nuevos y los que se vuelvan a pedir se
-generan en el nuevo idioma global; no existe regeneración masiva al cambiarlo.
+### 18.5 As-built result
+
+The inventory went through the authenticated screens of the four roles and the public screens in
+Spanish and English, with the factory light and dark themes and the three approved resolutions. `/setup`
+was also checked empty in its four navigable states: there were **48 combinations** of the wizard,
+**150 authenticated views and 18 public ones per language**. Legitimate WCAG exceptions for links
+in text, controls with sufficient separation and email content were not recorded as defects.
 
-La advertencia económica aparece únicamente antes de traducir las plantillas con un proveedor
-externo y muestra solicitudes, tokens y costo estimados. Rechazarla abre la misma revisión con los
-destinos editables manualmente. La edición manual permanece disponible siempre desde Configuración.
-
-Las sesiones que ya estaban abiertas reciben idioma y versión de configuración en la siguiente
-respuesta autenticada. El interceptor actualiza la señal global y repinta textos y fechas sin
-cerrar sesión ni consultar periódicamente. Hasta que esa pestaña haga otra petición conserva la
-vista que ya tenía.
-
-### 16.5 Criterios de aceptación propuestos
-
-Playwright cubrirá los tres modos, secreto oculto, aviso de privacidad, prueba fallida que conserva
-la configuración anterior, descarga/progreso/reanudación, licencia, recursos insuficientes,
-activación y borrado, revisión con destino personalizado, confirmación comercial, cambio global,
-actualización de una sesión abierta y ausencia de selectores personales, en PC y móvil.
-
-### 16.6 Registro del repaso
-
-El responsable cerró el repaso el 2026-10-06. Eligió una clave de cifrado obligatoria por entorno,
-comparación de tres versiones para no pisar plantillas personalizadas, recuperación comercial bajo
-decisión del Administrador, licencia e integridad visibles y actualización del idioma en sesiones
-abiertas sin salir ni hacer sondeo. No quedan decisiones abiertas; propuesta aprobada.
-
-## 17. Memoria coherente al activar modelos
-
-Los selectores y fichas muestran mínimos de **2 GiB, 4 GiB y 6 GiB** para 1.5B, 3B y 7B. No mezclan
-GB decimales con GiB ni presentan una estimación inferior a la puerta que aplica el administrador.
-
-Cuando no cabe un modelo, el toast permanece hasta cerrarse y dice cuál se intentó activar, cuánta
-RAM requiere y cuánta estaba disponible, con valores formateados en GiB. El modelo anterior continúa
-marcado «Activo · Motor disponible». El mensaje funciona igual en `/setup` y `/settings`, en PC y
-móvil, y no recomienda forzar swap.
-
-La comprobación real en PC y Pixel 7 mostró 2,00/4,00/6,00 GiB. Al intentar el 7B, el toast permaneció
-visible con 6,00 GiB requeridos y entre 5,06 y 5,08 GiB disponibles, mientras el 3B continuó marcado
-«Activo · Motor disponible».
-
-## 18. Repaso integral de formato
-
-### 18.1 Alcance
-
-El bloque 6 revisa todas las pantallas existentes: sesión, `/setup`, armazón, configuración, correo,
-usuarios y tickets. Incluye estados vacíos, listas con contenido, formularios, diálogos, toasts,
-adjuntos, vistas dobles y errores visibles. Se comprueban español e inglés en Chromium a
-**1440×900**, **768×1024** y **412×915**.
-
-La revisión cubre espaciado, alineación, jerarquía, legibilidad, cortes, desbordamientos, adaptación
-responsive, foco visible, navegación por teclado, nombres accesibles, semántica, contraste y áreas
-táctiles conforme a los criterios aplicables de **WCAG 2.2 AA**. Los ocho temas mantienen su prueba
-automatizada de contraste; los temas claro y oscuro de fábrica reciben además el recorrido visual
-detallado. Los seis temas fijos se comprueban mediante sus variables y pruebas comunes.
-
-### 18.2 Inventario y prioridad
-
-Cada hallazgo se registra antes de corregirse con pantalla, idioma, tema, resolución, forma de
-reproducirlo y evidencia medible. La prioridad significa:
-
-- **crítico**: bloquea una tarea;
-- **alto**: impide usarla en un dispositivo o sin ratón;
-- **medio**: dificulta lectura, comprensión o consistencia;
-- **menor**: defecto cosmético perceptible.
-
-El criterio de cierre elegido es **cero hallazgos abiertos de cualquier nivel**. Si aparece un cambio
-que afecta comportamiento, alcance, datos, permisos o flujo, se detiene esa corrección y se abre otro
-ciclo documental; no se reclasifica como formato para introducirlo en este bloque.
-
-### 18.3 Regla de corrección y evidencia
-
-Cuando el defecto se repite, se corrige el componente o estilo compartido y se verifican todos sus
-usos. Un ajuste local se reserva para una composición propia de una sola pantalla. Se prefieren
-mediciones y aserciones reproducibles sobre capturas de referencia: ancho, posición, desbordamiento,
-orden de foco, nombre accesible, contraste y tamaño de objetivo se automatizan cuando aportan una
-señal estable. El recorrido manual queda documentado con su resultado.
-
-No se introduce una biblioteca de capturas visuales, no se añaden Firefox o WebKit, no se rediseñan
-recorridos y no cambian backend, API, persistencia, permisos ni reglas del producto. Producción sigue
-aparcada hasta el cierre de la versión 1.0.0.
-
-### 18.4 Decisiones y repaso
-
-El responsable eligió 1A–4A: todas las pantallas; formato, accesibilidad y responsive; PC, tableta y
-móvil; inventario completo y corrección por prioridad. Eligió 5A–9A: ocho temas con recorrido
-detallado en los dos de fábrica; ambos idiomas; Chromium; evidencia medible; y corrección común para
-defectos repetidos. Cerró el repaso con 10A–13A y 14C: WCAG 2.2 AA aplicable, cuatro prioridades,
-datos desechables con seeders, sin cambios funcionales y cero hallazgos abiertos. No quedan
-decisiones abiertas.
-
-### 18.5 Resultado as-built
-
-El inventario recorrió las pantallas autenticadas de los cuatro papeles y las pantallas públicas en
-español e inglés, con los temas claro y oscuro de fábrica y las tres resoluciones aprobadas. `/setup`
-se comprobó además vacío en sus cuatro estados navegables: fueron **48 combinaciones** del asistente,
-**150 vistas autenticadas y 18 públicas por idioma**. Las excepciones legítimas de WCAG para enlaces
-en texto, controles con separación suficiente y contenido del correo no se registraron como defectos.
-
-Se encontró un hallazgo medio: el conmutador de papel de `/users` medía 424 px en una ventana de
-412 px cuando estaba en inglés. El componente compartido `Conmutador` ahora limita su ancho y parte
-sus opciones en varias líneas; la corrección se verificó en los tres tamaños, ambos temas y con los
-papeles Administrador y Soporte. No cambió ningún flujo ni contrato.
-
-El cierre dejó **cero hallazgos abiertos**. Pasaron las 220 pruebas unitarias del frontend, 18 casos
-afectados de Configuración con 4 omisiones previstas y la suite completa de Playwright con 180 casos
-aprobados y 38 omisiones previstas. Los ocho temas conservaron su contraste medido.
-
-## 19. Implementación: modal «Mejorar con IA»
-
-### 19.1 Entrada y contenido
-
-Los editores de descripción y comentarios permitidos a Soporte y Desarrollo incorporan, junto a sus
-controles, un botón con icono y texto **«Mejorar con IA»**. En móvil puede ocupar su propia fila para
-no comprimir el editor. No aparece para Usuario ni Administrador.
-
-El botón exige un borrador no vacío y abre un modal con una copia en un `textarea` sencillo: sin
-negrita, cursiva, menciones ni adjuntos. Editar esa copia no toca el editor principal. Debajo se elige
-una de cinco tonalidades: profesional, cordial, breve, empática o técnica. Una nota indica que el
-motor configurado procesará el texto y, cuando no sea local, que saldrá de la instalación conforme a
-la aceptación administrativa existente.
-
-### 19.2 Generación y revisión
-
-«Mejorar» inicia una sola solicitud y queda deshabilitado mientras responde. El resultado sustituye
-la copia dentro del modal para poder revisarlo y editarlo. Desde allí se puede **«Usar este texto»**,
-**«Volver a generar»** o **«Cancelar»**. Regenerar usa el contenido visible y permite cambiar la
-tonalidad. Usar el texto reemplaza el borrador del editor principal como texto plano con saltos de
-línea; todavía no guarda ni publica nada.
-
-Cancelar o cerrar conserva intacto el editor principal. Si se cierra durante una solicitud, una
-respuesta tardía se descarta. Un fallo permanece dentro del modal, conserva su contenido y ofrece
-reintentar o cancelar; no se muestra lejos del contexto mediante un toast.
-
-### 19.3 Accesibilidad, adaptación y pruebas
-
-El modal usa las piezas compartidas existentes, tiene título y descripción accesibles, atrapa y
-restaura el foco, se cierra con Escape cuando no existe otra confirmación pendiente y anuncia carga,
-error y resultado. En 412 px no crea desplazamiento horizontal y sus acciones pueden partirse en
-varias filas.
-
-Las pruebas unitarias cubren el contrato de la ruta, permisos por papel, texto vacío, tonalidad y
-editor inválidos, contexto mínimo del prompt, respuesta, error conservando el borrador y aplicación
-sin guardado automático. El recorrido Playwright comprueba en PC y móvil el modal, la tonalidad, la
-revisión, la aplicación local y la ausencia del control para el Usuario. El cierre general previo de
-la interfaz mantiene cubiertos ambos idiomas y los temas claro y oscuro de fábrica.
-
-### 19.4 Decisiones y alcance
-
-El responsable eligió 1A–19A y añadió que la IA reciba el nombre de la persona que requiere soporte
-en el principal o de la persona de Soporte en el interno, para usarlo únicamente cuando la redacción
-lo requiera. No quedan decisiones abiertas. La propuesta no introduce nuevos componentes de diseño,
-formatos, adjuntos, persistencia, cuotas ni configuración administrativa.
-
-## 20. Implementación: visibilidad de «Mejorar con IA»
-
-La ficha sólo monta los botones «Mejorar con IA» y el modal compartido cuando el detalle devuelve
-`capabilities.aiWriting: true`. Con `false` o con el campo ausente, no deja un control deshabilitado ni
-un aviso ocupando espacio: la ayuda sencillamente no aparece. Esta regla se suma al borrador no vacío,
-que continúa deshabilitando el botón una vez que la capacidad existe.
-
-La pantalla no consulta configuración, salud ni proveedores por su cuenta. Al recargar el ticket
-recibe otra vez la capacidad y refleja cualquier cambio administrativo. Una IA configurada pero
-temporalmente caída mantiene el botón; el error sólo aparece si la persona intenta generar, dentro
-del modal y conservando el texto.
-
-Las pruebas de componente cubren capacidad verdadera, falsa y ausente. Playwright verifica en PC y
-móvil que una instalación configurada muestre el botón y mantenga el recorrido de revisión. El caso
-sin configuración queda en backend y componente: un navegador real sería dirigido a Configuración
-antes de alcanzar esta vista, conforme a la IA obligatoria. No se modifican el modal, sus
-tonalidades, los editores, la configuración administrativa ni el bloqueo global. El responsable
-eligió 1A, 2A y 3A y confirmó mantener la obligatoriedad; no quedan decisiones abiertas.
-
-## 21. Implementación: «Código fuente y licencia»
-
-La pantalla de entrada muestra en su pie un enlace **«Código fuente y licencia»**, junto a la
-versión sin competir con el formulario. El menú lateral no lo repite: su zona inferior conserva
-sólo la cuenta, el tema, el idioma, salir y la versión.
-
-La entrada lee `license` y `sourceUrl` de la marca pública. El enlace abre la fuente
-correspondiente en otra pestaña con las protecciones habituales. Una compilación de desarrollo lo
-indicará en el texto asociado a la versión. Si un backend anterior no entrega una URL válida, el
-control no aparecerá. No se codifica una URL alternativa en el frontend.
-
-Se comprobaron nombre accesible, foco, contraste, ausencia de desbordamiento y destino en PC y
-móvil. No añade una pantalla legal, una ventana modal ni un control administrativo. El alcance y
-la política de marca viven en `docs/proyecto-abierto.md`; el contrato, en
-`docs/modules/settings.md`, sección 14.
-
-La verificación original del 2026-10-10 cubrió las dos ubicaciones. El ajuste textual del
-2026-10-15 retiró la repetición del menú por petición del responsable y conservó el enlace en la
-entrada; `marca.spec.ts` comprueba ahora expresamente ambas condiciones.
-
-## 22. Prioridad visible y operable
-
-El alta ofrece las cuatro prioridades con media seleccionada. En listas y detalle aparece un chip
-con texto traducido e icono; color e icono ayudan, pero el significado nunca depende de ellos. El
-detalle permite a Soporte y, desde la vista interna autorizada, a Desarrollo cambiar el valor en el
-lugar con Guardar y Cancelar. El Usuario y el Administrador lo ven sin editor. Cerrado no ofrece el
+One medium finding was found: the role switch of `/users` measured 424 px in a 412 px window
+when it was in English. The shared `Conmutador` component now limits its width and splits
+its options over several lines; the correction was verified at the three sizes, both themes and with the
+Administrator and Support roles. No flow or contract changed.
+
+The closure left **zero open findings**. The 220 frontend unit tests passed, 18 affected
+Settings cases with 4 expected skips and the complete Playwright suite with 180 passed cases
+and 38 expected skips. The eight themes kept their measured contrast.
+
+## 19. Implementation: “Improve with AI” modal
+
+### 19.1 Entry and content
+
+The description and comment editors allowed to Support and Development incorporate, next to their
+controls, a button with an icon and text **“Improve with AI”**. On mobile it can take its own row so as
+not to compress the editor. It does not appear for User or Administrator.
+
+The button requires a non-empty draft and opens a modal with a copy in a simple `textarea`: without
+bold, italic, mentions or attachments. Editing that copy does not touch the main editor. Below, one
+of five tones is chosen: professional, friendly, brief, empathetic or technical. A note indicates that the
+configured engine will process the text and, when it is not local, that it will leave the installation according to
+the existing administrative acceptance.
+
+### 19.2 Generation and review
+
+“Improve” starts a single request and remains disabled while it responds. The result replaces
+the copy inside the modal so it can be reviewed and edited. From there you can **“Use this text”**,
+**“Generate again”** or **“Cancel”**. Regenerating uses the visible content and allows changing the
+tone. Using the text replaces the main editor's draft as plain text with line
+breaks; it still does not save or publish anything.
+
+Cancelling or closing keeps the main editor intact. If it is closed during a request, a late
+response is discarded. A failure remains inside the modal, keeps its content and offers
+retry or cancel; it is not shown far from the context through a toast.
+
+### 19.3 Accessibility, adaptation and tests
+
+The modal uses the existing shared pieces, has an accessible title and description, traps and
+restores focus, closes with Escape when there is no other pending confirmation and announces loading,
+error and result. At 412 px it does not create horizontal scrolling and its actions can split over
+several rows.
+
+The unit tests cover the route contract, permissions by role, empty text, invalid tone and
+editor, minimal prompt context, response, error keeping the draft and application
+without automatic saving. The Playwright journey checks on PC and mobile the modal, the tone, the
+review, the local application and the absence of the control for the User. The previous general closure of
+the interface keeps both languages and the factory light and dark themes covered.
+
+### 19.4 Decisions and scope
+
+The owner chose 1A–19A and added that the AI receive the name of the person who requires support
+on the main ticket or of the Support person on the internal one, to use it only when the wording
+requires it. No open decisions remain. The proposal does not introduce new design components,
+formats, attachments, persistence, quotas or administrative configuration.
+
+## 20. Implementation: visibility of “Improve with AI”
+
+The details panel only mounts the “Improve with AI” buttons and the shared modal when the detail returns
+`capabilities.aiWriting: true`. With `false` or with the field absent, it does not leave a disabled control or
+a notice taking up space: the aid simply does not appear. This rule is added to the non-empty draft,
+which continues to disable the button once the capability exists.
+
+The screen does not query configuration, health or providers on its own. On reloading the ticket
+it receives the capability again and reflects any administrative change. A configured but
+temporarily down AI keeps the button; the error only appears if the person tries to generate, inside
+the modal and keeping the text.
+
+The component tests cover true, false and absent capability. Playwright verifies on PC and
+mobile that a configured installation shows the button and keeps the review journey. The case
+without configuration remains in backend and component: a real browser would be directed to Settings
+before reaching this view, in accordance with mandatory AI. The modal, its
+tones, the editors, the administrative configuration and the global blocking are not modified. The owner
+chose 1A, 2A and 3A and confirmed keeping it mandatory; no open decisions remain.
+
+## 21. Implementation: “Source code and licence”
+
+The entry screen shows in its footer a link **“Source code and licence”**, next to the
+version without competing with the form. The sidebar does not repeat it: its lower zone keeps
+only the account, the theme, the language, sign out and the version.
+
+The entry reads `license` and `sourceUrl` from the public brand. The link opens the corresponding
+source in another tab with the usual protections. A development build will indicate it in the text associated
+with the version. If an earlier backend does not deliver a valid URL, the
+control will not appear. No alternative URL is hard-coded in the frontend.
+
+Accessible name, focus, contrast, absence of overflow and destination were checked on PC and
+mobile. It does not add a legal screen, a modal window or an administrative control. The scope and
+the brand policy live in `docs/proyecto-abierto.md`; the contract, in
+`docs/modules/settings.md`, section 14.
+
+The original verification of 2026-10-10 covered both locations. The textual adjustment of
+2026-10-15 removed the menu repetition at the owner's request and kept the link in the
+entry; `marca.spec.ts` now expressly checks both conditions.
+
+## 22. Visible and operable priority
+
+Creation offers the four priorities with medium selected. In lists and detail a chip appears
+with translated text and icon; colour and icon help, but the meaning never depends on them. The
+detail allows Support and, from the authorised internal view, Development to change the value in
+place with Save and Cancel. The User and the Administrator see it without an editor. Closed does not offer the
 control.
 
-El modal de búsqueda admite seleccionar varias prioridades. Las bandejas ordenan de fábrica crítica,
-alta, media y baja, y dentro de cada grupo muestran primero el ticket más antiguo. La persona puede
-cambiar el orden. Filtro y orden se reflejan en parámetros de URL y sobreviven a recarga, regreso y
-enlaces compartidos. Tabla y tarjetas móviles muestran el mismo dato sin crear desplazamiento
-horizontal.
+The search modal allows selecting several priorities. The inboxes sort by factory order critical,
+high, medium and low, and within each group they show the oldest ticket first. The person can
+change the order. Filter and order are reflected in URL parameters and survive reload, return and
+shared links. Table and mobile cards show the same datum without creating horizontal scrolling.
 
-El historial escribe las etiquetas traducidas anterior y nueva, el autor y la fecha. Si falla el
-correo crítico, un toast persistente de atención confirma que la prioridad quedó guardada y que el
-aviso no salió; no ofrece guardar de nuevo ni afirma que la operación falló completa.
+The history writes the translated previous and new labels, the author and the date. If the critical
+email fails, a persistent attention toast confirms that the priority was saved and that the
+notice did not go out; it does not offer to save again or claim that the operation failed completely.
 
-## 23. Progreso, prueba local y logos en `/setup`
+## 23. Progress, local test and logos in `/setup`
 
-La ficha del modelo muestra una barra nativa accesible, porcentaje y `descargado / total`. Se
-actualiza sin pulsar «Ver y actualizar el catálogo» mientras exista una fase transitoria y deja de
-consultar al terminar o abandonar la pantalla. El texto nombra descarga, validación, activación y
-prueba; ningún estado depende sólo del color. En móvil la barra ocupa el ancho y las acciones se
-apilan.
+The model card shows an accessible native bar, percentage and `downloaded / total`. It is
+updated without pressing “View and refresh the catalogue” while a transitory phase exists and stops
+querying when finishing or leaving the screen. The text names download, validation, activation and
+test; no state depends only on colour. On mobile the bar takes the width and the actions
+stack.
 
-Sólo se inicia una descarga. Durante ella aparecen **Cancelar** y la explicación de que el parcial se
-conserva. Después aparecen **Reanudar** y **Eliminar descarga parcial**. El modelo instalado inactivo
-ofrece **Eliminar modelo** tras confirmación; el activo no lo ofrece. Un fallo de activación conserva
-la ficha y añade **Reintentar activación**.
+Only one download is started. During it **Cancel** appears and the explanation that the partial file is
+kept. Afterwards **Resume** and **Delete partial download** appear. The installed inactive model
+offers **Delete model** after confirmation; the active one does not offer it. An activation failure keeps
+the card and adds **Retry activation**.
 
-En `/setup`, **Siguiente** está deshabilitado hasta que el modelo seleccionado figure activo y
-saludable. Junto al botón se dice si falta descargar, validar, activar o probar. No se usa el error
-genérico del motor como validación de una acción que la propia pantalla dejó ejecutar antes de
-tiempo.
+In `/setup`, **Next** is disabled until the selected model is active and
+healthy. Next to the button it says whether download, validation, activation or testing is missing. The generic
+engine error is not used as validation of an action that the screen itself let run too early.
 
-El activo saludable ofrece **¡Pruébame!** o **Try me!**. Mientras trabaja conserva el botón con su
-estado accesible. Después enseña dentro de la ficha el saludo del modelo y, por separado, la fecha,
-hora y zona IANA que el servidor le suministró. El resultado no usa toast porque debe poder leerse y
-compararse; desaparece al repetir, cambiar de activo o salir. El error ocupa el mismo lugar y permite
-reintentar.
+The healthy active model offers **Try me!** or **¡Pruébame!**. While it works it keeps the button with its
+accessible state. Afterwards it shows inside the card the model's greeting and, separately, the date,
+time and IANA zone that the server supplied. The result does not use toast because it must be readable and
+comparable; it disappears when repeating, changing the active one or leaving. The error occupies the same place and allows
+retrying.
 
-El paso 1 coloca, después de idioma y nombre, las dos tarjetas de logo claro y oscuro que ya existen
-en Configuración. Cada una enseña vista previa, estado de fábrica o propio, subir y restaurar. La
-vista previa y el logo del encabezado cambian al guardar. Ninguna variante es obligatoria.
+Step 1 places, after language and name, the two light and dark logo cards that already exist
+in Settings. Each shows a preview, factory or custom state, upload and restore. The
+preview and the header logo change on saving. Neither variant is mandatory.
 
-Las pruebas de componente y Playwright cubren textos completos en ambos idiomas, teclado, anuncios
-accesibles, PC, móvil, recarga, cancelación, reanudación, fondo, error, borrado, saludo fechado y los
-dos logos. Los toasts generales continúan reservados para resultados breves; progreso, saludo y
-errores operativos permanecen en su ficha.
+The component and Playwright tests cover complete texts in both languages, keyboard, accessible
+announcements, PC, mobile, reload, cancellation, resumption, background, error, deletion, dated greeting and the
+two logos. General toasts continue to be reserved for brief results; progress, greeting and
+operational errors remain in their card.
 
-## 24. Acciones directas en fichas, saludo visible y carga desde el logo
+## 24. Direct actions on cards, visible greeting and upload from the logo
 
-### 24.1 Hallazgos
+### 24.1 Findings
 
-La implementación actual obliga a volver al selector situado antes del catálogo para escoger el
-modelo, aunque cada ficha ya contiene sus demás acciones y estados. El saludo de prueba queda dentro
-de una ficha larga y puede pasar inadvertido. En los logos, un control nativo separado enseña el
-nombre del archivo y no deja claro que la vista previa es el lugar que se reemplaza.
+The current implementation forces returning to the selector located before the catalogue to choose the
+model, even though each card already contains its other actions and states. The test greeting remains inside
+a long card and can go unnoticed. In the logos, a separate native control shows the
+file name and does not make clear that the preview is the place being replaced.
 
-La política vigente de la sección 15 tampoco coincide con la nueva decisión: éxito e información
-duran cinco segundos, mientras error y atención pueden permanecer indefinidamente.
+The current policy of section 15 also does not match the new decision: success and information
+last five seconds, while error and attention can remain indefinitely.
 
-### 24.2 Modelos
+### 24.2 Models
 
-Desaparece el selector superior del modelo local en `/setup` y `/settings`. Cada ficha instalada
-incluye su propio botón **Activar** o **Desactivar** y un indicador textual de si está activa. La ficha
-es la única fuente de selección y mantiene visibles descarga, progreso, salud, prueba y eliminación.
+The top selector of the local model disappears in `/setup` and `/settings`. Each installed card
+includes its own **Activate** or **Deactivate** button and a textual indicator of whether it is active. The card
+is the only source of selection and keeps download, progress, health, testing and deletion visible.
 
-Se permite desactivar el único modelo activo. El motor queda sin modelo; `/setup` deshabilita
-**Siguiente** y explica que falta activar uno, mientras `/settings` muestra esa condición sin impedir
-administrar el resto. Desactivar no borra el archivo, por lo que puede volver a activarse desde la
-misma ficha. El modelo activo sigue sin ofrecer eliminación.
+Deactivating the only active model is allowed. The engine is left without a model; `/setup` disables
+**Next** and explains that one must be activated, while `/settings` shows that condition without preventing
+administering the rest. Deactivating does not delete the file, so it can be activated again from the
+same card. The active model still does not offer deletion.
 
-### 24.3 Saludo y toast
+### 24.3 Greeting and toast
 
-**¡Pruébame!** / **Try me!** muestra el resultado mediante el toast compartido. El mensaje identifica
-el nombre del modelo que respondió y contiene sólo su saludo. La fecha y hora suministradas ya forman
-parte del saludo generado, por lo que no se repiten, y la zona IANA no se presenta. El resultado
-anterior deja de ocupar espacio dentro de la ficha.
+**Try me!** / **¡Pruébame!** shows the result through the shared toast. The message identifies
+the name of the model that responded and contains only its greeting. The supplied date and time are already part
+of the generated greeting, so they are not repeated, and the IANA zone is not presented. The previous
+result stops taking up space inside the card.
 
-La política común de todo `app-toast` pasa a ser: cierre manual siempre disponible y desaparición
-automática a los **10 segundos como máximo**, incluidas las formas de error y atención. Un resultado
-nuevo continúa sustituyendo al anterior y reinicia el temporizador. Los avisos persistentes que
-describen un estado siguen dentro de su sección y no se convierten en toast.
+The common policy of all `app-toast` becomes: manual closing always available and automatic
+disappearance after **10 seconds at most**, including the error and attention forms. A new result
+continues to replace the previous one and restarts the timer. Persistent notices that
+describe a state remain inside their section and do not become toast.
 
 ### 24.4 Logos
 
-La vista previa de cada logo claro u oscuro es un botón accesible. Pulsarla abre el selector de
-archivo; al elegir uno válido, se guarda y la imagen se actualiza. El control de archivo queda
-oculto visualmente y no se enseña ruta ni nombre del archivo. Se conserva una acción separada para
-volver al logo de fábrica y se indica con texto accesible qué variante se reemplazará.
+The preview of each light or dark logo is an accessible button. Pressing it opens the file
+selector; on choosing a valid one, it is saved and the image is updated. The file control is
+visually hidden and no path or file name is shown. A separate action is kept to
+return to the factory logo and the accessible text indicates which variant will be replaced.
 
-### 24.5 Pruebas y alcance
+### 24.5 Tests and scope
 
-Las pruebas de componente y navegador cubren teclado y lector de pantalla, activación y
-desactivación desde cada ficha, ausencia del selector superior, bloqueo de **Siguiente**, toast del
-saludo con nombre del modelo, cierre y límite de diez segundos para las cuatro formas, y carga de
-ambos logos pulsando su vista previa en PC y móvil.
+The component and browser tests cover keyboard and screen reader, activation and
+deactivation from each card, absence of the top selector, blocking of **Next**, toast of the
+greeting with the model name, closing and ten-second limit for the four forms, and uploading
+both logos by pressing their preview on PC and mobile.
 
-No cambia el catálogo 1.5B/3B/7B, la exclusión de descargas, las licencias, los límites de archivo,
-las modalidades externas ni producción. El responsable eligió 1A, 2A y corrigió 3A a un máximo de
-diez segundos cerrable para todos los toast. No quedan decisiones abiertas.
+The 1.5B/3B/7B catalogue, the exclusion of downloads, the licences, the file limits,
+the external modalities and production do not change. The owner chose 1A, 2A and corrected 3A to a maximum of
+ten closable seconds for all toasts. No open decisions remain.
 
-La implementación pasó las 227 pruebas del frontend y la compilación de producción. En el navegador
-real se verificaron las fichas sin selector superior, desactivación y reactivación, bloqueo de
-**Siguiente**, atribución del saludo sin repetir el reloj ni mostrar la zona, desaparición del toast a los diez
-segundos y controles accesibles de logo sin nombre ni ruta de archivo.
+The implementation passed the 227 frontend tests and the production build. In the real browser
+the cards without a top selector, deactivation and reactivation, blocking of
+**Next**, attribution of the greeting without repeating the clock or showing the zone, disappearance of the toast after ten
+seconds and accessible logo controls without file name or path were verified.
 
-## 25. Confirmaciones temáticas y apariencia en el paso 1
+## 25. Themed confirmations and appearance in step 1
 
-### 25.1 Hallazgos
+### 25.1 Findings
 
-Las cuatro confirmaciones de eliminación del administrador local de modelos usan `confirm()` del
-navegador. Esa ventana pertenece al sistema, no recibe las variables del tema y en un tema oscuro
-aparece blanca. Es la única confirmación de producto que todavía evita el componente propio.
+The four deletion confirmations of the local model administrator use the browser's
+`confirm()`. That window belongs to the system, does not receive the theme variables and in a dark theme
+appears white. It is the only product confirmation that still avoids the custom component.
 
-El primer paso permite decidir idioma, nombre y logos, pero no presenta el selector de los ocho
-temas ni el color institucional que ya existen en el armazón y en Configuración. La instalación se
-puede personalizar, pero no ver completa mientras se configura.
+The first step allows deciding language, name and logos, but does not present the selector of the eight
+themes or the institutional colour that already exist in the shell and in Settings. The installation can
+be customised, but not seen complete while it is being configured.
 
-### 25.2 Un solo diálogo para todas las confirmaciones
+### 25.2 A single dialog for all confirmations
 
-Toda confirmación de la aplicación usa `app-dialogo`, nunca `confirm()` del navegador. La regla
-incluye las cuatro eliminaciones actuales de modelo instalado o descarga parcial en `/setup` y
-`/settings`, y cualquier confirmación posterior. El diálogo hereda las variables del tema activo,
-usa el botón peligroso para confirmar y el secundario para cancelar, atrapa el foco, devuelve el foco
-al disparador y cierra con Escape. El texto continúa traducido y especifica qué recurso se elimina.
+Every application confirmation uses `app-dialogo`, never the browser's `confirm()`. The rule
+includes the four current deletions of installed model or partial download in `/setup` and
+`/settings`, and any later confirmation. The dialog inherits the active theme's variables,
+uses the danger button to confirm and the secondary one to cancel, traps focus, returns focus
+to the trigger and closes with Escape. The text remains translated and specifies which resource is deleted.
+All modal footers are aligned to the right; when there is a cancel action it sits to the left of the
+action that confirms the modal.
 
-### 25.3 Tema y color en el paso 1
+### 25.3 Theme and colour in step 1
 
-Junto al selector de idioma aparece el mismo selector completo del armazón: ocho temas agrupados en
-claros y oscuros. Cambia la interfaz inmediatamente y guarda la preferencia en el navegador mediante
-`ThemeService`; no se añade una preferencia a la instalación ni una opción «Automático».
+Next to the language selector appears the same complete selector as the shell: eight themes grouped into
+light and dark. It changes the interface immediately and saves the preference in the browser through
+`ThemeService`; no preference is added to the installation nor an “Automatic” option.
 
-El mismo bloque incorpora el control de color institucional de Configuración: selector libre, valor
-hexadecimal y vista previa resuelta por el backend. El cambio se ve antes de guardar. Nombre, idioma
-y color se guardan juntos al pulsar **Siguiente**. Cambiar de tema conserva el color elegido; sólo los
-dos temas de fábrica usan ese acento, mientras los seis temas fijos mantienen su paleta.
+The same block incorporates the institutional colour control from Settings: free selector, hexadecimal
+value and preview resolved by the backend. The change is seen before saving. Name, language
+and colour are saved together when pressing **Next**. Changing the theme keeps the chosen colour; only the
+two factory themes use that accent, while the six fixed themes keep their palette.
 
-### 25.4 Pruebas y alcance
+### 25.4 Tests and scope
 
-Las pruebas cubren ausencia de `confirm()`, apertura, cancelación y confirmación del diálogo en los
-ocho temas; foco, Escape y textos ES/EN; selección y memoria de los ocho temas; vista previa y
-persistencia del color al avanzar; conservación del color al cambiar de tema; y presentación en PC
-y móvil.
+The tests cover absence of `confirm()`, opening, cancellation and confirmation of the dialog in the
+eight themes; focus, Escape and ES/EN texts; selection and memory of the eight themes; preview and
+persistence of the colour when advancing; preservation of the colour when changing theme; and presentation on PC
+and mobile.
 
-No cambian las ocho paletas, la derivación accesible del color, los límites de logo, el catálogo de
-modelos, los permisos ni producción. El responsable eligió 1A, 2A y 3A para confirmaciones y tema, y
-1A, 2A y 3A para el color. No quedan decisiones abiertas.
+The eight palettes, the accessible derivation of the colour, the logo limits, the model
+catalogue, the permissions and production do not change. The owner chose 1A, 2A and 3A for confirmations and theme, and
+1A, 2A and 3A for colour. No open decisions remain.
 
-La implementación sustituye las cuatro llamadas nativas existentes y deja cero `confirm()` de
-producto. Las 227 pruebas del frontend y la compilación de producción pasan. En navegador real se
-verificaron memoria del tema tras recargar, presentación a 390 px, diálogo en tema oscuro, cierre
-con Escape y devolución del foco al disparador, sin ejecutar el borrado.
+The implementation replaces the four existing native calls and leaves zero product
+`confirm()`. The 227 frontend tests and the production build pass. In a real browser
+theme memory after reloading, presentation at 390 px, dialog in dark theme, closing
+with Escape and return of focus to the trigger were verified, without executing the deletion.
 
-## 26. Catálogo local siempre visible
+## 26. Local catalogue always visible
 
-### 26.1 Hallazgo
+### 26.1 Finding
 
-En `/setup` y `/settings`, el encabezado **Modelos locales** aparece antes de consultar el catálogo,
-pero sus fichas permanecen ocultas hasta pulsar **Ver y refrescar el catálogo**. La acción mezcla dos
-responsabilidades: revelar contenido que debe estar disponible desde el inicio y actualizarlo.
+In `/setup` and `/settings`, the **Local models** heading appears before querying the catalogue,
+but its cards remain hidden until **View and refresh the catalogue** is pressed. The action mixes two
+responsibilities: revealing content that should be available from the start and updating it.
 
-### 26.2 Carga y refresco
+### 26.2 Loading and refresh
 
-Al abrir el paso de IA de `/setup`, la tarjeta de IA de `/settings` o al cambiar a modalidad local,
-la pantalla consulta automáticamente el catálogo. Las fichas, el espacio disponible y sus estados
-se presentan sin una acción previa de la persona.
+On opening the AI step of `/setup`, the AI card of `/settings` or switching to local modality,
+the screen automatically queries the catalogue. The cards, the available space and their states
+are presented without a prior action by the person.
 
-El botón pasa a llamarse **Refrescar catálogo** / **Refresh catalog**. Al pulsarlo vuelve a consultar
-el estado real, muestra **Refrescando…** / **Refreshing…**, queda temporalmente deshabilitado y
-conserva visibles las fichas actuales hasta recibir la respuesta. Una respuesta correcta sustituye
-los datos en el sitio; un error conserva el catálogo anterior y se comunica mediante el toast común.
+The button is renamed **Refresh catalogue** / **Refrescar catálogo**. Pressing it queries the real
+state again, shows **Refreshing…** / **Refrescando…**, is temporarily disabled and
+keeps the current cards visible until the response arrives. A correct response replaces
+the data in place; an error keeps the previous catalogue and is communicated through the common toast.
 
-### 26.3 Pruebas y alcance
+### 26.3 Tests and scope
 
-Las pruebas cubren carga automática, cambio a modalidad local, refresco manual sin ocultar fichas,
-bloqueo de doble pulsación, error conservando datos y presentación en PC y móvil, en `/setup` y
+The tests cover automatic loading, switching to local modality, manual refresh without hiding cards,
+blocking double presses, error keeping data and presentation on PC and mobile, in `/setup` and
 `/settings`.
 
-No cambia el catálogo 1.5B/3B/7B, las descargas, activación, licencias, API, permisos ni producción.
-El responsable eligió 1A, 2A y 3A. No quedan decisiones abiertas.
+The 1.5B/3B/7B catalogue, downloads, activation, licences, API, permissions and production do not change.
+The owner chose 1A, 2A and 3A. No open decisions remain.
 
-La implementación pasó las 228 pruebas del frontend y la compilación de producción. El navegador
-real confirmó en `/setup` que las tres fichas ya están presentes al entrar al paso 5 y continúan
-visibles después de pulsar **Refresh catalog**.
+The implementation passed the 228 frontend tests and the production build. The real browser
+confirmed in `/setup` that the three cards are already present when entering step 5 and remain
+visible after pressing **Refresh catalogue**.
 
-## 27. Dos paneles de ticket independientes
+## 27. Two independent ticket panels
 
-### 27.1 Hallazgos
+### 27.1 Findings
 
-La vista **Los dos** coloca principal e interno dentro del mismo flujo vertical. El desplazamiento
-pertenece a la página, por lo que mover una conversación mueve también la otra y se pierde la
-referencia entre eventos. Además, el detalle conserva el máximo global de 88 rem aunque haya ancho
-disponible alrededor, dejando una franja sin utilizar en pantallas grandes.
+The **Both** view places main and internal inside the same vertical flow. Scrolling
+belongs to the page, so moving one conversation also moves the other and the
+reference between events is lost. In addition, the detail keeps the global maximum of 88 rem even when there is width
+available around it, leaving an unused strip on large screens.
 
-En anchos inferiores al punto de dos columnas, la implementación actual puede apilar ambos tickets,
-aunque la regla documentada ya pedía ver uno por vez. Se corrige el desajuste de forma explícita.
+At widths below the two-column point, the current implementation can stack both tickets,
+even though the documented rule already asked to see one at a time. The mismatch is corrected explicitly.
 
-### 27.2 PC: altura y desplazamiento propios
+### 27.2 PC: own height and scrolling
 
-En PC, **Los dos** ocupa todo el ancho útil del área de contenido y lo divide en dos columnas iguales.
-La cabecera general —volver, números, estado y conmutador— permanece visible. Debajo, cada ticket
-ocupa la altura restante de la ventana y crea su propia región de desplazamiento vertical. La rueda,
-el gesto, Page Up/Page Down y las barras actúan únicamente sobre la columna que tiene el puntero o
-el foco.
+On PC, **Both** takes the entire useful width of the content area and divides it into two equal columns.
+The general header —back, numbers, state and switch— remains visible. Below, each ticket
+takes the remaining height of the window and creates its own vertical scrolling region. The wheel,
+the gesture, Page Up/Page Down and the bars act only on the column that has the pointer or
+focus.
 
-Cada panel conserva su cabecera y su formulario de comentario dentro del contenido desplazable. El
-editor aparece al final de su conversación; no queda fijo ni reduce permanentemente el área de
-lectura. Las columnas no son redimensionables y parten el espacio 50/50.
+Each panel keeps its header and its comment form inside the scrollable content. The
+editor appears at the end of its conversation; it does not remain fixed nor permanently reduce the reading
+area. The columns are not resizable and split the space 50/50.
 
-### 27.3 Anchos estrechos
+### 27.3 Narrow widths
 
-En móvil y tableta vertical no se apilan ambos paneles. El conmutador muestra Principal o Interno,
-uno por vez, usando el ancho completo. La opción **Los dos** sólo produce las dos columnas cuando el
-ancho permite compararlas; al entrar o estrechar la ventana se conserva el ticket del papel o el
-último lado individual elegido.
+On mobile and vertical tablet both panels are not stacked. The switch shows Main or Internal,
+one at a time, using the full width. The **Both** option only produces the two columns when the
+width allows comparing them; when entering or narrowing the window, the role's ticket or the
+last individual side chosen is kept.
 
-Las vistas individuales mantienen su ancho y desplazamiento actuales. El cambio de ancho completo y
-scroll interno pertenece únicamente a la comparación en PC.
+Individual views keep their current width and scrolling. The change to full width and internal
+scroll belongs only to comparison on PC.
 
-### 27.4 Pruebas y alcance
+### 27.4 Tests and scope
 
-Las pruebas de componente y navegador cubren scroll independiente sin mover la columna vecina,
-cabecera general visible, columnas iguales sin franja desaprovechada, editores al final de cada
-flujo, teclado, PC ancho y una sola vista en móvil y tableta vertical.
+The component and browser tests cover independent scrolling without moving the neighbouring column,
+general header visible, equal columns without an unused strip, editors at the end of each
+flow, keyboard, wide PC and a single view on mobile and vertical tablet.
 
-No cambian contenido, permisos, estados, acciones, API, modelo de datos ni producción. El responsable
-eligió 1A, 2A, 3A y 4A. No quedan decisiones abiertas.
+Content, permissions, states, actions, API, data model and production do not change. The owner
+chose 1A, 2A, 3A and 4A. No open decisions remain.
 
-La implementación pasó las 228 pruebas del frontend y la compilación de producción. En navegador
-real, a 1800 px, ambos paneles midieron 728 px, el desplazamiento del principal no movió el interno
-y la cabecera común conservó su posición. A 900 px desapareció la opción **Los dos** y quedó un
-único ticket a ancho completo.
+The implementation passed the 228 frontend tests and the production build. In a real browser,
+at 1800 px, both panels measured 728 px, scrolling the main one did not move the internal one
+and the common header kept its position. At 900 px the **Both** option disappeared and a
+single ticket remained at full width.
 
-## 28. Contenido a todo el ancho de cada panel
+## 28. Content at the full width of each panel
 
-### 28.1 Hallazgo
+### 28.1 Finding
 
-La sección 27 ensanchó correctamente el contenedor exterior y repartió el área útil en dos mitades,
-pero cada `app-ticket-vista` conserva por dentro la cuadrícula `2fr 1fr` de la vista individual. En
-**Los dos**, la ficha de la columna derecha se oculta por decisión anterior, aunque su fracción sigue
-reservándose. Por eso la conversación ocupa sólo dos tercios de cada mitad y quedan vacíos amplios
-entre ambos tickets y a la derecha. La documentación decía que los paneles aprovechaban el ancho,
-pero no registraba esta reserva interna; se reporta el desajuste antes de corregirlo.
+Section 27 correctly widened the outer container and split the useful area into two halves,
+but each `app-ticket-vista` keeps inside the `2fr 1fr` grid of the individual view. In
+**Both**, the details panel of the right column is hidden by a previous decision, although its fraction continues
+to be reserved. That is why the conversation takes only two thirds of each half and wide gaps remain
+between both tickets and on the right. The documentation said that the panels used the width,
+but did not record this internal reservation; the mismatch is reported before correcting it.
 
-### 28.2 Disposición aprobable
+### 28.2 Approvable layout
 
-Cuando `soloLaConversacion` está activo, la cuadrícula interna tendrá una sola columna que ocupa el
-100% del panel. Cabecera, asunto, motivo, descripción, comentarios, historial y editor de comentario
-participan del mismo flujo ancho; no se añade un máximo intermedio ni una columna fantasma.
+When `soloLaConversacion` is active, the internal grid will have a single column that takes
+100% of the panel. Header, subject, reason, description, comments, history and comment editor
+participate in the same wide flow; no intermediate maximum nor a phantom column is added.
 
-La separación entre principal e interno continúa en 24 px. El cambio se limita a **Los dos**: las
-formas individuales mantienen su cuadrícula actual de conversación y ficha, sus anchos y su
-comportamiento. Tampoco cambia el scroll independiente incorporado en la sección 27.
+The separation between main and internal remains at 24 px. The change is limited to **Both**: the individual
+forms keep their current conversation and details panel grid, their widths and their
+behaviour. Nor does the independent scroll incorporated in section 27 change.
 
-Las previsualizaciones de imágenes y videos conservan el límite de 480 × 360: el espacio nuevo no
-las agranda artificialmente. El editor ocupa el nuevo ancho, pero mantiene su altura actual.
+Image and video previews keep the 480 × 360 limit: the new space does not
+enlarge them artificially. The editor takes the new width, but keeps its current height.
 
-La comparación pasa de 1280 a 1152 px. Desde ese ancho aparecen **Los dos** y sus dos mitades; por
-debajo sigue mostrándose un ticket por vez. El cambio permite usar la comparación en portátiles
-pequeños sin llevarla hasta el ancho típico de una tableta vertical.
+The comparison goes from 1280 to 1152 px. From that width **Both** and its two halves appear; below
+that, one ticket at a time continues to be shown. The change allows using the comparison on small
+laptops without taking it to the typical width of a vertical tablet.
 
-### 28.3 Pruebas y alcance
+### 28.3 Tests and scope
 
-Las pruebas de componente comprobarán que `soloLaConversacion` selecciona una columna completa y
-que una vista individual conserva `2fr 1fr`. El navegador verificará en PC que mensajes y editores
-llegan al ancho útil de cada mitad, que sólo queda el espacio de 24 px entre paneles y que no aparece
-scroll horizontal. Se repetirá la comprobación de scroll independiente y se probarán los límites de
-1151 y 1152 px, además de una vista a 900 px.
+The component tests will check that `soloLaConversacion` selects a full column and
+that an individual view keeps `2fr 1fr`. The browser will verify on PC that messages and editors
+reach the useful width of each half, that only the 24 px space between panels remains and that no horizontal
+scroll appears. The independent scrolling check will be repeated and the limits of
+1151 and 1152 px will be tested, in addition to a view at 900 px.
 
-No cambian textos, contenido, permisos, estados, acciones, API, modelo de datos ni producción. El
-responsable eligió 1A, 2A, 3A, 4A, 5A, 6A, 7B y 8B. No quedan decisiones abiertas.
+Texts, content, permissions, states, actions, API, data model and production do not change. The
+owner chose 1A, 2A, 3A, 4A, 5A, 6A, 7B and 8B. No open decisions remain.
 
-La implementación pasó las 229 pruebas del frontend y la compilación de producción. En navegador
-real, a 1800 px, cada panel midió 728 px y su contenido 720 px, sin desbordamiento horizontal. A
-1152 px se mostraron dos paneles de 404 px con 396 px de contenido; a 1151 px desapareció **Los
-dos** y quedó una sola vista. El scroll independiente y las vistas individuales se conservaron.
+The implementation passed the 229 frontend tests and the production build. In a real browser,
+at 1800 px, each panel measured 728 px and its content 720 px, without horizontal overflow. At
+1152 px two panels of 404 px with 396 px of content were shown; at 1151 px **Both** disappeared
+and a single view remained. Independent scrolling and individual views were preserved.
 
-## 29. Implementación: «Mejorar con IA» sin modal
+## 29. Implementation: “Improve with AI” without a modal
 
-### 29.1 Generación inmediata
+### 29.1 Immediate generation
 
-El botón **Mejorar con IA** continúa junto a cada editor autorizado y exige texto. Al pulsarlo inicia
-la solicitud en ese lugar, muestra actividad y usa siempre tono profesional. No abre modal, no pide
-confirmación previa y no muestra selector de tonalidad. El aviso sobre tratamiento por motores
-externos permanece únicamente en Configuración, conforme a la aceptación administrativa vigente.
+The **Improve with AI** button remains next to each authorised editor and requires text. Pressing it starts
+the request in that place, shows activity and always uses a professional tone. It does not open a modal, does not ask for
+prior confirmation and does not show a tone selector. The notice about processing by external
+engines remains only in Settings, in accordance with the current administrative acceptance.
 
-Descripción y comentario administran estados independientes: cada uno puede conservar su propia
-propuesta sin expulsar la del otro. Durante la espera el editor continúa disponible.
+Description and comment manage independent states: each one can keep its own
+proposal without expelling the other's. During the wait the editor remains available.
 
-### 29.2 Panel de revisión
+### 29.2 Review panel
 
-La respuesta aparece bajo el editor que la solicitó, en una región con título accesible. Es texto
-plano de sólo lectura, visible y seleccionable; no se añade botón **Copiar**. Sus acciones son
-**Usar propuesta** y **Conservar original**. La primera reemplaza el borrador local y cierra el
-panel; la segunda descarta la salida, oculta el panel y deja el original intacto.
+The response appears below the editor that requested it, in a region with an accessible title. It is plain
+read-only text, visible and selectable; no **Copy** button is added. Its actions are
+**Use proposal** and **Keep original**. The first replaces the local draft and closes the
+panel; the second discards the output, hides the panel and leaves the original intact.
 
-Con una propuesta vigente, el botón pasa a **Generar otra propuesta**. La nueva solicitud parte del
-borrador actual y pide una paráfrasis profesional diferente de la última propuesta. Sólo se conserva
-la salida más reciente.
+With a current proposal, the button becomes **Generate another proposal**. The new request starts from the
+current draft and asks for a professional paraphrase different from the last proposal. Only the
+most recent output is kept.
 
-Si la persona modifica el borrador después de iniciar la solicitud, ambos textos permanecen, pero
-la propuesta se marca como desactualizada y **Usar propuesta** queda deshabilitado. Puede copiarse
-por selección, conservarse el original o generarse otra propuesta desde el borrador nuevo. Así una
-respuesta tardía nunca sobrescribe escritura reciente.
+If the person modifies the draft after starting the request, both texts remain, but
+the proposal is marked as outdated and **Use proposal** is disabled. It can be copied
+by selection, the original kept or another proposal generated from the new draft. Thus a late
+response never overwrites recent writing.
 
-### 29.3 Errores, accesibilidad y pruebas
+### 29.3 Errors, accessibility and tests
 
-Un error no abre panel ni altera el borrador: usa el toast común, cerrable y con máximo de diez
-segundos, y devuelve el botón a su estado inicial. La carga y el resultado se anuncian; el foco no
-salta al aparecer el panel y las acciones pueden partirse en móvil sin desbordamiento horizontal.
+An error does not open a panel or alter the draft: it uses the common toast, closable and with a maximum of ten
+seconds, and returns the button to its initial state. Loading and the result are announced; focus does not
+jump when the panel appears and the actions can split on mobile without horizontal overflow.
 
-Las pruebas cubren descripción y comentario independientes, carga, resultado seleccionable,
-aplicación, descarte, borrador obsoleto, regeneración distinta, error por toast, PC y móvil, ambos
-idiomas y ausencia del control por permisos o configuración. Se retiran las pruebas del modal y las
-cinco tonalidades. No se añade persistencia, guardado automático ni confirmación adicional.
+The tests cover independent description and comment, loading, selectable result,
+application, discard, outdated draft, different regeneration, error through toast, PC and mobile, both
+languages and absence of the control due to permissions or configuration. The modal and the
+five tones tests are removed. No persistence, automatic saving or additional confirmation is added.
 
-La implementación pasó las 230 pruebas del frontend y la compilación de producción. El recorrido
-real con Soporte confirmó generación inline sin modal ni tonos, región accesible, descarte sin tocar
-el borrador y bloqueo de **Usar propuesta** cuando el texto cambia. No se publicó ningún comentario
-durante la verificación.
+The implementation passed the 230 frontend tests and the production build. The real journey
+with Support confirmed inline generation without a modal or tones, accessible region, discard without touching
+the draft and blocking of **Use proposal** when the text changes. No comment was published
+during verification.
 
-## 30. Implementación: calidad visible y refresco sin pérdida
+## 30. Implementation: visible quality and refresh without loss
 
-### 30.1 Motivo y última acción
+### 30.1 Reason and last action
 
-Durante una regeneración, cada bloque conserva el resumen anterior con una indicación accesible de
-que está desactualizado y muestra actividad sin reemplazarlo por un marcador. Si falla, aparece un
-mensaje específico de **Motivo** o **Última acción** y un botón **Reintentar** en ese mismo bloque.
-Cuando nunca hubo texto válido, el error ocupa su lugar; no se muestra `...`, `—` ni una respuesta
-inválida como contenido exitoso.
+During a regeneration, each block keeps the previous summary with an accessible indication that
+it is outdated and shows activity without replacing it with a placeholder. If it fails, a specific message appears for
+**Reason** or **Last action** and a **Retry** button in that same block. When there was never valid text,
+the error takes its place; `...`, `—` or an invalid response is not shown as successful content.
 
-El sondeo y los reintentos actualizan esos dos bloques en sitio. No vacían campos, no cierran
-editores ni retiran propuestas de IA. El foco y la selección permanecen donde estaban.
+Polling and retries update those two blocks in place. They do not empty fields, do not close
+editors or remove AI proposals. Focus and selection remain where they were.
 
-### 30.2 Advertencia de propuesta imperfecta
+### 30.2 Warning of an imperfect proposal
 
-Una propuesta que sigue sin alcanzar la calidad mínima después del reintento aparece en el panel
-inline con una advertencia persistente. Continúa visible, seleccionable y puede aplicarse por
-decisión expresa; **Usar propuesta** no queda bloqueado por esta advertencia. El panel distingue esa
-calidad insuficiente del estado obsoleto por cambio del borrador, que sí impide aplicarla hasta
-regenerar.
+A proposal that still does not reach the minimum quality after the retry appears in the inline
+panel with a persistent warning. It remains visible, selectable and can be applied by
+express decision; **Use proposal** is not blocked by this warning. The panel distinguishes that
+insufficient quality from the outdated state due to a draft change, which does prevent applying it until
+regenerating.
 
-La advertencia no usa toast porque debe permanecer junto al texto que califica. Los errores de red o
-del motor continúan usando el toast común. Las pruebas cubren lectura accesible, teclado, PC, móvil,
-ambos idiomas, textos largos, borrador intacto y diferencia visual entre advertencia, obsolescencia
-y error.
+The warning does not use toast because it must remain next to the text it qualifies. Network or
+engine errors continue to use the common toast. The tests cover accessible reading, keyboard, PC, mobile,
+both languages, long texts, intact draft and visual difference between warning, outdatedness
+and error.
 
-### 30.3 Textos redundantes que desaparecen
+### 30.3 Redundant texts that disappear
 
-El editor de comentarios no muestra la ayuda permanente que enumera formato, arrastre, pegado,
-selección de archivos y comentario compuesto sólo por adjuntos; los controles y las tres puertas de
-adjuntos continúan iguales y resultan suficientes por sí mismos. Se retiran el texto inglés
+The comment editor does not show the permanent help that lists formatting, dragging, pasting,
+file selection and a comment made only of attachments; the controls and the three attachment
+doors remain the same and are sufficient by themselves. The English text
 **“With formatting, and with the files inside: drag them here, paste them with Ctrl+V or look for
-them. A comment can carry only files.”** y su equivalente en español.
+them. A comment can carry only files.”** and its Spanish equivalent are removed.
 
-Una propuesta válida tampoco muestra el estado neutro **“The proposal is ready to review.”** ni su
-equivalente en español: el título, el texto y las acciones ya explican el estado. Se conservan los
-mensajes que sí cambian una decisión —carga, borrador obsoleto, calidad insuficiente y error— y sus
-anuncios accesibles no dependen de esa frase visible.
+A valid proposal also does not show the neutral state **“The proposal is ready to review.”** or its
+Spanish equivalent: the title, the text and the actions already explain the state. The messages that do change
+a decision are kept —loading, outdated draft, insufficient quality and error— and their
+accessible announcements do not depend on that visible sentence.
 
-La verificación real del 2026-10-15 usó `CS-2026-0027`: mostró los dos resúmenes completos, mantuvo
-literalmente el borrador de comentario y su propuesta durante un reintento de **Motivo**, enseñó
-la advertencia inline cuando la segunda propuesta siguió siendo demasiado parecida y conservó
-**Usar propuesta** habilitado. El menú lateral dejó de repetir el enlace «Código fuente y licencia»;
-la entrada continúa mostrándolo.
+The real verification of 2026-10-15 used `CS-2026-0027`: it showed the two complete summaries, kept
+the comment draft and its proposal literally during a retry of **Reason**, showed
+the inline warning when the second proposal remained too similar and kept
+**Use proposal** enabled. The sidebar stopped repeating the “Source code and licence” link;
+the entry still shows it.
 
-## 31. Desplegables con la misma presencia que los demás controles
+## 31. Dropdowns with the same presence as the other controls
 
-### 31.1 Hallazgo
+### 31.1 Finding
 
-El componente compartido de selector tiene hoy una altura mínima de 36 px y menos espaciado
-interior que los campos de texto y los botones, que usan 44 px. Aunque varios selectores nativos ya
-alcanzan 44 px, la diferencia del componente común hace que las listas se vean más delgadas y sin
-armonía con el resto del formulario. El documento no fijaba una altura común para este control; se
-registra el desajuste antes de cambiarlo.
+The shared selector component currently has a minimum height of 36 px and less inner
+spacing than the text fields and buttons, which use 44 px. Although several native selectors already
+reach 44 px, the difference in the common component makes the lists look thinner and without
+harmony with the rest of the form. The document did not fix a common height for this control; the
+mismatch is recorded before changing it.
 
-### 31.2 Regla visual aplicada
+### 31.2 Visual rule applied
 
-Todos los desplegables de la aplicación, tanto el componente compartido como los `select` nativos,
-tienen una altura mínima de **44 px** y el mismo espaciado interior horizontal y vertical de los
-campos de texto: 12 px a los lados y 8 px arriba y abajo. La regla se aplica en formularios,
-filtros, tablas, diálogos, configuración, asistente y menú lateral.
+All application dropdowns, both the shared component and native `select`s,
+have a minimum height of **44 px** and the same horizontal and vertical inner spacing as the
+text fields: 12 px at the sides and 8 px at the top and bottom. The rule applies in forms,
+filters, tables, dialogs, settings, wizard and sidebar.
 
-No hay una variante compacta: PC, tableta y móvil usan la misma altura. Se conservan el ancho,
-tipografía, colores, borde, foco, icono, opciones y comportamiento actuales; este cambio no altera
-el contenido ni el número de elementos que muestra cada lista.
+There is no compact variant: PC, tablet and mobile use the same height. Width,
+typography, colours, border, focus, icon, options and current behaviour are kept; this change does not alter
+the content or the number of elements each list shows.
 
-### 31.3 Pruebas y alcance
+### 31.3 Tests and scope
 
-Las pruebas de componente comprueban la altura y el espaciado del selector compartido. La revisión
-del frontend confirmó que no quedan selectores nativos por debajo de 44 px y el navegador verificó una
-muestra de formularios, filtros y menú lateral en PC y móvil, con sus temas claro y oscuro.
+The component tests check the height and spacing of the shared selector. The frontend review
+confirmed that no native selectors remain below 44 px and the browser verified a
+sample of forms, filters and sidebar on PC and mobile, with their light and dark themes.
 
-No cambian textos, datos, permisos, navegación, API, modelo de datos ni producción. El responsable
-eligió 1A, 2A, 3A, 4A y 5A. No quedan decisiones abiertas.
+Texts, data, permissions, navigation, API, data model and production do not change. The owner
+chose 1A, 2A, 3A, 4A and 5A. No open decisions remain.
 
-La implementación pasó las 232 pruebas del frontend y la compilación de producción. En navegador
-real, los ocho desplegables visibles de Configuración midieron 44 px y mostraron 8 px de espaciado
-vertical y 12 px horizontal, tanto a 1440 × 900 como a 390 × 844. La comprobación incluyó tema,
-idioma, método de entrada, reparto, avisos e IA, y se repitió con los temas claro y oscuro.
+The implementation passed the 232 frontend tests and the production build. In a real browser,
+the eight visible dropdowns of Settings measured 44 px and showed 8 px of vertical
+spacing and 12 px horizontal, both at 1440×900 and at 390×844. The check included theme,
+language, sign-in method, dispatch, notices and AI, and was repeated with the light and dark themes.
 
-## 32. Corrección: desplegables de 52 px
+## 32. Correction: 52 px dropdowns
 
-### 32.1 Hallazgo posterior
+### 32.1 Later finding
 
-La implementación de la sección 31 está presente: los controles se midieron en 44 px después de
-recargar y ya no usan los 36 px anteriores. Sin embargo, la revisión visual del responsable en el
-detalle del ticket mostró que **Asignar a**, el estado y **Tema** siguen percibiéndose demasiado
-delgados respecto de los demás controles. La reducción de la captura acentuaba esa impresión, pero
-la medida aplicada tampoco resuelve la presencia visual buscada.
+The implementation of section 31 is present: the controls measured 44 px after
+reloading and no longer use the previous 36 px. However, the owner's visual review in the
+ticket detail showed that **Assign to**, the state and **Theme** are still perceived as too
+thin compared with the other controls. The reduced screenshot accentuated that impression, but
+the measurement applied does not resolve the visual presence sought either.
 
-### 32.2 Corrección aplicada
+### 32.2 Correction applied
 
-Todos los desplegables pasan a una altura mínima de **52 px**. La medida se aplica al componente
-compartido y a cualquier `select` nativo, sin excepciones para formularios, diálogos, filtros, tablas,
-asistente, Configuración o menú lateral. PC, tableta y móvil usan la misma altura.
+All dropdowns move to a minimum height of **52 px**. The measurement applies to the shared component
+and to any native `select`, without exceptions for forms, dialogs, filters, tables,
+wizard, Settings or sidebar. PC, tablet and mobile use the same height.
 
-Se conserva la tipografía `text-sm`, junto con los colores, bordes, foco, icono, ancho, opciones y
-comportamiento actuales. El espaciado puede crecer sólo lo necesario para centrar el contenido dentro
-de los 52 px; no se agranda el texto ni se introduce una variante compacta.
+The `text-sm` typography is kept, along with the colours, borders, focus, icon, width, options and
+current behaviour. Spacing can grow only as needed to centre the content within
+the 52 px; the text is not enlarged nor is a compact variant introduced.
 
-### 32.3 Pruebas y alcance
+### 32.3 Tests and scope
 
-La prueba del componente exige 52 px y comprueba que la tipografía continúa en `text-sm`. La
-revisión de código cubre los selectores nativos. El navegador mide los controles servidos realmente,
-sin depender de una captura redimensionada.
+The component test requires 52 px and checks that the typography remains `text-sm`. The
+code review covers the native selectors. The browser measures the controls actually served,
+without depending on a resized screenshot.
 
-No cambian textos, datos, permisos, navegación, API, modelo de datos ni producción. El responsable
-eligió 1A, 2A y 3A. No quedan decisiones abiertas.
+Texts, data, permissions, navigation, API, data model and production do not change. The owner
+chose 1A, 2A and 3A. No open decisions remain.
 
-La implementación pasó las 232 pruebas del frontend y la compilación de producción. Una pestaña
-nueva contra el servidor de desarrollo midió el selector de tema en **52 px**, con fuente de 14 px
-y 8 px de espaciado vertical. El servidor ya había reconstruido automáticamente; no fue necesario
-reiniciar los contenedores.
+The implementation passed the 232 frontend tests and the production build. A new tab
+against the development server measured the theme selector at **52 px**, with a 14 px font
+and 8 px vertical spacing. The server had already rebuilt automatically; it was not necessary to
+restart the containers.
 
-## 33. Ajuste final de desplegables a 48 px
+## 33. Final adjustment of dropdowns to 48 px
 
-### 33.1 Hallazgo visual
+### 33.1 Visual finding
 
-Los 52 px de la sección 32 se cargaron y midieron correctamente en un navegador distinto. La
-primera pestaña conservaba el estilo anterior en caché, por lo que no era un fallo del contenedor ni
-de la reconstrucción. Una vez visto el cambio real, el responsable determinó que 52 px ocupan
-demasiado espacio.
+The 52 px of section 32 loaded and measured correctly in a different browser. The
+first tab kept the previous style in cache, so it was not a failure of the container or
+of the rebuild. Once the real change was seen, the owner determined that 52 px take up
+too much space.
 
-### 33.2 Ajuste aplicado
+### 33.2 Adjustment applied
 
-Todos los desplegables tienen una altura mínima de **48 px**, como punto medio entre los 44 px que
-se percibían delgados y los 52 px sobredimensionados. La medida continúa siendo global: componente
-compartido y `select` nativos, formularios, diálogos, filtros, tablas, cabeceras, asistente,
-Configuración y menú lateral, en PC, tableta y móvil.
+All dropdowns have a minimum height of **48 px**, as a midpoint between the 44 px that
+were perceived as thin and the oversized 52 px. The measurement is still global: shared component
+and native `select`s, forms, dialogs, filters, tables, headers, wizard,
+Settings and sidebar, on PC, tablet and mobile.
 
-Se conservan `text-sm`, los 12 px de espaciado horizontal y los 8 px verticales, además de colores,
-bordes, foco, icono, ancho, opciones y comportamiento. No se crea una variante compacta.
+`text-sm`, the 12 px horizontal spacing and the 8 px vertical one are kept, in addition to colours,
+borders, focus, icon, width, options and behaviour. No compact variant is created.
 
-### 33.3 Pruebas y alcance
+### 33.3 Tests and scope
 
-La prueba del componente exige 48 px y conserva las aserciones de tipografía y padding. La
-revisión cubre también el selector nativo, y un navegador limpio mide el resultado servido para
-evitar confundir caché con la versión vigente.
+The component test requires 48 px and keeps the typography and padding assertions. The
+review also covers the native selector, and a clean browser measures the served result to
+avoid confusing cache with the current version.
 
-No cambian textos, datos, permisos, navegación, API, modelo de datos ni producción. El responsable
-eligió 1A, 2A y 3A. No quedan decisiones abiertas.
+Texts, data, permissions, navigation, API, data model and production do not change. The owner
+chose 1A, 2A and 3A. No open decisions remain.
 
-La implementación pasó las 232 pruebas del frontend y la compilación de producción. Una pestaña
-nueva midió el selector servido en **48 px**, con fuente de 14 px, 12 px de espaciado horizontal y
-8 px vertical. El frontend se reconstruyó automáticamente y no fue necesario reiniciar contenedores.
+The implementation passed the 232 frontend tests and the production build. A new tab
+measured the served selector at **48 px**, with a 14 px font, 12 px horizontal spacing and
+8 px vertical. The frontend rebuilt automatically and it was not necessary to restart containers.
 
-## 34. Desplegables iguales al conmutador segmentado
+## 34. Dropdowns equal to the segmented switch
 
-### 34.1 Medida de referencia
+### 34.1 Reference measurement
 
-El conmutador Main/Both/Internal combina botones de 36 px, 2 px de padding exterior por lado y un
-borde de 1 px por lado: su altura exterior es **42 px**. Los desplegables de 48 px aprobados en la
-sección 33 quedan 6 px por encima y se ven desalineados cuando ambos controles comparten cabecera.
+The Main/Both/Internal switch combines 36 px buttons, 2 px outer padding per side and a
+1 px border per side: its outer height is **42 px**. The 48 px dropdowns approved in
+section 33 are 6 px above and look misaligned when both controls share a header.
 
-### 34.2 Normalización aplicada
+### 34.2 Normalisation applied
 
-Todos los desplegables usan una altura **fija de 42 px**, igual a la altura exterior del conmutador.
-La regla es global y alcanza el componente compartido y los `select` nativos en formularios,
-diálogos, filtros, tablas, cabeceras, asistente, Configuración y menú lateral, en PC, tableta y
-móvil. El conmutador no cambia.
+All dropdowns use a **fixed height of 42 px**, equal to the outer height of the switch.
+The rule is global and reaches the shared component and the native `select`s in forms,
+dialogs, filters, tables, headers, wizard, Settings and sidebar, on PC, tablet and
+mobile. The switch does not change.
 
-Se conservan `text-sm`, los 12 px de espaciado horizontal y los 8 px verticales, además de colores,
-bordes, foco, icono, ancho, opciones y comportamiento. No existe variante compacta ni crecimiento
-automático por contexto.
+`text-sm`, the 12 px horizontal spacing and the 8 px vertical one are kept, in addition to colours,
+borders, focus, icon, width, options and behaviour. There is no compact variant or automatic
+growth by context.
 
-### 34.3 Pruebas y alcance
+### 34.3 Tests and scope
 
-La prueba del componente exige una altura fija de 42 px y conserva las aserciones de tipografía y
-padding. La revisión cubrió también el único selector nativo. Un navegador limpio midió el
-desplegable compartido en **42 px**, con fuente de 14 px, padding horizontal de 12 px y vertical de
-8 px; coincide con los 42 px exteriores derivados del conmutador Main/Both/Internal.
+The component test requires a fixed height of 42 px and keeps the typography and
+padding assertions. The review also covered the only native selector. A clean browser measured the
+shared dropdown at **42 px**, with a 14 px font, 12 px horizontal padding and 8 px vertical;
+it matches the 42 px outer height derived from the Main/Both/Internal switch.
 
-La implementación pasó las 232 pruebas del frontend y la compilación de producción.
+The implementation passed the 232 frontend tests and the production build.
 
-No cambian textos, datos, permisos, navegación, API, modelo de datos, conmutadores ni producción. El
-responsable eligió 1A, 2A y 3A. No quedan decisiones abiertas.
+Texts, data, permissions, navigation, API, data model, switches and production do not change. The
+owner chose 1A, 2A and 3A. No open decisions remain.
 
-## 35. Implementación: Summary automático y sin botones
+## 35. Implementation: automatic Summary without buttons
 
-Las listas de PC, las tarjetas móviles y la ficha sustituyen **Reason/Motivo** por
-**Summary/Resumen**. Last action/Última acción conserva su nombre. La tarjeta de la ficha mantiene
-los dos textos, pero elimina **Try Reason again**, **Try Last action again** y sus equivalentes en
-español. No aparece ninguna acción sustitutiva: ambos campos son resultados automáticos del ticket.
+The PC lists, the mobile cards and the details panel replace **Reason/Motivo** with
+**Summary/Resumen**. Last action/Última acción keeps its name. The details panel card keeps
+both texts, but removes **Try Reason again**, **Try Last action again** and their Spanish
+equivalents. No substitute action appears: both fields are automatic results of the ticket.
 
-Sólo la ficha comunica `Generating…/Generando…` o un error breve junto al campo afectado. Conserva
-la disposición y no usa toast para un proceso de fondo. En listas y tarjetas móviles, un resultado
-no vigente se representa únicamente con `—`; no se añaden chips, iconos ni mensajes repetidos. El
-lector de pantalla recibe el nombre nuevo y el estado cuando éste existe.
+Only the details panel communicates `Generating…/Generando…` or a brief error next to the affected field. It keeps
+the layout and does not use toast for a background process. In lists and mobile cards, a non-current result
+is represented only with `—`; no chips, icons or repeated messages are added. The
+screen reader receives the new name and the state when it exists.
 
-Las pruebas recorren ambos idiomas, PC y móvil, estado listo, pendiente y error, ausencia de todos
-los botones y consistencia del rótulo en ficha, tabla y tarjeta. No cambian permisos, navegación,
-tema, layout ni controles ajenos a insights.
+The tests go through both languages, PC and mobile, ready, pending and error state, absence of all
+the buttons and consistency of the label in the details panel, table and card. Permissions, navigation,
+theme, layout and controls unrelated to insights do not change.
 
-## 36. Tabla resumen de tickets ordenada y legible
+## 36. Ordered and legible ticket summary table
 
-### 36.1 Hallazgo reproducido
+The wide list has four columns:
 
-En la bandeja de escritorio, el enlace **Open/Abrir** está técnicamente dentro de la tabla y ocupa
-la undécima celda de cada fila. Sin embargo, el encabezado de esa columna existe sólo para lectores
-de pantalla mediante `sr-only`. La captura y la medición en 1440 × 900 confirmaron que la tabla
-termina exactamente después de esa celda, pero la ausencia de un rótulo visible hace que el botón
-parezca colocado fuera de la tabla resumen.
+1. **Ticket**: number, priority and state.
+2. **Subject**: subject, the combined category/subcategory chip and the visible tags.
+3. **Summary**: the AI summary and the last action.
+4. **Last updated**: date, time and `Requester · Assignee`.
 
-### 36.2 Columnas y orden acordados
+The last column has no **Open/Abrir** button. The entire row is the target: clicking it, pressing
+Enter or pressing Space opens `/tickets/{number}`. The row keeps its keyboard focus and accessible
+name (“Open ticket: …”). No quick-view modal is opened, so the list does not request the ticket
+detail in the background.
 
-La tabla amplia conserva las once columnas, pero las ordena por la secuencia de lectura operativa:
+The date and time remain right-aligned and compact. Requester and assignee move from the Subject
+column to this last column, separated by a middle dot. Missing people show `—`.
 
-1. **Ticket**;
-2. **Priority/Prioridad**;
-3. **State/Estado**;
-4. **Subject/Asunto**;
-5. **Classification/Clasificación**;
-6. **Summary/Resumen**;
-7. **Last action/Última acción**;
-8. **Requested by/Solicitante**;
-9. **Assignee/Responsable**;
-10. **Update date/Fecha actualización**;
-11. **Action/Acción**.
+On mobile, the card follows the same order: number/priority/state, subject and classification,
+summary/last action, **Last updated** with date, time and `Requester · Assignee`. The card itself
+opens the detail; there is no **Open** button.
 
-Summary recibe el mayor espacio flexible; después, Subject y Last action. Subject, Summary y Last
-action ocupan como máximo dos líneas con puntos suspensivos y exponen el texto completo mediante la
-ayuda nativa al pasar el cursor. Las filas crecen sólo hasta lo que requieren esos dos renglones y
-todo el contenido se alinea arriba.
+The list no longer writes or keeps `?type=...`. `/tickets?type=main|internal` is cleaned to
+`/tickets`, and the list always requests principals.
 
-**Ticket** permanece siempre en una sola línea, sin truncado y con ancho suficiente para el número.
-Priority y State ajustan su ancho al chip más largo y centran tanto encabezado como contenido.
-Requested by y Assignee admiten hasta dos líneas y muestran `—` cuando no existe valor. Update date
-usa una línea para la fecha y otra para la hora dentro de una columna compacta.
+The tests cover the four headers, the absence of the quick-view modal and Open button, row click
+and keyboard navigation, the names in the last column, the mobile layout and the clean URL.
 
-Classification conserva categoría y etiquetas juntas. Muestra como máximo dos líneas de chips; si
-hay más etiquetas de las que caben, un indicador enfocable `+N` informa cuántas quedan ocultas. Al
-pasar el cursor o enfocarlo enumera sus nombres; su nombre accesible también los enumera. No deja
-crecer la fila sin límite.
+## 37. Ticket fixed during horizontal scrolling
 
-La ayuda de Subject, Summary y Last action con el texto completo se abre tanto al pasar el cursor
-como al enfocar la celda mediante teclado; el truncado no convierte esa información en exclusiva
-del ratón.
+In any presentation that still uses a table —wide or intermediate—, the first column,
+**Ticket**, remains visible when scrolling the content horizontally. Thus, each datum keeps the
+unambiguous reference to the ticket in its row. Priority and Action are not fixed and the entire row remains
+not a link.
 
-### 36.3 Action visible y compacta
+The body cells are fixed exclusively horizontally. From section 39, the Ticket
+header is the fixed corner of both axes and also remains at the top edge when going down a
+long list. The column keeps exactly the width agreed in section 36; it does not gain space or
+force the number to be truncated, which continues on a single line.
 
-La última columna muestra el encabezado visible **Action** en inglés y **Acción** en español. El
-encabezado se alinea a la izquierda, como los demás títulos; los botones permanecen centrados dentro
-de sus celdas. La columna usa únicamente el ancho mínimo necesario
-para el botón y su espaciado; no recibe un ancho fijo ni roba espacio adicional a asunto, Summary o
-Last action.
+Both the `th` and the `td` of Ticket use the fully opaque background of the theme surface,
+a sufficient stacking level and a right border. The scrolled content never becomes transparent
+nor is drawn over the number. The border marks where the fixed area ends without introducing a new
+shadow.
 
-El botón continúa diciendo **Open/Abrir** y conserva su enlace, foco, tamaño y permisos. El número
-del ticket sigue siendo un enlace independiente. La fila completa no se vuelve pulsable, para no
-abrir un ticket al seleccionar texto o interactuar con otro contenido.
+From 768 px the table remains available even if its content is wider than the container and
+offers native horizontal scrolling. No gradient, text or icon is added to announce it: the
+partially visible content itself indicates that it continues. Below 768 px cards are used,
+which need neither fixing nor lateral scrolling.
 
-El encabezado se mantiene en una sola línea y no ofrece ordenación: describe una acción, no un dato
-ordenable.
+The cards do not change: they have no horizontal scrolling or a column to fix. Nor do
+data, routes, permissions, order, filters, pagination or the behaviour of the number link change.
 
-### 36.4 Ancho intermedio y móvil
+The tests cover wide and intermediate tables, real horizontal scrolling, number always visible,
+header fixed vertically, opaque background, right separator, focus and activation of the link. The
+visual check goes through the eight themes to confirm that the background and border use their variables
+and keep contrast.
 
-En ancho intermedio se ocultan primero Requested by y Assignee. Permanecen visibles:
+## 38. Progressive loading of the inboxes
 
-`Ticket · Priority · State · Subject · Classification · Summary · Last action · Update date · Action`.
+The four inboxes stop showing the total, `Page/Página`, `Previous/Anterior` and `Next/Siguiente`.
+The first response brings 20 tickets. When the person approaches the end of the table or the
+cards, an invisible marker automatically requests the next block before they reach
+the last ticket.
 
-Cuando esas nueve columnas dejan de caber con legibilidad, la tabla permite desplazamiento horizontal
-nativo y conserva sus medidas; no comprime los controles. Sólo por debajo de 768 px pasa a tarjetas.
-El ancho real disponible sigue decidiendo si aparecen las once columnas o la variante intermedia,
-por lo que responde también a abrir o plegar el menú lateral y no sólo a la ventana.
+While that block arrives, the already visible tickets remain available and a discreet indicator
+at the foot reports that it is loading. Each received block is added in the order delivered by
+the backend, without replacing or duplicating the previous ones. An accessible live region announces how many new
+tickets were incorporated. When there is no other page left, the list ends without an additional message.
 
-La tarjeta móvil adopta el mismo orden conceptual: Ticket, Priority, State, Subject,
-Classification, Summary, Last action, Requested by, Assignee, Update date y Open. El botón
-**Open/Abrir** permanece al final. Las personas ausentes muestran `—` también en la tarjeta.
+If progressive loading fails, everything already loaded is kept. At the foot the error appears with an action
+**Retry/Reintentar**; there is no automatic retry or blocking of the list. A single block can be
+in progress: several crossings of the marker do not produce parallel requests.
 
-### 36.5 Pruebas y alcance
+Changing search, filters, view or order cancels the previous continuity, empties its results,
+returns to the start and requests the first block of the new criterion. The same behaviour is used in
+table and cards, on PC, tablet and mobile.
 
-Las pruebas comprueban ambos idiomas; orden y cantidad de columnas; Ticket sin salto; prioridad y
-estado centrados, encabezado Action a la izquierda y su botón centrado; textos de dos líneas con contenido completo accesible; chips limitados y
-contador `+N`; guiones para personas ausentes; fecha y hora en dos líneas; encabezado Action
-visible, no ordenable y compacto; las nueve columnas intermedias; salto oportuno a tarjetas; y el
-orden móvil. El navegador recorrerá escritorio amplio, ancho intermedio y móvil en inglés y español.
-Priority y Update date conservan únicamente la ordenación que ya ofrece la bandeja; cambiar su
-posición no añade encabezados interactivos ni duplica los controles de orden existentes.
+When opening a ticket and returning with the browser history during the same browsing session,
+the inbox recovers its criteria, the accumulated blocks and the vertical position. That memory is
+ephemeral: reloading or closing the tab starts again from the first block. Going to another inbox does not
+mix its results with the current one.
 
-No cambian datos, API, permisos, navegación, contenido de los resúmenes, filtros, orden de los
-tickets, temas ni producción. Sí cambia el orden visual de las columnas y el punto responsive en el
-que la tabla cede su lugar a las tarjetas, conforme a esta propuesta.
+The English label of the `en espera` state is presented according to the role in accordance with section 40. In
+the table, **Action/Acción** is left-aligned like the other headers; the Open/Abrir button
+remains centred in its cell.
 
-## 37. Ticket fijo durante el desplazamiento horizontal
+The tests cover appending without duplicates, exclusion of concurrent requests, silent end,
+failure and retry, restart when changing criteria, accessible announcement, table and cards, restoration
+on return, discard after reload, both languages, the text `Waiting` and the two different alignments
+of header and button. The browser check goes through PC, tablet and mobile.
 
-En cualquier presentación que todavía use tabla —amplia o intermedia—, la primera columna,
-**Ticket**, permanece visible al desplazar el contenido horizontalmente. Así, cada dato conserva la
-referencia inequívoca al ticket de su fila. No se fija Priority ni Action y la fila completa sigue
-sin ser un enlace.
+## 39. Table of available height and fixed header
 
-Las celdas del cuerpo se fijan exclusivamente en horizontal. Desde la sección 39, el encabezado
-Ticket es la esquina fija de los dos ejes y permanece también en el borde superior al bajar por una
-lista larga. La columna conserva exactamente el ancho acordado en la sección 36; no gana espacio ni
-obliga a truncar el número, que continúa en una sola línea.
+From 768 px, the inbox header —title, search, filter summary and **New ticket/Nuevo
+ticket**— remains outside scrolling. The table takes all the remaining height of the view, with
+a minimum of 240 px, and its own container manages vertical and horizontal scrolling.
+After the last row it keeps 16 px of inner space so that the content does not end stuck
+to the edge. Below 768 px the cards keep the normal page scrolling.
 
-Tanto el `th` como los `td` de Ticket usan el fondo completamente opaco de la superficie del tema,
-un nivel de apilamiento suficiente y un borde derecho. El contenido desplazado nunca se transparenta
-ni se dibuja por encima del número. El borde señala dónde termina la zona fija sin introducir una
-sombra nueva.
+The title row remains fixed at the top edge of the container while the
+tickets are scrolled. It keeps its current background, typography and bottom border, with an opaque surface and the necessary
+stacking level; it does not add a shadow. The **Ticket** header cell is fixed on both axes and
+is drawn above both the other headers and the scrolled cells.
 
-Desde 768 px la tabla permanece disponible aunque su contenido sea más ancho que el contenedor y
-ofrece desplazamiento horizontal nativo. No se añade degradado, texto ni icono para anunciarlo: el
-propio contenido parcialmente visible indica que continúa. Por debajo de 768 px se usan tarjetas,
-que no necesitan fijación ni desplazamiento lateral.
+The right separator of the Ticket column stops depending on the border of the fixed cell: a 1 px line,
+independent and superimposed on its right end, keeps the theme colour and remains
+visible throughout horizontal scrolling. Its thickness is not increased nor is a shadow introduced.
 
-Las tarjetas no cambian: no tienen desplazamiento horizontal ni una columna que fijar. Tampoco
-cambian datos, rutas, permisos, orden, filtros, paginación o comportamiento del enlace del número.
+Subject, Summary, Last action and the `+N` counter keep a single help of their own, accessible with
+cursor and keyboard. The `title` attribute that duplicated that help is removed. The tooltip is shown only
+when the content is really truncated; when focused with the keyboard it remains visible while it
+keeps focus and closes when moving it. The full text remains available without depending on the mouse.
 
-Las pruebas cubren tabla amplia e intermedia, desplazamiento horizontal real, número siempre visible,
-encabezado fijo verticalmente, fondo opaco, separador derecho, foco y activación del enlace. La
-comprobación visual recorre los ocho temas para confirmar que el fondo y el borde usan sus variables
-y mantienen contraste.
+Progressive loading observes the end of the internal scrollable area and requests the next block on
+approaching, with the same anticipation, exclusion of requests and error recovery of
+section 38. The horizontal bar belongs to the container and remains at its bottom edge, without requiring
+reaching the last row to scroll the columns.
 
-## 38. Carga progresiva de las bandejas
+The tests cover calculation of the remaining height and a minimum of 240 px, 16 px at the bottom, table versus
+cards, combined vertical and horizontal scroll, fixed headers, Ticket corner on both axes,
+persistent separator, absence of `title`, tooltip only with overflow, focus and closing, and progressive
+loading inside the new container. The real check goes through PC, tablet and mobile, and confirms
+the eight themes for the background, the borders and the separator.
 
-Las cuatro bandejas dejan de mostrar el total, `Page/Página`, `Previous/Anterior` y `Next/Siguiente`.
-La primera respuesta trae 20 tickets. Cuando la persona se acerca al final de la tabla o de las
-tarjetas, un marcador no visible solicita automáticamente el bloque siguiente antes de que alcance
-el último ticket.
+## 40. `en espera` state according to who consults it
 
-Mientras llega ese bloque, los tickets ya visibles permanecen disponibles y un indicador discreto
-al pie informa que se está cargando. Cada bloque recibido se añade en el orden entregado por el
-backend, sin sustituir ni duplicar los anteriores. Una región viva accesible anuncia cuántos tickets
-nuevos se incorporaron. Cuando no queda otra página, la lista termina sin mensaje adicional.
+The technical value remains `en espera`. Its visible label depends on the role of the person
+viewing the ticket:
 
-Si la carga progresiva falla, todo lo ya cargado se conserva. Al pie aparece el error con una acción
-**Retry/Reintentar**; no hay reintento automático ni bloqueo de la lista. Un único bloque puede estar
-en curso: varios cruces del marcador no producen solicitudes paralelas.
-
-Cambiar búsqueda, filtros, vista u orden cancela la continuidad anterior, vacía sus resultados,
-vuelve al inicio y solicita el primer bloque del nuevo criterio. El mismo comportamiento se usa en
-tabla y tarjetas, en PC, tablet y móvil.
-
-Al abrir un ticket y volver con el historial del navegador durante la misma sesión de navegación,
-la bandeja recupera sus criterios, los bloques acumulados y la posición vertical. Esa memoria es
-efímera: recargar o cerrar la pestaña vuelve a empezar por el primer bloque. Ir a otra bandeja no
-mezcla sus resultados con la actual.
-
-La etiqueta inglesa del estado `en espera` se presenta según el papel conforme a la sección 40. En
-la tabla, **Action/Acción** se alinea a la izquierda como los demás encabezados; el botón Open/Abrir
-continúa centrado en su celda.
-
-Las pruebas cubren anexado sin duplicados, exclusión de solicitudes concurrentes, fin silencioso,
-fallo y reintento, reinicio al cambiar criterios, anuncio accesible, tabla y tarjetas, restauración
-al volver, descarte tras recarga, ambos idiomas, el texto `Waiting` y las dos alineaciones distintas
-de encabezado y botón. La comprobación de navegador recorre PC, tablet y móvil.
-
-## 39. Tabla de altura disponible y encabezado fijo
-
-Desde 768 px, la cabecera de la bandeja —título, búsqueda, resumen de filtros y **New ticket/Nuevo
-ticket**— permanece fuera del desplazamiento. La tabla ocupa todo el alto restante de la vista, con
-un mínimo de 240 px, y su propio contenedor administra los desplazamientos vertical y horizontal.
-Después de la última fila conserva 16 px de espacio interior para que el contenido no termine pegado
-al borde. Por debajo de 768 px las tarjetas mantienen el desplazamiento normal de la página.
-
-La fila de títulos permanece fija en el borde superior del contenedor mientras se recorren los
-tickets. Conserva su fondo, tipografía y borde inferior actuales, con superficie opaca y el nivel de
-apilamiento necesario; no añade sombra. La celda de encabezado **Ticket** queda fija en ambos ejes y
-se dibuja por encima tanto de las demás cabeceras como de las celdas desplazadas.
-
-El separador derecho de la columna Ticket deja de depender del borde de la celda fija: una línea de
-1 px, independiente y superpuesta en su extremo derecho, conserva el color del tema y permanece
-visible durante todo el desplazamiento horizontal. No se aumenta su grosor ni se introduce sombra.
-
-Subject, Summary, Last action y el contador `+N` conservan una única ayuda propia, accesible con
-cursor y teclado. Se elimina el atributo `title` que duplicaba esa ayuda. El tooltip se muestra sólo
-cuando el contenido está realmente truncado; al enfocarlo con teclado permanece visible mientras
-conserva el foco y se cierra al moverlo. El texto completo sigue disponible sin depender del ratón.
-
-La carga progresiva observa el final del área desplazable interna y solicita el siguiente bloque al
-acercarse, con la misma anticipación, exclusión de solicitudes y recuperación ante errores de la
-sección 38. La barra horizontal pertenece al contenedor y permanece en su borde inferior, sin exigir
-llegar a la última fila para desplazar las columnas.
-
-Las pruebas cubren cálculo del alto restante y mínimo de 240 px, 16 px inferiores, tabla frente a
-tarjetas, scroll vertical y horizontal combinados, encabezados fijos, esquina Ticket en ambos ejes,
-separador persistente, ausencia de `title`, tooltip sólo con desbordamiento, foco y cierre, y carga
-progresiva dentro del nuevo contenedor. La comprobación real recorre PC, tableta y móvil, y confirma
-los ocho temas para el fondo, los bordes y el separador.
-
-## 40. Estado `en espera` según quien lo consulta
-
-El valor técnico continúa siendo `en espera`. Su rótulo visible depende del papel de la persona que
-mira el ticket:
-
-| Papel | Inglés | Español |
+| Role | English | Spanish |
 | --- | --- | --- |
-| Usuario | `Waiting for you` | `Esperándote` |
-| Soporte | `Waiting` | `Esperando` |
-| Desarrollo | `Waiting` | `Esperando` |
-| Administrador | `Waiting` | `Esperando` |
+| User | `Waiting for you` | `Esperándote` |
+| Support | `Waiting` | `Esperando` |
+| Development | `Waiting` | `Esperando` |
+| Administrator | `Waiting` | `Esperando` |
 
-La distinción se aplica de forma coherente en toda la interfaz: tabla de bandeja, tarjetas móviles,
-cabecera y ficha del ticket, historial y filtros que se muestran a cada papel. El Usuario sólo ve el
-ticket principal; no se introduce una variante para el interno.
-
-Los selectores con los que Soporte o Desarrollo cambian el estado conservan el rótulo operativo
-`Waiting` / `Esperando`. No intentan nombrar allí a la persona esperada: el contexto y el texto que
-se solicita al ejecutar la transición ya explican si se espera al Usuario o a Soporte.
-
-Quedan fuera de alcance el valor técnico `en espera`, los contratos de API, la base de datos, las
-reglas de transición, los permisos y los textos de correo. No se añade una preferencia personal ni
-se persiste una nueva traducción.
-
-Las pruebas deben cubrir los cuatro papeles en ambos idiomas y comprobar la etiqueta en bandeja,
-tarjeta, ficha, historial y filtros. También deben confirmar que el selector técnico usa
-`Waiting` / `Esperando` y que el backend continúa recibiendo `en espera`.
-
-### 40.1 Registro del repaso
-
-El responsable decidió el 2026-10-16:
-
-1. aplicar la diferencia en toda la interfaz;
-2. tratar al Administrador como papel técnico;
-3. conservar el rótulo operativo en los selectores de estado;
-4. limitar el cambio a la interfaz, sin modificar API, base de datos ni correos.
-
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente la propuesta
-el 2026-10-16. La implementación respeta el alcance aprobado; pasaron 76 pruebas focalizadas, las
-fronteras del frontend y la compilación.
-
-## 41. Menú lateral más estrecho y marca vertical
-
-El menú lateral conserva sus tres zonas y sus mismos permisos, rutas y controles, pero aprovecha
-mejor el ancho de la vista. En escritorio y en el cajón móvil mide **208 px abierto**. En escritorio
-plegado mide **56 px**; el cajón móvil no ofrece el estado plegado. Los enlaces conservan su área
-táctil, sus iconos, el estado activo y el foco visible.
-
-La cabecera abierta deja de ser una fila. El logo ocupa un marco de **80 × 80 px**, centrado, y el
-nombre completo de la instalación aparece debajo, también centrado, en tantas líneas como necesite.
-El nombre no ensancha el menú ni se trunca. El botón de plegar o cerrar ocupa la esquina superior
-derecha en un espacio reservado: no empuja ni descentra el logo.
-
-En el estado plegado, el único botón para desplegar se coloca arriba. El logo de **40 × 40 px** queda
-centrado debajo, y un único separador cierra todo el bloque de marca. Se elimina el segundo botón de
-desplegar que hoy se repite en la zona inferior. La marca no comparte fila con el control y, por
-tanto, no se desplaza hacia la izquierda. El nombre queda oculto visualmente en este estado.
-
-Los enlaces plegados mantienen el nombre mediante tooltip al pasar el puntero y mediante texto
-accesible para tecnologías de asistencia. La reducción no elimina ni sustituye ninguna entrada.
-
-La pantalla conjunta `/tickets/categories` y su entrada pasan a llamarse **Classification** en
-inglés y **Clasificación** en español. Dentro conserva dos tarjetas claramente tituladas
-**Categories / Categorías** y **Tags / Etiquetas**. No se separa en dos rutas ni en dos módulos, y no
-cambian sus datos, API, permisos ni operaciones.
-
-### 41.1 Hallazgo y alcance
-
-El contrato anterior fija 240 px abierto y 64 px plegado, y la implementación vigente coloca logo,
-nombre y control en una fila. En el estado plegado, los 64 px no alcanzan para logo y botón sin
-desplazar la marca. Además, `Categories and tags` no cabe con comodidad en el ancho propuesto aunque
-las dos materias ya forman una sola clasificación en listas y fichas.
-
-Quedan fuera de alcance las demás etiquetas del menú, el orden de las entradas, la navegación, los
-papeles, la persistencia del estado plegado, el comportamiento del cajón, el formato de los logos y
-la administración de categorías o etiquetas.
-
-### 41.2 Pruebas
-
-Las pruebas deben cubrir 208 px abierto y 56 px plegado, logo de 80 y 40 px, nombre institucional
-de varias líneas, un único botón de desplegar, ausencia de desplazamiento lateral de la marca,
-tooltip y nombre accesible en los enlaces plegados, y la nueva denominación en ambos idiomas. La
-comprobación en navegador recorrerá escritorio y móvil, menú abierto y plegado, nombre corto y largo,
-los ocho temas y los papeles que ven Clasificación.
-
-### 41.3 Registro del repaso
-
-El responsable decidió el 2026-10-17:
-
-1. conservar una sola pantalla y llamarla Classification / Clasificación;
-2. usar 208 px abierta y 56 px plegada, también 208 px en el cajón móvil;
-3. mostrar el logo a 80 × 80 px abierto y 40 × 40 px plegado;
-4. mostrar el nombre completo, centrado y sin límite de líneas;
-5. reservar la esquina superior derecha para plegar o cerrar sin mover la marca;
-6. poner el único control de despliegue arriba del logo cuando el menú está plegado;
-7. conservar un único separador debajo de todo el bloque de marca;
-8. eliminar el control inferior duplicado y conservar tooltip y texto accesible en las entradas;
-9. renombrar también el título de la pantalla y mantener dentro Categories y Tags.
-
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente la propuesta
-el 2026-10-17. La implementación respeta el alcance aprobado; pasaron las 238 pruebas del frontend,
-las fronteras y la compilación. La comprobación real cubrió escritorio abierto y plegado y cajón
-móvil, y confirmó la marca centrada, el control único y Classification con Categories y Tags.
-
-## 42. Altura disponible para las tablas operativas
-
-Desde **768 px**, las bandejas de tickets y la lista de usuarios ocupan el alto disponible de la
-ventana. El armazón deja **16 px arriba y 16 px abajo** en estas pantallas. La cabecera y la tabla se
-distribuyen en una columna de alto limitado por la vista; la tabla crece con `flex` para llegar hasta
-el margen inferior incluso cuando tiene pocos resultados.
-
-La cabecera de cada listado conserva su jerarquía y contenido, pero reduce el espacio desperdiciado:
-la separación entre la cabecera y la tabla es de **12 px**. En tickets, título, Search/Buscar,
-resumen de filtros, limpieza y New ticket/Nuevo ticket comparten una sola fila de **42 px**, centrada
-verticalmente cuando el ancho lo permite. Los botones de esa fila usan 42 px, igual que los
-desplegables normalizados; el título conserva tamaño y peso.
-
-En Usuarios se mantienen el título, su descripción y el panel completo de filtros. La descripción
-continúa debajo del título con una separación menor, y sólo se reducen los márgenes externos del
-panel: campos, conmutadores y blancos internos conservan sus medidas actuales. New account/Nueva
-cuenta usa los mismos 42 px de la cabecera. La tabla pasa a administrar el alto restante como la de
-tickets.
-
-Los dos contenedores tienen un mínimo de **240 px** para seguir siendo utilizables en ventanas
-bajas. Después de la última fila conservan **16 px de espacio interior**, aunque haya pocos
-resultados. El borde exterior termina a 16 px del borde inferior de la ventana; no se ajusta a la
-última fila ni cambia de altura con el número de resultados.
-
-Por debajo de 768 px se conserva el flujo actual de tarjetas y de página. No se compactan controles
-táctiles ni se fuerza una región desplazable de alto fijo.
-
-### 42.1 Hallazgo y alcance
-
-El armazón vigente aplica 32 px superiores y 40 px inferiores en escritorio. La bandeja de tickets
-añade 24 px entre su cabecera y la tabla y calcula un alto de vista que descuenta 72 px. Usuarios no
-calcula el alto restante: sus filtros y tabla crecen con el documento. Esto produce márgenes
-desiguales y deja área vertical sin aprovechar.
-
-El cambio se limita a las bandejas de tickets y a la lista de usuarios. Quedan fuera los catálogos,
-el editor de correos, las fichas, formularios, configuración, tablas incrustadas, filas, columnas,
-orden, filtros, carga progresiva, paginación y contratos de API.
-
-### 42.2 Pruebas
-
-Las pruebas deben comprobar desde 768 px: 16 px exteriores arriba y abajo, 12 px entre cabecera y
-tabla, controles de cabecera de 42 px, tabla con mínimo de 240 px y 16 px interiores tras la última
-fila. También deben cubrir tickets con y sin acción de alta, Usuarios con descripción y filtros,
-pocos y muchos resultados, ventanas bajas y altas, y ausencia de cambio por debajo de 768 px. La
-comprobación real recorrerá escritorio, tableta y móvil en ambos idiomas y con menú abierto y plegado.
-
-### 42.3 Registro del repaso
-
-El responsable decidió el 2026-10-17:
-
-1. aplicar el patrón a las bandejas de tickets y a la tabla de usuarios;
-2. dejar 16 px arriba y abajo y 12 px entre cabecera y tabla;
-3. usar 42 px en los botones de las cabeceras, sin reducir el título;
-4. conservar una sola fila compacta en tickets cuando el ancho lo permita;
-5. mantener el contenedor hasta el borde inferior aunque haya pocos registros;
-6. conservar en Usuarios la descripción y el panel de filtros, reduciendo sólo márgenes externos;
-7. mantener un mínimo de tabla de 240 px y 16 px interiores después de la última fila;
-8. aplicar el alto disponible desde 768 px y conservar el flujo móvil actual.
-
-El repaso queda cerrado sin decisiones abiertas. El responsable aprobó explícitamente la propuesta
-el 2026-10-17. La implementación respeta el alcance acordado: aplica el alto disponible sólo a las
-bandejas de tickets y a Usuarios desde 768 px, compacta sus cabeceras y conserva el flujo móvil. Las
-238 pruebas del frontend, las fronteras y la compilación pasaron; la comprobación real confirmó las
-dos tablas en escritorio y las tarjetas de tickets en móvil.
-
-## 43. Interfaz para Administrador acumulativo
-
-Una cuenta combinada ve un único menú con la unión de las entradas de su papel operativo y las de
-Administrador, sin duplicados ni selector de personalidad. Al entrar aterriza en la bandeja de su
-papel operativo; la cuenta de fábrica conserva el inicio administrativo.
-
-La insignia **Admin / Administrador** aparece con el papel en lista de usuarios, ficha, perfil propio
-y bloque de cuenta al pie del menú. En la lista de usuarios, tanto la tabla de escritorio como las
-tarjetas de pantallas estrechas presentan el papel operativo en la primera fila y la insignia en una
-segunda fila, alineada a la izquierda y separada por un espacio pequeño y constante; nunca compiten
-por el ancho de una misma línea. No se repite en tickets ni comentarios y no depende sólo del color.
-
-Alta y ficha presentan selector de papel operativo y casilla independiente de Administrador. La
-casilla sólo se habilita para Soporte o Desarrollo y sólo la modifica otro Administrador. Cambiar
-entre ambos papeles no la desmarca.
-
-Al retirar o desactivar al último Administrador ordinario, una ventana acorde al tema informa que la
-cuenta de fábrica será la única vía administrativa y exige confirmación, sin impedir la acción.
-
-La próxima carga de identidad muestra a la persona afectada un aviso bilingüe por concesión o
-retirada. Puede cerrarse y, como excepción deliberada a los toast de diez segundos, no desaparece
-automáticamente. La ficha muestra el historial con actor, acción y fecha; no nace una pantalla global.
-
-Selector, casilla, insignia, confirmación, aviso e historial se verifican con teclado, lector de
-pantalla, PC y móvil. Las 240 pruebas del frontend y sus fronteras pasaron el 2026-10-18.
-
-## 44. Dashboard y reportería
-
-Dashboard/Panel es la primera entrada del menú de Soporte, Desarrollo y Administrador y su destino
-inicial. Usuario no la ve. Arriba presenta seis indicadores comparados con el periodo anterior; en
-el centro, una línea de entradas/cierres y barras de estado, prioridad, categoría y responsable;
-no presenta debajo tablas, tarjetas ni enlaces a tickets individuales.
-
-Los filtros de periodo, tipo, estado y prioridad viven en la URL y se adaptan al ancho sin ocultar
-su valor. Actualizar conserva el último
-resultado visible. Cada gráfico tiene título, leyenda, valores accesibles y alternativa textual;
-color nunca es la única diferencia. Las barras usan `bg-primario`, `text-primario`,
-`text-primario-texto` y `bg-exito`, nunca los alias ingleses inexistentes. En móvil los bloques se
-apilan. La serie es diaria hasta 31 días y semanal desde 32; sólo rotula fechas que caben y conserva
-la fecha exacta de cada punto de forma accesible.
-
-La única exportación visible se presenta como un botón con un icono de descarga a la izquierda de
-«XLSX» y genera `report_AAAA-MM-DD_AAAA-MM-DD.xlsx`, localizado y dividido en seis hojas agregadas,
-sin gráficas incrustadas ni datos individuales. La verificación recorrerá
-escritorio y móvil, los ocho temas y ambos idiomas, y comprobará dimensiones y colores computados,
-etiquetas temporales, ausencia de tickets y contenido del libro.
-
-## 45. Estado activo único del menú lateral
-
-El menú lateral muestra **una sola entrada activa**. Las rutas de sus listados coinciden de forma
-exacta: `/tickets`, `/tickets/main`, `/tickets/internal` y `/tickets/categories` no se activan por
-prefijo ni pueden iluminarse simultáneamente. La entrada activa conserva el fondo
-`bg-superficie-suave`, el texto principal y el peso medio actuales; no añade sombra, borde ni una
-segunda señal decorativa. El enlace expone además `aria-current="page"`.
-
-Las pantallas que no tienen entrada propia conservan la pertenencia funcional acordada:
-
-- `/tickets/new` y `/tickets/:numero` activan **Mis tickets / Bandeja**;
-- `/users/:id` activa **Usuarios**;
-- `/mail` activa **Configuración**;
-- las demás rutas sin entrada propia no seleccionan ningún módulo.
-
-La regla es idéntica con menú abierto, plegado o en cajón móvil y no depende del papel ni de que la
-cuenta acumule Administración. Una función pura resuelve la pertenencia de la URL y sus pruebas
-recorren las rutas visibles y auxiliares. La prueba E2E comprueba que existe exactamente un enlace
-con `aria-current="page"` y que conserva el fondo suave. El recorrido manual con una cuenta
-combinada confirmó todas las entradas y las cuatro clases de ruta auxiliar.
-
-### 45.1 Registro de decisiones
-
-El responsable eligió el 2026-10-19:
-
-1. coincidencia exacta y una sola entrada activa (1A);
-2. fondo suave actual, sin sombra (2A);
-3. alta y detalle dentro de **Mis tickets / Bandeja** (3A);
-4. ficha de usuario dentro de **Usuarios** y editor de correos dentro de **Configuración** (4A).
-
-Quedan fuera del alcance el orden, las etiquetas, los iconos, los permisos, las rutas, los destinos
-iniciales, la paleta de los temas y cualquier cambio de API o datos. No quedan decisiones abiertas;
-el responsable aprobó explícitamente la propuesta y la implementación respeta el alcance acordado.
-
-## 46. Cabecera y vistas de «Mis tickets»
-
-La primera fila de **Mis tickets** contiene, junto al título y las acciones existentes, un selector
-siempre visible con tres opciones: **All · Assigned · Watching** / **Todos · Asignados · Observo**.
-La vista inicial es **All**, que combina tickets asignados y observados sin duplicados. Cambiar la
-opción actualiza la lista y su dirección; no abre un modal ni se cuenta como filtro de búsqueda.
-
-Soporte ve únicamente principales y Desarrollo únicamente internos. Una cuenta operativa con
-capacidad Admin conserva exactamente esa presentación. Al dejar de observar un ticket no asignado,
-éste desaparece al actualizar la bandeja; si estaba abierto en detalle, la ficha no se cierra ni se
-interrumpe y al volver se refleja la lista vigente.
-
-No se ofrece vista de no asignados ni de participación histórica. **Tickets principales** y
-**Tickets internos** conservan sus filtros y su contenido general. Las pruebas cubren los tres
-selectores, la combinación sin duplicados, ambos papeles operativos, una cuenta combinada y la
-retirada de observador.
-
-## 47. Comentarios públicos y privados
-
-En el editor de comentarios del principal, Soporte ve un selector **Public · Private** / **Público ·
-Privado**, con `Public` seleccionado al abrir. Desarrollo ve el mismo control limitado a `Private`,
-pues no puede responder públicamente al Usuario. El selector no aparece en el interno ni al Usuario.
-Los editores que acompañan movimientos de estado no lo muestran y publican siempre en público.
-
-El equipo distingue una nota privada mediante el chip **Private / Privado** junto al autor y un
-fondo sutil derivado del tema; no depende sólo del color. El Usuario no ve hueco, candado, contador,
-entrada de historial ni señal de que existe. Los adjuntos privados se renderizan únicamente dentro
-de esa nota para la audiencia autorizada.
-
-El autor puede editar el comentario y alternar su visibilidad en ambos sentidos desde la acción de
-edición existente. La pantalla actualiza inmediatamente conversación, adjuntos, búsqueda y
-resúmenes; no abre confirmación al volver privado un comentario público. El historial técnico muestra
-quién cambió **Public → Private** o **Private → Public** y cuándo, sin repetir el cuerpo.
-
-Al escalar, la nota no se duplica en el hilo interno. En vista doble permanece en la columna del
-principal; si se mira sólo el interno se consulta cambiando de vista. Las pruebas recorren los ocho
-temas, ambos idiomas, PC y móvil, teclado y lector de pantalla, además de comprobar que el DOM del
-Usuario no contiene el comentario ni sus adjuntos.
-
-## 48. Buscar y crear una cuenta de Active Directory
-
-El diálogo de alta de `/users` conserva **Cuentas de la aplicación** para el alta local. Cuando AD
-sea el método vigente añade **Directorio de la organización**. Keycloak aparece deshabilitado con
-la explicación «La cuenta se crea en su primer acceso»; si el método vigente no es AD, su búsqueda
-no se ofrece.
-
-La vista de directorio empieza con un solo campo **Usuario o correo**. Antes de tres caracteres no
-consulta y muestra una ayuda breve. Después espera la pausa de escritura, cancela la petición
-anterior y presenta hasta veinte resultados con nombre completo, usuario y correo. Tiene estados
-distintos para buscando, sin coincidencias y directorio no disponible; teclado y lector de pantalla
-pueden recorrer y seleccionar cada resultado.
-
-Después de seleccionar se elige el papel con los límites actuales: Soporte sólo Usuario y
-Administrador los papeles/capacidad que ya administra. No se editan nombre, apellidos ni correo,
-porque vienen de AD. Crear vuelve a la lista, conserva filtros y muestra el resultado en el toast
-común. No manda correo de alta.
-
-En la interfaz en español, los rótulos visibles de cuenta dicen **Rol** —en el alta, los filtros,
-las columnas y el perfil— por ser el término más directo para quien administra usuarios. El modelo
-interno y los permisos no cambian.
-
-Si el correo ya corresponde a una cuenta local, el diálogo temático explica antes de confirmar que
-se conservará esa cuenta, pasará a AD y su contraseña local dejará de funcionar. Cancelar no cambia
-nada. La confirmación no se reutiliza para otra persona ni sobrevive al cierre del diálogo.
-
-Las pruebas automatizadas verifican las opciones según el método, que Keycloak no parezca
-consultable y el contrato de búsqueda y alta. La suite completa del frontend (249 casos), sus
-fronteras y la compilación de producción pasaron el 2026-10-20.
-
-## 49. Navegación unificada y módulos administrativos
-
-El menú de Soporte y Desarrollo sustituye **Tickets principales** y **Tickets internos** por una
-sola entrada **Tickets**. **Mis tickets** permanece independiente. Al entrar, la pantalla abre
-**Principales** y presenta un selector segmentado **Principales / Internos**; en móvil ese control se
-convierte en un desplegable para no comprimir las dos etiquetas.
-
-El selector escribe `type=main|internal` en la URL y responde al historial del navegador. Cada lado
-conserva sus propios filtros mientras la pantalla sigue montada. No muestra contadores. Las antiguas
-rutas desaparecen sin redirección, y el menú siempre enlaza a `/tickets?type=main`.
-
-En la vista principal, Desarrollo ve un editor rotulado **Comentario interno**. Todo lo que publique
-allí es privado automáticamente: no aparece selector de visibilidad ni un control bloqueado. Soporte
-y Desarrollo pueden leerlo; el Usuario no puede inferirlo. Soporte conserva en sus propios
-comentarios el selector público/privado vigente.
-
-**Clasificación** y **Usuarios** sólo aparecen cuando la identidad tiene capacidad Administrador.
-Una cuenta combinada ordena su menú como Panel, Mis tickets, Tickets, Clasificación, Usuarios y
-Configuración. El Administrador puro conserva su navegación administrativa y no recibe Tickets.
-
-La terminología visible del área se repasa completa en español e inglés: nombres de módulos,
-encabezados, filtros, botones, ayudas y estados. Se conservan los conceptos **Mis tickets**,
-**ticket principal** y **ticket interno**; el repaso elimina mezclas y nombres antiguos, no cambia el
-modelo. Las 249 pruebas del frontend, sus fronteras y la compilación de producción pasaron el
-2026-10-20; la navegación cubre roles puros y combinados y ausencia de entradas no autorizadas.
-
-## 50. Icono del sitio y favicon
-
-El bloque de marca de `/setup` y Configuración añade una tarjeta cuadrada **Icono del sitio**, aparte
-de los logos claro y oscuro. La vista previa encaja la imagen completa y centrada, sin recortarla ni
-deformarla. Pulsarla abre el selector de archivo; la ayuda admite PNG, JPEG, WebP y SVG, hasta 1 MB y
-2000 píxeles por lado, con un mínimo de 32 × 32. La acción **Restaurar** sólo aparece cuando existe un
-icono propio y explica que se volverá al logo claro.
-
-El favicon de la pestaña se actualiza al terminar una subida o restauración, sin recargar. Si no hay
-icono propio, también se actualiza cuando cambia o se restaura el logo claro. La misma actualización
-se propaga a las demás pestañas abiertas de Catalina Support; una pestaña que se abra después obtiene
-el valor efectivo al leer la marca pública. El enlace lleva el sello de versión para no reutilizar
-una imagen anterior de la caché.
-
-El icono es decorativo porque el nombre de la pestaña ya identifica la aplicación. La carga conserva
-el foco, muestra el resultado en el toast común y no bloquea otras partes de Configuración. Se prueba
-en los ocho temas, ambos idiomas, teclado, PC y móvil, incluidos los tres niveles de fallback y la
-sincronización entre pestañas. No se cambia el icono de accesos directos instalados.
-
-## 51. Ancho útil de las bandejas de tickets
-
-Las cuatro bandejas de tickets ocupan el ancho disponible dentro del armazón y dejan 16 px a cada
-lado en escritorio. Esta excepción sustituye para esas pantallas los 40 px generales y su límite de
-88 rem; no ensancha formularios ni páginas de lectura. El menú lateral conserva sus anchos, control
-de plegado y estado actuales.
-
-La tabla reparte el espacio liberado entre sus columnas descriptivas. Ticket queda fija a la
-izquierda y Action a la derecha cuando existe desplazamiento. La primera columna suma aire junto al
-borde izquierdo y la última junto al derecho para que enlaces y botones no parezcan pegados al
-marco. Separadores, fondos, foco y contraste usan los tokens de cada tema. En móvil permanecen las
-tarjetas.
-
-El navegador se comprueba con menú abierto y plegado, 1440 y 1920 px, un ancho intermedio con
-scroll, zoom de usuario y móvil. La revisión visual exige que el botón final sea visible o quede
-fijo durante el desplazamiento, que no cubra texto y que Summary y Last action mantengan su
-legibilidad.
-
-### 51.1 Registro de decisiones
-
-El responsable aclaró el 2026-10-22 que el espacio desperdiciado está a izquierda y derecha de la
-tabla, no en el menú. Eligió las cuatro bandejas (1A), 16 px (2A), Action fija (3A) y añadió padding
-interior en ambos extremos. No quedan decisiones abiertas.
-
-### 51.2 Implementación y verificación
-
-La implementación deja 16 px efectivos mediante compensación localizada en la bandeja, sin cambiar
-el armazón ni otras páginas. Action recibió 6 rem después de que la primera revisión visual detectó
-que el ancho mínimo anterior recortaba encabezado y botón. La segunda pasada de Chromium confirmó
-la tabla completa y sin desbordamiento en 1920 y 1440 px, y las tarjetas a 390 px. Pasaron las 252
-pruebas Angular, la regresión focal, las fronteras y la compilación hacia un directorio limpio.
-
-## 52. Estados coherentes en configuración, bandejas y altas
-
-> **Propuesta coordinada del 2026-10-23.** El responsable eligió 1A, 2A y 4A y cerró el repaso con
-> 1A–5A. No quedan decisiones abiertas; falta la aprobación explícita.
-
-Un fallo del catálogo local de IA se presenta dentro de su tarjeta y mantiene operables las
-alternativas del paso 5. No abre el aviso global de servidor caído mientras el backend responda.
-La tarjeta permite volver a intentar. Configuración ofrece el mismo tratamiento.
-
-Al cambiar Principales o Internos, la tabla anterior desaparece y ocupa su lugar la carga. El botón,
-la URL y las filas vuelven a mostrarse juntos cuando termina la consulta vigente.
-
-En `/users`, cada ancho expone un único botón **Nueva cuenta** al foco y al árbol de accesibilidad.
-Las variantes responsivas no producen controles duplicados para lectores de pantalla ni pruebas.
+The distinction is applied coherently throughout the interface: inbox table, mobile cards,
+ticket header and details panel, history and filters shown to each role. The User only sees the
+main ticket; no variant is introduced for the internal one.
+
+The selectors with which Support or Development change the state keep the operational label
+`Waiting` / `Esperando`. They do not try to name the expected person there: the context and the text
+requested when executing the transition already explain whether the User or Support is awaited.
+
+Out of scope are the technical value `en espera`, the API contracts, the database, the
+transition rules, the permissions and the email texts. No personal preference is added nor
+is a new translation persisted.
+
+The tests must cover the four roles in both languages and check the label in inbox,
+card, details panel, history and filters. They must also confirm that the technical selector uses
+`Waiting` / `Esperando` and that the backend continues to receive `en espera`.
+
+### 40.1 Review record
+
+The owner decided on 2026-10-16:
+
+1. apply the difference throughout the interface;
+2. treat the Administrator as a technical role;
+3. keep the operational label in the state selectors;
+4. limit the change to the interface, without modifying API, database or emails.
+
+The review is closed with no open decisions. The owner explicitly approved the proposal
+on 2026-10-16. The implementation respects the approved scope; 76 focused tests passed, as did the
+frontend boundaries and the build.
+
+## 41. Narrower sidebar and vertical brand
+
+The sidebar keeps its three zones and its same permissions, routes and controls, but makes better
+use of the view's width. On desktop and in the mobile drawer it measures **192 px open**. On desktop
+collapsed it measures **56 px**; the mobile drawer does not offer the collapsed state. The links keep their touch
+area, their icons, the active state and visible focus.
+
+The open header stops being a row. The logo takes a frame of **80 × 80 px**, centred, and the
+installation's full name appears below, also centred, in as many lines as it needs.
+The name does not widen the menu or get truncated. The collapse or close button takes the top right
+corner in a reserved space: it does not push or off-centre the logo.
+
+In the collapsed state, the only button to expand is placed at the top. The **40 × 40 px** logo is
+centred below, and a single separator closes the entire brand block. The second expand button that today
+is repeated in the lower zone is removed. The brand does not share a row with the control and therefore
+does not shift to the left. The name is visually hidden in this state.
+
+Collapsed links keep the name through a tooltip on hovering and through accessible text
+for assistive technologies. The reduction does not eliminate or replace any entry.
+
+The joint screen `/tickets/categories` and its entry are renamed **Classification** in
+English and **Clasificación** in Spanish. Inside it keeps two clearly titled cards
+**Categories / Categorías** and **Tags / Etiquetas**. It is not split into two routes or two modules, and its
+data, API, permissions and operations do not change.
+
+### 41.1 Finding and scope
+
+The previous contract fixed 240 px open and 64 px collapsed, and the current implementation places logo,
+name and control in a row. In the collapsed state, 64 px are not enough for logo and button without
+shifting the brand. In addition, `Categories and tags` does not fit comfortably in the proposed width although
+the two subjects already form a single classification in lists and details panels.
+
+Out of scope are the other menu labels, the order of entries, navigation, roles,
+persistence of the collapsed state, drawer behaviour, logo formatting and
+the administration of categories or tags.
+
+### 41.2 Tests
+
+The tests must cover 192 px open and 56 px collapsed, logo of 80 and 40 px, institutional name
+of several lines, a single expand button, absence of lateral shift of the brand,
+tooltip and accessible name in collapsed links, and the new name in both languages. The
+browser check will go through desktop and mobile, menu open and collapsed, short and long name,
+the eight themes and the roles that see Classification.
+
+### 41.3 Review record
+
+The owner decided on 2026-10-17:
+
+1. keep a single screen and call it Classification / Clasificación;
+2. use 192 px open and 56 px collapsed, also 192 px in the mobile drawer;
+3. show the logo at 80 × 80 px open and 40 × 40 px collapsed;
+4. show the full name, centred and without a line limit;
+5. reserve the top right corner to collapse or close without moving the brand;
+6. put the only expand control above the logo when the menu is collapsed;
+7. keep a single separator below the entire brand block;
+8. remove the duplicated lower control and keep tooltip and accessible text in the entries;
+9. also rename the screen title and keep Categories and Tags inside.
+
+The review is closed with no open decisions. The owner explicitly approved the proposal
+on 2026-10-17. The implementation respects the approved scope; the 238 frontend tests passed,
+as did the boundaries and the build. The real check covered desktop open and collapsed and mobile
+drawer, and confirmed the centred brand, the single control and Classification with Categories and Tags.
+
+## 42. Available height for the operational tables
+
+From **768 px**, the ticket inboxes and the user list take the available height of the
+window. The shell leaves **16 px at the top and 16 px at the bottom** on these screens. The header and the table are
+distributed in a column limited in height by the view; the table grows with `flex` to reach the
+bottom margin even when it has few results.
+
+Each list's header keeps its hierarchy and content, but reduces wasted space:
+the separation between the header and the table is **12 px**. In tickets, title, Search/Buscar,
+filter summary, clear and New ticket/Nuevo ticket share a single row of **42 px**, centred
+vertically when the width allows. The buttons in that row use 42 px, like the normalised
+dropdowns; the title keeps its size and weight.
+
+In Users the title, its description and the complete filter panel are kept. The description
+continues below the title with a smaller separation, and only the panel's outer margins are reduced:
+fields, switches and internal targets keep their current measurements. New account/Nueva
+cuenta uses the same 42 px as the header. The table now manages the remaining height like the ticket
+one.
+
+The two containers have a minimum of **240 px** to remain usable in short windows. After the last row
+they keep **16 px of inner space**, even with few results. The outer border ends 16 px from the bottom
+edge of the window; it does not adjust to the last row or change height with the number of results.
+
+Below 768 px the current card and page flow is kept. Touch controls are not compacted nor is a
+fixed-height scrollable region forced.
+
+### 42.1 Finding and scope
+
+The current shell applies 32 px at the top and 40 px at the bottom on desktop. The ticket inbox
+adds 24 px between its header and the table and calculates a view height that subtracts 72 px. Users does not
+calculate the remaining height: its filters and table grow with the document. This produces uneven
+margins and leaves vertical area unused.
+
+The change is limited to the ticket inboxes and the user list. Out of scope are the catalogues,
+the mail editor, the records, forms, settings, embedded tables, rows, columns,
+order, filters, progressive loading, pagination and API contracts.
+
+### 42.2 Tests
+
+The tests must check from 768 px: 16 px outer top and bottom, 12 px between header and
+table, 42 px header controls, a table with a 240 px minimum and 16 px inside after the last
+row. They must also cover tickets with and without a creation action, Users with description and filters,
+few and many results, short and tall windows, and absence of change below 768 px. The
+real check will go through desktop, tablet and mobile in both languages and with the menu open and collapsed.
+
+### 42.3 Review record
+
+The owner decided on 2026-10-17:
+
+1. apply the pattern to the ticket inboxes and the user table;
+2. leave 16 px at the top and bottom and 12 px between header and table;
+3. use 42 px in the header buttons, without reducing the title;
+4. keep a single compact row in tickets when the width allows;
+5. keep the container to the bottom edge even with few records;
+6. keep the description and filter panel in Users, reducing only outer margins;
+7. keep a minimum table of 240 px and 16 px inside after the last row;
+8. apply the available height from 768 px and keep the current mobile flow.
+
+The review is closed with no open decisions. The owner explicitly approved the proposal
+on 2026-10-17. The implementation respects the agreed scope: it applies the available height only to the
+ticket inboxes and Users from 768 px, compacts their headers and keeps the mobile flow. The
+238 frontend tests, the boundaries and the build passed; the real check confirmed the
+two tables on desktop and the ticket cards on mobile.
+
+## 43. Interface for the cumulative Administrator
+
+A combined account sees a single menu with the union of its operational role's entries and those of
+Administrator, without duplicates or personality selector. On signing in it lands on the inbox of its
+operational role; the factory account keeps the administrative start.
+
+The **Admin / Administrator** badge appears with the role in the user list, record, own profile
+and account block at the foot of the menu. In the user list, both the desktop table and the
+cards of narrow screens present the operational role in the first row and the badge in a
+second row, left-aligned and separated by a small, constant space; they never compete
+for the width of the same line. It is not repeated in tickets or comments and does not depend only on colour.
+
+Creation and record present an operational role selector and an independent Administrator checkbox. The
+checkbox is only enabled for Support or Development and only another Administrator modifies it. Switching
+between both roles does not uncheck it.
+
+When removing or deactivating the last ordinary Administrator, a window consistent with the theme reports that the
+factory account will be the only administrative route and requires confirmation, without preventing the action.
+
+The next identity load shows the affected person a bilingual notice for the grant or
+removal. It can be closed and, as a deliberate exception to the ten-second toasts, does not disappear
+automatically. The record shows the history with actor, action and date; a global screen is not born.
+
+Selector, checkbox, badge, confirmation, notice and history are verified with keyboard, screen
+reader, PC and mobile. The 240 frontend tests and their boundaries passed on 2026-10-18.
+
+## 44. Dashboard and reporting
+
+Dashboard/Panel is the first menu entry for Support, Development and Administrator and its initial
+destination. User does not see it. At the top it presents six indicators compared with the previous period;
+in the centre, a line of entries/closures and bars of state, priority, category and assignee;
+it does not present tables, cards or links to individual tickets below.
+
+The period, type, state and priority filters live in the URL and adapt to the width without hiding
+their value. Refreshing keeps the last
+visible result. Each chart has a title, legend, accessible values and a textual alternative;
+colour is never the only difference. The bars use `bg-primario`, `text-primario`,
+`text-primario-texto` and `bg-exito`, never the non-existent English aliases. On mobile the blocks
+stack. The series is daily up to 31 days and weekly from 32; it only labels dates that fit and keeps
+the exact date of each point accessibly.
+
+The only visible export is presented as a button with a download icon to the left of
+“XLSX” and generates `report_AAAA-MM-DD_AAAA-MM-DD.xlsx`, localised and divided into six aggregated sheets,
+without embedded charts or individual data. The verification will go through
+desktop and mobile, the eight themes and both languages, and will check dimensions and computed colours,
+temporal labels, absence of tickets and workbook content.
+
+## 45. Single active state of the sidebar
+
+The sidebar shows **a single active entry**. The routes of its lists match exactly:
+`/tickets`, `/tickets/main`, `/tickets/internal` and `/tickets/categories` are not activated by
+prefix nor can they light up simultaneously. The active entry keeps the background
+`bg-superficie-suave`, the main text and the current medium weight; it does not add shadow, border or a
+second decorative signal. The link also exposes `aria-current="page"`.
+
+Screens that do not have their own entry keep the agreed functional belonging:
+
+- `/tickets/new` and `/tickets/:numero` activate **My tickets / Inbox**;
+- `/users/:id` activates **Users**;
+- `/mail` activates **Settings**;
+- the other routes without their own entry do not select any module.
+
+The rule is identical with the menu open, collapsed or in the mobile drawer and does not depend on the role or on whether the
+account accumulates Administration. A pure function resolves the URL's belonging and its tests
+go through the visible and auxiliary routes. The E2E test checks that there is exactly one link
+with `aria-current="page"` and that it keeps the soft background. The manual journey with a combined
+account confirmed all the entries and the four classes of auxiliary route.
+
+### 45.1 Decision record
+
+The owner chose on 2026-10-19:
+
+1. exact match and a single active entry (1A);
+2. current soft background, without shadow (2A);
+3. creation and detail inside **My tickets / Inbox** (3A);
+4. user record inside **Users** and mail editor inside **Settings** (4A).
+
+Out of scope are order, labels, icons, permissions, routes, initial
+destinations, the theme palette and any API or data change. No open decisions remain;
+the owner explicitly approved the proposal and the implementation respects the agreed scope.
+
+## 46. Header and views of “My tickets”
+
+The first row of **My tickets** contains, next to the title and the existing actions, an always-visible
+selector with three options: **All · Assigned · Watching** / **Todos · Asignados · Observo**.
+The initial view is **All**, which combines assigned and watched tickets without duplicates. Changing the
+option updates the list and its address; it does not open a modal or count as a search filter.
+
+Support sees only main tickets and Development only internal ones. An operational account with
+Admin capability keeps exactly that presentation. When ceasing to watch an unassigned ticket,
+it disappears when the inbox is updated; if it was open in the detail, the details panel does not close or get
+interrupted and on returning the current list is reflected.
+
+No view of unassigned or historical participation is offered. **Main tickets** and
+**Internal tickets** keep their filters and their general content. The tests cover the three
+selectors, the combination without duplicates, both operational roles, a combined account and the
+removal of a watcher.
+
+## 47. Public and private comments
+
+In the main ticket's comment editor, Support sees a **Public · Private** / **Público ·
+Privado** selector, with `Public` selected on opening. Development sees the same control limited to `Private`,
+since they cannot respond publicly to the User. The selector does not appear in the internal ticket or for the User.
+The editors that accompany state movements do not show it and always publish publicly.
+
+The team distinguishes a private note through the **Private / Privado** chip next to the author and a
+subtle background derived from the theme; it does not depend only on colour. The User sees no gap, padlock, counter,
+history entry or sign that it exists. Private attachments are rendered only inside
+that note for the authorised audience.
+
+The author can edit the comment and toggle its visibility in both directions from the existing edit
+action. The screen immediately updates conversation, attachments, search and
+summaries; it does not open a confirmation when turning a public comment private. The technical history shows
+who changed **Public → Private** or **Private → Public** and when, without repeating the body.
+
+When escalating, the note is not duplicated in the internal thread. In double view it remains in the main
+ticket's column; if only the internal one is viewed, it is consulted by changing view. The tests go through the eight
+themes, both languages, PC and mobile, keyboard and screen reader, in addition to checking that the User's DOM
+does not contain the comment or its attachments.
+
+## 48. Search for and create an Active Directory account
+
+The creation dialog of `/users` keeps **Application accounts** for local creation. When AD
+is the current method it adds **Organisation directory**. Keycloak appears disabled with
+the explanation “The account is created on its first access”; if the current method is not AD, its search
+is not offered.
+
+The directory view starts with a single field **User or email**. Before three characters it does not
+query and shows a brief help. Afterwards it waits for the typing pause, cancels the previous
+request and presents up to twenty results with full name, user and email. It has different states
+for searching, no matches and directory unavailable; keyboard and screen reader
+can go through and select each result.
+
+After selecting, the role is chosen with the current limits: Support only User and
+Administrator the roles/capability they already administer. Name, surnames and email are not edited,
+because they come from AD. Create returns to the list, keeps filters and shows the result in the common
+toast. It does not send a creation email.
+
+In the Spanish interface, the visible account labels say **Rol** —in creation, the filters,
+the columns and the profile— as it is the most direct term for whoever administers users. The internal
+model and permissions do not change.
+
+If the email already corresponds to a local account, the themed dialog explains before confirming that
+that account will be kept, will move to AD and its local password will stop working. Cancelling changes
+nothing. The confirmation is not reused for another person nor does it survive closing the dialog.
+
+The automated tests verify the options according to the method, that Keycloak does not appear
+queryable and the search and creation contract. The complete frontend suite (249 cases), its
+boundaries and the production build passed on 2026-10-20.
+
+## 49. Unified navigation and administrative modules
+
+The Support and Development menu replaces **Main tickets** and **Internal tickets** with a
+single **Tickets** entry. **My tickets** remains independent. `/tickets` shows principals of Incident
+and Development without a type selector or a `type` URL parameter; legacy `type` links are cleaned.
+
+Development writes public comments or private notes in Development tickets. In Incident principals,
+its comments remain private. The User only sees public comments and never private notes.
+
+**Classification** and **Users** only appear when the identity has the Administrator capability.
+A combined account orders its menu as Panel, My tickets, Tickets, Classification, Users and
+Settings. The pure Administrator keeps their administrative navigation and does not receive Tickets.
+
+The visible terminology of the area is reviewed completely in Spanish and English: module names,
+headers, filters, buttons, aids and states. The concepts **My tickets**,
+**main ticket** and **internal ticket** are kept; the review removes mixtures and old names, it does not change the
+model. The 249 frontend tests, its boundaries and the production build passed on
+2026-10-20; navigation covers pure and combined roles and absence of unauthorised entries.
+
+## 50. Site icon and favicon
+
+The brand block of `/setup` and Settings adds a square **Site icon** card, apart
+from the light and dark logos. The preview fits the whole image centred, without cropping or
+deforming it. Pressing it opens the file selector; the help accepts PNG, JPEG, WebP and SVG, up to 1 MB and
+2000 pixels per side, with a minimum of 32 × 32. The **Restore** action only appears when there is a
+custom icon and explains that the light logo will be returned to.
+
+The tab favicon updates when an upload or restoration finishes, without reloading. If there is no
+custom icon, it also updates when the light logo changes or is restored. The same update
+is propagated to the other open Catalina Support tabs; a tab opened later obtains
+the effective value when reading the public brand. The link carries the version stamp so as not to reuse
+a previous image from the cache.
+
+The icon is decorative because the tab name already identifies the application. Uploading keeps
+focus, shows the result in the common toast and does not block other parts of Settings. It is tested
+in the eight themes, both languages, keyboard, PC and mobile, including the three fallback levels and the
+synchronisation between tabs. The icon of installed shortcuts is not changed.
+
+## 51. Useful width of the ticket inboxes
+
+The four ticket inboxes take the available width inside the shell and leave 16 px on each
+side on desktop. This exception replaces for those screens the general 40 px and its limit of
+88 rem; it does not widen forms or reading pages. The sidebar keeps its widths, collapse
+control and current state.
+
+The Dashboard uses the same 16 px shell margin and its own 16 px padding, so its indicators and
+charts get the freed width without touching the form and reading pages.
+
+The table distributes the freed space among its descriptive columns. Ticket remains fixed to the
+left and Action to the right when there is scrolling. The first column adds air next to the
+left edge and the last one next to the right so that links and buttons do not look stuck to the
+frame. Separators, backgrounds, focus and contrast use the tokens of each theme. On mobile the
+cards remain.
+
+The browser is checked with the menu open and collapsed, 1440 and 1920 px, an intermediate width with
+scroll, user zoom and mobile. The visual review requires that the final button be visible or remain
+fixed during scrolling, that it does not cover text and that Summary and Last action keep their
+legibility.
+
+### 51.1 Decision record
+
+The owner clarified on 2026-10-22 that the wasted space is to the left and right of the
+table, not in the menu. They chose the four inboxes (1A), 16 px (2A), fixed Action (3A) and added inner
+padding at both ends. No open decisions remain.
+
+### 51.2 Implementation and verification
+
+The implementation leaves 16 effective px through compensation localised in the inbox, without changing
+the shell or other pages. Action received 6 rem after the first visual review detected
+that the previous minimum width clipped the header and button. The second Chromium pass confirmed
+the complete table without overflow at 1920 and 1440 px, and the cards at 390 px. The 252 Angular
+tests passed, as did the focused regression, the boundaries and the build into a clean directory.
+
+## 52. Consistent states in settings, inboxes and creation
+
+> **Coordinated proposal of 2026-10-23.** The owner chose 1A, 2A and 4A and closed the review with
+> 1A–5A. No open decisions remain; explicit approval is pending.
+
+A failure of the local AI catalogue is presented inside its card and keeps the alternatives of step 5
+operable. It does not open the global server-down notice while the backend responds.
+The card allows trying again. Settings offers the same treatment.
+
+When changing Main or Internal, the previous table disappears and loading takes its place. The button,
+the URL and the rows are shown together again when the current query finishes.
+
+In `/users`, each width exposes a single **New account** button to focus and to the accessibility tree.
+The responsive variants do not produce duplicate controls for screen readers or tests.
+
+## 53. Ticket quick view and inbox scrolling
+
+> **Implemented and verified in version 1.0.3 on 2026-11-23.** The owner chose 1A (four columns),
+> 2C (quick view with the last comment), 3A (Summary only when the subject or description changes),
+> 4A (global toast) and 5C (compact demo notice).
+
+### 53.1 Card rows and quick view
+
+The four queues replace the eleven-column table with **four columns and card-like rows**: Ticket
+(number, priority, and state), Subject (the case text, classification and people),
+Summary (Reason and Last action), and Updated (date and **Open**). The contract detail lives in
+`docs/modules/tickets.md`, section 23.
+
+The whole row opens a **quick view** in the native dialog: row data, description, Reason, Last
+action, people and dates, plus **the last non-deleted comment the person is allowed to see**,
+requested in the background and shown as plain text without attachments. While it arrives, the block
+says so; if there are no visible comments or the request fails, the block disappears without breaking
+the view. **Open** navigates to the full detail and is the only direct access.
+
+The row is focusable and opens with Enter or Space; Escape closes and returns focus. **Open** is a
+real link and stops click propagation. On mobile the card stacks and keeps **Open** at the end.
+
+### 53.2 A single scroll
+
+The previous table overflowed its container and still added height to the document: there was a list
+scroll and a page scroll. Scrolling the page took the menu and header out of view. The new list uses a
+single scroll container, clips its content with `contain: paint`, and keeps the header visible; the
+page does not grow with the rows.
+
+### 53.3 Verification
+
+The 275 frontend tests and the build pass; the six browser tests for the quick view and summaries pass
+on PC and mobile. Manual Chromium checks confirmed that the page does not grow with the list and that
+the header stays visible. The demo notice was simulated at 390 px: it sat at `y: 80` with the header
+at `y: 0–59`, closed, and returned on reload.
+
+### 53.4 Acceptance criteria
+
+1. On PC four columns are visible and, below 768 px, stacked cards; there is no horizontal scrolling
+   on mobile.
+2. A click or Enter/Space on the row opens the quick view; **Open** navigates to `/tickets/{number}`.
+3. The quick view shows the last visible comment or nothing, without blocking the rest.
+4. `documentElement.scrollHeight` does not exceed the visible height with a long list; only the list
+   container scrolls and the sidebar remains fixed.
+5. Keyboard, focus, Escape, contrast and the eight themes are checked on PC and mobile.
+
+## Systems and the global list (1.0)
+
+- `/tickets` is a unified list of principals, without the Principal/Internal switch. Internal tickets
+  are reached from their principal.
+- Incident principal tickets show an SLA countdown in the detail: green before notice 1, yellow after notice 1, orange after notice 2, and red with an ascending counter once expired. Resolved and closed tickets show the clock paused.
+- `/systems` is the Systems module for the Administrator and Development: global Development tags,
+  systems, their state and their tags. Each system is an accordion: expanding it shows its tags, their usage count and their
+  actions in the same row, so the system–tag relationship is visible without a second panel.
+- The classification screen keeps Categories and Support tags and adds a third Systems column that
+  links to `/systems`.
+- A Development ticket form shows **System**, not Category. An Incident form keeps Category and
+  Subcategory.
+
+## Document control
+
+> **State:** as-built
+> **Last updated:** 2026-11-23
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** Section 15 extends the toast to all
+> backend results in the product and section 53 defines the ticket quick view and the double-scroll
+> fix; sections 36 and 51 describe the previous table and are superseded by 53.
+>
+> **Owner's decision, 2026-11-05.** Dates are read in **ISO `AAAA-MM-DD hh:mm`**, in 24-hour
+> format and in the same order in Spanish and English. On mobile and in vertical tablet the double
+> view switch keeps **Main** and **Internal**; “Both” is not offered because two columns do not fit.
+> `/setup` still returns to step 1 on reload and does not promise to remember the position.
+>
+> **QA correction, 2026-11-03.** The sidebar footer repeated “Administrator” three times
+> when the name, the role and the capability matched. The capability is only added when it contributes
+> something different from the role.
+>
+> **Coordinated change approved, implemented and verified on 2026-10-22.** Section 51 reduces the horizontal margin of the
+> four inboxes to 16 px, removes their maximum width and fixes Ticket and Action at the ends with inner
+> breathing room. The owner closed and approved the review with 1A–4A; the implementation matches
+> `modules/tickets.md` and `modules/ai.md`.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** Section 50 adds the **Site icon** card and defines
+> the immediate update of the favicon in all tabs. The owner closed 1A–14A and
+> corrected the fallback: without a custom icon the effective light logo is used. 253 frontend tests passed,
+> as did the boundaries and the production build.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** Section 49 replaces the two
+> general entries with **Tickets**, reserves Users and Classification for Admin and reviews the
+> complete visible terminology of the ticket area.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** The creation dialog of `/users`
+> incorporates Active Directory search by user or email when AD is the current method,
+> selectable results and explicit confirmation when linking a local account. Keycloak is
+> shown disabled, explaining that the account is created on first access. Decisions 4A–15A, with
+> 6B, closed by the owner.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 47 adds the **Public / Private** selector to the
+> main editor, visually distinguishes private notes and guarantees their total absence from the
+> User's view. The owner closed and approved 1A–26A; the real flow was verified with both roles.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 46 brings `All · Assigned · Watching` to the
+> first row of **My tickets** and opens on `All`. The list represents exclusively current assignment or
+> watching, separated by level and not expanded by the Admin capability. The owner
+> closed 4A and 6A–9A and approved the document.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 45 corrects the active state of the sidebar.
+> The finding is that `/tickets` is currently evaluated as a prefix and remains selected at the same time as
+> **Main tickets**, **Internal tickets** or **Classification**. The owner chose 1A–4A:
+> a single active entry, soft background without shadow, creation and detail belonging to **My tickets**,
+> and the user and mail records belonging to **Users** and **Settings**. The resolution
+> function is covered by unit tests; the build and the 246 frontend tests pass.
+> The browser confirmed a single selection in all entries and in ticket creation and detail, user
+> record and mail editor.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 43 corrects the
+> composition of the operational role and the administrative badge in the user list. The
+> owner chose 1A–4A: the role occupies
+> the first row and the **Admin / Administrator** badge a second one, left-aligned and with
+> a small, constant vertical separation, both in the desktop table and in the cards
+> of narrow screens. The 243 frontend tests passed, as did its boundaries and the build. A
+> Playwright regression was added for both PC and mobile; the isolated environment did not get to run it because of a
+> failure mounting its `node_modules` volume, unrelated to this interface.
+>
+> **Correction approved, implemented and verified on 2026-10-19.** Section 44 removes the table and the cards
+> from the Dashboard, reduces its filters, corrects the transparent colour tokens in the eight themes,
+> prevents date overlap and replaces CSV with an aggregated six-sheet XLSX. The owner
+> closed 1A–4A, proposed XLSX in 5, chose 6A–14A, corrected the name in 15A and chose 16A. No open
+> decisions remain. The 241 frontend tests passed, as did the boundaries and the build; the browser
+> confirmed the bars in the eight themes, the four filters and the absence of individual detail.
+>
+> **Implemented and verified on 2026-10-18.** Section 44 defines the accessible navigation and presentation
+> of the new Dashboard.
+>
+> **Implemented on 2026-10-18.** Section 43 adapts accounts, navigation and notices to the operational role
+> plus administrative capability.
+>
+> **Amendment approved, implemented and verified on 2026-10-17.** Section 42 takes advantage of the height
+> available in the operational ticket and user tables: 16 px outer top and bottom, 12 px
+> between header and table, a 42 px action row and a stable container down to the bottom edge.
+> The finding is that today the shell reserves 32 px at the top and 40 px at the bottom, the inbox adds 24 px between
+> blocks and only tickets calculate the remaining height; Users keeps the normal page flow. The
+> owner closed the review with 1A–15A; no open decisions remain. The 238 frontend tests passed,
+> as did its boundaries and the build. The browser confirmed in the ticket and
+> User inboxes the compact header, the use of the available height and the preservation of the mobile cards.
+>
+> **Amendment approved, implemented and verified on 2026-10-17.** Section 41 reduces and
+> recomposes the sidebar: 192 px open and 56 px collapsed, centred vertical brand, larger logo and
+> a single collapse control at the top. It also adopts **Classification / Clasificación**
+> as the short name of the joint category and tag screen. The starting finding is that
+> this section still documented and the implementation still uses 240/64 px and a horizontal
+> header that shifts the logo when collapsed. The owner closed the review with 1A, 2A, 3B, 4C,
+> 5A–14A; no open decisions remain. The 238 frontend tests passed, as did its boundaries and the
+> build. The browser confirmed open and collapsed desktop, mobile drawer, the single control,
+> the centred brand and Classification with its two cards.
+>
+> **Amendment approved, implemented and verified on 2026-10-16.** Section 40 distinguishes the
+> visible label of `en espera` according to who is viewing the ticket: the User will read `Waiting for you` /
+> `Esperándote`, while Support, Development and the Administrator will read `Waiting` / `Esperando`.
+> The difference will be applied throughout the interface, without changing the technical value, the API, the database
+> or the emails. The owner chose 1A–4A in the previous review; no open decisions
+> remain. 76 focused tests passed, as did the frontend boundaries and the build.
+>
+> **Amendment approved, implemented and verified on 2026-10-16.** Section 39 turns the table
+> of the inboxes into the scrollable area that occupies the remaining height, fixes its
+> headers vertically, repairs the Ticket separator and removes the duplicated tooltips. The owner chose
+> 1A–13A. As findings, section 37 prohibited fixing the header vertically and section 36.2
+> combined the custom tooltip with `title`; both contracts were corrected. Nine focused tests passed,
+> as did the boundaries and the build. The browser verified PC, tablet and mobile, scrolling in
+> both axes, loading 20→27, internal restoration, a single help only when truncated and the eight themes.
+> **Compatibility correction of 2026-10-16:** Action/Acción declares `text-left` directly on
+> its `th`; relying on the row's inheritance allowed Firefox to apply its native alignment.
+>
+> **Amendment approved, implemented and verified on 2026-10-16.** Section 38 replaces the
+> visible pagination of the inboxes with progressive loading on scroll, shortens the English user state to `Waiting`
+> and left-aligns the Action/Acción header. The owner chose
+> 1A–10A and no open decisions remained. Seven focused tests passed and the frontend build
+> did too. The browser confirmed 20 initial items and 27 after reaching the end, without pagination,
+> on PC, tablet and mobile; it also confirmed `Waiting`, both alignments and the restoration of the
+> 27 items and the position when returning from the detail.
+>
+> **Amendment approved, implemented and verified on 2026-10-15.** Section 37 keeps the
+> Ticket column visible during horizontal scrolling of the wide and intermediate tables.
+> The owner chose 1A–7A: only Ticket is fixed, only on the horizontal axis, with its current
+> width, opaque theme background and right border; the eight themes will be checked. During preparation
+> it was detected that section 36 prevented the scrolling that this decision needs. The owner
+> corrected the contract with 1A–3A: from 768 px a table with native scrolling is kept, with no
+> additional notice, and only below that does it switch to cards. No open decisions remain. The specific
+> test and the build passed. In the browser, the
+> table appears at 768 px and the cards at 767 px; when scrolling 165.5 px, the second column moved
+> but Ticket kept exactly its position. The eight themes showed an opaque background and a 1 px border.
+>
+> **Amendment approved, implemented and verified on 2026-10-15.** Section 36 makes
+> the header of the last column of the PC inboxes visible. The real check confirmed
+> that “Open” does live inside a `td`, but its `th` was visually hidden and therefore seemed
+> to be outside the table. The owner chose 1B, 2A, 3A, 4A, 5A, 6A, 7A–10A and, in the full review
+> of this table, 1A–12A, 13B+13C, 14A–24A. He expressly corrected the order of the columns.
+> No open decisions remained. The specific test and the frontend build passed; the
+> browser confirmed eleven columns at wide width, nine at intermediate width and cards before
+> horizontal scrolling appears.
+>
+> **Amendment approved, implemented and verified on 2026-10-15.** Section 35 changes
+> Reason/Motivo to Summary/Resumen in all views, removes the two retry buttons and leaves
+> discrete states only in the details panel. The owner chose 1A–20B and no open decisions remain.
+> The interface was left without manual actions, shows `—` when there is no current result and reserves the discrete
+> state for the details panel. The 231 frontend tests passed, as did its boundaries and the build.
+>
+> **Correction approved, implemented and verified on 2026-10-15.** Section 34
+> matches all dropdowns to the real 42 px of the Main/Both/Internal switch. The owner
+> chose 1A–5A: fixed, global height, without modifying the switch or the environment's reload
+> configuration. The 232 frontend tests and the build passed; a clean browser measured 42 px,
+> a 14 px font and 12 × 8 px padding. No open decisions remain.
+>
+> **Adjustment implemented and verified on 2026-10-15, with explicit approval from the owner.** Section 33
+> records that the 52 px were checked correctly in a clean browser, but
+> turned out to be too large. The owner chose 1A, 2A and 3A: all dropdowns now use
+> 48 px, with the current padding and typography. The 232 frontend tests passed, as did the
+> build and the measurement in a new tab; no open decisions remain.
+>
+> **Correction implemented and verified on 2026-10-15, with explicit approval from the owner.**
+> Section 32 records that the 44 px of section 31 did reach the browser, but were still
+> perceived as too thin. The owner chose 1A, 2A and 3A: all dropdowns now use
+> 52 px and keep the current typography. The 232 frontend tests passed, as did the build
+> and the real measurement; no open decisions remain.
+>
+> **Implemented and verified on 2026-10-15, with explicit approval from the owner.** Section
+> 31 aligns the height and spacing of all dropdowns with the text fields and buttons.
+> The owner chose 1A–5A; the 232 frontend tests passed, as did the build and the real
+> review on PC and mobile. No open decisions remain.
+>
+> **Implemented and verified on 2026-10-15, with explicit approval from the owner.** Section 30 makes visible the quality of
+> the proposals and the errors of each summary without losing drafts during refresh. The
+> owner closed 1A–15A, with 8B, and corrected the proposal by removing two redundant aids from the
+> editor and the review panel; no open decisions remain.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section 29 replaces the modal and its five
+> tones with immediate professional generation and independent inline review in each editor.
+> The owner closed 1A–15A with 3B, 6B, 7A, 10B and 11B; no open decisions remain.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section
+> 28 corrects the internal space
+> that the double view still reserves for a hidden details panel and makes each conversation use its
+> full half and enables comparison from 1152 px. The owner chose 1A–6A, 7B and
+> 8B; the review is closed with no open decisions.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section
+> 27 gives the two tickets in the double view independent scrolling and width, without narrowing them
+> on small screens.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section
+> 26 makes the local catalogue visible from the moment the screen opens and turns its button into a
+> refresh without visual jump.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section
+> 25 removes the browser's native confirmations and adds to step 1 the complete theme selector
+> and the institutional colour control, reusing the existing components and rules.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section 24 turns each model
+> card into the only activation or deactivation point, moves the greeting to a toast that identifies
+> the model and turns the logo preview itself into the upload control. It also amends the
+> general toast policy: all of them allow manual closing and last at most ten seconds.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section 23 corrects the local catalogue that
+> today only shows “Downloading”, blocks the wizard's premature advance, adds the dated manual
+> test and brings the two logos to the first step. The behaviour was closed with the owner before
+> writing this proposal.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** Section 22 defines selection, accessible chip,
+> in-place editing, multiple filtering and priority order on PC and mobile. No code is modified
+> before implementing it. The owner explicitly approved it.
+>
+> **Correction approved and verified on 2026-10-10:** the review of section 21 found that the
+> document promised to keep the source link in the collapsed menu, while the implementation
+> and its test hide it until it is expanded again. The owner chose 39A: document the
+> current behaviour, without adding another icon to the collapsed bar. The owner explicitly approved
+> 39A.
+>
+> **Amendment implemented and verified on 2026-10-10: source and licence visible.** Section 21
+> incorporates a discrete link in the entry and the menu, fed by the public brand. It passed the
+> component tests and the isolated journey on PC and mobile.
+>
+> **Amendment implemented and verified on 2026-10-08: hide help when AI is not configured.** Section
+> 20 makes the button and its modal depend on the capability received with the ticket
+> detail. The owner approved 1A–3A and confirmed keeping AI mandatory.
+>
+> **Correction approved and implemented on 2026-10-08.** There is no real ticket journey without AI configured:
+> the current mandatory nature leads to Settings first. The owner decided to keep it. The
+> false state will be tested in the component and the browser journey will verify the
+> configured state. The final tests respect this boundary.
+>
+> **Amendment implemented and verified on 2026-10-08: “Improve with AI” modal.** Section 19
+> describes the button with an icon, the simple editor, the five tones, the review and its states.
+> It passed unit tests and the real journey on PC and mobile, in the disposable environment.
+>
+> **Amendment implemented and verified on 2026-10-08 (block 6).** The only visual loose end recorded in
+> `docs/arquitectura.md` was a formatting review without scope or closure criteria. Section 18
+> defines the complete review chosen by the owner in 1A–14C. What exists continues
+> as-built; the owner explicitly approved this amendment on 2026-10-08.
+>
+> **Finding corrected and verified on 2026-10-08.** Block 5 found different RAM figures between
+> the selectors and the administrator, and a generic error when a model does not fit. Section 17
+> aligns the figures and defines the toast chosen in 17A and 22A. The correction was explicitly approved
+> on 2026-10-08.
+>
+> **Amendment proposed on 2026-10-06.** What exists continues as-built. Section 16 defines the
+> global language as the first control and the experience for configuring, downloading and activating the mandatory
+> AI. The review was closed, the proposal was approved and the implementation was verified.
+>
+> **Amended on 2026-10-06**, with explicit approval from the owner. The results of saving and
+> testing connections in `/settings` and `/setup` were shown in a notice at the top of the document. On a long
+> screen, the result falls outside the visible part and it seems that the action did not respond. The
+> owner confirmed a shared toast, fixed in the window, for those results. The notices that
+> explain a condition of the screen remain inside their section. It was implemented and verified on
+> PC and mobile.
+>
+> **Amended on 2026-10-05**, with explicit approval from the owner. Settings had the same
+> visual problem that step 3 of `/setup` had: a long list can hide the highlighted option.
+> The owner confirmed applying in `/settings` the same read-only field before the search,
+> with the exact IANA identifier, immediate update and the time and offset below. It was
+> implemented and verified on PC and mobile.
+>
+> **Amended on 2026-10-05**, with explicit approval from the owner. When reviewing all the views it was
+> found that the header navigation controls are already on the left in ticket creation and
+> detail and in the user record, but `/mail` places its return to
+> Settings on the right, even though this same document has said since 2026-09-29 that it should go on the left.
+> The owner confirmed unifying the header controls as an icon before the title and
+> that flow links inside the content keep their presentation. `/mail` was corrected and the
+> position and the return to Settings were verified on PC and mobile.
+>
+> **Amended on 2026-10-05**, in accordance with the approved `docs/primer-arranque.md`: step 3 of `/setup`
+> shows before the search a read-only field with the selected zone. It shows the
+> exact IANA identifier, updates immediately when choosing from the list and allows selecting and
+> copying the text; the time and offset remain below. It was verified on PC and mobile.
+>
+> **Amended on 2026-10-04**, in accordance with the approved `docs/prueba-local.md`: `/setup` is the initial
+> exception to the browser language. A new installation presents itself entirely in English; its selector
+> changes all texts, `html[lang]` and the remembered value instantly. On resuming, the language
+> already saved in the installation governs.
+>
+> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: The Keycloak
+> forms in Settings and first start incorporate the optional internal address, separated from the
+> public issuer, with ES/EN help. The Settings selector allows choosing methods that are still
+> empty to show their fields; the selection is a draft until successfully saved (amendment
+> §5.1.b approved).
+>
+> **Amended on 2026-09-30 (ninth time)**: **the Settings cards were ordered and each one
+> carries what its title says**. They had been out of place since the previous change: “Numbering and
+> dispatch” contained only the language, and the prefix and dispatch lived in “Time zone and public
+> address”. Now there are six, in this order: **The installation** (name and language) · **The brand** (logo and
+> colour) · **Authentication method** · **Numbering and dispatch** · **Time zone and public
+> address** · **The emails** (`docs/modules/settings.md`, section 5.11).
+>
+> **Amended on 2026-09-29 (eighth time)**: **the installation's time zone** and
+> **the public address** enter **Settings** (decisions 13 to 15 of `docs/modules/settings.md`). The zone is chosen from a
+> **list of zones with a search** and the screen shows **the time there and its offset**; the
+> address is written with its scheme, its host and —if needed— its port, with **`localhost` allowed**
+> and **a notice, without blocking anything, when it is not https**.
+>
+> **Amended on 2026-09-29 (seventh time)**, at the owner's request, while using the product: (1) the
+> **ticket number governs** —larger, and it grows on wide screens— and **the “The internal ticket” banner is removed**;
+> (2) **icon-only buttons are shrunk** (from 44 px to 36, which is still above what
+> can be tapped); (3) in **Settings**, “How to sign in” is renamed **“Authentication
+> method”**; (4) the **“Settings” button of the mail screen** is replaced by **the back
+> button** —the arrow, on the left—, as in the ticket lists; and (5) in **Users**, the button
+> to send the link is renamed **“Change password”** and **is only shown on local accounts**
+> (decision 90 and `docs/usuarios-y-permisos.md`).
+>
+> **Amended on 2026-09-29 (sixth time)**, at the owner's request, while using the product: (1) in the
+> ticket header, **your team's number comes first and with more weight** —Development sees the
+> **internal** first; Support and the Administrator, the **main** one— and **the links “View the internal ticket”
+> and “View the main ticket” are removed**, because that is what the switch is for (decision 87); (2) **“On hold”
+> is only confirmed**, without asking for text, and **closing still requires the comment** (decision 88); and (3) the
+> **list of whom to tag appears next to the cursor**, where you are writing, instead of above the
+> comment block (decision 89).
+>
+> **Amended on 2026-09-29 (fifth time)**, at the owner's request, while using the product: (1) in the
+> summary tables, **the “Ticket” column shows only the number** and **the category and tags are
+> grouped in a new column, “Classification”** (decision 86); (2) **the assignee is reassigned with a
+> button next to their name**, which opens a modal —the loose “Assign to” field disappears—; (3) **the
+> back buttons go on the left and are only an icon** (a square arrow from the project); (4) the
+> **workspace is wider** on large screens —`px-5`, or `px-10` from tablet up—, without reaching
+> full width; and (5) **the engine's two summaries refresh themselves** while they are
+> pending, after **any** change (before, only after pressing “Summarise again”, and the field was
+> left in “Generating…” until reload: the owner reported it as a hang). **The mention, by
+> the way, looks like a mention**: with its `@` in front and with a theme colour that distinguishes it.
+>
+> **Amended on 2026-09-29 (fourth time)**, when it was clarified who tags (decision 85): the **tag modal**
+> is available to **both teams**, each from the ticket in which they work —Support in the
+> main one, Development in the internal one—, and **the tags belong to the main ticket** (the internal one inherits them):
+> changing them from either one changes the same ones. That is what “classifying belongs to both
+> teams” means, and it **does not** touch the rule that Development does not write the main ticket's text.
+>
+> **Amended on 2026-09-29 (third time)**, when it was verified that two decisions contradicted each other: **the
+> catalogue is curated** (decision 84). Writing a new tag in a ticket **no longer creates it**: whoever
+> tags **chooses from the existing ones** —the details panel modal only offers those in the catalogue— and **new
+> names are introduced by the Administrator** on the catalogue screen. To anyone else, adding a
+> tag that does not exist answers **422** with its notice, instead of introducing it unintentionally.
+>
+> **Amended on 2026-09-29 (second time)**, at the owner's request: **the user does not add tags**
+> (decision 82) —**creation does not carry that field** and **the tag line is not shown in the details panel**—,
+> because tagging belongs to **Support and Development**; and **tagging is done in a modal**: **all the tags
+> in the catalogue** with how many tickets each one has, a **search**, **checkboxes** to select and
+> deselect several at once —the ticket's own appear checked— and **“Save” at the end** (decision 82). The
+> **catalogue is maintained only by the Administrator** (decision 83), so on the catalogue screen the
+> buttons to create, rename and retire **are not shown to Support**. And **signing out of the application is
+> confirmed**: the sign-out button in the menu opens its window before closing the session.
+>
+> **Amended on 2026-09-29**, **owner's correction** to decision 78: the ticket dropdown
+> **is not a list of actions, it is for changing state**, and it shows **the list of states** —the
+> same in main and internal tickets—, with **the current state as the first option**, checked and
+> not selectable, and **only the states to which the ticket can move now** (decision 80). Choosing
+> one opens **a single window** that says which one it moves to and, **if that transition needs text, asks for it
+> there**: the reason when escalating, what was done when resolving, the question when putting it on hold and **the
+> comment when closing, which is mandatory** (decision 81). And the actions that had a name **are those
+> same states**: in an internal ticket, “On hold” returns the case to Support without closing it and “Closed” without
+> resolving it returns it and closes it; in a main ticket, “On hold” is asking the user and “Closed”
+> from closed is reopening it.
+>
+> **Amended on 2026-09-28 (sixth time)**, at the owner's request: **the entry, square**
+> (decision 79). The logo box did not measure the same as the form, and the language and theme each measured
+> their own thing —**measured: logo 136 px, form 329, controls 256, language 104 and theme 140**—. The
+> cause was twofold: the logo carried **its own maximum width** (288 and 320 px) and, above all, **the entry
+> column centres its children**, so a component **shrinks to the width of its content**
+> even if inside it takes 100%. The width is now requested **on the element** —the logo, the card and the
+> controls—, and the two dropdowns **split in half**. Measured afterwards: **380 = 380 = 380**, and
+> 184 each dropdown. There is a test that measures it.
+>
+> **Amended on 2026-09-28 (fifth time)**, at the owner's request: **the ticket actions, in a
+> single dropdown** (decision 78). They were four loose buttons in the details panel —“Ask the user”,
+> “Escalate”, “Resolve”, “Close” in the main one; “Ask Support for something”, “It is not a code change”,
+> “Resolve” and “Close” in the internal one— and the owner did not see the point of them loose. Now it is **a
+> dropdown of actions**, named **by what they do** —not by the state they lead to, which remains
+> in its chip—, and **those that ask for something (the reason, the question) still open their window**. It lives **in
+> the top row when a single ticket is shown** and **in the header of each column when both are shown**.
+> And **“Escalate to Development” becomes “Escalate”**.
+>
+> **Amended on 2026-09-28 (fourth time)**, at the owner's request: **windows open centred**
+> (decision 77). They did not: the native `<dialog>` centres itself with the `margin: auto` of the browser's
+> stylesheet, and **Tailwind's preparation sets `margin: 0` on everything**, so they appeared in the corner
+> —measured: `x: 0, y: 0`—. The `auto` is restored, with maximum height and its own scrolling so that
+> a tall window does not overflow. And **the window's ✕ is called “Close”**, not “Cancel”: it was called
+> the same as the cancel button inside, and they were two buttons with the same name.
+>
+> **Amended on 2026-09-28 (third time)**, at the owner's request: **the ticket icons are the
+> project's own** (decision 76). The copy-number one was the character `⧉` —a square with another behind it,
+> which at 16 px reads as a square— and the edit pencil, `✏`, which **depending on the machine's font appears
+> as a colour emoji**: the two looked alike. Now they are **custom SVGs** —like the menu ones and without
+> libraries—: **two overlapping sheets** for copying, a **check** to confirm it and an **inclined pencil**
+> for editing. The button receives them **by name**, not by their character.
+>
+> **Amended on 2026-09-28 (second time)**, at the owner's request: in the lists, **the module name,
+> the filters and “New ticket” go in a single row** (decision 75), which was what was missing to
+> avoid spending a header line: the table gains that height. At a short width they distribute themselves —the
+> name, the filters and the button on the right if they fit, and whatever does not fit, below—.
+>
+> **Amended on 2026-09-28**, at the owner's request, while using the ticket: **everything is edited where it is
+> shown** (decision 74). In the details panel, the **category** is a dropdown on its own line, the
+> **tags** are chips with their cross and a small field to add, the **watchers** carry their
+> **“Add”** with the people search in addition to each one's cross, and the **subject** and
+> **description** carry their pencil which turns them **in place** into a field with “Save” and
+> “Cancel”. **The separate forms go away** —the “change classification” one and the edit-ticket
+> dialog—, which was what made them impossible to find. Also: the ticket number and state
+> **were shown twice** —painted by the page header and by the ticket's own header— and
+> now only the page's paints them; and in the editor you can **tag by typing `@`**, with the
+> list filtered **by name or by email** as you type.
+>
+> **Amended on 2026-09-27 (fifth time)**, at the owner's request, while using it: **the list carries a
+> single “Search” button**, which opens a modal with all the criteria —text, view, type, state,
+> category and tag—, and in its header remains **the summary of what is filtered** with its clear
+> button; the three rows of filters ate the screen and **the category one overflowed** (section 3.3).
+> The title **“What can be done”** of the details panel's actions card **is removed**, because it was
+> misunderstood. The **ticket view** becomes **the role's view** —main for Support, internal
+> for Development—, “Both” shows **only the two conversations** without the details panels, and the
+> **“Retire” button of a category is only shown to the Administrator**. The catalogue screen now
+> has **two halves with the same weight**, with tags able to be **created, renamed and retired**.
+>
+> **Amended on 2026-09-27 (fourth time)**, at the owner's request: in Settings, **each
+> sign-in method shows only its configuration** —“Application accounts” shows none, the
+> directory appears with the organisation and the realm with Keycloak—. Before, both were seen at once
+> (section 3.8).
+>
+> **Amended on 2026-09-27 (third time)**, at the owner's request: **copying the number** of a
+> ticket is an **icon-only button**, and when copied **it changes to a green check for a few seconds**. The
+> component inventory (section 6.3) records the two things that were needed: a **fourth form**
+> of button —the green confirmation one— and that a button can be **only an icon**, with its mandatory
+> accessible name.
+>
+> **Amended on 2026-09-27 (second time)**, when **categories and tags** entered
+> (`docs/modules/tickets.md`, decisions 64 to 68): **creation asks for the category** —it is mandatory: without
+> it the ticket is not created— and accepts **tags** in lowercase with hyphens and suggestions; the
+> **list** shows them as **chips on the row, below the number** (and on mobile cards),
+> with **category and tag chips to filter**; the **details panel** lets those who can edit the ticket
+> change them; and the Administrator and Support menu introduces the **“Categories and tags”**
+> screen, which is where the catalogue is maintained.
+>
+> **Amended on 2026-11-22 (version 1.0.2)**, when **subcategories** entered: **creation** shows a
+> second dropdown **only if the category has active subcategories**, and then it is mandatory; the
+> **list** shows them as another classification chip and adds a **subcategory filter**, dependent on
+> the category; the **details panel** lets those who can edit the ticket change it, and when changing to
+> a category with subcategories it waits for the subcategory to save the whole classification; the
+> **“Classification”** screen shows subcategories **inside their category**, with their count, and only
+> the Administrator creates, renames, retires, and restores them.
+>
+> **Amended on 2026-09-27**, when **mentions and watchers** entered (`docs/modules/tickets.md`,
+> decisions 58 to 63): the editor introduces a **“Tag”** button —and typing `@` is enough— that puts the
+> name of a technician or developer **inside the comment, highlighted**; that makes them a
+> **watcher** of the ticket, which **is not the same as the assignee**. “My tickets” carries a new chip
+> —currently **All · Assigned · Watching**, according to section 46—, the details panel has its list of **“Watchers”** with its cross to
+> remove them (Support and Development), and removing someone **is recorded in the timeline**.
+>
+> **Amended on 2026-09-27**, when the owner asked for **two new columns in the ticket list**,
+> written by an artificial intelligence engine (`docs/modules/ai.md`): **“Reason”** —what the
+> ticket is about— and **“Last action”** —what happened last—, both **in the language of the viewer**.
+> And with them, **two names change**: the “Number” column is renamed **“Ticket”** and “Last
+> update” becomes **“Update date”** (section 3.3).
+>
+> **Amended on 2026-09-26**, when the owner asked that **images and video not take the full
+> width**: in the description and comments they are seen **at most at 480 × 360** —a full-screen
+> screenshot ate the conversation— and **when clicked they open in the large viewer**, which is
+> where they are seen whole and downloaded. **Video becomes a thumbnail with its play button**,
+> and plays in the viewer (section 6.5). It is decision 55 of `tickets.md`.
+>
+> **Amended on 2026-09-26**, when the owner asked that **the inbox be “mine”** and that there be
+> **two new modules to see everything**: the Inbox becomes **My tickets** —its current semantics
+> are in section 46—, and **Main tickets** and **Internal tickets** are born, only for
+> Support and Development (sections 3.2, 3.3 and 3.7). **“New ticket” leaves the menu** —it was confused with
+> a module— and stays where it is created, in the inbox button. **“Assign to me” disappears from the
+> inbox**: reassignment is done inside the ticket, which is where you see who it is being passed to. The
+> inbox rows say **“Open”** and not “Open the ticket”, the text “What has been waiting longest
+> goes first…” is unnecessary —the rule remains, silent—, and **the language becomes a dropdown like the
+> theme one**, with its width and without a visible label (sections 3.1 and 6.3).
+>
+> **Amended on 2026-09-26**, when implementing the editor with attachments: **pasting text pastes
+> without formatting** —with line breaks—, and **a pasted file does enter as an attachment**, because pasting
+> the HTML of an email would bring tags that the backend rejects and the entire comment would be lost because of
+> something the person did not write (section 6.5). And **the gap of a file that did not upload is shown
+> marked**, in the place where it was going.
+>
+> **Amended on 2026-09-26**, when the owner asked that **attachments be seen inside the text** and
+> that **the preview also be seen while writing**: the writing box becomes a **formatted editor** (section 6.5), the
+> **viewer** grows and gains **Download** and **Open in a tab**, and
+> **the file upload piece is removed**, because attaching is no longer a separate box.
+>
+> **Amended on 2026-09-25**, when the owner asked that **the system version be
+> seen**: in the sign-out row of the sidebar, right-aligned, and **also in the footer of the
+> entry screen** (sections 3.1 and 6.4). **It is his choice and not my recommendation**: I proposed
+> only the menu, and he decided that it should also be seen before signing in, which is where it serves to say which version
+> is being looked at when reporting a bug.
+>
+> **Becomes as-built on 2026-09-25**, and **amended the same day**: the **card of how to sign in** on
+> the Settings screen —the method, the two configurations and their two connection tests— and what
+> the entry screen offers according to the method (section 4.4). The shape of the screens that this
+> document fixes is all built.
+>
+> **Amended on 2026-09-25**: the installation has **its own name**, configurable, and
+> **it is what everyone reads** —the entry screen, the sidebar and **the browser
+> tab**— instead of the factory text (section 6.4 and `docs/modules/settings.md`, section 5.7).
+> **The owner corrected two things when asking for it**: the emails and their sender do not change.
+>
+> **Amended on 2026-09-25**, when implementing the three actions that depended on the
+> directory: on the user screens, **reactivation is only offered where it can work** —on an AD
+> account yes, and on a Keycloak one no, with what happens explained instead— and **the origin note**
+> distinguishes what happens: AD can be queried from creation when it is the current method;
+> Keycloak continues creating the account on sign-in (`docs/modules/users.md`, section 15).
+>
+> Approved by the owner on 2026-09-22, after reviewing it in the form of questions while it was
+> being written: **there is no top bar** —the sidebar carries the product, the role's options and,
+> at the bottom and separated, the controls (profile, theme and sign-out)— and the `administrador` role **sees
+> tickets read-only**. It fixes the principles (intuitive before beautiful), the shape of the
+> application, the experience of the four roles, the main/internal double view, the visual
+> language with **Tailwind v4 and custom components**, the eight themes and what is expected on each
+> device.
+>
+> With this document, **the documentation is complete**: seven documents that cover what is
+> built, how it behaves, how it looks and how it is deployed.
+> **Amended on 2026-09-23**, when writing the session shell: it adds **where the interface
+> language comes from** (principle 6: from the browser, and if it does not request either of the two, English).
+> It is an **owner's correction**: I had proposed Spanish by default
+> (`docs/modules/auth.md`, decision 25).
+>
+> **Amended on 2026-09-24**, when building the shell: section 3.1 says that **the
+> collapsed state of the menu is remembered** and that **the menu shows only what exists** —the entries of
+> table 3.2 arrive with their screens—, and 6.4 records the logo in the menu.
+>
+> **Amended on 2026-09-24**, when the institution's logo entered: section 6.4 says **where
+> the brand is shown** (entry, sidebar and Settings) and **how any logo is shown**
+> —whole, without cropping and in a box with the theme's border—, so that one with an opaque
+> background works the same as one with transparency. The logo and its replacement belong to the `settings` module
+> (`docs/modules/settings.md`).
+>
+> **Amended on 2026-09-24**, when building the mail editor: section 3.8 fixes
+> **its screen**, with the two languages side by side, the placeholders that are inserted when clicked and a preview
+> that **renders the backend** with the sample data from the test, so that what is seen is
+> what will go out.
+>
+> **Amended on 2026-09-24**, when building the ticket screens: section 3.7 fixes
+> **the four routes** and who sees each one, and records that **the detail is the same screen for the
+> four roles** and that **the prefix and dispatch are configured in Settings**, not on a screen
+> of `tickets`. The table in section 3.2 introduces **“New ticket” for Support** —three entries—:
+> they can create a ticket on behalf of another person and that permission needed its door (**owner's
+> correction**). Escalation is written **in a dialog**, because the reason is mandatory and the action
+> is deliberate, and attachments are seen **with a preview** when they are images or PDF.
+>
+> **Amended on 2026-09-24**, when tickets began: section 3.3 adds the **type
+> chip** (Main · Internal · All) in the Administrator inbox, which is the only role that
+> sees both ticket types.
+>
+> **Amended on 2026-09-24**, when building the user screens: section 3.6
+> fixes **the three `users` screens** —the list, the record and the own profile—, their addresses and
+> who sees each one. The five decisions belong to the owner, from 2026-09-24, and come from a finding:
+> **Support can change another account's first and last names, but does not see anyone's record**, so
+> that permission is exercised **inline, from the list itself**. Section 3.1 also records that **the
+> menu measures the visible area and scrolls internally** —it measured the document height, and on mobile it left
+> the sign-out button off screen—, and 6.3 that the card **chooses the level of its title**,
+> because a screen with three `h1` is not navigable with a screen reader. Both were found by the Playwright
+> layer, not by the unit tests.
+>
+> **Amended on 2026-09-23**, when setting up the theme: section 6.2 says **how it is implemented**
+> (an attribute on `html`, the palettes written once with `light-dark()`, the choice remembered in
+> the browser and the theme applied by our code **because the production CSP does not allow inline
+> scripts**). The switch has **two options, light and dark**: **“automatic” is neither shown
+> nor selectable**, because following the system is not having chosen. The six fixed palettes remain for the
+> complete shell, when their names and colours are approved.

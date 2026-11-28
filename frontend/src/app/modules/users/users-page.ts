@@ -5,542 +5,545 @@ import { RouterLink } from '@angular/router';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { BrandService } from '../../core/services/brand.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Conmutador, type OpcionConmutador } from '../../shared/components/conmutador';
-import { Dialogo } from '../../shared/components/dialogo';
-import { Selector } from '../../shared/components/selector';
-import { claveDelError } from '../../shared/errores';
-import { interpolar } from '../../shared/textos';
-import { consultaDeAncho, esPantallaAncha } from '../../shared/pantalla';
+import { Notice, type ScreenMessage } from '../../shared/components/notice';
+import { ToastService } from '../../shared/components/toast';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Switch, type SwitchOption } from '../../shared/components/switch';
+import { Dialog } from '../../shared/components/dialog';
+import { Select } from '../../shared/components/select';
+import { errorKey } from '../../shared/errors';
+import { interpolate } from '../../shared/texts';
+import { queryOfWidth, isScreenWide } from '../../shared/screen';
 import {
-  ORIGENES,
-  PAPELES,
-  fechaCorta,
-  opcionesDeOrigen,
-  opcionesDePapel,
-  etiquetaDeOrigen,
-  etiquetaDePapel,
-  seReactivaSola,
-} from './etiquetas';
+  ORIGINS,
+  ROLES,
+  dateShort,
+  optionsOfOrigin,
+  optionsOfRole,
+  labelOfOrigin,
+  labelOfRole,
+  reactivatesItself,
+} from './tags';
 import {
-  FILTROS_VACIOS,
+  FILTERS_EMPTY,
   UsersService,
-  type AltaDeCuenta,
-  type Cuenta,
-  type FiltrosDeCuentas,
-  type PersonaDeDirectorio,
+  type CreationOfAccount,
+  type Account,
+  type FiltersOfAccounts,
+  type PersonOfDirectory,
 } from './users.service';
 
-/** A partir de aquí la lista se pinta con la tabla: por debajo, con tarjetas (sección 7). */
-const ANCHO_DE_TABLA = 768;
+/** From here on the list is painted as a table: below it, as cards (section 7). */
+const WIDTH_OF_TABLE = 768;
 
-/** Lo que se espera antes de buscar: escribir un correo entero es una búsqueda, no seis. */
-const ESPERA_DE_BUSQUEDA = 300;
+/** How long is waited before searching: typing a whole email is one search, not six. */
+const WAIT_OF_SEARCH = 300;
 
 /**
- * La lista de cuentas: el trabajo del día de un Administrador y la búsqueda de Soporte.
+ * The list of accounts: an Administrator's day-to-day work and Support's search.
  *
- * Enseña **tabla en PC y tarjetas en móvil** —una tabla de seis columnas no se lee en un teléfono—,
- * con **chips de filtro** encima (papel, origen y estado) y la búsqueda por nombre o correo
- * (`docs/interfaz-y-experiencia.md`, sección 3.6).
+ * It shows **a table on desktop and cards on mobile** —a six-column table cannot be read on a phone—,
+ * with **filter chips** above (role, origin and status) and search by name or email
+ * (`docs/interfaz-y-experiencia.md`, section 3.6).
  *
- * **Soporte edita aquí el nombre y los apellidos, en línea**: no ve la ficha de nadie
- * (`docs/modules/users.md`, decisión 2), así que la lista es el único sitio donde ese permiso se puede
- * ejercer (decisión 15).
+ * **Support edits the first and last names here, inline**: Support does not see anyone's record
+ * (`docs/modules/users.md`, decision 2), so the list is the only place where that permission can be
+ * exercised (decision 15).
  */
 @Component({
   selector: 'app-users-page',
-  imports: [RouterLink, NgTemplateOutlet, Aviso, Boton, Campo, Conmutador, Dialogo, Selector],
+  imports: [RouterLink, NgTemplateOutlet, Notice, Button, Field, Switch, Dialog, Select],
   templateUrl: './users-page.html',
 })
 export class UsersPage {
   private readonly users = inject(UsersService);
-  private readonly textos = inject(TranslationService);
-  private readonly marca = inject(BrandService);
-  private readonly sesion = inject(SessionService);
+  private readonly texts = inject(TranslationService);
+  private readonly brand = inject(BrandService);
+  private readonly session = inject(SessionService);
 
-  protected readonly cuentas = signal<readonly Cuenta[]>([]);
+  protected readonly accounts = signal<readonly Account[]>([]);
   protected readonly total = signal(0);
-  protected readonly porPagina = signal(0);
-  protected readonly cargando = signal(true);
-  protected readonly directorioDisponible = signal(false);
+  protected readonly byPage = signal(0);
+  protected readonly loading = signal(true);
+  protected readonly directoryAvailable = signal(false);
 
   /**
-   * La confirmación de mandar el enlace: `null` es «no se está preguntando», y el valor es la cuenta
-   * por la que se pregunta. Para una que ya tiene contraseña es **restablecerla** (decisión del
-   * responsable, 2026-09-28).
+   * The confirmation for sending the link: `null` means "not asking", and the value is the account
+   * being asked about. For one that already has a password it is **resetting it** (owner's
+   * decision, 2026-09-28).
    */
-  protected readonly mandandoElEnlace = signal<Cuenta | null>(null);
-  protected readonly trabajando = signal(false);
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+  protected readonly sendingTheLink = signal<Account | null>(null);
+  protected readonly working = signal(false);
+  protected readonly message = signal<ScreenMessage | null>(null);
 
-  /** Los filtros que se están aplicando: es lo que se manda al backend. */
-  protected readonly filtros = signal<FiltrosDeCuentas>(FILTROS_VACIOS);
+  /** The filters being applied: it is what is sent to the backend. */
+  protected readonly filters = signal<FiltersOfAccounts>(FILTERS_EMPTY);
 
-  /** Lo que hay escrito en el buscador, que llega con retardo a los filtros. */
-  protected readonly buscador = signal('');
+  /** What is written in the search box, which reaches the filters with a delay. */
+  protected readonly searchBox = signal('');
 
-  /** La cuenta que se está editando en línea, si hay alguna. */
-  protected readonly editando = signal<number | null>(null);
-  protected readonly nombreEditado = signal('');
-  protected readonly apellidosEditados = signal('');
+  /** The account being edited inline, if there is one. */
+  protected readonly editing = signal<number | null>(null);
+  protected readonly nameEdited = signal('');
+  protected readonly lastNamesEdited = signal('');
 
-  /** El alta, que es un diálogo sobre la lista. */
-  protected readonly mostrandoAlta = signal(false);
-  protected readonly consultaDirectorio = signal('');
-  protected readonly resultadosDirectorio = signal<readonly PersonaDeDirectorio[]>([]);
-  protected readonly personaDirectorio = signal<PersonaDeDirectorio | null>(null);
-  protected readonly buscandoDirectorio = signal(false);
-  protected readonly confirmandoVinculo = signal(false);
-  protected readonly alta = signal<AltaDeCuenta>({
+  /** The creation form, which is a dialog over the list. */
+  protected readonly showingCreation = signal(false);
+  protected readonly queryDirectory = signal('');
+  protected readonly resultsDirectory = signal<readonly PersonOfDirectory[]>([]);
+  protected readonly personDirectory = signal<PersonOfDirectory | null>(null);
+  protected readonly searchingDirectory = signal(false);
+  protected readonly confirmingLink = signal(false);
+  protected readonly creation = signal<CreationOfAccount>({
     name: '',
     lastName: '',
     email: '',
-    role: 'usuario',
+    role: 'user',
     isAdmin: false,
     origin: 'local',
   });
 
-  private temporizador: ReturnType<typeof setTimeout> | null = null;
-  private temporizadorDirectorio: ReturnType<typeof setTimeout> | null = null;
-  private versionBusquedaDirectorio = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timerDirectory: ReturnType<typeof setTimeout> | null = null;
+  private versionSearchDirectory = 0;
 
   /**
-   * Si la pantalla es ancha: decide si se pinta la tabla o las tarjetas.
+   * Whether the screen is wide: decides whether the table or the cards are painted.
    *
-   * Se decide con una consulta y no con clases de CSS para que **la que no toca no exista**, y no
-   * queden dos campos con el mismo identificador, que es lo que deja un campo sin nombre accesible.
+   * It is decided with a query and not with CSS classes so that **the one that does not apply does not exist**, and
+   * two fields with the same identifier are not left behind, which is what leaves a field without an accessible name.
    */
-  protected readonly esAncha = signal(esPantallaAncha(ANCHO_DE_TABLA));
+  protected readonly isWide = signal(isScreenWide(WIDTH_OF_TABLE));
 
-  /** Si quien mira es Administrador: es quien abre fichas y reparte papeles. */
-  protected readonly esAdministrador = this.sesion.esAdministrador;
+  /** Whether the viewer is an Administrator: that is who opens records and hands out roles. */
+  protected readonly isAdministrator = this.session.isAdministrator;
 
-  /** Si quien mira es Soporte y sólo Soporte: edita en línea, porque no tiene ficha. */
-  protected readonly esSoporte = computed(() => this.sesion.usuario()?.role === 'soporte');
+  /** Whether the viewer is Support and only Support: edits inline, because they have no record. */
+  protected readonly isSupport = computed(() => this.session.user()?.role === 'support');
 
-  /** Cuántas páginas hay, para saber si hay siguiente. */
-  protected readonly paginas = computed(() =>
-    Math.max(1, Math.ceil(this.total() / (this.porPagina() || 1))),
+  /** How many pages there are, to know whether there is a next one. */
+  protected readonly pages = computed(() =>
+    Math.max(1, Math.ceil(this.total() / (this.byPage() || 1))),
   );
 
-  /** Los papeles que puede repartir quien está dando de alta: Soporte, sólo `usuario`. */
-  protected readonly papelesDelAlta = computed<readonly string[]>(() =>
-    this.esAdministrador() ? PAPELES : ['usuario'],
+  /** The roles the person creating the account can hand out: Support, only `usuario`. */
+  protected readonly rolesOfCreation = computed<readonly string[]>(() =>
+    this.isAdministrator() ? ROLES : ['user'],
   );
 
   constructor() {
-    consultaDeAncho(ANCHO_DE_TABLA)?.addEventListener('change', (evento) =>
-      this.esAncha.set(evento.matches),
+    queryOfWidth(WIDTH_OF_TABLE)?.addEventListener('change', (event) =>
+      this.isWide.set(event.matches),
     );
-    void this.cargar();
+    void this.load();
   }
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  // ------------------------------------------------------------------ la lista
+  // ------------------------------------------------------------------ the list
 
-  /** Los chips del papel: todos, y los cuatro. */
-  protected opcionesDePapel(): readonly OpcionConmutador[] {
+  /** The role chips: all, and the four. */
+  protected optionsOfRole(): readonly SwitchOption[] {
     return [
-      { valor: '', etiqueta: this.t().usuarios.todos },
-      ...PAPELES.map((papel) => ({
-        valor: papel,
-        etiqueta: etiquetaDePapel(this.t(), papel),
+      { value: '', label: this.t().usuarios.todos },
+      ...ROLES.map((role) => ({
+        value: role,
+        label: labelOfRole(this.t(), role),
       })),
     ];
   }
 
-  /** Los chips del origen. */
-  protected opcionesDeOrigen(): readonly OpcionConmutador[] {
+  /** The origin chips. */
+  protected optionsOfOrigin(): readonly SwitchOption[] {
     return [
-      { valor: '', etiqueta: this.t().usuarios.todos },
-      ...ORIGENES.map((origen) => ({
-        valor: origen,
-        etiqueta: etiquetaDeOrigen(this.t(), origen),
+      { value: '', label: this.t().usuarios.todos },
+      ...ORIGINS.map((origin) => ({
+        value: origin,
+        label: labelOfOrigin(this.t(), origin),
       })),
     ];
   }
 
-  /** Los chips del estado: todas, activas o desactivadas. */
-  protected opcionesDeEstado(): readonly OpcionConmutador[] {
+  /** The status chips: all, active or deactivated. */
+  protected optionsOfState(): readonly SwitchOption[] {
     return [
-      { valor: '', etiqueta: this.t().usuarios.todos },
-      { valor: 'true', etiqueta: this.t().usuarios.activas },
-      { valor: 'false', etiqueta: this.t().usuarios.desactivadas },
+      { value: '', label: this.t().usuarios.todos },
+      { value: 'true', label: this.t().usuarios.activas },
+      { value: 'false', label: this.t().usuarios.desactivadas },
     ];
   }
 
-  /** Lee el papel de una cuenta como se llama en la interfaz. */
-  protected papel(cuenta: Cuenta): string {
-    return etiquetaDePapel(this.t(), cuenta.role);
+  /** Reads an account's role as it is called in the interface. */
+  protected role(account: Account): string {
+    return labelOfRole(this.t(), account.role);
   }
 
-  /** Lee el origen de una cuenta como se llama en la interfaz. */
+  /** Reads an account's origin as it is called in the interface. */
   /**
-   * Si la contraseña de esa cuenta es nuestra (decisión del responsable, 2026-09-29): **sólo en las
-   * locales**. Con Active Directory o Keycloak la comprueba el directorio, así que cambiar la contraseña
-   * desde aquí no serviría de nada.
+   * Whether that account's password is ours (owner's decision, 2026-09-29): **only on the
+   * local ones**. With Active Directory or Keycloak the directory checks it, so changing the password
+   * from here would be useless.
    */
-  protected esLocal(cuenta: Cuenta): boolean {
-    return cuenta.origin === 'local';
+  protected isLocal(account: Account): boolean {
+    return account.origin === 'local';
   }
 
-  protected origen(cuenta: Cuenta): string {
-    return etiquetaDeOrigen(this.t(), cuenta.origin);
+  protected origin(account: Account): string {
+    return labelOfOrigin(this.t(), account.origin);
   }
 
-  /** Cuándo entró por última vez, o el texto que dice que nunca. */
-  protected ultimaEntrada(cuenta: Cuenta): string {
+  /** When they last signed in, or the text that says never. */
+  protected lastEntry(account: Account): string {
     return (
-      fechaCorta(cuenta.lastLoginAt, this.textos.idioma(), this.marca.zonaHoraria()) ||
+      dateShort(account.lastLoginAt, this.texts.language(), this.brand.zoneTime()) ||
       this.t().usuarios.nunca
     );
   }
 
-  /** El nombre completo, que es como se conoce a una persona. */
-  protected nombreCompleto(cuenta: Cuenta): string {
-    return `${cuenta.name} ${cuenta.lastName}`.trim();
+  /** The full name, which is how a person is known. */
+  protected nameComplete(account: Account): string {
+    return `${account.name} ${account.lastName}`.trim();
   }
 
   /**
-   * Si esa cuenta es la de quien está mirando.
+   * Whether that account is the viewer's own.
    *
-   * Sirve para **no ofrecerle el botón de desactivarse a sí mismo**: desactivarse es quedarse fuera al
-   * instante y sin poder volver, porque hace falta que otro le reactive
-   * (`docs/modules/users.md`, sección 7). El backend también lo rechaza, con 403.
+   * It is used to **not offer the button to deactivate themselves**: deactivating is being left out
+   * instantly and unable to return, because someone else has to reactivate you
+   * (`docs/modules/users.md`, section 7). The backend also rejects it, with 403.
    */
-  /** Si esa cuenta se reactiva sola al entrar por su camino (Keycloak). */
-  protected readonly seReactivaSola = seReactivaSola;
+  /** Whether that account reactivates itself when entering through its path (Keycloak). */
+  protected readonly reactivatesItself = reactivatesItself;
 
-  protected esMiCuenta(cuenta: Cuenta): boolean {
-    return cuenta.id === this.sesion.usuario()?.id;
+  protected isMyAccount(account: Account): boolean {
+    return account.id === this.session.user()?.id;
   }
 
-  /** Un filtro cambia, y se vuelve a la primera página: lo que se busca es desde el principio. */
-  protected filtrar(clave: 'role' | 'origin' | 'active', valor: string): void {
-    this.filtros.update((filtros) => ({ ...filtros, [clave]: valor, page: 1 }));
-    void this.cargar();
+  /** A filter changes, and it goes back to the first page: what is searched is from the beginning. */
+  protected filter(key: 'role' | 'origin' | 'active', value: string): void {
+    this.filters.update((filters) => ({ ...filters, [key]: value, page: 1 }));
+    void this.load();
   }
 
-  /** La búsqueda llega con retardo: se espera a que se termine de escribir. */
-  protected buscar(valor: string): void {
-    this.buscador.set(valor);
+  /** The search arrives with a delay: it waits until typing is finished. */
+  protected search(value: string): void {
+    this.searchBox.set(value);
 
-    if (this.temporizador) {
-      clearTimeout(this.temporizador);
+    if (this.timer) {
+      clearTimeout(this.timer);
     }
 
-    this.temporizador = setTimeout(() => {
-      this.filtros.update((filtros) => ({ ...filtros, q: valor, page: 1 }));
-      void this.cargar();
-    }, ESPERA_DE_BUSQUEDA);
+    this.timer = setTimeout(() => {
+      this.filters.update((filters) => ({ ...filters, q: value, page: 1 }));
+      void this.load();
+    }, WAIT_OF_SEARCH);
   }
 
-  /** Quita todos los filtros: es la salida cuando una búsqueda no encuentra nada. */
-  protected limpiarFiltros(): void {
-    this.buscador.set('');
-    this.filtros.set(FILTROS_VACIOS);
-    void this.cargar();
+  /** Removes all filters: it is the way out when a search finds nothing. */
+  protected cleanFilters(): void {
+    this.searchBox.set('');
+    this.filters.set(FILTERS_EMPTY);
+    void this.load();
   }
 
-  /** Si hay algún filtro puesto: es lo que decide si se ofrece quitarlos. */
-  protected hayFiltros(): boolean {
-    const filtros = this.filtros();
-    return Boolean(filtros.role || filtros.origin || filtros.active || filtros.q);
+  /** Whether any filter is set: it is what decides whether removing them is offered. */
+  protected thereAreFilters(): boolean {
+    const filters = this.filters();
+    return Boolean(filters.role || filters.origin || filters.active || filters.q);
   }
 
-  protected irAPagina(pagina: number): void {
-    if (pagina < 1 || pagina > this.paginas()) {
+  protected goToPage(page: number): void {
+    if (page < 1 || page > this.pages()) {
       return;
     }
 
-    this.filtros.update((filtros) => ({ ...filtros, page: pagina }));
-    void this.cargar();
+    this.filters.update((filters) => ({ ...filters, page: page }));
+    void this.load();
   }
 
-  // ------------------------------------------------------ editar en línea (Soporte)
+  // ------------------------------------------------------ inline editing (Support)
 
-  /** Empieza a editar el nombre y los apellidos de una fila, donde está. */
-  protected empezarEdicion(cuenta: Cuenta): void {
-    this.mensaje.set(null);
-    this.editando.set(cuenta.id);
-    this.nombreEditado.set(cuenta.name);
-    this.apellidosEditados.set(cuenta.lastName);
+  /** Starts editing a row's first and last names, where it is. */
+  protected startEdit(account: Account): void {
+    this.message.set(null);
+    this.editing.set(account.id);
+    this.nameEdited.set(account.name);
+    this.lastNamesEdited.set(account.lastName);
   }
 
-  protected cancelarEdicion(): void {
-    this.editando.set(null);
+  protected cancelEdit(): void {
+    this.editing.set(null);
   }
 
-  /** Guarda el nombre y los apellidos. La cuenta se cambia en la lista, sin volver a pedirla. */
-  protected async guardarNombre(cuenta: Cuenta): Promise<void> {
-    const nombre = this.nombreEditado().trim();
-    const apellidos = this.apellidosEditados().trim();
+  /** Saves the first and last names. The account is changed in the list, without requesting it again. */
+  protected async saveName(account: Account): Promise<void> {
+    const name = this.nameEdited().trim();
+    const lastNames = this.lastNamesEdited().trim();
 
-    if (!nombre || !apellidos) {
-      this.mensaje.set({ forma: 'error', texto: this.t().errores['users.name.required'] });
+    if (!name || !lastNames) {
+      this.message.set({ variant: 'error', text: this.t().errores['users.name.required'] });
       return;
     }
 
-    await this.actuar(async () => {
-      const respuesta = await this.users.cambiar(cuenta.id, { name: nombre, lastName: apellidos });
-      this.reemplazar(respuesta.user);
-      this.editando.set(null);
-      return { forma: 'exito', texto: this.t().usuarios.guardada };
+    await this.act(async () => {
+      const response = await this.users.change(account.id, { name: name, lastName: lastNames });
+      this.replace(response.user);
+      this.editing.set(null);
+      return { variant: 'exito', text: this.t().usuarios.guardada };
     });
   }
 
-  // ------------------------------------------------------------------ las acciones
+  // ------------------------------------------------------------------ the actions
 
-  protected async desactivar(cuenta: Cuenta): Promise<void> {
-    await this.actuar(async () => {
-      const respuesta = await this.users.desactivar(cuenta.id);
-      this.reemplazar(respuesta.user);
+  protected async deactivate(account: Account): Promise<void> {
+    await this.act(async () => {
+      const response = await this.users.deactivate(account.id);
+      this.replace(response.user);
       return {
-        forma: respuesta.warnings?.length ? 'atencion' : 'exito',
-        texto: this.conAvisos(this.t().usuarios.desactivadaHecha, respuesta.warnings),
+        variant: response.warnings?.length ? 'atencion' : 'exito',
+        text: this.withNotices(this.t().usuarios.desactivadaHecha, response.warnings),
       };
     });
   }
 
-  protected async reactivar(cuenta: Cuenta): Promise<void> {
-    await this.actuar(async () => {
-      const respuesta = await this.users.activar(cuenta.id);
-      this.reemplazar(respuesta.user);
-      return { forma: 'exito', texto: this.t().usuarios.reactivadaHecha };
+  protected async reactivate(account: Account): Promise<void> {
+    await this.act(async () => {
+      const response = await this.users.activate(account.id);
+      this.replace(response.user);
+      return { variant: 'exito', text: this.t().usuarios.reactivadaHecha };
     });
   }
 
-  /** Pregunta antes de mandarlo, diciendo cuál de los dos enlaces es. */
-  protected preguntarPorElEnlace(cuenta: Cuenta): void {
-    this.mensaje.set(null);
-    this.mandandoElEnlace.set(cuenta);
+  /** Asks before sending it, saying which of the two links it is. */
+  protected askByTheLink(account: Account): void {
+    this.message.set(null);
+    this.sendingTheLink.set(account);
   }
 
-  protected avisoDelEnlace(cuenta: Cuenta): string {
-    const clave = cuenta.hasPassword
+  protected noticeOfLink(account: Account): string {
+    const key = account.hasPassword
       ? this.t().usuarios.mandarEnlaceRecuperacion
       : this.t().usuarios.mandarEnlaceAlta;
 
-    return `${interpolar(this.t().usuarios.mandarEnlacePregunta, {
-      nombre: `${cuenta.name} ${cuenta.lastName}`.trim() || cuenta.email,
-    })} ${clave}`;
+    return `${interpolate(this.t().usuarios.mandarEnlacePregunta, {
+      name: `${account.name} ${account.lastName}`.trim() || account.email,
+    })} ${key}`;
   }
 
-  protected cerrarLaConfirmacion(): void {
-    this.mandandoElEnlace.set(null);
+  protected closeTheConfirmation(): void {
+    this.sendingTheLink.set(null);
   }
 
-  protected async mandarEnlace(cuenta: Cuenta): Promise<void> {
-    await this.actuar(async () => {
-      const respuesta = await this.users.mandarEnlace(cuenta.id);
-      this.reemplazar(respuesta.user);
-      return { forma: 'exito', texto: this.t().usuarios.enlaceMandado };
+  protected async sendLink(account: Account): Promise<void> {
+    await this.act(async () => {
+      const response = await this.users.sendLink(account.id);
+      this.replace(response.user);
+      return { variant: 'exito', text: this.t().usuarios.enlaceMandado };
     });
   }
 
-  // ------------------------------------------------------------------ el alta
+  // ------------------------------------------------------------------ the creation form
 
-  protected abrirAlta(): void {
-    this.mensaje.set(null);
-    this.alta.set({
+  protected openCreation(): void {
+    this.message.set(null);
+    this.creation.set({
       name: '',
       lastName: '',
       email: '',
-      // Soporte sólo puede crear usuarios, y un Administrador empieza por el papel más común.
-      role: 'usuario',
+      // Support can only create users, and an Administrator starts with the most common role.
+      role: 'user',
       isAdmin: false,
       origin: 'local',
     });
-    this.consultaDirectorio.set('');
-    this.resultadosDirectorio.set([]);
-    this.personaDirectorio.set(null);
-    this.mostrandoAlta.set(true);
+    this.queryDirectory.set('');
+    this.resultsDirectory.set([]);
+    this.personDirectory.set(null);
+    this.showingCreation.set(true);
   }
 
-  protected cerrarAlta(): void {
-    this.mostrandoAlta.set(false);
+  protected closeCreation(): void {
+    this.showingCreation.set(false);
   }
 
-  protected campoDelAlta(campo: 'name' | 'lastName' | 'email', valor: string): void {
-    this.alta.update((alta) => ({ ...alta, [campo]: valor }));
+  protected fieldOfCreation(field: 'name' | 'lastName' | 'email', value: string): void {
+    this.creation.update((creation) => ({ ...creation, [field]: value }));
   }
 
-  protected campoDelAltaElegido(campo: 'role' | 'origin', valor: string): void {
-    this.alta.update((alta) => ({
-      ...alta,
-      [campo]: valor,
-      ...(campo === 'role' && valor !== 'soporte' && valor !== 'desarrollo'
+  protected fieldOfCreationChosen(field: 'role' | 'origin', value: string): void {
+    this.creation.update((creation) => ({
+      ...creation,
+      [field]: value,
+      ...(field === 'role' && value !== 'support' && value !== 'development'
         ? { isAdmin: false }
         : {}),
     }));
-    if (campo === 'origin') {
-      this.personaDirectorio.set(null);
-      this.resultadosDirectorio.set([]);
-      this.consultaDirectorio.set('');
+    if (field === 'origin') {
+      this.personDirectory.set(null);
+      this.resultsDirectory.set([]);
+      this.queryDirectory.set('');
     }
   }
 
-  protected administradorDelAlta(valor: boolean): void {
-    this.alta.update((alta) => ({ ...alta, isAdmin: valor }));
+  protected administratorOfCreation(value: boolean): void {
+    this.creation.update((creation) => ({ ...creation, isAdmin: value }));
   }
 
-  protected opcionesDePapelDelAlta() {
-    return opcionesDePapel(this.t(), this.papelesDelAlta());
+  protected optionsOfRoleOfCreation() {
+    return optionsOfRole(this.t(), this.rolesOfCreation());
   }
 
-  protected opcionesDeOrigenDelAlta() {
-    return opcionesDeOrigen(this.t(), this.directorioDisponible());
+  protected optionsOfOriginOfCreation() {
+    return optionsOfOrigin(this.t(), this.directoryAvailable());
   }
 
-  protected buscarEnDirectorio(valor: string): void {
-    const version = ++this.versionBusquedaDirectorio;
-    this.consultaDirectorio.set(valor);
-    this.personaDirectorio.set(null);
-    if (this.temporizadorDirectorio) clearTimeout(this.temporizadorDirectorio);
-    if ([...valor.trim()].length < 3) {
-      this.resultadosDirectorio.set([]);
+  protected searchInDirectory(value: string): void {
+    const version = ++this.versionSearchDirectory;
+    this.queryDirectory.set(value);
+    this.personDirectory.set(null);
+    if (this.timerDirectory) clearTimeout(this.timerDirectory);
+    if ([...value.trim()].length < 3) {
+      this.resultsDirectory.set([]);
       return;
     }
-    this.temporizadorDirectorio = setTimeout(async () => {
-      this.buscandoDirectorio.set(true);
+    this.timerDirectory = setTimeout(async () => {
+      this.searchingDirectory.set(true);
       try {
-        const personas = (await this.users.buscarDirectorio(valor.trim())).users;
-        if (version === this.versionBusquedaDirectorio) this.resultadosDirectorio.set(personas);
+        const people = (await this.users.searchDirectory(value.trim())).users;
+        if (version === this.versionSearchDirectory) this.resultsDirectory.set(people);
       } catch (error) {
-        if (version === this.versionBusquedaDirectorio) {
-          this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+        if (version === this.versionSearchDirectory) {
+          this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
         }
       } finally {
-        if (version === this.versionBusquedaDirectorio) this.buscandoDirectorio.set(false);
+        if (version === this.versionSearchDirectory) this.searchingDirectory.set(false);
       }
-    }, ESPERA_DE_BUSQUEDA);
+    }, WAIT_OF_SEARCH);
   }
 
-  protected seleccionarPersona(persona: PersonaDeDirectorio): void {
-    this.personaDirectorio.set(persona);
+  protected selectPerson(person: PersonOfDirectory): void {
+    this.personDirectory.set(person);
   }
 
-  /** Da de alta la cuenta y, si sale bien, cierra el diálogo y refresca la lista. */
-  protected async crear(): Promise<void> {
-    const alta = this.alta();
-    if (alta.origin === 'ad') {
-      if (!this.personaDirectorio()) {
-        this.mensaje.set({ forma: 'error', texto: this.t().usuarios.directorioSelecciona });
+  /** Creates the account and, if it goes well, closes the dialog and refreshes the list. */
+  protected async create(): Promise<void> {
+    const creation = this.creation();
+    if (creation.origin === 'ad') {
+      if (!this.personDirectory()) {
+        this.message.set({ variant: 'error', text: this.t().usuarios.directorioSelecciona });
         return;
       }
-      await this.crearDirectorio(false);
+      await this.createDirectory(false);
       return;
     }
-    if (!alta.name.trim() || !alta.lastName.trim() || !alta.email.trim()) {
-      this.mensaje.set({ forma: 'error', texto: this.t().usuarios.obligatorios });
+    if (!creation.name.trim() || !creation.lastName.trim() || !creation.email.trim()) {
+      this.message.set({ variant: 'error', text: this.t().usuarios.obligatorios });
       return;
     }
 
-    this.trabajando.set(true);
-    this.mensaje.set(null);
+    this.working.set(true);
+    this.message.set(null);
 
     try {
-      const respuesta = await this.users.crear(alta);
-      this.mostrandoAlta.set(false);
-      this.filtros.set(FILTROS_VACIOS);
-      this.buscador.set('');
-      await this.cargar();
+      const response = await this.users.create(creation);
+      this.showingCreation.set(false);
+      this.filters.set(FILTERS_EMPTY);
+      this.searchBox.set('');
+      await this.load();
 
-      // `invited` en falso quiere decir que la cuenta existe pero el enlace no salió: se dice, en vez
-      // de dejar a quien da de alta creyendo que todo fue bien (docs/modules/users.md, sección 5).
-      const sinEnlace = respuesta.invited === false && respuesta.user.origin === 'local';
-      this.mensaje.set({
-        forma: sinEnlace ? 'atencion' : 'exito',
-        texto: sinEnlace ? this.t().usuarios.creadaSinEnlace : this.t().usuarios.creada,
+      // `invited` false means the account exists but the link did not go out: it is said, instead
+      // of leaving the person creating it believing that everything went well (docs/modules/users.md, section 5).
+      const withoutLink = response.invited === false && response.user.origin === 'local';
+      this.message.set({
+        variant: withoutLink ? 'atencion' : 'exito',
+        text: withoutLink ? this.t().usuarios.creadaSinEnlace : this.t().usuarios.creada,
       });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  private async crearDirectorio(confirmLink: boolean): Promise<void> {
-    const persona = this.personaDirectorio();
-    if (!persona) return;
-    this.trabajando.set(true);
+  private async createDirectory(confirmLink: boolean): Promise<void> {
+    const person = this.personDirectory();
+    if (!person) return;
+    this.working.set(true);
     try {
-      await this.users.crearDesdeDirectorio(
-        persona.username,
-        this.alta().role,
-        Boolean(this.alta().isAdmin),
+      await this.users.createFromDirectory(
+        person.username,
+        this.creation().role,
+        Boolean(this.creation().isAdmin),
         confirmLink,
       );
-      this.confirmandoVinculo.set(false);
-      this.mostrandoAlta.set(false);
-      await this.cargar();
-      this.mensaje.set({ forma: 'exito', texto: this.t().usuarios.creada });
+      this.confirmingLink.set(false);
+      this.showingCreation.set(false);
+      await this.load();
+      this.message.set({ variant: 'exito', text: this.t().usuarios.creada });
     } catch (error) {
-      const clave = claveDelError(error);
-      if (clave === 'users.directory.linkConfirmation') this.confirmandoVinculo.set(true);
-      else this.mensaje.set({ forma: 'error', texto: this.textos.error(clave) });
+      const key = errorKey(error);
+      if (key === 'users.directory.linkConfirmation') this.confirmingLink.set(true);
+      else this.message.set({ variant: 'error', text: this.texts.error(key) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  protected confirmarVinculo(): void {
-    void this.crearDirectorio(true);
+  protected confirmLink(): void {
+    void this.createDirectory(true);
   }
 
-  // ------------------------------------------------------------------ el trabajo sucio
+  // ------------------------------------------------------------------ the dirty work
 
-  private async cargar(): Promise<void> {
-    this.cargando.set(true);
+  private async load(): Promise<void> {
+    this.loading.set(true);
 
     try {
-      const pagina = await this.users.listar(this.filtros());
-      this.cuentas.set(pagina.users);
-      this.total.set(pagina.total);
-      this.porPagina.set(pagina.perPage);
-      this.directorioDisponible.set(pagina.directoryEnabled);
+      const page = await this.users.list(this.filters());
+      this.accounts.set(page.users);
+      this.total.set(page.total);
+      this.byPage.set(page.perPage);
+      this.directoryAvailable.set(page.directoryEnabled);
     } catch (error) {
-      this.cuentas.set([]);
+      this.accounts.set([]);
       this.total.set(0);
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.cargando.set(false);
+      this.loading.set(false);
     }
   }
 
-  /** Hace una acción y deja la pantalla avisada de lo que pasó, bien o mal. */
-  private async actuar(accion: () => Promise<MensajeDePantalla>): Promise<void> {
-    this.trabajando.set(true);
-    this.mensaje.set(null);
+  /** Does an action and leaves the screen informed of what happened, good or bad. */
+  private readonly toast = inject(ToastService);
+
+  private async act(action: () => Promise<ScreenMessage>): Promise<void> {
+    this.working.set(true);
+    this.toast.close();
 
     try {
-      this.mensaje.set(await accion());
+      this.toast.show(await action());
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.trabajando.set(false);
+      this.working.set(false);
     }
   }
 
-  /** La cuenta que ha cambiado, en su sitio de la lista: sin volver a pedir la página entera. */
-  private reemplazar(cuenta: Cuenta): void {
-    this.cuentas.update((cuentas) =>
-      cuentas.map((actual) => (actual.id === cuenta.id ? cuenta : actual)),
+  /** The account that changed, in its place in the list: without requesting the whole page again. */
+  private replace(account: Account): void {
+    this.accounts.update((accounts) =>
+      accounts.map((current) => (current.id === account.id ? account : current)),
     );
   }
 
-  /** Un aviso del backend, traducido, detrás del texto de lo que sí se ha hecho. */
-  private conAvisos(texto: string, avisos: readonly string[] | undefined): string {
-    if (!avisos?.length) {
-      return texto;
+  /** A backend notice, translated, after the text of what has indeed been done. */
+  private withNotices(text: string, notices: readonly string[] | undefined): string {
+    if (!notices?.length) {
+      return text;
     }
 
-    return `${texto} ${avisos.map((clave) => this.textos.error(clave)).join(' ')}`;
+    return `${text} ${notices.map((key) => this.texts.error(key)).join(' ')}`;
   }
 }

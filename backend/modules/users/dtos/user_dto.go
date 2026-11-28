@@ -1,4 +1,4 @@
-// Package dtos define lo que entra y lo que sale por la API del módulo users.
+// Package dtos defines what enters and what leaves through the users module API.
 package dtos
 
 import (
@@ -8,7 +8,7 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// CreateUserRequest es lo que llega para dar de alta una cuenta.
+// CreateUserRequest is what arrives to create an account.
 type CreateUserRequest struct {
 	Name     string `json:"name"`
 	LastName string `json:"lastName"`
@@ -16,7 +16,7 @@ type CreateUserRequest struct {
 	Role     string `json:"role"`
 	IsAdmin  bool   `json:"isAdmin"`
 	Origin   string `json:"origin"`
-	// ExternalID sólo tiene sentido en las cuentas de directorio.
+	// ExternalID only makes sense on directory accounts.
 	ExternalID string `json:"externalId"`
 }
 
@@ -38,10 +38,10 @@ type DirectorySearchResponse struct {
 	Users []DirectoryPersonResponse `json:"users"`
 }
 
-// UserResponse es una cuenta tal y como la ve el frontend.
+// UserResponse is an account as the frontend sees it.
 //
-// Es **el mismo objeto** que devuelve `auth` en la entrada y en `me`, más los datos de la ficha que
-// aquí sí importan (docs/modules/auth.md, decisión 20).
+// It is **the same object** returned by `auth` at login and in `me`, plus the profile data that does
+// matter here (docs/modules/auth.md, decision 20).
 type UserResponse struct {
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
@@ -56,14 +56,14 @@ type UserResponse struct {
 	LastLoginAt string `json:"lastLoginAt,omitempty"`
 }
 
-// UserEnvelope es la respuesta del alta, del reenvío del enlace y de las acciones sobre una cuenta.
+// UserEnvelope is the response of the creation, of the link resend and of the actions on an account.
 type UserEnvelope struct {
 	User UserResponse `json:"user"`
-	// Invited dice si se le ha lanzado el correo del enlace. Es información útil para quien da de
-	// alta: si es `false` y la cuenta es local, hay que volver a lanzarlo.
+	// Invited says whether the link email has been launched. It is useful information for whoever
+	// creates the account: if it is `false` and the account is local, it has to be launched again.
 	Invited bool `json:"invited,omitempty"`
-	// Warnings son avisos sobre algo que **sí se ha hecho**, pero conviene saber. Van como claves,
-	// como los errores, y el frontend los traduce.
+	// Warnings are notices about something that **has been done**, but is worth knowing. They travel
+	// as keys, like errors, and the frontend translates them.
 	Warnings        []string             `json:"warnings,omitempty"`
 	AdminEvents     []AdminEventResponse `json:"adminEvents,omitempty"`
 	LastNormalAdmin bool                 `json:"lastNormalAdmin,omitempty"`
@@ -77,19 +77,19 @@ type AdminEventResponse struct {
 	Acknowledged bool   `json:"acknowledged"`
 }
 
-// UsersResponse es la lista de cuentas, con lo que necesita la paginación.
+// UsersResponse is the list of accounts, with what pagination needs.
 type UsersResponse struct {
-	Users   []UserResponse `json:"users"`
-	Total   int64          `json:"total"`
-	Page    int            `json:"page"`
-	PerPage int            `json:"perPage"`
-	DirectoryEnabled bool  `json:"directoryEnabled"`
+	Users            []UserResponse `json:"users"`
+	Total            int64          `json:"total"`
+	Page             int            `json:"page"`
+	PerPage          int            `json:"perPage"`
+	DirectoryEnabled bool           `json:"directoryEnabled"`
 }
 
-// UpdateUserRequest es lo que llega al cambiar una cuenta.
+// UpdateUserRequest is what arrives when changing an account.
 //
-// Los campos van con puntero porque hay que distinguir «no lo toques» de «déjalo vacío»: un `PATCH`
-// que no manda el papel no está diciendo que la cuenta se quede sin papel.
+// The fields are pointers because "do not touch it" has to be distinguished from "leave it empty": a
+// `PATCH` that does not send the role is not saying the account should be left without a role.
 type UpdateUserRequest struct {
 	Name     *string `json:"name"`
 	LastName *string `json:"lastName"`
@@ -99,38 +99,38 @@ type UpdateUserRequest struct {
 	IsActive *bool   `json:"isActive"`
 }
 
-// UpdateProfileRequest es lo que puede cambiar cualquiera de su propio perfil: su nombre y sus
-// apellidos, y nada más (docs/modules/users.md, sección 8).
+// UpdateProfileRequest is what anyone can change in their own profile: their name and their last
+// names, and nothing else (docs/modules/users.md, section 8).
 type UpdateProfileRequest struct {
 	Name     *string `json:"name"`
 	LastName *string `json:"lastName"`
 }
 
-// OriginRequest es el cambio de origen de una cuenta.
+// OriginRequest is the change of origin of an account.
 type OriginRequest struct {
 	Origin string `json:"origin"`
-	// ExternalID es el identificador en el directorio, cuando el origen nuevo es de directorio.
+	// ExternalID is the identifier in the directory, when the new origin is a directory one.
 	ExternalID string `json:"externalId"`
 }
 
-// NewUsersResponse arma la lista que se enseña.
-func NewUsersResponse(pagina services.Pagina) UsersResponse {
-	usuarios := make([]UserResponse, 0, len(pagina.Accounts))
-	for _, cuenta := range pagina.Accounts {
-		usuarios = append(usuarios, NewUserResponse(cuenta))
+// NewUsersResponse builds the list that is shown.
+func NewUsersResponse(page services.Page) UsersResponse {
+	users := make([]UserResponse, 0, len(page.Accounts))
+	for _, account := range page.Accounts {
+		users = append(users, NewUserResponse(account))
 	}
 
 	return UsersResponse{
-		Users:   usuarios,
-		Total:   pagina.Total,
-		Page:    pagina.Page,
-		PerPage: pagina.PerPage,
+		Users:   users,
+		Total:   page.Total,
+		Page:    page.Page,
+		PerPage: page.PerPage,
 	}
 }
 
-// NewUserResponse arma la cuenta que se enseña.
+// NewUserResponse builds the account that is shown.
 func NewUserResponse(account auth.Account) UserResponse {
-	respuesta := UserResponse{
+	response := UserResponse{
 		ID:          account.ID,
 		Name:        account.Name,
 		LastName:    account.LastName,
@@ -144,8 +144,8 @@ func NewUserResponse(account auth.Account) UserResponse {
 	}
 
 	if account.LastLoginAt != nil {
-		respuesta.LastLoginAt = account.LastLoginAt.UTC().Format(time.RFC3339)
+		response.LastLoginAt = account.LastLoginAt.UTC().Format(time.RFC3339)
 	}
 
-	return respuesta
+	return response
 }
