@@ -1,4 +1,4 @@
-// Package database crea y configura la conexión única a PostgreSQL.
+// Package database creates and configures the single connection to PostgreSQL.
 package database
 
 import (
@@ -12,8 +12,8 @@ import (
 	"catalina-support/backend/shared/config"
 )
 
-// SchemaReady comprueba la tabla mínima que necesita el arranque. No mantiene una
-// versión paralela del esquema: las migraciones siguen siendo la única fuente de verdad.
+// SchemaReady checks the minimum table that startup needs. It does not keep a
+// parallel version of the schema: migrations remain the only source of truth.
 func SchemaReady(ctx context.Context, db *gorm.DB) (bool, error) {
 	var ready bool
 	err := db.WithContext(ctx).
@@ -22,14 +22,14 @@ func SchemaReady(ctx context.Context, db *gorm.DB) (bool, error) {
 	return ready, err
 }
 
-// Connect abre la conexión, la configura y comprueba que la base responde.
+// Connect opens the connection, configures it and checks that the database responds.
 //
-// El esquema NO se crea aquí: la única vía es backend/migrations (docs/arquitectura.md,
-// sección 7). Por eso no se usa AutoMigrate en ningún sitio.
+// The schema is NOT created here: the only path is backend/migrations (docs/arquitectura.md,
+// section 7). That is why AutoMigrate is not used anywhere.
 func Connect(cfg config.Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DSN()), &gorm.Config{
-		// GORM escribe por su cuenta, así que se limita a los errores: los avisos y la
-		// información de la aplicación van por go-logs.
+		// GORM writes on its own, so it is limited to errors: application notices and
+		// information go through go-logs.
 		Logger: logger.Default.LogMode(logger.Error),
 	})
 	if err != nil {

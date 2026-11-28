@@ -1,15 +1,15 @@
 import { test } from '@playwright/test';
 
 /**
- * Diagnóstico: vuelca lo que hay de verdad en la pantalla de entrada.
+ * Diagnostic: dumps what is really there on the login screen.
  *
- * No es una prueba de nada, es la herramienta para mirar lo que el navegador tiene delante cuando
- * algo no se ve como debería: el HTML pintado, los errores de la consola y una captura.
+ * It is not a test of anything, it is the tool to look at what the browser has in front of it when
+ * something does not look as it should: the painted HTML, the console errors and a screenshot.
  */
-// Es una herramienta, no una prueba: se ejecuta a propósito cuando algo no se ve como debería.
+// It is a tool, not a test: it runs on purpose when something does not look as it should.
 test.skip(!process.env['DIAGNOSTICO'], 'Herramienta: se ejecuta con DIAGNOSTICO=1');
 
-test('volcado de la pantalla de entrada', async ({ page }) => {
+test('dump of the sign-in screen', async ({ page }) => {
   const errores: string[] = [];
   page.on('console', (mensaje) => errores.push(`${mensaje.type()}: ${mensaje.text()}`));
   page.on('pageerror', (error) => errores.push(`pageerror: ${error.message}`));

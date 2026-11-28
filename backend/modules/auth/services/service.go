@@ -1,5 +1,5 @@
-// Package services contiene las reglas del módulo auth: cómo se entra, cómo se emiten y se gastan
-// los enlaces de contraseña y cómo se cambia una contraseña.
+// Package services contains the rules of the auth module: how signing in works, how password links
+// are issued and spent and how a password is changed.
 package services
 
 import (
@@ -16,7 +16,7 @@ import (
 	"catalina-support/backend/shared/config"
 )
 
-// Las claves de error del módulo (docs/modules/auth.md, sección 10).
+// The error keys of the module (docs/modules/auth.md, section 10).
 var (
 	ErrInvalidCredentials = errors.New("auth.invalidCredentials")
 	ErrAccountInactive    = errors.New("auth.accountInactive")
@@ -24,10 +24,11 @@ var (
 	ErrTokenUsed          = errors.New("auth.token.used")
 )
 
-// Las dos duraciones de un enlace, y el texto con el que se cuentan en el correo.
+// The two durations of a link, and the text with which they are told in the email.
 //
-// El texto lo pone este módulo y no `mail`: las plantillas llevan el marcador `{{caducidad}}` y quien
-// sabe si son 24 horas o 1 es quien emite el enlace (docs/modules/auth.md, sección 7).
+// The text is provided by this module and not by `mail`: the templates carry the `{{expiry}}` marker
+// and whoever knows whether it is 24 hours or 1 is whoever issues the link
+// (docs/modules/auth.md, section 7).
 const (
 	InvitationDuration = 24 * time.Hour
 	RecoveryDuration   = time.Hour
@@ -38,76 +39,76 @@ var expiryText = map[string]map[time.Duration]string{
 	"en": {InvitationDuration: "24 hours", RecoveryDuration: "1 hour"},
 }
 
-// Las tres plantillas de correo de este módulo (docs/modules/mail.md, sección 5).
+// The three email templates of this module (docs/modules/mail.md, section 5).
 const (
 	TemplateInvitation      = "auth.invitation"
 	TemplateRecovery        = "auth.recovery"
 	TemplatePasswordChanged = "auth.passwordChanged"
 )
 
-// Accounts es lo que este módulo necesita del módulo de cuentas.
+// Accounts is what this module needs from the accounts module.
 //
-// Se declara aquí, en quien lo usa, y lo cumple el servicio de `users` sin saber que existe: así
-// ninguno de los dos módulos importa al otro (docs/arquitectura.md, sección 4).
+// It is declared here, in the consumer, and the `users` service implements it without knowing it
+// exists: that way neither of the two modules imports the other (docs/arquitectura.md, section 4).
 type Accounts interface {
 	ByID(id int64) (auth.Account, error)
 	ByEmail(email string) (auth.Account, error)
 	SetPasswordHash(id int64, hash string) error
 	TouchLastLogin(id int64) error
-	// UpsertFromDirectory crea, vincula o actualiza la cuenta de quien entra por el directorio
-	// (docs/modules/auth.md, sección 5.4). Vive en `users`, que es quien tiene la tabla.
-	UpsertFromDirectory(datos auth.DirectoryAccount) (auth.Account, error)
+	// UpsertFromDirectory creates, links or updates the account of whoever signs in through the
+	// directory (docs/modules/auth.md, section 5.4). It lives in `users`, which owns the table.
+	UpsertFromDirectory(data auth.DirectoryAccount) (auth.Account, error)
 }
 
-// Mailer es lo que este módulo necesita del módulo de correo: mandar un aviso en segundo plano.
+// Mailer is what this module needs from the mail module: sending a notice in the background.
 type Mailer interface {
 	SendAsync(key, language string, to []string, data map[string]string)
 }
 
-// Access es lo que este módulo necesita de la configuración de la instalación: **cómo se entra aquí**.
+// Access is what this module needs from the installation settings: **how this installation is
+// entered**.
 //
-// Se declara aquí, en quien la usa, y la cumple el módulo `settings`, que es quien tiene las tablas:
-// el tipo que viaja es de `shared` y ninguno de los dos módulos importa al otro
-// (docs/arquitectura.md, sección 4).
-// ErrSinDireccionPublica: no hay dirección pública configurada y el enlace de un correo no se puede
-// armar. La pantalla lo enseña como un 422 con su clave, no manda un enlace roto.
-var ErrSinDireccionPublica = errors.New("auth.publicUrl.missing")
+// It is declared here, in the consumer, and the `settings` module implements it, which is the one
+// that owns the tables: the type that travels is from `shared` and neither of the two modules imports
+// the other (docs/arquitectura.md, section 4).
+// ErrWithoutAddressPublic: no public address is configured and the link of an email cannot be built.
+// The screen shows it as a 422 with its key, and it does not send a broken link.
+var ErrWithoutAddressPublic = errors.New("auth.publicUrl.missing")
 
 type Access interface {
 	Access() (config.Access, error)
 }
 
-// Enlaces es lo que el módulo necesita de la configuración para **armar sus enlaces**: la dirección
-// pública de la instalación, que es la base de los enlaces de los correos y de la vuelta de
-// Keycloak. La declara el propio módulo, así que no depende de quién se la dé
-// (docs/modules/settings.md, decisión 14).
+// Enlaces is what the module needs from settings to **build its links**: the public address of the
+// installation, which is the base of the email links and of the Keycloak callback. The module itself
+// declares it, so it does not depend on who provides it (docs/modules/settings.md, decision 14).
 type Enlaces interface {
-	DireccionPublica() string
+	AddressPublic() string
 }
 
-// IdiomaGlobal entrega el único idioma de la instalación para los correos de cuenta.
-type IdiomaGlobal interface {
+// LanguageGlobal provides the single installation language for account emails.
+type LanguageGlobal interface {
 	Language() (string, error)
 }
 
-// Config es lo que el módulo necesita de la configuración de la instalación.
+// Config is what the module needs from the installation settings.
 type Config struct {
-	// AdminPassword es la contraseña de la cuenta de fábrica. Se compara en cada entrada: la
-	// variable de entorno es la fuente de verdad (docs/usuarios-y-permisos.md, sección 8).
+	// AdminPassword is the factory account password. It is compared on every sign-in: the
+	// environment variable is the source of truth (docs/usuarios-y-permisos.md, section 8).
 	AdminPassword string
-	// PublicAppURL es la base de los enlaces que van en los correos, y también la de la vuelta de
-	// Keycloak, que deja a la persona en la pantalla de entrada.
+	// PublicAppURL is the base of the links that go in the emails, and also of the Keycloak callback,
+	// which leaves the person on the login screen.
 	PublicAppURL string
-	// TokenSecret firma el `state` de OIDC. Es el mismo secreto que firma el token de sesión: el
-	// `state` es un valor que emitimos nosotros y hay que poder reconocer, y no hace falta un segundo
-	// secreto para eso (docs/modules/auth.md, sección 5.3).
+	// TokenSecret signs the OIDC `state`. It is the same secret that signs the session token: the
+	// `state` is a value we issue and must be able to recognize, and a second secret is not needed
+	// for that (docs/modules/auth.md, section 5.3).
 	TokenSecret          string
 	ProtectedEmailSuffix string
 }
 
 var ErrSharedAccountProtected = errors.New("auth.password.sharedAccount")
 
-// Service es el módulo.
+// Service is the module.
 type Service struct {
 	accounts Accounts
 	tokens   *repositories.PasswordTokenRepository
@@ -115,31 +116,31 @@ type Service struct {
 	session  *auth.TokenManager
 	cfg      Config
 
-	// access es de dónde se lee cómo se entra en esta instalación. **Se lee en cada intento y no se
-	// recuerda**: un administrador puede cambiar el método o el directorio desde Configuración, y eso
-	// tiene que valer en el intento siguiente (docs/modules/settings.md, sección 5.8).
+	// access is where the way this installation is entered is read from. **It is read on every
+	// attempt and not remembered**: an administrator can change the method or the directory from
+	// Settings, and that has to apply to the next attempt (docs/modules/settings.md, section 5.8).
 	access Access
 
-	// directory y keycloak son los que hablan el protocolo. El módulo construye los suyos con lo que
-	// diga la configuración; estas dos puertas existen para poder probar el servicio **sin un
-	// directorio ni un reino de verdad**, y por eso sólo las usan las pruebas.
+	// directory and keycloak are the ones that speak the protocol. The module builds its own with
+	// what the configuration says; these two doors exist so the service can be tested **without a
+	// real directory or realm**, and that is why only the tests use them.
 	directory Directorio
 	keycloak  Keycloak
 
-	// El cliente de Keycloak se recuerda **mientras su configuración no cambie**: lleva dentro el
-	// documento de descubrimiento del reino, y pedirlo en cada entrada sería una ida y vuelta de red
-	// de más en el camino de entrar.
+	// The Keycloak client is remembered **as long as its configuration does not change**: it holds
+	// the realm discovery document, and requesting it on every sign-in would be an extra network
+	// round trip on the sign-in path.
 	mu      sync.Mutex
 	oidc    Keycloak
 	oidcCfg config.OIDC
 
 	now func() time.Time
-	// enlaces es de dónde salen la dirección pública y los enlaces (ver `SetEnlaces`).
-	enlaces Enlaces
-	idioma  IdiomaGlobal
+	// enlaces is where the public address and the links come from (see `SetEnlaces`).
+	enlaces  Enlaces
+	language LanguageGlobal
 }
 
-// NewService construye el servicio.
+// NewService builds the service.
 func NewService(
 	accounts Accounts,
 	tokens *repositories.PasswordTokenRepository,
@@ -157,22 +158,23 @@ func NewService(
 	}
 }
 
-// SetAccess conecta la configuración de la instalación, de donde sale cómo se entra. Se llama una vez,
-// al arrancar.
+// SetAccess connects the installation settings, from which the way to sign in comes. It is called
+// once, at startup.
 func (s *Service) SetAccess(access Access) { s.access = access }
 
-// SetEnlaces fija de dónde salen los enlaces. Sin él, se usa la variable de entorno del arranque,
-// que es como funcionaba antes: así una instalación que ya la tuviera puesta no cambia.
+// SetEnlaces sets where the links come from. Without it, the startup environment variable is used,
+// which is how it worked before: that way an installation that already had it set does not change.
 func (s *Service) SetEnlaces(enlaces Enlaces) { s.enlaces = enlaces }
 
-// SetIdiomaGlobal conecta el idioma de la instalación. La cuenta ya no decide el idioma del correo.
-func (s *Service) SetIdiomaGlobal(idioma IdiomaGlobal) { s.idioma = idioma }
+// SetLanguageGlobal connects the installation language. The account no longer decides the email
+// language.
+func (s *Service) SetLanguageGlobal(language LanguageGlobal) { s.language = language }
 
-// baseDeLosEnlaces es la dirección pública: **la de la configuración primero** y, si no hay, la del
-// entorno. Vacío quiere decir «no hay», y quien la use decide qué hacer.
-func (s *Service) baseDeLosEnlaces() string {
+// The link base is the public address: **the one from settings first** and, if there is none, the
+// one from the environment. Empty means "there is none", and whoever uses it decides what to do.
+func (s *Service) baseOfTheEnlaces() string {
 	if s.enlaces != nil {
-		if base := strings.TrimRight(strings.TrimSpace(s.enlaces.DireccionPublica()), "/"); base != "" {
+		if base := strings.TrimRight(strings.TrimSpace(s.enlaces.AddressPublic()), "/"); base != "" {
 			return base
 		}
 	}
@@ -180,18 +182,18 @@ func (s *Service) baseDeLosEnlaces() string {
 	return strings.TrimRight(strings.TrimSpace(s.cfg.PublicAppURL), "/")
 }
 
-// SetDirectory fija quién habla con el directorio. **Sólo lo usan las pruebas**: en marcha, el módulo
-// construye su cliente LDAP con lo que diga la configuración guardada.
+// SetDirectory sets who talks to the directory. **Only the tests use it**: in production, the module
+// builds its LDAP client with what the saved settings say.
 func (s *Service) SetDirectory(directory Directorio) { s.directory = directory }
 
-// SetKeycloak fija quién habla con Keycloak, con la misma regla que el directorio.
+// SetKeycloak sets who talks to Keycloak, with the same rule as the directory.
 func (s *Service) SetKeycloak(keycloak Keycloak) { s.keycloak = keycloak }
 
-// acceso lee cómo se entra en esta instalación.
+// It reads how this installation is entered.
 //
-// Sin configuración conectada sólo existe el camino local: es lo que hace que una instalación recién
-// puesta —que todavía no tiene fila de configuración— no se quede sin puerta. La cuenta de fábrica
-// entra siempre, por su cuenta (docs/usuarios-y-permisos.md, sección 8).
+// Without settings connected only the local path exists: that is what keeps a freshly installed
+// installation —which does not yet have a settings row— from being left with no door. The factory
+// account always signs in, on its own (docs/usuarios-y-permisos.md, section 8).
 func (s *Service) acceso() (config.Access, error) {
 	if s.access == nil {
 		return config.Access{Method: auth.MethodLocal}, nil
@@ -200,8 +202,8 @@ func (s *Service) acceso() (config.Access, error) {
 	return s.access.Access()
 }
 
-// directorioDe devuelve el que habla con el directorio para esa configuración.
-func (s *Service) directorioDe(cfg config.Directory) Directorio {
+// It returns the one that talks to the directory for that configuration.
+func (s *Service) directorioOf(cfg config.Directory) Directorio {
 	if s.directory != nil {
 		return s.directory
 	}
@@ -209,9 +211,10 @@ func (s *Service) directorioDe(cfg config.Directory) Directorio {
 	return NewLDAP(cfg)
 }
 
-// keycloakDe devuelve el que habla con Keycloak, recordado mientras la configuración no cambie: si un
-// administrador cambia el reino o el cliente, se construye otro y se vuelve a leer su descubrimiento.
-func (s *Service) keycloakDe(cfg config.OIDC) Keycloak {
+// It returns the one that talks to Keycloak, remembered as long as the configuration does not change:
+// if an administrator changes the realm or the client, another one is built and its discovery is read
+// again.
+func (s *Service) keycloakOf(cfg config.OIDC) Keycloak {
 	if s.keycloak != nil {
 		return s.keycloak
 	}
@@ -229,15 +232,15 @@ func (s *Service) keycloakDe(cfg config.OIDC) Keycloak {
 	return s.oidc
 }
 
-// Methods dice cómo se entra en esta instalación.
+// Methods says how this installation is entered.
 //
-// **Es público y no lleva ningún dato de nadie**: dice el método que está puesto y cuál de los tres
-// caminos es el que se ofrece, que es lo que la pantalla de entrada necesita para pintarse
-// (docs/modules/auth.md, decisión 27).
+// **It is public and carries no data about anyone**: it says the method that is set and which of the
+// three paths is offered, which is what the login screen needs to render
+// (docs/modules/auth.md, decision 27).
 //
-// Los tres caminos se dicen uno a uno, y no sólo el nombre del método, porque la pantalla no tiene por
-// qué conocer los nombres: con el método en AD sigue habiendo **formulario de correo y contraseña** —es
-// el mismo, lo que cambia es quién lo contesta—, y con el método en Keycloak no lo hay.
+// The three paths are told one by one, and not just the method name, because the screen does not need
+// to know the names: with the AD method there is still an **email and password form** —it is the same
+// one, what changes is who answers it—, and with the Keycloak method there is none.
 func (s *Service) Methods() (Methods, error) {
 	acceso, err := s.acceso()
 	if err != nil {
@@ -252,16 +255,16 @@ func (s *Service) Methods() (Methods, error) {
 	}, nil
 }
 
-// Methods es lo que responde el endpoint de los caminos de entrada.
+// Methods is what the sign-in paths endpoint responds.
 type Methods struct {
-	// Method es el método que está puesto: `local`, `ad` o `keycloak`.
+	// Method is the method that is set: `local`, `ad` or `keycloak`.
 	Method   string `json:"method"`
 	Local    bool   `json:"local"`
 	AD       bool   `json:"ad"`
 	Keycloak bool   `json:"keycloak"`
 }
 
-// Session es el resultado de una entrada: el token, cuándo caduca y quién es.
+// Session is the result of a sign-in: the token, when it expires and who the person is.
 type Session struct {
 	Token     string
 	ExpiresAt time.Time
@@ -269,18 +272,18 @@ type Session struct {
 	Factory   bool
 }
 
-// Login entra con correo y contraseña (docs/modules/auth.md, sección 5.1).
+// Login signs in with email and password (docs/modules/auth.md, section 5.1).
 //
-// **De qué camino se entra lo decide la instalación, no quien escribe**: el método que está puesto es
-// el único que se atiende, y los otros dos quedan apagados aunque estén configurados
-// (docs/modules/settings.md, sección 5.8). La cuenta de fábrica es la excepción, y va primero.
+// **Which path is entered is decided by the installation, not by whoever writes**: the method that is
+// set is the only one served, and the other two stay off even if they are configured
+// (docs/modules/settings.md, section 5.8). The factory account is the exception, and goes first.
 func (s *Service) Login(email, password string) (Session, error) {
 	email = strings.TrimSpace(email)
 
-	// La cuenta de fábrica no está en la base: su correo es `admin` y su contraseña vive en la
-	// configuración. **Entra siempre**, sea cual sea el método, porque es la única puerta que no se
-	// puede cerrar: sin ella, elegir mal el método dejaría la instalación sin nadie que lo cambie
-	// (docs/usuarios-y-permisos.md, sección 8).
+	// The factory account is not in the database: its email is `admin` and its password lives in the
+	// settings. **It always signs in**, whatever the method, because it is the only door that cannot
+	// be closed: without it, choosing the wrong method would leave the installation with nobody to
+	// change it (docs/usuarios-y-permisos.md, section 8).
 	if strings.EqualFold(email, auth.FactorySubject) {
 		if !auth.SameSecret(password, s.cfg.AdminPassword) {
 			return Session{}, ErrInvalidCredentials
@@ -295,35 +298,35 @@ func (s *Service) Login(email, password string) (Session, error) {
 
 	switch acceso.Method {
 	case auth.MethodAD:
-		// Con el método en AD se entra **por el directorio y sólo por el directorio**: las
-		// contraseñas locales no valen, ni siquiera para Soporte o Desarrollo. Es lo que quiere decir
-		// «un método a la vez», y por eso la cuenta de fábrica tiene su puerta aparte.
-		return s.entrarPorElDirectorio(email, password, acceso.Directory)
+		// With the AD method you sign in **through the directory and only through the directory**:
+		// local passwords are not valid, not even for Support or Development. That is what "one
+		// method at a time" means, and that is why the factory account has its own door.
+		return s.enterByTheDirectorio(email, password, acceso.Directory)
 
 	case auth.MethodKeycloak:
-		// El camino de Keycloak es una vuelta por el navegador y no este endpoint: aquí no hay
-		// contraseña que comparar (docs/modules/auth.md, sección 5.3).
+		// The Keycloak path is a round trip through the browser and not this endpoint: here there is
+		// no password to compare (docs/modules/auth.md, section 5.3).
 		return Session{}, ErrInvalidCredentials
 
 	default:
-		return s.entrarLocal(email, password)
+		return s.enterLocal(email, password)
 	}
 }
 
-// entrarLocal es la entrada de fábrica: correo y contraseña contra la tabla de cuentas.
-func (s *Service) entrarLocal(email, password string) (Session, error) {
+// It is the factory sign-in: email and password against the accounts table.
+func (s *Service) enterLocal(email, password string) (Session, error) {
 	account, err := s.accounts.ByEmail(email)
 	if errors.Is(err, auth.ErrAccountNotFound) {
-		// Sin cuenta, y con el método en local, no hay a quién más preguntar: decir «esa cuenta no
-		// existe» es regalar la lista de quién trabaja aquí.
+		// Without an account, and with the local method, there is no one else to ask: saying "that
+		// account does not exist" is handing over the list of who works here.
 		return Session{}, ErrInvalidCredentials
 	}
 	if err != nil {
 		return Session{}, err
 	}
 
-	// Una cuenta de directorio **no tiene contraseña aquí**: con el método en local no hay camino para
-	// ella, y quien la use tiene que esperar a que la instalación vuelva a su método.
+	// A directory account **has no password here**: with the local method there is no path for it,
+	// and whoever uses it has to wait until the installation returns to its method.
 	if account.IsDirectory() {
 		return Session{}, ErrInvalidCredentials
 	}
@@ -332,43 +335,43 @@ func (s *Service) entrarLocal(email, password string) (Session, error) {
 		return Session{}, ErrInvalidCredentials
 	}
 
-	// Desactivada, se dice: esa persona no puede arreglarlo sola y necesita llamar a Soporte. Es
-	// información que se le da a quien ya ha demostrado saber la contraseña.
+	// Disabled, it is said: that person cannot fix it alone and needs to call Support. It is
+	// information given to someone who has already proved they know the password.
 	if !account.IsActive {
 		return Session{}, ErrAccountInactive
 	}
 
-	return s.sesionDeCuenta(account)
+	return s.sessionOfAccount(account)
 }
 
-// entrarPorElDirectorio es la entrada por el directorio de la organización (docs/modules/auth.md,
-// sección 5.2).
+// entrarPorElDirectorio is the sign-in through the organization directory
+// (docs/modules/auth.md, section 5.2).
 //
-// Aquí no se mira si la cuenta existe: **el directorio es quien sabe quién trabaja en la casa**. Si
-// conoce a esa persona y acepta sus credenciales, la cuenta se crea, se vincula o se pone al día sola
-// (docs/modules/auth.md, sección 5.4).
-func (s *Service) entrarPorElDirectorio(email, password string, cfg config.Directory) (Session, error) {
-	// Lo que se sabe de esa persona **antes de preguntar**: si tiene cuenta aquí y de dónde es. Es lo
-	// que decide qué se cuenta cuando el directorio no acepta, y lo que impide que una cuenta de un
-	// camino entre por el otro.
-	cuenta, errCuenta := s.accounts.ByEmail(email)
-	esDeAlli := errCuenta == nil && cuenta.IsDirectory()
+// Here it is not checked whether the account exists: **the directory is what knows who works here**.
+// If it knows that person and accepts their credentials, the account is created, linked or brought up
+// to date on its own (docs/modules/auth.md, section 5.4).
+func (s *Service) enterByTheDirectorio(email, password string, cfg config.Directory) (Session, error) {
+	// What is known about that person **before asking**: whether they have an account here and where
+	// they are from. It is what decides what is told when the directory does not accept, and what
+	// keeps an account from one path from entering through the other.
+	account, errAccount := s.accounts.ByEmail(email)
+	isOfAlli := errAccount == nil && account.IsDirectory()
 
-	if errCuenta == nil && cuenta.Origin == auth.OriginKeycloak {
-		// **Una cuenta es de un camino y no de dos**: la de Keycloak entra por su vuelta, no por el
-		// directorio, aunque el método puesto sea el de AD.
+	if errAccount == nil && account.Origin == auth.OriginKeycloak {
+		// **An account belongs to one path and not two**: the Keycloak one signs in through its
+		// callback, not through the directory, even if the method set is the AD one.
 		return Session{}, ErrInvalidCredentials
 	}
 
-	datos, err := s.directorioDe(cfg).Login(email, password)
+	data, err := s.directorioOf(cfg).Login(email, password)
 	if err != nil {
-		// **Se dice lo que ha pasado de verdad sólo a quien se sabe que es de allí**, y eso se sabe si
-		// hay una cuenta de directorio con ese correo. A cualquier otro se le contesta lo mismo que a
-		// una contraseña equivocada: decir «esa cuenta no está» o «el directorio no responde» sería
-		// contarle a un desconocido quién trabaja aquí y cómo está la red de la casa
-		// (docs/modules/auth.md, sección 5.2).
+		// **What actually happened is said only to someone known to be from there**, and that is
+		// known if there is a directory account with that email. Anyone else is answered the same as
+		// for a wrong password: saying "that account is not here" or "the directory does not respond"
+		// would tell a stranger who works here and how the house network is doing
+		// (docs/modules/auth.md, section 5.2).
 		if errors.Is(err, ErrDirectoryUnavailable) {
-			if esDeAlli {
+			if isOfAlli {
 				return Session{}, ErrDirectoryUnavailable
 			}
 
@@ -376,21 +379,22 @@ func (s *Service) entrarPorElDirectorio(email, password string, cfg config.Direc
 			return Session{}, ErrInvalidCredentials
 		}
 
-		if esDeAlli {
+		if isOfAlli {
 			return Session{}, ErrDirectoryRejected
 		}
 
 		return Session{}, ErrInvalidCredentials
 	}
 
-	return s.sesionDeDirectorio(datos)
+	return s.sessionOfDirectorio(data)
 }
 
-// Knows dice si el directorio sigue conociendo a alguien con ese correo.
+// Knows says whether the directory still knows someone with that email.
 //
-// Lo necesita `users` para **reactivar una cuenta de AD**, y se pregunta igual que se entra: la misma
-// cuenta de servicio y el mismo filtro. Una instalación sin directorio no puede contestar, y eso no es
-// un error de nadie: es que no hay a quién preguntar (docs/modules/users.md, sección 5, punto 4).
+// `users` needs it to **reactivate an AD account**, and it is asked the same way as signing in: the
+// same service account and the same filter. An installation without a directory cannot answer, and
+// that is nobody's error: there is simply no one to ask
+// (docs/modules/users.md, section 5, point 4).
 func (s *Service) Knows(email string) (bool, error) {
 	acceso, err := s.acceso()
 	if err != nil {
@@ -401,11 +405,11 @@ func (s *Service) Knows(email string) (bool, error) {
 		return false, ErrDirectoryUnavailable
 	}
 
-	return s.directorioDe(acceso.Directory).Knows(email)
+	return s.directorioOf(acceso.Directory).Knows(email)
 }
 
-// SearchDirectory busca personas en AD para el alta administrativa de users. Sólo existe cuando AD
-// es el método vigente; Keycloak no ofrece consulta sin una cuenta de servicio administrativa.
+// SearchDirectory looks up people in AD for the administrative users creation. It only exists when AD
+// is the current method; Keycloak does not offer a query without an administrative service account.
 func (s *Service) SearchDirectory(query string, partial bool, limit int) ([]auth.DirectoryAccount, error) {
 	acceso, err := s.acceso()
 	if err != nil {
@@ -417,7 +421,7 @@ func (s *Service) SearchDirectory(query string, partial bool, limit int) ([]auth
 	if limit < 1 || limit > 20 {
 		limit = 20
 	}
-	if buscador, ok := s.directorioDe(acceso.Directory).(interface {
+	if buscador, ok := s.directorioOf(acceso.Directory).(interface {
 		Search(string, bool, int) ([]auth.DirectoryAccount, error)
 	}); ok {
 		return buscador.Search(query, partial, limit)
@@ -430,16 +434,16 @@ func (s *Service) DirectoryEnabled() bool {
 	return err == nil && acceso.Method == auth.MethodAD && acceso.Directory.Configured()
 }
 
-// sesionDeCuenta firma la sesión de una cuenta local y apunta la entrada.
-func (s *Service) sesionDeCuenta(account auth.Account) (Session, error) {
+// It signs the session of a local account and records the sign-in.
+func (s *Service) sessionOfAccount(account auth.Account) (Session, error) {
 	now := s.now()
 	token, err := s.session.Sign(subjectOf(account), now)
 	if err != nil {
 		return Session{}, err
 	}
 
-	// Si esto falla, la entrada ya ha ocurrido: se registra y se sigue, porque negar la entrada por
-	// no poder apuntar la fecha sería absurdo.
+	// If this fails, the sign-in has already happened: it is logged and it continues, because
+	// denying the sign-in for not being able to record the date would be absurd.
 	if err := s.accounts.TouchLastLogin(account.ID); err != nil {
 		logs.LogError("no se pudo apuntar la última entrada de la cuenta: " + err.Error())
 	}
@@ -451,9 +455,9 @@ func (s *Service) sesionDeCuenta(account auth.Account) (Session, error) {
 	}, nil
 }
 
-// sesionDeDirectorio deja la cuenta al día con lo que dice el directorio y firma la sesión.
-func (s *Service) sesionDeDirectorio(datos auth.DirectoryAccount) (Session, error) {
-	account, err := s.accounts.UpsertFromDirectory(datos)
+// It brings the account up to date with what the directory says and signs the session.
+func (s *Service) sessionOfDirectorio(data auth.DirectoryAccount) (Session, error) {
+	account, err := s.accounts.UpsertFromDirectory(data)
 	if err != nil {
 		return Session{}, err
 	}
@@ -468,9 +472,9 @@ func (s *Service) sesionDeDirectorio(datos auth.DirectoryAccount) (Session, erro
 		logs.LogError("no se pudo apuntar la última entrada de la cuenta: " + err.Error())
 	}
 
-	// La cuenta se nombra **por su identificador**, no por su correo: fuera del envío de un correo,
-	// que es donde la dirección es el dato que se investiga, no se registran datos personales
-	// (AGENTS.md, reglas para agentes).
+	// The account is named **by its identifier**, not by its email: outside the sending of an email,
+	// which is where the address is the data being investigated, no personal data is logged
+	// (AGENTS.md, rules for agents).
 	logs.LogSuccess("entrada por el directorio (" + account.Origin + ") de la cuenta #" + strconv.FormatInt(account.ID, 10))
 
 	return Session{
@@ -480,11 +484,11 @@ func (s *Service) sesionDeDirectorio(datos auth.DirectoryAccount) (Session, erro
 	}, nil
 }
 
-// keycloakDelMetodo devuelve con quién hablar de Keycloak, **si el método puesto es el suyo**.
+// It returns who to talk to about Keycloak, **if the method set is its own**.
 //
-// Con el método en local o en AD ese camino no existe: contestar que no está configurado es lo que ya
-// sabe leer la pantalla de entrada, y evita una segunda clave para lo mismo.
-func (s *Service) keycloakDelMetodo() (Keycloak, error) {
+// With the local or AD method that path does not exist: answering that it is not configured is what
+// the login screen already knows how to read, and it avoids a second key for the same thing.
+func (s *Service) keycloakOfMethod() (Keycloak, error) {
 	acceso, err := s.acceso()
 	if err != nil {
 		return nil, err
@@ -494,7 +498,7 @@ func (s *Service) keycloakDelMetodo() (Keycloak, error) {
 		return nil, ErrOIDCNotConfigured
 	}
 
-	keycloak := s.keycloakDe(acceso.OIDC)
+	keycloak := s.keycloakOf(acceso.OIDC)
 	if !keycloak.Configured() {
 		return nil, ErrOIDCNotConfigured
 	}
@@ -502,13 +506,13 @@ func (s *Service) keycloakDelMetodo() (Keycloak, error) {
 	return keycloak, nil
 }
 
-// StartKeycloak devuelve la dirección a la que hay que mandar el navegador para entrar por Keycloak.
+// StartKeycloak returns the address the browser must be sent to in order to sign in through Keycloak.
 //
-// **El `state` se acuña aquí y viaja firmado**: es lo que permite comprobar en la vuelta que la
-// entrada la empezó esta instalación y que no ha pasado demasiado tiempo, sin cookies y sin guardar
-// nada (docs/modules/auth.md, sección 5.3).
+// **The `state` is minted here and travels signed**: it is what makes it possible to check on the
+// return that the sign-in was started by this installation and that not too much time has passed,
+// without cookies and without storing anything (docs/modules/auth.md, section 5.3).
 func (s *Service) StartKeycloak() (string, error) {
-	keycloak, err := s.keycloakDelMetodo()
+	keycloak, err := s.keycloakOfMethod()
 	if err != nil {
 		return "", err
 	}
@@ -521,94 +525,96 @@ func (s *Service) StartKeycloak() (string, error) {
 	return keycloak.AuthURL(state)
 }
 
-// KeycloakCallback cierra la vuelta de Keycloak y devuelve **la dirección a la que mandar al
-// navegador**, que es siempre la pantalla de entrada: con el token en el fragmento si se ha entrado, y
-// con la clave del fallo si no.
+// KeycloakCallback closes the Keycloak return and returns **the address to send the browser to**,
+// which is always the login screen: with the token in the fragment if signing in succeeded, and with
+// the failure key if it did not.
 //
-// Devuelve una dirección y no un error a propósito: esto lo recibe un navegador en mitad de un
-// recorrido, así que hasta cuando sale mal hay que dejar a la persona en un sitio donde se le pueda
-// contar qué ha pasado (docs/modules/auth.md, decisión 30).
+// It returns an address and not an error on purpose: this is received by a browser in the middle of a
+// journey, so even when it goes wrong the person has to be left somewhere they can be told what
+// happened (docs/modules/auth.md, decision 30).
 func (s *Service) KeycloakCallback(state, code string) string {
-	vuelta := s.direccionDeVuelta()
+	vuelta := s.addressOfVuelta()
 
-	keycloak, err := s.keycloakDelMetodo()
+	keycloak, err := s.keycloakOfMethod()
 	if err != nil {
-		return vuelta + "#error=" + claveDeOIDC(err)
+		return vuelta + "#error=" + keyOfOIDC(err)
 	}
 
 	if err := auth.VerifyState(s.cfg.TokenSecret, state, s.now()); err != nil {
-		// Ni el `state` ni el código se registran: sólo que la vuelta no valía. Un `state` que no vale
-		// es o alguien que se entretuvo más de cinco minutos, o alguien probando a fabricarse una
-		// vuelta; el log lo distingue por el motivo.
+		// Neither the `state` nor the code is logged: only that the return was not valid. A `state`
+		// that is not valid is either someone who took more than five minutes, or someone trying to
+		// forge a return; the log distinguishes it by the reason.
 		logs.LogWarning("vuelta de Keycloak con un state que no vale: " + err.Error())
 		return vuelta + "#error=auth.oidc.state"
 	}
 
-	datos, err := keycloak.Exchange(code)
+	data, err := keycloak.Exchange(code)
 	if err != nil {
 		logs.LogWarning("la vuelta de Keycloak no se pudo completar: " + err.Error())
-		return vuelta + "#error=" + claveDeOIDC(err)
+		return vuelta + "#error=" + keyOfOIDC(err)
 	}
 
-	sesion, err := s.sesionDeDirectorio(datos)
+	session, err := s.sessionOfDirectorio(data)
 	if err != nil {
-		// La cuenta no se pudo dejar al día. El detalle va al log; a la pantalla, la clave si es de
-		// las que ya sabe leer.
+		// The account could not be brought up to date. The detail goes to the log; to the screen,
+		// the key if it is one of those it already knows how to read.
 		logs.LogWarning("la cuenta que vuelve de Keycloak no se pudo dejar al día: " + err.Error())
-		return vuelta + "#error=" + claveDeCuenta(err)
+		return vuelta + "#error=" + keyOfAccount(err)
 	}
 
-	return vuelta + "#token=" + sesion.Token
+	return vuelta + "#token=" + session.Token
 }
 
-// direccionDeVuelta es dónde se deja a quien vuelve de Keycloak: **la pantalla de entrada**, que es
-// donde empezó todo, con el token o con el fallo en el fragmento (decisión 30).
+// It is where whoever returns from Keycloak is left: **the login screen**, which is where everything
+// started, with the token or with the failure in the fragment (decision 30).
 //
-// El fragmento no viaja al servidor: no queda en los registros de nginx ni en el historial de nadie
-// como parte de una petición, y el frontend lo borra en cuanto lo usa (decisión 13).
-// zonaHoraria es la de la instalación, leída de la configuración en cada uso: cambiarla en
-// Configuración vale sin reiniciar nada. Si no se pudiera leer, **UTC**, que es lo que se hacía
-// antes de que existiera (docs/modules/settings.md, decisión 15).
-func (s *Service) zonaHoraria() *time.Location {
+// The fragment does not travel to the server: it does not remain in the nginx logs or in anyone's
+// history as part of a request, and the frontend deletes it as soon as it uses it (decision 13).
+// The time zone is the installation one, read from settings on every use: changing it in Settings
+// applies without restarting anything. If it cannot be read, **UTC**, which is what was done before
+// it existed (docs/modules/settings.md, decision 15).
+func (s *Service) timeZone() *time.Location {
 	if s.access != nil {
 		if acceso, err := s.access.Access(); err == nil {
-			if zona, err := time.LoadLocation(acceso.TimeZone); err == nil {
-				return zona
+			if zone, err := time.LoadLocation(acceso.TimeZone); err == nil {
+				return zone
 			}
 		}
 	}
 
 	return time.UTC
 }
-func (s *Service) direccionDeVuelta() string {
-	base := s.baseDeLosEnlaces()
+func (s *Service) addressOfVuelta() string {
+	base := s.baseOfTheEnlaces()
 	if base == "" {
-		// Sin dirección pública configurada se devuelve una ruta relativa, que el navegador resuelve
-		// contra el mismo sitio del que vino: es mejor que mandar a nadie a un host inventado.
+		// Without a configured public address a relative path is returned, which the browser
+		// resolves against the same site it came from: it is better than sending anyone to an
+		// invented host.
 		return "/login"
 	}
 
 	return base + "/login"
 }
 
-// ProbeDirectory prueba una configuración de directorio **sin guardarla**: es lo que hace el botón
-// «Probar la conexión» de Configuración, y lo que pide el módulo `settings` por su interfaz.
+// ProbeDirectory tests a directory configuration **without saving it**: it is what the "Test
+// connection" button in Settings does, and what the `settings` module requests through its interface.
 //
-// Abre la conexión con la cuenta de servicio, que es lo mínimo que tiene que funcionar para que
-// alguien pueda entrar. **No valida la contraseña de nadie**: eso sólo se sabe cuando alguien entra.
+// It opens the connection with the service account, which is the minimum that has to work for someone
+// to be able to sign in. **It does not validate anyone's password**: that is only known when someone
+// signs in.
 func (s *Service) ProbeDirectory(cfg config.Directory) error {
 	return NewLDAP(cfg).Probe()
 }
 
-// ProbeKeycloak prueba una configuración de Keycloak sin guardarla: lee el documento del reino y
-// comprueba que dice dónde está su pantalla de entrada, que es por donde se empieza a entrar.
+// ProbeKeycloak tests a Keycloak configuration without saving it: it reads the realm document and
+// checks that it says where its login screen is, which is where signing in starts.
 func (s *Service) ProbeKeycloak(cfg config.OIDC) error {
 	return NewOIDC(cfg).Probe()
 }
 
-// claveDeOIDC traduce el fallo del camino de OIDC a la clave que lee la pantalla de entrada
-// (docs/modules/auth.md, sección 10).
-func claveDeOIDC(err error) string {
+// claveDeOIDC translates the OIDC path failure into the key the login screen reads
+// (docs/modules/auth.md, section 10).
+func keyOfOIDC(err error) string {
 	switch {
 	case errors.Is(err, ErrOIDCNotConfigured):
 		return "auth.oidc.notConfigured"
@@ -621,29 +627,29 @@ func claveDeOIDC(err error) string {
 	}
 }
 
-// clavesDeCuenta son las claves del módulo de cuentas que la pantalla de entrada ya sabe leer.
+// clavesDeCuenta are the keys of the accounts module that the login screen already knows how to read.
 //
-// Se comparan **por su texto** porque `auth` no puede importar `users` (regla dura de modularidad):
-// la clave es el contrato entre los dos, y ese contrato es público. Cualquier otra cosa que devuelva
-// el módulo de cuentas es un fallo de dentro, y a la pantalla le llega el mensaje genérico mientras
-// el detalle queda en el log.
-var clavesDeCuenta = map[string]bool{
+// They are compared **by their text** because `auth` cannot import `users` (hard modularity rule):
+// the key is the contract between the two, and that contract is public. Anything else returned by the
+// accounts module is an internal failure, and the screen gets the generic message while the detail
+// stays in the log.
+var keysOfAccount = map[string]bool{
 	"users.email.invalid":    true,
 	"users.email.duplicated": true,
 	"users.origin.unknown":   true,
 	"users.accountInactive":  true,
 }
 
-// claveDeCuenta devuelve la clave del fallo de la cuenta, si es de las que se pueden contar.
-func claveDeCuenta(err error) string {
-	if clavesDeCuenta[err.Error()] {
+// claveDeCuenta returns the account failure key, if it is one of those that can be told.
+func keyOfAccount(err error) string {
+	if keysOfAccount[err.Error()] {
 		return err.Error()
 	}
 
 	return "auth.oidc.rejected"
 }
 
-// factorySession firma la sesión de la cuenta de fábrica.
+// factorySession signs the factory account session.
 func (s *Service) factorySession() (Session, error) {
 	now := s.now()
 
@@ -659,7 +665,7 @@ func (s *Service) factorySession() (Session, error) {
 		Account: auth.Account{
 			ID:       0,
 			Name:     "Administrador",
-			Role:     auth.RoleAdministrador,
+			Role:     auth.RoleAdministrator,
 			IsAdmin:  true,
 			Origin:   auth.OriginLocal,
 			IsActive: true,
@@ -667,18 +673,18 @@ func (s *Service) factorySession() (Session, error) {
 	}, nil
 }
 
-// Logout no invalida nada, porque no hay tabla de sesiones que tocar: deja constancia en el log, que
-// es la forma de saber cuándo alguien dijo que se iba (docs/modules/auth.md, sección 8).
+// Logout invalidates nothing, because there is no session table to touch: it leaves a trace in the
+// log, which is the way to know when someone said they were leaving (docs/modules/auth.md, section 8).
 func (s *Service) Logout(identity auth.Identity) {
 	logs.LogInfo("cierre de sesión de la cuenta " + labelOf(identity))
 }
 
-// Invite emite el enlace de alta (24 horas) y manda el correo. Lo llama el módulo de cuentas.
+// Invite issues the invitation link (24 hours) and sends the email. The accounts module calls it.
 func (s *Service) Invite(account auth.Account, requestedBy *int64) error {
 	return s.sendLink(account, repositories.PurposeInvitation, TemplateInvitation, InvitationDuration, requestedBy)
 }
 
-// Recovery emite el enlace de recuperación (1 hora) y manda el correo.
+// Recovery issues the recovery link (1 hour) and sends the email.
 func (s *Service) Recovery(account auth.Account, requestedBy *int64) error {
 	if s.protectedAccount(account.Email) {
 		return ErrSharedAccountProtected
@@ -686,22 +692,22 @@ func (s *Service) Recovery(account auth.Account, requestedBy *int64) error {
 	return s.sendLink(account, repositories.PurposeRecovery, TemplateRecovery, RecoveryDuration, requestedBy)
 }
 
-// ForgotPassword manda el enlace de recuperación si la cuenta existe, y responde igual si no.
+// ForgotPassword sends the recovery link if the account exists, and responds the same if it does not.
 //
-// Que exista o no es información que no se da: si el endpoint dijera «esa cuenta no existe», serviría
-// para averiguar quién trabaja aquí (docs/modules/auth.md, sección 8).
+// Whether it exists or not is information that is not given: if the endpoint said "that account does
+// not exist", it would serve to find out who works here (docs/modules/auth.md, section 8).
 func (s *Service) ForgotPassword(email string) error {
 	account, err := s.accounts.ByEmail(strings.TrimSpace(email))
 	if errors.Is(err, auth.ErrAccountNotFound) {
-		// Se hace como si se hubiera mandado. Y se tarda lo mismo, que es lo que impide deducirlo
-		// cronometrando la respuesta.
+		// It is done as if it had been sent. And it takes the same time, which is what prevents
+		// deducing it by timing the response.
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 
-	// A una cuenta de directorio no se le manda nada: su contraseña no está aquí.
+	// A directory account is not sent anything: its password is not here.
 	if account.IsDirectory() || !account.IsActive {
 		return nil
 	}
@@ -710,20 +716,20 @@ func (s *Service) ForgotPassword(email string) error {
 	}
 
 	if err := s.Recovery(account, nil); err != nil {
-		// El fallo se registra, pero la respuesta sigue siendo la misma: quien pregunta no tiene por
-		// qué saber si el correo salió.
+		// The failure is logged, but the response stays the same: whoever asks does not need to know
+		// whether the email went out.
 		logs.LogError("no se pudo mandar el enlace de recuperación: " + err.Error())
 	}
 
 	return nil
 }
 
-// ResetPassword establece la contraseña con el token de un enlace, sin saber la anterior.
+// ResetPassword sets the password with a link token, without knowing the previous one.
 func (s *Service) ResetPassword(token, password, ip string) error {
-	// **La contraseña se comprueba antes de gastar el enlace**, y el orden importa: un enlace de un
-	// solo uso que se gasta cuando la contraseña no vale deja a la persona sin poder arreglarlo —pide
-	// otro y vuelve a empezar—, y el error que acaba de leer ya le decía qué tenía que cambiar
-	// (docs/modules/auth.md, sección 4).
+	// **The password is checked before spending the link**, and the order matters: a single-use link
+	// that is spent when the password is not valid leaves the person unable to fix it —they request
+	// another and start over—, and the error they just read already told them what had to change
+	// (docs/modules/auth.md, section 4).
 	hash, err := HashPassword(password)
 	if err != nil {
 		return err
@@ -741,17 +747,18 @@ func (s *Service) ResetPassword(token, password, ip string) error {
 		return err
 	}
 
-	// Y se avisa: es la única forma de que alguien se entere de que han entrado en su cuenta.
+	// And a notice is sent: it is the only way for someone to find out that their account has been
+	// accessed.
 	s.notifyPasswordChanged(account, ip)
 
 	return nil
 }
 
-// ChangePassword cambia la contraseña propia, y exige la actual.
+// ChangePassword changes one's own password, and requires the current one.
 func (s *Service) ChangePassword(identity auth.Identity, current, password, ip string) error {
 	if identity.Factory {
-		// La contraseña de la cuenta de fábrica no se cambia desde aquí: vive en la configuración de
-		// la instalación y se cambia allí (docs/usuarios-y-permisos.md, sección 8).
+		// The factory account password is not changed from here: it lives in the installation
+		// settings and is changed there (docs/usuarios-y-permisos.md, section 8).
 		return ErrPasswordNotLocal
 	}
 
@@ -790,11 +797,11 @@ func (s *Service) protectedAccount(email string) bool {
 	return suffix != "" && strings.HasSuffix(strings.ToLower(strings.TrimSpace(email)), suffix)
 }
 
-// sendLink emite el enlace, lo guarda y manda el correo.
+// sendLink issues the link, stores it and sends the email.
 //
-// El envío va **en segundo plano**: un fallo de correo no puede tumbar el alta ni el reseteo, porque
-// la cuenta ya está creada o el enlace ya está emitido, y el correo se puede volver a lanzar
-// (docs/modules/users.md, sección 5).
+// The sending runs **in the background**: a mail failure cannot bring down the invitation or the
+// reset, because the account is already created or the link is already issued, and the email can be
+// launched again (docs/modules/users.md, section 5).
 func (s *Service) sendLink(account auth.Account, purpose, template string, duration time.Duration, requestedBy *int64) error {
 	token, err := newToken()
 	if err != nil {
@@ -810,137 +817,139 @@ func (s *Service) sendLink(account auth.Account, purpose, template string, durat
 		CreatedBy: requestedBy,
 	}
 
-	// Guardar el enlace antes de mandarlo: si el correo sale y el enlace no está guardado, llega un
-	// enlace que no vale para nada.
+	// Store the link before sending it: if the email goes out and the link is not stored, a link that
+	// is good for nothing arrives.
 	if err := s.tokens.Create(registro); err != nil {
 		return err
 	}
 
-	// **El enlace se arma antes de mandar nada** (decisión 14): sin dirección pública no hay enlace, y
-	// es mejor fallar aquí —con su clave, que la pantalla traduce— que mandar un correo con un enlace
-	// roto que nadie va a poder usar.
+	// **The link is built before sending anything** (decision 14): without a public address there is
+	// no link, and it is better to fail here —with its key, which the screen translates— than to send
+	// an email with a broken link that nobody will be able to use.
 	enlace, err := s.link(token)
 	if err != nil {
 		return err
 	}
 
-	idioma := s.idiomaGlobal()
-	s.mailer.SendAsync(template, idioma, []string{account.Email}, map[string]string{
-		"nombre":    account.Name,
-		"enlace":    enlace,
-		"caducidad": expiryTextFor(idioma, duration),
+	language := s.languageGlobal()
+	s.mailer.SendAsync(template, language, []string{account.Email}, map[string]string{
+		"name":   account.Name,
+		"link":   enlace,
+		"expiry": expiryTextFor(language, duration),
 	})
 
 	return nil
 }
 
-// consumeToken comprueba el token de un enlace y lo gasta.
+// consumeToken checks a link token and spends it.
 //
-// Devuelve la cuenta dueña del enlace. Los tres motivos por los que un enlace no vale —no existe, ya
-// se usó, ha caducado— se distinguen, porque la pantalla puede decir «pide otro» en los tres casos
-// pero el log agradece saber cuál fue.
+// It returns the account that owns the link. The three reasons why a link is not valid —it does not
+// exist, it was already used, it has expired— are distinguished, because the screen can say "request
+// another one" in all three cases but the log appreciates knowing which one it was.
 func (s *Service) consumeToken(token string, expectPurpose *string) (auth.Account, error) {
 	token = strings.TrimSpace(token)
 	if !TokenIsWellFormed(token) {
 		return auth.Account{}, ErrTokenUsed
 	}
 
-	encontrado, err := s.tokens.FindByHash(hashToken(token))
+	found, err := s.tokens.FindByHash(hashToken(token))
 	if errors.Is(err, repositories.ErrTokenNotFound) {
-		// O nunca existió, o lo sustituyó uno más nuevo: los anteriores se borran al emitir otro.
+		// Either it never existed, or a newer one replaced it: the previous ones are deleted when
+		// another is issued.
 		return auth.Account{}, ErrTokenUsed
 	}
 	if err != nil {
 		return auth.Account{}, err
 	}
 
-	if encontrado.Used() {
+	if found.Used() {
 		return auth.Account{}, ErrTokenUsed
 	}
 
-	if expectPurpose != nil && encontrado.Purpose != *expectPurpose {
+	if expectPurpose != nil && found.Purpose != *expectPurpose {
 		return auth.Account{}, ErrTokenUsed
 	}
 
 	now := s.now()
-	if encontrado.Expired(now) {
+	if found.Expired(now) {
 		return auth.Account{}, ErrTokenExpired
 	}
 
-	account, err := s.accounts.ByID(encontrado.UserID)
+	account, err := s.accounts.ByID(found.UserID)
 	if err != nil {
 		return auth.Account{}, err
 	}
 
-	// Se gasta antes de tocar la contraseña, y sólo si seguía sin usar: dos peticiones a la vez con el
-	// mismo enlace no pueden pasar las dos.
-	gastado, err := s.tokens.MarkUsed(encontrado.ID, now)
+	// It is spent before touching the password, and only if it was still unused: two requests at the
+	// same time with the same link cannot both go through.
+	used, err := s.tokens.MarkUsed(found.ID, now)
 	if err != nil {
 		return auth.Account{}, err
 	}
-	if !gastado {
+	if !used {
 		return auth.Account{}, ErrTokenUsed
 	}
 
 	return account, nil
 }
 
-// notifyPasswordChanged manda el aviso de cambio, en segundo plano.
+// notifyPasswordChanged sends the change notice, in the background.
 func (s *Service) notifyPasswordChanged(account auth.Account, ip string) {
 	if strings.TrimSpace(ip) == "" {
 		ip = "desconocida"
 	}
 
-	s.mailer.SendAsync(TemplatePasswordChanged, s.idiomaGlobal(), []string{account.Email}, map[string]string{
-		"nombre": account.Name,
-		// **La fecha del aviso se escribe en la zona de la instalación** (decisión 15): es lo que lee una
-		// persona, y en UTC le saldría a una hora que no es la suya.
-		"cuando": s.now().In(s.zonaHoraria()).Format("2006-01-02 15:04"),
-		"ip":     ip,
+	s.mailer.SendAsync(TemplatePasswordChanged, s.languageGlobal(), []string{account.Email}, map[string]string{
+		"name": account.Name,
+		// **The date of the notice is written in the installation time zone** (decision 15): it is
+		// what a person reads, and in UTC it would show at a time that is not theirs.
+		"when": s.now().In(s.timeZone()).Format("2006-01-02 15:04"),
+		"ip":   ip,
 	})
 }
 
-func (s *Service) idiomaGlobal() string {
-	if s.idioma != nil {
-		if idioma, err := s.idioma.Language(); err == nil && (idioma == "es" || idioma == "en") {
-			return idioma
+func (s *Service) languageGlobal() string {
+	if s.language != nil {
+		if language, err := s.language.Language(); err == nil && (language == "es" || language == "en") {
+			return language
 		}
 	}
 	return "es"
 }
 
-// link construye el enlace a la pantalla de establecer contraseña.
+// link builds the link to the set-password screen.
 //
-// El token viaja en el **fragmento**, que el navegador no manda al servidor: así no acaba en el
-// registro de accesos de nginx ni en ningún log (docs/modules/auth.md, decisión 22).
+// The token travels in the **fragment**, which the browser does not send to the server: that way it
+// does not end up in the nginx access log or in any log (docs/modules/auth.md, decision 22).
 func (s *Service) link(token string) (string, error) {
-	// **Sin dirección pública no hay enlace que mandar**: se devuelve el fallo con su clave en vez de
-	// un enlace roto, que es lo que el responsable pidió que no pasara (decisión 14).
-	base := s.baseDeLosEnlaces()
+	// **Without a public address there is no link to send**: the failure is returned with its key
+	// instead of a broken link, which is what the person in charge asked should not happen
+	// (decision 14).
+	base := s.baseOfTheEnlaces()
 	if base == "" {
-		return "", ErrSinDireccionPublica
+		return "", ErrWithoutAddressPublic
 	}
 
 	return base + "/set-password#token=" + token, nil
 }
 
-// expiryTextFor devuelve el texto de la caducidad en el idioma global.
+// expiryTextFor returns the expiry text in the global language.
 func expiryTextFor(language string, duration time.Duration) string {
-	if textos, ok := expiryText[language]; ok {
-		if texto, ok := textos[duration]; ok {
-			return texto
+	if texts, ok := expiryText[language]; ok {
+		if text, ok := texts[duration]; ok {
+			return text
 		}
 	}
 	return expiryText["es"][duration]
 }
 
-// subjectOf es lo que va en el `sub` del token: el identificador de la cuenta.
+// subjectOf is what goes in the `sub` of the token: the account identifier.
 func subjectOf(account auth.Account) string {
 	return strconv.FormatInt(account.ID, 10)
 }
 
-// labelOf describe una cuenta para el log **sin datos personales**: ni el nombre ni el correo, sólo
-// el identificador (AGENTS.md, reglas para agentes).
+// labelOf describes an account for the log **without personal data**: neither the name nor the email,
+// only the identifier (AGENTS.md, rules for agents).
 func labelOf(identity auth.Identity) string {
 	if identity.Factory {
 		return "de la cuenta de fábrica"

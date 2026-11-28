@@ -12,103 +12,103 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// Los dos campos que redacta el motor de IA (`docs/modules/ai.md`). Son los mismos nombres que usa
-// su tabla, y se declaran aquí para no escribirlos de dos maneras.
+// The two fields written by the AI engine (`docs/modules/ai.md`). They are the same names its
+// table uses, and they are declared here to avoid writing them two ways.
 const (
-	TipoSummary          = "summary"
-	TipoUltimaAccion     = "ultima_accion"
-	sufijoInsightInterno = "::internal"
+	KindSummary           = "summary"
+	KindLastAction        = "last_action"
+	sufijoInsightInternal = "::internal"
 )
 
-// Resumen es un texto del motor en el idioma global, con su estado y la clave del error.
-type Resumen struct {
-	Estado   string
+// Summary is an engine text in the global language, with its state and the error key.
+type Summary struct {
+	State    string
 	Text     string
 	Language string
 	ErrorKey string
 }
 
-// Resumenes son los dos campos de un ticket.
-type Resumenes struct {
-	Summary      Resumen
-	UltimaAccion Resumen
+// Summaries are the two fields of a ticket.
+type Summaries struct {
+	Summary    Summary
+	LastAction Summary
 }
 
-// EntradaDeResumen es el encargo que se le hace al motor: un ticket, un campo y el texto ya armado.
-type EntradaDeResumen struct {
-	Numero string
-	// Tipo es `motivo` o `ultima_accion`.
-	Tipo string
-	// Texto lo arma este módulo, que es quien tiene el ticket: asunto, descripción, adjuntos y
-	// conversación, ya en texto plano (`textoParaElMotor`).
-	Texto string
+// SummaryInput is the assignment given to the engine: a ticket, a field, and the already assembled text.
+type SummaryInput struct {
+	Number string
+	// Kind is `summary` or `last_action`.
+	Kind string
+	// Text is assembled by this module, which is the one that has the ticket: subject, description, attachments, and
+	// conversation, already in plain text (`textToEngine`).
+	Text string
 }
 
-// Insights es lo que este módulo necesita del motor de IA.
+// Insights is what this module needs from the AI engine.
 //
-// Se declara aquí, en quien lo usa, y lo cumple el módulo `ai` sin saber que existe: así ninguno de
-// los dos importa al otro y quien los une es `main.go` (`docs/arquitectura.md`, sección 4). La misma
-// forma que tienen `Accounts` y `Mailer`.
+// It is declared here, where it is used, and the `ai` module fulfills it without knowing it exists: thus neither of
+// the two imports the other and `main.go` joins them (`docs/arquitectura.md`, section 4). The same
+// shape that `Accounts` and `Mailer` have.
 type Insights interface {
-	// Pedir apunta un resumen y **vuelve enseguida**: no espera al motor (decisión 2).
-	Pedir(EntradaDeResumen)
-	// De devuelve lo que hay de esos tickets, **en bloque**: una consulta por página, no una por fila
-	// (decisión 9).
-	De(numeros []string) (map[string]Resumenes, error)
+	// Request records a summary and **returns immediately**: it does not wait for the engine (decision 2).
+	Request(SummaryInput)
+	// Of returns what exists for those tickets, **in bulk**: one query per page, not one per row
+	// (decision 9).
+	Of(numbers []string) (map[string]Summaries, error)
 }
 
-// SetInsights engancha el motor de IA. Si no se llama —o se llama con nada—, los dos campos se quedan
-// sin texto y **todo lo demás funciona igual**: la mesa de ayuda no depende del motor.
+// SetInsights hooks up the AI engine. If it is not called —or called with nothing—, the two fields remain
+// without text and **everything else works the same**: the help desk does not depend on the engine.
 func (s *Service) SetInsights(insights Insights) {
 	s.insights = insights
 }
 
-// pedirAlMotor le pide al motor los resúmenes de ese ticket, con el texto ya armado.
+// requestToEngine asks the engine for that ticket's summaries, with the text already assembled.
 //
-// **No devuelve error a propósito**: quien crea un ticket, comenta o lo mueve no puede quedarse
-// esperando a un contenedor que puede estar caído. Si el texto no se puede armar, o el motor no está,
-// se deja dicho en el log y el campo se queda como estaba (decisión 2).
-func (s *Service) pedirAlMotor(numero string, tipos ...string) {
+// **It deliberately returns no error**: whoever creates a ticket, comments, or moves it cannot stay
+// waiting for a container that may be down. If the text cannot be assembled, or the engine is not there,
+// it is recorded in the log and the field stays as it was (decision 2).
+func (s *Service) requestToEngine(number string, kinds ...string) {
 	if s.insights == nil {
 		return
 	}
 
-	texto, err := s.textoParaElMotorConPrivados(numero, false)
+	text, err := s.textToTheEngineWithPrivates(number, false)
 	if err != nil {
-		logs.LogWarning("no se pudo armar el texto para el resumen del ticket " + numero)
+		logs.LogWarning("no se pudo armar el texto para el resumen del ticket " + number)
 		return
 	}
 
-	for _, tipo := range tipos {
-		s.insights.Pedir(EntradaDeResumen{Numero: numero, Tipo: tipo, Texto: texto})
+	for _, kind := range kinds {
+		s.insights.Request(SummaryInput{Number: number, Kind: kind, Text: text})
 	}
 
-	// Un principal conserva además una versión interna que sí incorpora las notas privadas. El
-	// sufijo es una clave técnica opaca: nunca sale por la API ni cambia el número del ticket.
-	if !strings.HasPrefix(numero, "INT-") {
-		textoInterno, errorInterno := s.textoParaElMotorConPrivados(numero, true)
-		if errorInterno == nil {
-			for _, tipo := range tipos {
-				s.insights.Pedir(EntradaDeResumen{Numero: numero + sufijoInsightInterno, Tipo: tipo, Texto: textoInterno})
+	// A main ticket also keeps an internal version that does include private notes. The
+	// suffix is an opaque technical key: it never leaves through the API or changes the ticket's number.
+	if !strings.HasPrefix(number, "INT-") {
+		textInternal, errorInternal := s.textToTheEngineWithPrivates(number, true)
+		if errorInternal == nil {
+			for _, kind := range kinds {
+				s.insights.Request(SummaryInput{Number: number + sufijoInsightInternal, Kind: kind, Text: textInternal})
 			}
 		}
 	}
 }
 
-// TextoParaElMotor arma el texto de un ticket, y lo usa el módulo `ai` para **volver a pedir** un
-// resumen que quedó a medias cuando el backend se reinició: la cola vive en memoria y el texto no se
-// guarda, así que hay que volver a construirlo (docs/modules/ai.md, decisión 10).
+// TextToEngine assembles a ticket's text, and the `ai` module uses it to **re-request** a
+// summary that was left halfway when the backend restarted: the queue lives in memory and the text is not
+// stored, so it must be rebuilt (docs/modules/ai.md, decision 10).
 //
-// Se declara aquí y `ai` lo cumple por su cuenta: ninguno de los dos módulos importa al otro.
-func (s *Service) TextoParaElMotor(numero string) (string, error) {
-	interno := strings.HasSuffix(numero, sufijoInsightInterno)
-	numero = strings.TrimSuffix(numero, sufijoInsightInterno)
-	return s.textoParaElMotorConPrivados(numero, interno)
+// It is declared here and `ai` fulfills it on its own: neither module imports the other.
+func (s *Service) TextToEngine(number string) (string, error) {
+	internal := strings.HasSuffix(number, sufijoInsightInternal)
+	number = strings.TrimSuffix(number, sufijoInsightInternal)
+	return s.textToTheEngineWithPrivates(number, internal)
 }
 
-// NumerosParaRegenerarInsights enumera los dos tipos sin cruzar la frontera de datos: `ai`
-// decide versiones, pero `tickets` sigue siendo quien conoce dónde viven sus números.
-func (s *Service) NumerosParaRegenerarInsights() ([]string, error) {
+// NumbersToRegenerateInsights enumerates the two types without crossing the data boundary: `ai`
+// decides versions, but `tickets` is still the one that knows where its numbers live.
+func (s *Service) NumbersToRegenerateInsights() ([]string, error) {
 	type fila struct{ Number string }
 	var filas []fila
 	err := s.tickets.DB().Raw(`
@@ -120,370 +120,377 @@ func (s *Service) NumerosParaRegenerarInsights() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	numeros := make([]string, 0, len(filas))
-	for _, actual := range filas {
-		numeros = append(numeros, actual.Number)
-		if !strings.HasPrefix(actual.Number, "INT-") {
-			numeros = append(numeros, actual.Number+sufijoInsightInterno)
+	numbers := make([]string, 0, len(filas))
+	for _, current := range filas {
+		numbers = append(numbers, current.Number)
+		if !strings.HasPrefix(current.Number, "INT-") {
+			numbers = append(numbers, current.Number+sufijoInsightInternal)
 		}
 	}
-	return numeros, nil
+	return numbers, nil
 }
 
-// textoParaElMotor arma lo que lee el motor: **el ticket en texto plano**.
+// textToEngine assembles what the engine reads: **the ticket in plain text**.
 //
-// Lo que se manda y por qué está en `docs/modules/ai.md`, sección 3: el asunto, la descripción y la
-// conversación —comentarios e historial, de lo más antiguo a lo más reciente—, **el HTML convertido a
-// texto** y **los adjuntos por su nombre**, nunca su contenido. El recorte, si el texto es largo, lo
-// hace el módulo `ai` (decisión 6), que es quien conoce el tope: aquí se manda lo que hay.
-func (s *Service) textoParaElMotor(numero string) (string, error) {
-	return s.textoParaElMotorConPrivados(numero, true)
+// What is sent and why is in `docs/modules/ai.md`, section 3: the subject, the description, and the
+// conversation —comments and history, from oldest to newest—, **the HTML converted to
+// text** and **the attachments by their name**, never their content. Trimming long text is done
+// by the `ai` module (decision 6), which is the one that knows the limit: here what exists is sent.
+func (s *Service) textToEngine(number string) (string, error) {
+	return s.textToTheEngineWithPrivates(number, true)
 }
 
-func (s *Service) textoParaElMotorConPrivados(numero string, incluirPrivados bool) (string, error) {
-	idioma := "es"
+func (s *Service) textToTheEngineWithPrivates(number string, incluirPrivates bool) (string, error) {
+	language := "es"
 	if s.language != nil {
-		if actual, err := s.language.Language(); err == nil && actual == "en" {
-			idioma = "en"
+		if current, err := s.language.Language(); err == nil && current == "en" {
+			language = "en"
 		}
 	}
-	principal, esInterno, hay, err := s.porNumero(numero)
+	main, isInternal, there_is, err := s.byNumber(number)
 	if err != nil {
 		return "", err
 	}
 
-	interno, tieneInterno, err := s.tickets.InternalByTicket(principal.ID)
+	internal, hasInternal, err := s.tickets.InternalByTicket(main.ID)
 	if err != nil {
 		return "", err
 	}
 
-	destinoPrincipal := repositories.DestinoDePrincipal(principal.ID)
-	comentariosPrincipal, adjuntosPrincipal, historialPrincipal, err := s.conversacionDe(destinoPrincipal)
+	destinationMain := repositories.DestinationOfMain(main.ID)
+	commentsMain, attachmentsMain, historyMain, err := s.conversacionOf(destinationMain)
 	if err != nil {
 		return "", err
 	}
-	if !incluirPrivados {
-		privados := make(map[int64]struct{})
-		publicos := comentariosPrincipal[:0]
-		for _, comentario := range comentariosPrincipal {
-			if comentario.Visibility == VisibilityPrivate {
-				privados[comentario.ID] = struct{}{}
+	if !incluirPrivates {
+		privates := make(map[int64]struct{})
+		publics := commentsMain[:0]
+		for _, comment := range commentsMain {
+			if comment.Visibility == VisibilityPrivate {
+				privates[comment.ID] = struct{}{}
 				continue
 			}
-			publicos = append(publicos, comentario)
+			publics = append(publics, comment)
 		}
-		comentariosPrincipal = publicos
-		adjuntosPublicos := adjuntosPrincipal[:0]
-		for _, adjunto := range adjuntosPrincipal {
-			if adjunto.CommentID != nil {
-				if _, privado := privados[*adjunto.CommentID]; privado {
+		commentsMain = publics
+		attachmentsPublics := attachmentsMain[:0]
+		for _, attachment := range attachmentsMain {
+			if attachment.CommentID != nil {
+				if _, private := privates[*attachment.CommentID]; private {
 					continue
 				}
 			}
-			adjuntosPublicos = append(adjuntosPublicos, adjunto)
+			attachmentsPublics = append(attachmentsPublics, attachment)
 		}
-		adjuntosPrincipal = adjuntosPublicos
-		historialPublico := historialPrincipal[:0]
-		for _, entrada := range historialPrincipal {
-			if entrada.Event != "comment_visibility_changed" {
-				historialPublico = append(historialPublico, entrada)
+		attachmentsMain = attachmentsPublics
+		historyPublic := historyMain[:0]
+		for _, input := range historyMain {
+			if input.Event != "comment_visibility_changed" {
+				historyPublic = append(historyPublic, input)
 			}
 		}
-		historialPrincipal = historialPublico
+		historyMain = historyPublic
 	}
 
-	var comentariosInterno []repositories.Comment
-	var adjuntosInterno []repositories.Attachment
-	var historialInterno []repositories.HistoryEntry
-	if tieneInterno {
-		comentariosInterno, adjuntosInterno, historialInterno, err = s.conversacionDe(repositories.DestinoDeInterno(interno.ID))
+	var commentsInternal []repositories.Comment
+	var attachmentsInternal []repositories.Attachment
+	var historyInternal []repositories.HistoryEntry
+	if hasInternal {
+		commentsInternal, attachmentsInternal, historyInternal, err = s.conversacionOf(repositories.DestinationOfInternal(internal.ID))
 		if err != nil {
 			return "", err
 		}
 	}
-	observadoresPrincipal, err := s.conversation.Observers(s.tickets.DB(), destinoPrincipal)
+	observersMain, err := s.conversation.Observers(s.tickets.DB(), destinationMain)
 	if err != nil {
 		return "", err
 	}
-	var observadoresInterno []repositories.TicketObserver
-	if tieneInterno {
-		observadoresInterno, err = s.conversation.Observers(s.tickets.DB(), repositories.DestinoDeInterno(interno.ID))
+	var observersInternal []repositories.TicketObserver
+	if hasInternal {
+		observersInternal, err = s.conversation.Observers(s.tickets.DB(), repositories.DestinationOfInternal(internal.ID))
 		if err != nil {
 			return "", err
 		}
 	}
 
-	comentarios := comentariosPrincipal
-	adjuntos := adjuntosPrincipal
-	historial := historialPrincipal
-	estadoObjetivo := principal.State
-	razonObjetivo := TextoPlano(principal.Description)
-	if esInterno {
-		comentarios = comentariosInterno
-		adjuntos = adjuntosInterno
-		historial = historialInterno
-		estadoObjetivo = interno.State
-		razonObjetivo = TextoPlano(interno.EscalationReason)
+	comments := commentsMain
+	attachments := attachmentsMain
+	history := historyMain
+	stateObjetivo := main.State
+	razonObjetivo := TextPlano(main.Description)
+	if isInternal {
+		comments = commentsInternal
+		attachments = attachmentsInternal
+		history = historyInternal
+		stateObjetivo = internal.State
+		razonObjetivo = TextPlano(internal.EscalationReason)
 	}
 
-	// Los nombres de las personas que aparecen: para el motor, «Soporte pidió una captura» dice más que
-	// «la cuenta 42 pidió una captura». Son los mismos datos que ya se ven en el ticket.
-	ids := []int64{principal.RequesterID, principal.CreatedByID}
-	if principal.AssigneeID != nil {
-		ids = append(ids, *principal.AssigneeID)
+	// The names of the people who appear: for the engine, “Support asked for a screenshot” says more than
+	// “account 42 asked for a screenshot”. They are the same data already seen in the ticket.
+	ids := []int64{main.RequesterID, main.CreatedByID}
+	if main.AssigneeID != nil {
+		ids = append(ids, *main.AssigneeID)
 	}
-	if tieneInterno {
-		ids = append(ids, interno.CreatedByID)
-		if interno.AssigneeID != nil {
-			ids = append(ids, *interno.AssigneeID)
+	if hasInternal {
+		ids = append(ids, internal.CreatedByID)
+		if internal.AssigneeID != nil {
+			ids = append(ids, *internal.AssigneeID)
 		}
 	}
-	for _, grupo := range [][]repositories.Comment{comentariosPrincipal, comentariosInterno} {
+	for _, grupo := range [][]repositories.Comment{commentsMain, commentsInternal} {
 		for i := range grupo {
 			ids = append(ids, grupo[i].AuthorID)
 		}
 	}
-	for _, grupo := range [][]repositories.HistoryEntry{historialPrincipal, historialInterno} {
+	for _, grupo := range [][]repositories.HistoryEntry{historyMain, historyInternal} {
 		for i := range grupo {
 			if grupo[i].ActorID != nil {
 				ids = append(ids, *grupo[i].ActorID)
 			}
 		}
 	}
-	for _, grupo := range [][]repositories.TicketObserver{observadoresPrincipal, observadoresInterno} {
-		for _, observador := range grupo {
-			ids = append(ids, observador.AccountID, observador.AddedByID)
+	for _, grupo := range [][]repositories.TicketObserver{observersMain, observersInternal} {
+		for _, observer := range grupo {
+			ids = append(ids, observer.AccountID, observer.AddedByID)
 		}
 	}
 
-	porID, err := s.accounts.ByIDs(ids)
+	byID, err := s.accounts.ByIDs(ids)
 	if err != nil {
 		return "", err
 	}
 
-	ultimo := ultimoHecho(comentarios, historial, porID, idioma)
-	var texto strings.Builder
-	fmt.Fprintf(&texto, "[TARGET_NUMBER] %s\n", numero)
-	fmt.Fprintf(&texto, "[TARGET_STATE] %s\n", estadoObjetivo)
-	fmt.Fprintf(&texto, "[TARGET_REASON] %s\n", razonObjetivo)
-	fmt.Fprintf(&texto, "[TARGET_LAST_EVENT] %s\n", ultimo.evento)
-	fmt.Fprintf(&texto, "[TARGET_LAST_ACTOR] %s\n", ultimo.actor)
-	fmt.Fprintf(&texto, "[TARGET_LAST_STATE] %s\n", ultimo.estado)
-	fmt.Fprintf(&texto, "[TARGET_LAST_COMMENT] %s\n\n", ultimo.comentario)
-	fmt.Fprintf(&texto, "Requester: %s\nCreated by: %s\n", nombreDeCuenta(principal.RequesterID, porID), nombreDeCuenta(principal.CreatedByID, porID))
-	if principal.AssigneeID != nil {
-		fmt.Fprintf(&texto, "Main assignee: %s\n", nombreDeCuenta(*principal.AssigneeID, porID))
+	last := lastDone(comments, history, byID, language)
+	var text strings.Builder
+	fmt.Fprintf(&text, "[TARGET_NUMBER] %s\n", number)
+	fmt.Fprintf(&text, "[TARGET_STATE] %s\n", stateObjetivo)
+	fmt.Fprintf(&text, "[TARGET_REASON] %s\n", razonObjetivo)
+	fmt.Fprintf(&text, "[TARGET_LAST_EVENT] %s\n", last.evento)
+	fmt.Fprintf(&text, "[TARGET_LAST_ACTOR] %s\n", last.actor)
+	fmt.Fprintf(&text, "[TARGET_LAST_STATE] %s\n", last.state)
+	fmt.Fprintf(&text, "[TARGET_LAST_COMMENT] %s\n\n", last.comment)
+	fmt.Fprintf(&text, "Requester: %s\nCreated by: %s\n", nameOfAccount(main.RequesterID, byID), nameOfAccount(main.CreatedByID, byID))
+	if main.AssigneeID != nil {
+		fmt.Fprintf(&text, "Main assignee: %s\n", nameOfAccount(*main.AssigneeID, byID))
 	}
-	if tieneInterno {
-		fmt.Fprintf(&texto, "Internal created by: %s\n", nombreDeCuenta(interno.CreatedByID, porID))
-		if interno.AssigneeID != nil {
-			fmt.Fprintf(&texto, "Internal assignee: %s\n", nombreDeCuenta(*interno.AssigneeID, porID))
+	if hasInternal {
+		fmt.Fprintf(&text, "Internal created by: %s\n", nameOfAccount(internal.CreatedByID, byID))
+		if internal.AssigneeID != nil {
+			fmt.Fprintf(&text, "Internal assignee: %s\n", nameOfAccount(*internal.AssigneeID, byID))
 		}
 	}
 
-	if esInterno {
-		escribirContexto(&texto, "INTERNAL", interno.Number, interno.State, principal.Subject,
-			"", interno.EscalationReason, comentariosInterno, adjuntosInterno, historialInterno, porID, idioma)
-		escribirFechas(&texto, interno.CreatedAt, interno.UpdatedAt, interno.ResolvedAt, interno.ClosedAt)
-		escribirObservadores(&texto, observadoresInterno, porID)
+	if isInternal {
+		writeContext(&text, "INTERNAL", internal.Number, internal.State, main.Subject,
+			"", internal.EscalationReason, commentsInternal, attachmentsInternal, historyInternal, byID, language)
+		writeDates(&text, internal.CreatedAt, internal.UpdatedAt, internal.ResolvedAt, internal.ClosedAt)
+		writeObservers(&text, observersInternal, byID)
 	}
-	escribirContexto(&texto, "MAIN", principal.Number, principal.State, principal.Subject,
-		principal.Description, "", comentariosPrincipal, adjuntosPrincipal, historialPrincipal, porID, idioma)
-	escribirFechas(&texto, principal.CreatedAt, principal.UpdatedAt, principal.ResolvedAt, principal.ClosedAt)
-	escribirObservadores(&texto, observadoresPrincipal, porID)
-	if tieneInterno && !esInterno {
-		escribirContexto(&texto, "INTERNAL", interno.Number, interno.State, principal.Subject,
-			"", interno.EscalationReason, comentariosInterno, adjuntosInterno, historialInterno, porID, idioma)
-		escribirFechas(&texto, interno.CreatedAt, interno.UpdatedAt, interno.ResolvedAt, interno.ClosedAt)
-		escribirObservadores(&texto, observadoresInterno, porID)
+	writeContext(&text, "MAIN", main.Number, main.State, main.Subject,
+		main.Description, "", commentsMain, attachmentsMain, historyMain, byID, language)
+	writeDates(&text, main.CreatedAt, main.UpdatedAt, main.ResolvedAt, main.ClosedAt)
+	writeObservers(&text, observersMain, byID)
+	if hasInternal && !isInternal {
+		writeContext(&text, "INTERNAL", internal.Number, internal.State, main.Subject,
+			"", internal.EscalationReason, commentsInternal, attachmentsInternal, historyInternal, byID, language)
+		writeDates(&text, internal.CreatedAt, internal.UpdatedAt, internal.ResolvedAt, internal.ClosedAt)
+		writeObservers(&text, observersInternal, byID)
 	}
 
 	if s.categories != nil {
-		if categoria, e := s.categories.CategoryByID(principal.CategoryID); e == nil {
-			fmt.Fprintf(&texto, "\nCategory: %s\n", categoria.Name)
+		if main.CategoryID != nil {
+			if category, e := s.categories.CategoryByID(*main.CategoryID); e == nil {
+				fmt.Fprintf(&text, "\nCategory: %s\n", category.Name)
+			}
 		}
-		if tags, e := s.categories.TagsByTicket(principal.ID); e == nil && len(tags) > 0 {
-			fmt.Fprintf(&texto, "Tags: %s\n", strings.Join(tags, ", "))
+		if main.SystemID != nil {
+			if system, e := s.tickets.SystemByID(*main.SystemID); e == nil {
+				fmt.Fprintf(&text, "\nSystem: %s\n", system.Name)
+			}
+		}
+		if tags, e := s.categories.TagsByTicket(main.ID); e == nil && len(tags) > 0 {
+			fmt.Fprintf(&text, "Tags: %s\n", strings.Join(tags, ", "))
 		}
 	}
-	fmt.Fprintf(&texto, "Priority: %s\n", principal.Priority)
-	_ = hay
-	_ = adjuntos
+	fmt.Fprintf(&text, "Priority: %s\n", main.Priority)
+	_ = there_is
+	_ = attachments
 
-	return texto.String(), nil
+	return text.String(), nil
 }
 
-func escribirFechas(texto *strings.Builder, creada, actualizada time.Time, resuelta, cerrada *time.Time) {
-	fmt.Fprintf(texto, "Created at: %s\nUpdated at: %s\n", creada.Format(time.RFC3339), actualizada.Format(time.RFC3339))
-	if resuelta != nil {
-		fmt.Fprintf(texto, "Resolved at: %s\n", resuelta.Format(time.RFC3339))
+func writeDates(text *strings.Builder, created, updated time.Time, resolved, closed *time.Time) {
+	fmt.Fprintf(text, "Created at: %s\nUpdated at: %s\n", created.Format(time.RFC3339), updated.Format(time.RFC3339))
+	if resolved != nil {
+		fmt.Fprintf(text, "Resolved at: %s\n", resolved.Format(time.RFC3339))
 	}
-	if cerrada != nil {
-		fmt.Fprintf(texto, "Closed at: %s\n", cerrada.Format(time.RFC3339))
+	if closed != nil {
+		fmt.Fprintf(text, "Closed at: %s\n", closed.Format(time.RFC3339))
 	}
 }
 
-func nombreDeCuenta(id int64, porID map[int64]auth.Account) string {
-	if cuenta, ok := porID[id]; ok {
-		return cuenta.FullName()
+func nameOfAccount(id int64, byID map[int64]auth.Account) string {
+	if account, ok := byID[id]; ok {
+		return account.FullName()
 	}
 	return ""
 }
 
-func escribirObservadores(texto *strings.Builder, observadores []repositories.TicketObserver, porID map[int64]auth.Account) {
-	nombres := make([]string, 0, len(observadores))
-	for _, observador := range observadores {
-		if cuenta, ok := porID[observador.AccountID]; ok {
-			nombres = append(nombres, cuenta.FullName())
+func writeObservers(text *strings.Builder, observers []repositories.TicketObserver, byID map[int64]auth.Account) {
+	names := make([]string, 0, len(observers))
+	for _, observer := range observers {
+		if account, ok := byID[observer.AccountID]; ok {
+			names = append(names, account.FullName())
 		}
 	}
-	if len(nombres) > 0 {
-		fmt.Fprintf(texto, "Observers: %s\n", strings.Join(nombres, ", "))
+	if len(names) > 0 {
+		fmt.Fprintf(text, "Observers: %s\n", strings.Join(names, ", "))
 	}
 }
 
-type hechoObjetivo struct{ evento, actor, estado, comentario string }
+type doneObjetivo struct{ evento, actor, state, comment string }
 
-func ultimoHecho(comentarios []repositories.Comment, historial []repositories.HistoryEntry, porID map[int64]auth.Account, idioma string) hechoObjetivo {
-	ultimo := hechoObjetivo{}
-	var cuando time.Time
-	porComentario := make(map[int64]repositories.Comment, len(comentarios))
-	for _, comentario := range comentarios {
-		porComentario[comentario.ID] = comentario
-		if comentario.CreatedAt.After(cuando) {
-			cuando = comentario.CreatedAt
-			ultimo = hechoObjetivo{"comentario", quienEs(&comentario.AuthorID, porID, idioma), "", TextoPlano(comentario.Body)}
+func lastDone(comments []repositories.Comment, history []repositories.HistoryEntry, byID map[int64]auth.Account, language string) doneObjetivo {
+	last := doneObjetivo{}
+	var when time.Time
+	byComment := make(map[int64]repositories.Comment, len(comments))
+	for _, comment := range comments {
+		byComment[comment.ID] = comment
+		if comment.CreatedAt.After(when) {
+			when = comment.CreatedAt
+			last = doneObjetivo{"comentario", whoIs(&comment.AuthorID, byID, language), "", TextPlano(comment.Body)}
 		}
 	}
-	for _, entrada := range historial {
-		if entrada.CreatedAt.Before(cuando) {
+	for _, input := range history {
+		if input.CreatedAt.Before(when) {
 			continue
 		}
-		cuando = entrada.CreatedAt
-		ultimo = hechoObjetivo{entrada.Event, quienEs(entrada.ActorID, porID, idioma), textoDePuntero(entrada.ToState), ""}
-		if entrada.CommentID != nil {
-			if comentario, ok := porComentario[*entrada.CommentID]; ok && comentario.DeletedAt == nil {
-				ultimo.comentario = TextoPlano(comentario.Body)
+		when = input.CreatedAt
+		last = doneObjetivo{input.Event, whoIs(input.ActorID, byID, language), textOfPointer(input.ToState), ""}
+		if input.CommentID != nil {
+			if comment, ok := byComment[*input.CommentID]; ok && comment.DeletedAt == nil {
+				last.comment = TextPlano(comment.Body)
 			}
 		}
 	}
-	return ultimo
+	return last
 }
 
-func textoDePuntero(valor *string) string {
-	if valor == nil {
+func textOfPointer(value *string) string {
+	if value == nil {
 		return ""
 	}
-	return *valor
+	return *value
 }
 
-func escribirContexto(texto *strings.Builder, tipo, numero, estado, asunto, descripcion, motivo string,
-	comentarios []repositories.Comment, adjuntos []repositories.Attachment, historial []repositories.HistoryEntry,
-	porID map[int64]auth.Account, idioma string) {
-	labels := etiquetasDelContexto(idioma)
-	fmt.Fprintf(texto, "[%s TICKET]\nNumber: %s\n%s: %s\n%s: %s\n", tipo, numero, labels.estado, estado, labels.asunto, asunto)
-	if descripcion != "" {
-		fmt.Fprintf(texto, "%s: %s\n", labels.descripcion, TextoPlano(descripcion))
+func writeContext(text *strings.Builder, kind, number, state, subject, description, reason string,
+	comments []repositories.Comment, attachments []repositories.Attachment, history []repositories.HistoryEntry,
+	byID map[int64]auth.Account, language string) {
+	labels := tagsOfContext(language)
+	fmt.Fprintf(text, "[%s TICKET]\nNumber: %s\n%s: %s\n%s: %s\n", kind, number, labels.state, state, labels.subject, subject)
+	if description != "" {
+		fmt.Fprintf(text, "%s: %s\n", labels.description, TextPlano(description))
 	}
-	if motivo != "" {
-		fmt.Fprintf(texto, "%s: %s\n", labels.escalado, TextoPlano(motivo))
+	if reason != "" {
+		fmt.Fprintf(text, "%s: %s\n", labels.escalated, TextPlano(reason))
 	}
-	if nombres := nombresDe(adjuntos); nombres != "" {
-		fmt.Fprintf(texto, "%s: %s\n", labels.adjuntos, nombres)
+	if names := namesOf(attachments); names != "" {
+		fmt.Fprintf(text, "%s: %s\n", labels.attachments, names)
 	}
-	fmt.Fprintf(texto, "%s:\n", labels.conversacion)
-	for _, renglon := range lineasDe(comentarios, historial, porID, idioma) {
-		fmt.Fprintf(texto, "- %s\n", renglon)
+	fmt.Fprintf(text, "%s:\n", labels.conversacion)
+	for _, renglon := range linesOf(comments, history, byID, language) {
+		fmt.Fprintf(text, "- %s\n", renglon)
 	}
 }
 
-type etiquetasContexto struct{ asunto, descripcion, estado, escalado, adjuntos, conversacion string }
+type contextTags struct{ subject, description, state, escalated, attachments, conversacion string }
 
-func etiquetasDelContexto(idioma string) etiquetasContexto {
-	if idioma == "en" {
-		return etiquetasContexto{"Subject", "Description", "State", "Escalation reason", "Attachments", "Conversation (oldest to newest)"}
+func tagsOfContext(language string) contextTags {
+	if language == "en" {
+		return contextTags{"Subject", "Description", "State", "Escalation reason", "Attachments", "Conversation (oldest to newest)"}
 	}
-	return etiquetasContexto{"Asunto", "Descripción", "Estado", "Summary del escalado", "Adjuntos", "Conversación (de lo más antiguo a lo más reciente)"}
+	return contextTags{"Asunto", "Descripción", "Estado", "Summary del escalado", "Adjuntos", "Conversación (de lo más antiguo a lo más reciente)"}
 }
 
-// nombresDe junta los nombres de los adjuntos, sin repetir y en el orden en que se subieron.
-func nombresDe(adjuntos []repositories.Attachment) string {
-	vistos := make(map[string]bool, len(adjuntos))
-	nombres := make([]string, 0, len(adjuntos))
+// namesOf gathers the attachment names, without repetition and in the order they were uploaded.
+func namesOf(attachments []repositories.Attachment) string {
+	vistos := make(map[string]bool, len(attachments))
+	names := make([]string, 0, len(attachments))
 
-	for _, adjunto := range adjuntos {
-		if adjunto.Filename == "" || vistos[adjunto.Filename] {
+	for _, attachment := range attachments {
+		if attachment.Filename == "" || vistos[attachment.Filename] {
 			continue
 		}
 
-		vistos[adjunto.Filename] = true
-		nombres = append(nombres, adjunto.Filename)
+		vistos[attachment.Filename] = true
+		names = append(names, attachment.Filename)
 	}
 
-	return strings.Join(nombres, ", ")
+	return strings.Join(names, ", ")
 }
 
-// lineasDe intercala los comentarios y lo que hizo el sistema, como la línea de tiempo de la pantalla.
-func lineasDe(
-	comentarios []repositories.Comment,
-	historial []repositories.HistoryEntry,
-	porID map[int64]auth.Account,
-	idioma string,
+// linesOf interleaves the comments and what the system did, like the screen's timeline.
+func linesOf(
+	comments []repositories.Comment,
+	history []repositories.HistoryEntry,
+	byID map[int64]auth.Account,
+	language string,
 ) []string {
-	type conFecha struct {
-		cuando time.Time
-		texto  string
+	type withDate struct {
+		when time.Time
+		text string
 	}
 
-	renglones := make([]conFecha, 0, len(comentarios)+len(historial))
+	renglones := make([]withDate, 0, len(comments)+len(history))
 
-	for i := range comentarios {
-		comentario := comentarios[i]
-		cuerpo := TextoPlano(comentario.Body)
-		if comentario.DeletedAt != nil {
-			cuerpo = "(comentario borrado)"
-			if idioma == "en" {
-				cuerpo = "(deleted comment)"
+	for i := range comments {
+		comment := comments[i]
+		body := TextPlano(comment.Body)
+		if comment.DeletedAt != nil {
+			body = "(comentario borrado)"
+			if language == "en" {
+				body = "(deleted comment)"
 			}
 		}
 
-		renglones = append(renglones, conFecha{
-			cuando: comentario.CreatedAt,
-			texto:  fmt.Sprintf("%s (%s): %s", quienEs(&comentario.AuthorID, porID, idioma), map[bool]string{true: "comment", false: "comentario"}[idioma == "en"], cuerpo),
+		renglones = append(renglones, withDate{
+			when: comment.CreatedAt,
+			text: fmt.Sprintf("%s (%s): %s", whoIs(&comment.AuthorID, byID, language), map[bool]string{true: "comment", false: "comentario"}[language == "en"], body),
 		})
 	}
 
-	for i := range historial {
-		entrada := historial[i]
+	for i := range history {
+		input := history[i]
 
-		detalle := ""
-		if entrada.Detail != nil {
-			detalle = *entrada.Detail
+		detail := ""
+		if input.Detail != nil {
+			detail = *input.Detail
 		}
 
-		renglones = append(renglones, conFecha{
-			cuando: entrada.CreatedAt,
-			texto:  fmt.Sprintf("%s (%s): %s", quienEs(entrada.ActorID, porID, idioma), nombreDeEvento(entrada.Event, idioma), detalle),
+		renglones = append(renglones, withDate{
+			when: input.CreatedAt,
+			text: fmt.Sprintf("%s (%s): %s", whoIs(input.ActorID, byID, language), nameOfEvento(input.Event, language), detail),
 		})
 	}
 
-	sort.SliceStable(renglones, func(i, j int) bool { return renglones[i].cuando.Before(renglones[j].cuando) })
+	sort.SliceStable(renglones, func(i, j int) bool { return renglones[i].when.Before(renglones[j].when) })
 
-	lineas := make([]string, 0, len(renglones))
+	lines := make([]string, 0, len(renglones))
 	for _, renglon := range renglones {
-		lineas = append(lineas, strings.TrimSpace(renglon.texto))
+		lines = append(lines, strings.TrimSpace(renglon.text))
 	}
 
-	return lineas
+	return lines
 }
 
-func nombreDeEvento(evento, idioma string) string {
-	if idioma != "en" {
+func nameOfEvento(evento, language string) string {
+	if language != "en" {
 		return evento
 	}
 	traducidos := map[string]string{
-		"estado": "state changed", "resuelto": "resolved", "cerrado": "closed", "reabierto": "reopened",
-		"creado": "created", "asignado": "assigned", "escalado": "escalated", "devuelto": "returned",
+		"state": "state changed", "resolved": "resolved", "closed": "closed", "reopened": "reopened",
+		"created": "created", "assigned": "assigned", "escalated": "escalated", "returned": "returned",
 		"observador_agregado": "watcher added", "observador_eliminado": "watcher removed",
 	}
 	if traducido, ok := traducidos[evento]; ok {
@@ -492,83 +499,83 @@ func nombreDeEvento(evento, idioma string) string {
 	return evento
 }
 
-// quienEs es el nombre de esa cuenta, o «el sistema» cuando la entrada no tiene autor.
-func quienEs(id *int64, porID map[int64]auth.Account, idioma string) string {
+// whoIs is that account's name, or “the system” when the entry has no author.
+func whoIs(id *int64, byID map[int64]auth.Account, language string) string {
 	if id == nil {
-		if idioma == "en" {
+		if language == "en" {
 			return "the system"
 		}
 		return "el sistema"
 	}
 
-	cuenta, hay := porID[*id]
-	if !hay {
-		if idioma == "en" {
+	account, there_is := byID[*id]
+	if !there_is {
+		if language == "en" {
 			return "someone"
 		}
 		return "alguien"
 	}
 
-	return cuenta.FullName()
+	return account.FullName()
 }
 
-// pegarResumenes escribe los dos campos en una lista de tickets, **de una sola consulta**.
+// attachSummaries writes the two fields into a ticket list, **with a single query**.
 //
-// Recibe la lista por su sitio en memoria —un `[]Ticket`— y no una copia: es lo que hace que el mismo
-// trabajo valga para una página entera y para un solo ticket.
-func (s *Service) pegarResumenes(tickets []Ticket, internos bool) {
+// It receives the list by its place in memory —a `[]Ticket`— and not a copy: that is what makes the same
+// work valid for a whole page and for a single ticket.
+func (s *Service) attachSummaries(tickets []Ticket, internals bool) {
 	if len(tickets) == 0 {
 		return
 	}
 
-	numeros := make([]string, 0, len(tickets))
+	numbers := make([]string, 0, len(tickets))
 	for i := range tickets {
-		numeros = append(numeros, tickets[i].Number)
+		numbers = append(numbers, tickets[i].Number)
 	}
 
-	resumenes := s.resumenesDe(numeros, internos)
+	summaries := s.summariesOf(numbers, internals)
 	for i := range tickets {
-		if resumen, hay := resumenes[tickets[i].Number]; hay {
-			tickets[i].Resumen = resumen
+		if summary, there_is := summaries[tickets[i].Number]; there_is {
+			tickets[i].Summary = summary
 		}
 	}
 }
 
-// resumenesDe lee los dos campos de una lista de tickets, **en una sola consulta**.
+// summariesOf reads the two fields of a ticket list, **in a single query**.
 //
-// Va aparte de `aTicket` porque la lista se arma en dos pasadas: primero los tickets y después sus
-// resúmenes, para no preguntar una vez por fila (decisión 9). Si el motor no está, devuelve el mapa
-// vacío y los campos se quedan sin texto.
-func (s *Service) resumenesDe(numeros []string, internos bool) map[string]Resumenes {
-	if s.insights == nil || len(numeros) == 0 {
+// It is separate from `toTicket` because the list is assembled in two passes: first the tickets and then their
+// summaries, so as not to ask once per row (decision 9). If the engine is not there, it returns the empty map
+// and the fields are left without text.
+func (s *Service) summariesOf(numbers []string, internals bool) map[string]Summaries {
+	if s.insights == nil || len(numbers) == 0 {
 		return nil
 	}
 
-	claves := numeros
-	if internos {
-		claves = make([]string, len(numeros))
-		for i, numero := range numeros {
-			if strings.HasPrefix(numero, "INT-") {
-				claves[i] = numero
+	keys := numbers
+	if internals {
+		keys = make([]string, len(numbers))
+		for i, number := range numbers {
+			if strings.HasPrefix(number, "INT-") {
+				keys[i] = number
 			} else {
-				claves[i] = numero + sufijoInsightInterno
+				keys[i] = number + sufijoInsightInternal
 			}
 		}
 	}
-	resumenesLeidos, err := s.insights.De(claves)
+	summariesLeidos, err := s.insights.Of(keys)
 	if err != nil {
 		logs.LogWarning("no se pudieron leer los resúmenes de los tickets")
 		return nil
 	}
 
-	if !internos {
-		return resumenesLeidos
+	if !internals {
+		return summariesLeidos
 	}
-	resumenes := make(map[string]Resumenes, len(numeros))
-	for i, numero := range numeros {
-		if resumen, hay := resumenesLeidos[claves[i]]; hay {
-			resumenes[numero] = resumen
+	summaries := make(map[string]Summaries, len(numbers))
+	for i, number := range numbers {
+		if summary, there_is := summariesLeidos[keys[i]]; there_is {
+			summaries[number] = summary
 		}
 	}
-	return resumenes
+	return summaries
 }

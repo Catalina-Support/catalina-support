@@ -1,6 +1,6 @@
-// Package controllers es la capa HTTP del módulo tickets. Los permisos gruesos los pone el middleware
-// sobre la ruta y los finos —los que dependen de quién es cada ticket— los comprueba el servicio, que
-// es quien ve el ticket y a quien lo pide (docs/modules/tickets.md, sección 5).
+// Package controllers is the tickets module's HTTP layer. Coarse permissions are set by the middleware
+// on the route, and fine-grained ones —those that depend on whose each ticket is— are checked by the service, which
+// is who sees the ticket and who requests it (docs/modules/tickets.md, section 5).
 package controllers
 
 import (
@@ -21,107 +21,121 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// KeyInternal es lo que se responde cuando el fallo es nuestro.
+// KeyInternal is what is returned when the failure is ours.
 const KeyInternal = "error interno"
 
-// TicketController atiende los endpoints de tickets.
+// TicketController serves the ticket endpoints.
 type TicketController struct {
 	service *services.Service
 }
 
-// NewTicketController construye el controlador.
+// NewTicketController builds the controller.
 func NewTicketController(service *services.Service) *TicketController {
 	return &TicketController{service: service}
 }
 
-// List devuelve la lista de tickets —la bandeja o una de las dos listas del todo—, con sus filtros y
-// su paginación.
+// List returns the ticket list —the inbox or one of the two whole lists—, with its filters and
+// its pagination.
 func (c *TicketController) List(w http.ResponseWriter, r *http.Request) {
 	consulta := r.URL.Query()
 
-	filtros := repositories.Filtros{
+	filters := repositories.Filters{
 		Type:  strings.TrimSpace(consulta.Get("type")),
 		State: strings.TrimSpace(consulta.Get("state")),
 		Query: consulta.Get("q"),
-		// `view` es el chip de «Mis tickets»: `assigned`, `watching` o vacío (todo lo mío). Sólo
-		// matiza «lo mío», así que por sí solo también lo pide (docs/modules/tickets.md, decisión 62).
+		// `view` is the “My tickets” chip: `assigned`, `watching`, or empty (everything of mine). It only
+		// qualifies “mine”, so it also requests it on its own (docs/modules/tickets.md, decision 62).
 		View: strings.TrimSpace(consulta.Get("view")),
-		// `category` es el identificador de la categoría y `tag` una etiqueta: los dos chips de filtro
-		// (decisión 68). La etiqueta se normaliza en el servicio, que es quien conoce la regla.
+		// `category` is the category identifier and `tag` a tag: the two filter chips
+		// (decision 68). The tag is normalized in the service, which is the one that knows the rule.
 		Tag:        strings.TrimSpace(consulta.Get("tag")),
 		Priorities: consulta["priority"],
 		Order:      strings.TrimSpace(consulta.Get("order")),
 	}
 
-	// `category` se filtra por identificador, que es lo que manda el chip. Un valor que no es un
-	// número no filtra: no hay categoría que buscar, y la lista sigue siendo la de siempre.
-	if valor := strings.TrimSpace(consulta.Get("category")); valor != "" {
-		if id, err := strconv.ParseInt(valor, 10, 64); err == nil {
-			filtros.CategoryID = &id
+	// `category` is filtered by identifier, which is what the chip sends. A value that is not a
+	// number does not filter: there is no category to look for, and the list remains the usual one.
+	if value := strings.TrimSpace(consulta.Get("category")); value != "" {
+		if id, err := strconv.ParseInt(value, 10, 64); err == nil {
+			filters.CategoryID = &id
 		}
 	}
 
-	pagina, _ := strconv.Atoi(consulta.Get("page"))
-	porPagina, _ := strconv.Atoi(consulta.Get("perPage"))
-	filtros.Page = pagina
-	filtros.PerPage = porPagina
-
-	// `mine=1` es **«lo mío»**: lo asignado a quien mira o donde figura actualmente como observador
-	// (docs/modules/tickets.md, sección 29); `view` lo pide por sí solo porque lo matiza.
-	if consulta.Get("mine") == "1" || filtros.View != "" {
-		yo := auth.MustFromContext(r.Context()).ID
-		filtros.Mine = &yo
+	// `subcategory` is the subcategory identifier, the second chip of the classification.
+	if value := strings.TrimSpace(consulta.Get("subcategory")); value != "" {
+		if id, err := strconv.ParseInt(value, 10, 64); err == nil {
+			filters.SubcategoryID = &id
+		}
 	}
 
-	resultado, err := c.service.List(filtros, auth.MustFromContext(r.Context()))
+	page, _ := strconv.Atoi(consulta.Get("page"))
+	byPage, _ := strconv.Atoi(consulta.Get("perPage"))
+	filters.Page = page
+	filters.PerPage = byPage
+
+	// `mine=1` is **“mine”**: what is assigned to whoever is looking or where they currently appear as an observer
+	// (docs/modules/tickets.md, section 29); `view` requests it on its own because it qualifies it.
+	if consulta.Get("mine") == "1" || filters.View != "" {
+		yo := auth.MustFromContext(r.Context()).ID
+		filters.Mine = &yo
+	}
+
+	result, err := c.service.List(filters, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewTicketsResponse(resultado))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewTicketsResponse(result))
 }
 
-// ImproveWriting mejora un borrador sin guardarlo. El servicio valida papel, ticket y editor antes
-// de entregar al motor el contexto mínimo.
+// ImproveWriting improves a draft without saving it. The service validates role, ticket, and editor before
+// delivering the minimum context to the engine.
 func (c *TicketController) ImproveWriting(w http.ResponseWriter, r *http.Request) {
-	// Esta es la única operación síncrona que espera al motor. Su cliente admite 240 segundos; el
-	// margen permite devolver incluso el error de timeout sin ampliar el resto del servidor.
+	// This is the only synchronous operation that waits for the engine. Its client allows 240 seconds; the
+	// margin allows returning even the timeout error without widening the rest of the server.
 	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(270 * time.Second))
-	var entrada dtos.ImproveWritingRequest
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&entrada); err != nil {
+	var input dtos.ImproveWritingRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
-	propuesta, err := c.service.ImproveDraft(
-		r.PathValue("number"), entrada.Editor, entrada.Draft, entrada.PreviousSuggestion,
+	proposal, err := c.service.ImproveDraft(
+		r.PathValue("number"), input.Editor, input.Draft, input.PreviousSuggestion,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, dtos.ImproveWritingResponse{Text: propuesta.Text})
+	httpx.WriteJSON(w, http.StatusOK, dtos.ImproveWritingResponse{Text: proposal.Text})
 }
 
-// Create da de alta un ticket principal.
+// Create creates a main ticket.
 func (c *TicketController) Create(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.CreateTicketRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.CreateTicketRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	resultado, err := c.service.Create(services.CreateInput{
-		Subject:           entrada.Subject,
-		Description:       entrada.Description,
-		CategoryID:        entrada.CategoryID,
-		Tags:              entrada.Tags,
-		RequesterID:       entrada.RequesterID,
-		RequesterEmail:    entrada.RequesterEmail,
-		RequesterName:     entrada.RequesterName,
-		RequesterLastName: entrada.RequesterLastName,
-		Priority:          entrada.Priority,
+	categoryID := int64(0)
+	if input.CategoryID != nil {
+		categoryID = *input.CategoryID
+	}
+	result, err := c.service.Create(services.CreateInput{
+		RequestType:       input.RequestType,
+		SystemID:          input.SystemID,
+		CategoryID:        categoryID,
+		Subject:           input.Subject,
+		Description:       input.Description,
+		SubcategoryID:     input.SubcategoryID,
+		Tags:              input.Tags,
+		RequesterID:       input.RequesterID,
+		RequesterEmail:    input.RequesterEmail,
+		RequesterName:     input.RequesterName,
+		RequesterLastName: input.RequesterLastName,
+		Priority:          input.Priority,
 	}, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
@@ -129,173 +143,247 @@ func (c *TicketController) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusCreated, dtos.TicketEnvelope{
-		Ticket:            dtos.NewTicketResponse(resultado.Ticket),
-		Warning:           resultado.Warning,
-		RequesterCreated:  resultado.RequesterCreated,
-		RequesterNotified: resultado.RequesterNotified,
-		RequesterOrigin:   resultado.RequesterOrigin,
+		Ticket:            dtos.NewTicketResponse(result.Ticket),
+		Warning:           result.Warning,
+		RequesterCreated:  result.RequesterCreated,
+		RequesterNotified: result.RequesterNotified,
+		RequesterOrigin:   result.RequesterOrigin,
 	})
 }
 
-// Priority cambia la prioridad compartida por el principal y su ticket interno.
+// Priority changes the priority shared by the main ticket and its internal ticket.
 func (c *TicketController) Priority(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.PriorityRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.PriorityRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
-	ticket, aviso, err := c.service.ChangePriority(r.PathValue("number"), entrada.Priority, auth.MustFromContext(r.Context()))
+	ticket, notice, err := c.service.ChangePriority(r.PathValue("number"), input.Priority, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket), Warning: aviso})
+	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket), Warning: notice})
 }
 
-// Assignees devuelve quién puede ser responsable de cada tipo de ticket.
+// Assignees returns who can be responsible for each ticket type.
 //
-// Es para la pantalla de asignar: un módulo del frontend sólo habla con su propia API, así que la
-// lista de personas la da este módulo y no `users`.
+// It is for the assign screen: a frontend module only talks to its own API, so the
+// list of people is provided by this module and not by `users`.
 func (c *TicketController) Assignees(w http.ResponseWriter, r *http.Request) {
-	porTipo, err := c.service.Assignees(auth.MustFromContext(r.Context()))
+	byKind, err := c.service.Assignees(auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewAssigneesResponse(porTipo))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewAssigneesResponse(byKind))
 }
 
-// ListCategories devuelve el catálogo de categorías con cuántos tickets las usan.
+// ListCategories returns the category catalog with how many tickets use them.
 //
-// **Lo ve cualquiera que haya entrado** —el alta de un ticket necesita las categorías—, y lo retirado
-// sólo lo ven quienes lo mantienen, que es un filtro del servicio y no de la ruta.
+// **Anyone who has logged in sees it** —creating a ticket needs the categories—, and retired ones
+// are only seen by those who maintain it, which is a service filter and not a route one.
 func (c *TicketController) ListCategories(w http.ResponseWriter, r *http.Request) {
-	categorias, err := c.service.Categories(auth.MustFromContext(r.Context()))
+	categories, err := c.service.Categories(auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewCategoriesResponse(categorias))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewCategoriesResponse(categories))
 }
 
-// CreateCategory da de alta una categoría: Soporte y el Administrador.
+// CreateCategory creates a category: Support and the Administrator.
 func (c *TicketController) CreateCategory(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.CategoryRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.CategoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	categoria, err := c.service.CreateCategory(entrada.Name, auth.MustFromContext(r.Context()))
+	category, err := c.service.CreateCategory(input.Name, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
 	httpx.WriteJSON(w, http.StatusCreated, dtos.CategoryEnvelope{
-		Category: dtos.NewCategoryCatalogResponse(categoria),
+		Category: dtos.NewCategoryCatalogResponse(category),
 	})
 }
 
-// RenameCategory cambia el nombre de una categoría: Soporte y el Administrador.
+// RenameCategory changes a category's name: Support and the Administrator.
 func (c *TicketController) RenameCategory(w http.ResponseWriter, r *http.Request) {
-	id, ok := idDeLaRuta(w, r, "id")
+	id, ok := idOfThePath(w, r, "id")
 	if !ok {
 		return
 	}
 
-	var entrada dtos.CategoryRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.CategoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	categoria, err := c.service.RenameCategory(id, entrada.Name, auth.MustFromContext(r.Context()))
+	category, err := c.service.RenameCategory(id, input.Name, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, dtos.CategoryEnvelope{
-		Category: dtos.NewCategoryCatalogResponse(categoria),
+		Category: dtos.NewCategoryCatalogResponse(category),
 	})
 }
 
-// CategoryState retira o vuelve a poner una categoría: **sólo el Administrador**, y **retirar es
-// desactivar** (docs/modules/tickets.md, decisiones 64 y 66).
+// CategoryState retires or restores a category: **Administrator-only**, and **retiring means
+// deactivating** (docs/modules/tickets.md, decisions 64 and 66).
 func (c *TicketController) CategoryState(w http.ResponseWriter, r *http.Request) {
-	id, ok := idDeLaRuta(w, r, "id")
+	id, ok := idOfThePath(w, r, "id")
 	if !ok {
 		return
 	}
 
-	var entrada dtos.CategoryStateRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.CategoryStateRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	categoria, err := c.service.CategoryState(id, entrada.Active, auth.MustFromContext(r.Context()))
+	category, err := c.service.CategoryState(id, input.Active, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, dtos.CategoryEnvelope{
-		Category: dtos.NewCategoryCatalogResponse(categoria),
+		Category: dtos.NewCategoryCatalogResponse(category),
 	})
 }
 
-// Tags devuelve las etiquetas del catálogo. Sin `q`, las más usadas; con `q`, las que empiezan por lo
-// que se escribe; y con **`all=1`, el catálogo entero por nombre**, que es lo que necesita la pantalla
-// de mantenimiento para ver también las que no lleva ningún ticket. **Incluye las que no lleva nadie**,
-// con `tickets: 0` (docs/modules/tickets.md, decisión 72).
+// CreateSubcategory creates a subcategory within a category. It is Administrator-only,
+// like the rest of the catalog.
+func (c *TicketController) CreateSubcategory(w http.ResponseWriter, r *http.Request) {
+	categoryID, ok := idOfThePath(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var input dtos.SubcategoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+
+	subcategory, err := c.service.CreateSubcategory(categoryID, input.Name, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusCreated, dtos.SubcategoryEnvelope{
+		Subcategory: dtos.NewSubcategoryCatalogResponse(subcategory),
+	})
+}
+
+// RenameSubcategory changes a subcategory's name. It is Administrator-only.
+func (c *TicketController) RenameSubcategory(w http.ResponseWriter, r *http.Request) {
+	id, ok := idOfThePath(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var input dtos.SubcategoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+
+	subcategory, err := c.service.RenameSubcategory(id, input.Name, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, dtos.SubcategoryEnvelope{
+		Subcategory: dtos.NewSubcategoryCatalogResponse(subcategory),
+	})
+}
+
+// SubcategoryState retires or restores a subcategory. Retiring means deactivating it; the tickets that
+// have it keep it.
+func (c *TicketController) SubcategoryState(w http.ResponseWriter, r *http.Request) {
+	id, ok := idOfThePath(w, r, "id")
+	if !ok {
+		return
+	}
+
+	var input dtos.SubcategoryStateRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+
+	subcategory, err := c.service.SubcategoryState(id, input.Active, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, dtos.SubcategoryEnvelope{
+		Subcategory: dtos.NewSubcategoryCatalogResponse(subcategory),
+	})
+}
+
+// Tags returns the catalog tags. Without `q`, the most used; with `q`, those that start with what
+// is typed; and with **`all=1`, the entire catalog by name**, which is what the maintenance
+// screen needs to also see those that no ticket carries. **It includes those that nobody carries**,
+// with `tickets: 0` (docs/modules/tickets.md, decision 72).
 func (c *TicketController) Tags(w http.ResponseWriter, r *http.Request) {
-	catalogoCompleto := r.URL.Query().Get("all") == "1"
+	catalogCompleto := r.URL.Query().Get("all") == "1"
 
-	etiquetas, err := c.service.Tags(r.URL.Query().Get("q"), catalogoCompleto)
+	tags, err := c.service.Tags(r.URL.Query().Get("q"), catalogCompleto)
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewTagsResponse(etiquetas))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewTagsResponse(tags))
 }
 
-// CreateTag da de alta una etiqueta en el catálogo: Soporte y el Administrador.
+// CreateTag creates a tag in the catalog: Support and the Administrator.
 //
-// **No hace falta para usarla** —escribirla en un ticket la crea—, pero es lo que permite dejarla
-// puesta y corregirla después (docs/modules/tickets.md, decisión 72).
+// **It is not needed to use it** —writing it in a ticket creates it—, but it is what allows leaving it
+// set and correcting it later (docs/modules/tickets.md, decision 72).
 func (c *TicketController) CreateTag(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.TagRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.TagRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	etiqueta, err := c.service.CreateTag(entrada.Tag, auth.MustFromContext(r.Context()))
+	tag, err := c.service.CreateTag(input.Tag, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusCreated, dtos.TagEnvelope{Tag: dtos.NewTagResponse(etiqueta)})
+	httpx.WriteJSON(w, http.StatusCreated, dtos.TagEnvelope{Tag: dtos.NewTagResponse(tag)})
 }
 
-// RenameTag cambia el nombre de una etiqueta **en todos los tickets que la llevan**: Soporte y el
-// Administrador (docs/modules/tickets.md, decisiones 72 y 73).
+// RenameTag changes a tag's name **in all the tickets that carry it**: Support and the
+// Administrator (docs/modules/tickets.md, decisions 72 and 73).
 func (c *TicketController) RenameTag(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.TagRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.TagRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	etiqueta, err := c.service.RenameTag(
+	tag, err := c.service.RenameTag(
 		r.PathValue("tag"),
-		entrada.Tag,
+		input.Tag,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
@@ -303,11 +391,11 @@ func (c *TicketController) RenameTag(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.TagEnvelope{Tag: dtos.NewTagResponse(etiqueta)})
+	httpx.WriteJSON(w, http.StatusOK, dtos.TagEnvelope{Tag: dtos.NewTagResponse(tag)})
 }
 
-// DeleteTag retira una etiqueta **y la quita de todos sus tickets**: **sólo el Administrador**
-// (docs/modules/tickets.md, decisiones 72 y 73).
+// DeleteTag retires a tag **and removes it from all its tickets**: **Administrator-only**
+// (docs/modules/tickets.md, decisions 72 and 73).
 func (c *TicketController) DeleteTag(w http.ResponseWriter, r *http.Request) {
 	err := c.service.DeleteTag(r.PathValue("tag"), auth.MustFromContext(r.Context()))
 	if err != nil {
@@ -318,34 +406,34 @@ func (c *TicketController) DeleteTag(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// Show devuelve la ficha de un ticket, con su conversación, sus adjuntos y su historial.
+// Show returns a ticket's view, with its conversation, attachments, and history.
 func (c *TicketController) Show(w http.ResponseWriter, r *http.Request) {
-	detalle, err := c.service.ByNumber(r.PathValue("number"), auth.MustFromContext(r.Context()))
+	detail, err := c.service.ByNumber(r.PathValue("number"), auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewTicketDetailResponse(detalle))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewTicketDetailResponse(detail))
 }
 
-// Update cambia el asunto o la descripción.
+// Update changes the subject or the description.
 func (c *TicketController) Update(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.UpdateTicketRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.UpdateTicketRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
 	actor := auth.MustFromContext(r.Context())
-	numero := r.PathValue("number")
+	number := r.PathValue("number")
 
-	// **Un `PATCH` de sólo etiquetas** tiene su propio camino (decisión 85): es lo único que Desarrollo
-	// puede cambiar de un ticket, y desde el número de un interno va al principal, que es donde viven
-	// las etiquetas. Un `PATCH` que traiga asunto, descripción o categoría sigue siendo del solicitante
-	// y de Soporte, y a Desarrollo se le rechaza como siempre.
-	if esPATCHDeSoloEtiquetas(entrada) {
-		ticket, err := c.service.UpdateTags(numero, *entrada.Tags, actor)
+	// **A tags-only `PATCH`** has its own path (decision 85): it is the only thing Development
+	// can change in a ticket, and from an internal ticket's number it goes to the main ticket, which is where
+	// tags live. A `PATCH` that brings subject, description, or category still belongs to the requester
+	// and Support, and Development is rejected as usual.
+	if isPATCHOfOnlyTags(input) {
+		ticket, err := c.service.UpdateTags(number, *input.Tags, actor)
 		if err != nil {
 			c.fail(w, err)
 			return
@@ -355,28 +443,29 @@ func (c *TicketController) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// El `PATCH` cambia lo que venga: lo que no llega no se toca, y por eso se lee antes el ticket.
-	actual, err := c.service.ByNumber(numero, actor)
+	// The `PATCH` changes whatever comes: what does not arrive is not touched, and that is why the ticket is read first.
+	current, err := c.service.ByNumber(number, actor)
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	asunto := actual.Ticket.Subject
-	if entrada.Subject != nil {
-		asunto = *entrada.Subject
+	subject := current.Ticket.Subject
+	if input.Subject != nil {
+		subject = *input.Subject
 	}
 
-	descripcion := actual.Ticket.Description
-	if entrada.Description != nil {
-		descripcion = *entrada.Description
+	description := current.Ticket.Description
+	if input.Description != nil {
+		description = *input.Description
 	}
 
-	ticket, err := c.service.Update(numero, services.UpdateInput{
-		Subject:     asunto,
-		Description: descripcion,
-		CategoryID:  entrada.CategoryID,
-		Tags:        entrada.Tags,
+	ticket, err := c.service.Update(number, services.UpdateInput{
+		Subject:       subject,
+		Description:   description,
+		CategoryID:    input.CategoryID,
+		SubcategoryID: input.SubcategoryID,
+		Tags:          input.Tags,
 	}, actor)
 	if err != nil {
 		c.fail(w, err)
@@ -386,24 +475,24 @@ func (c *TicketController) Update(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket)})
 }
 
-// esPATCHDeSoloEtiquetas dice si el cuerpo que llega trae **sólo etiquetas**. Es la puerta que la
-// decisión 85 abre a Desarrollo desde el interno: las etiquetas van al principal y no arrastran nada
-// del texto. Un `PATCH` con asunto, descripción o categoría —o con etiquetas **y** algo más— sigue
-// siendo del solicitante y de Soporte, y por eso va por el camino de siempre.
-func esPATCHDeSoloEtiquetas(entrada dtos.UpdateTicketRequest) bool {
-	return entrada.Tags != nil && entrada.Subject == nil && entrada.Description == nil &&
-		entrada.CategoryID == nil
+// isPATCHOfOnlyTags says whether the arriving body brings **only tags**. It is the door that
+// decision 85 opens to Development from the internal ticket: tags go to the main ticket and drag nothing
+// from the text. A `PATCH` with subject, description, or category —or with tags **and** something else— still
+// belongs to the requester and Support, and that is why it goes through the usual path.
+func isPATCHOfOnlyTags(input dtos.UpdateTicketRequest) bool {
+	return input.Tags != nil && input.Subject == nil && input.Description == nil &&
+		input.CategoryID == nil && input.SubcategoryID == nil
 }
 
-// Assign pone responsable.
+// Assign sets the assignee.
 func (c *TicketController) Assign(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.AssignRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.AssignRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	ticket, err := c.service.Assign(r.PathValue("number"), entrada.AssigneeID, auth.MustFromContext(r.Context()))
+	ticket, err := c.service.Assign(r.PathValue("number"), input.AssigneeID, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
@@ -412,18 +501,74 @@ func (c *TicketController) Assign(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket)})
 }
 
-// State mueve el estado del ticket, con el comentario que lo acompaña.
+// TicketTypes returns the types that whoever creates can use and, for the Administrator, all.
+func (c *TicketController) TicketTypes(w http.ResponseWriter, r *http.Request) {
+	kinds, err := c.service.TicketTypes(auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	response := dtos.TicketTypesResponse{Types: make([]dtos.TicketTypeResponse, 0, len(kinds))}
+	for _, t := range kinds {
+		response.Types = append(response.Types, dtos.NewTicketTypeResponse(t))
+	}
+	httpx.WriteJSON(w, http.StatusOK, response)
+}
+
+// UpdateTicketTypes configures the types. Administrator-only.
+func (c *TicketController) UpdateTicketTypes(w http.ResponseWriter, r *http.Request) {
+	var input dtos.TicketTypesRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	items := make([]services.TicketTypeInput, 0, len(input.Types))
+	for _, t := range input.Types {
+		items = append(items, services.TicketTypeInput{Code: t.Code, Prefix: t.Prefix, Active: t.Active, IsDefault: t.IsDefault})
+	}
+	kinds, err := c.service.UpdateTicketTypes(items, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	response := dtos.TicketTypesResponse{Types: make([]dtos.TicketTypeResponse, 0, len(kinds))}
+	for _, t := range kinds {
+		response.Types = append(response.Types, dtos.NewTicketTypeResponse(t))
+	}
+	httpx.WriteJSON(w, http.StatusOK, response)
+}
+
+// Reclassify closes the current ticket and creates the ticket of the target type.
+func (c *TicketController) Reclassify(w http.ResponseWriter, r *http.Request) {
+	var input dtos.ReclassifyRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	ticket, err := c.service.Reclassify(r.PathValue("number"), services.ReclassifyInput{
+		RequestType: input.RequestType, Reason: input.Reason,
+		SystemID: input.SystemID, CategoryID: input.CategoryID, SubcategoryID: input.SubcategoryID,
+	}, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket)})
+}
+
+// State moves the ticket's state, with the comment that accompanies it.
 func (c *TicketController) State(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.StateRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.StateRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	ticket, err := c.service.Move(
+	ticket, err := c.service.MoveWithResolution(
 		r.PathValue("number"),
-		estadoSolicitado(entrada),
-		entrada.Comment,
+		stateSolicitado(input),
+		input.Comment,
+		input.ResolutionKind,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
@@ -434,26 +579,26 @@ func (c *TicketController) State(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket)})
 }
 
-// estadoSolicitado lee el estado del cuerpo admitiendo los dos nombres: `state`, que es el que manda la
-// pantalla, y `to`, que es el que fija la tabla de endpoints del documento (docs/modules/tickets.md,
-// sección 5). Si vienen los dos, manda `state`, que es el que el frontend conoce.
-func estadoSolicitado(entrada dtos.StateRequest) string {
-	if estado := strings.TrimSpace(entrada.State); estado != "" {
-		return estado
+// stateSolicitado reads the body's state accepting the two names: `state`, which is what the
+// screen sends, and `to`, which is what the document's endpoint table sets (docs/modules/tickets.md,
+// section 5). If both arrive, `state` rules, which is the one the frontend knows.
+func stateSolicitado(input dtos.StateRequest) string {
+	if state := strings.TrimSpace(input.State); state != "" {
+		return state
 	}
 
-	return strings.TrimSpace(entrada.To)
+	return strings.TrimSpace(input.To)
 }
 
-// Escalate escala el ticket a Desarrollo: crea el interno o lo reabre.
+// Escalate escalates the ticket to Development: it creates the internal ticket or reopens it.
 func (c *TicketController) Escalate(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.EscalateRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.EscalateRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	ticket, err := c.service.Escalate(r.PathValue("number"), entrada.EscalationReason, auth.MustFromContext(r.Context()))
+	ticket, err := c.service.Escalate(r.PathValue("number"), input.EscalationReason, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
@@ -462,7 +607,7 @@ func (c *TicketController) Escalate(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket)})
 }
 
-// Reopen reabre un ticket cerrado.
+// Reopen reopens a closed ticket.
 func (c *TicketController) Reopen(w http.ResponseWriter, r *http.Request) {
 	ticket, err := c.service.Reopen(r.PathValue("number"), auth.MustFromContext(r.Context()))
 	if err != nil {
@@ -473,41 +618,41 @@ func (c *TicketController) Reopen(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket)})
 }
 
-// Comment escribe un comentario en la conversación.
+// Comment writes a comment in the conversation.
 func (c *TicketController) Comment(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.CommentRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.CommentRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	comentario, err := c.service.CommentWithVisibility(r.PathValue("number"), entrada.Body, entrada.Visibility, auth.MustFromContext(r.Context()))
+	comment, err := c.service.CommentWithVisibility(r.PathValue("number"), input.Body, input.Visibility, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusCreated, dtos.CommentEnvelope{Comment: dtos.NewCommentResponse(comentario)})
+	httpx.WriteJSON(w, http.StatusCreated, dtos.CommentEnvelope{Comment: dtos.NewCommentResponse(comment)})
 }
 
-// EditComment cambia el texto de un comentario: sólo su autor.
+// EditComment changes a comment's text: only its author.
 func (c *TicketController) EditComment(w http.ResponseWriter, r *http.Request) {
-	id, ok := idDeLaRuta(w, r, "id")
+	id, ok := idOfThePath(w, r, "id")
 	if !ok {
 		return
 	}
 
-	var entrada dtos.CommentRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.CommentRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	comentario, err := c.service.EditCommentWithVisibility(
+	comment, err := c.service.EditCommentWithVisibility(
 		r.PathValue("number"),
 		id,
-		entrada.Body,
-		entrada.Visibility,
+		input.Body,
+		input.Visibility,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
@@ -515,12 +660,12 @@ func (c *TicketController) EditComment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.CommentEnvelope{Comment: dtos.NewCommentResponse(comentario)})
+	httpx.WriteJSON(w, http.StatusOK, dtos.CommentEnvelope{Comment: dtos.NewCommentResponse(comment)})
 }
 
-// DeleteComment borra un comentario: vacía el texto y deja la marca.
+// DeleteComment deletes a comment: empties the text and leaves the mark.
 func (c *TicketController) DeleteComment(w http.ResponseWriter, r *http.Request) {
-	id, ok := idDeLaRuta(w, r, "id")
+	id, ok := idOfThePath(w, r, "id")
 	if !ok {
 		return
 	}
@@ -534,23 +679,23 @@ func (c *TicketController) DeleteComment(w http.ResponseWriter, r *http.Request)
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// AddObserver añade **a mano** a una persona como observadora de un ticket.
+// AddObserver adds **by hand** a person as an observer of a ticket.
 //
-// La cuenta llega en el cuerpo (`accountId`) y tiene que ser un técnico o un desarrollador activo,
-// como para etiquetar (docs/modules/tickets.md, decisión 59), y lo puede hacer **cualquier técnico o
-// desarrollador**, como quitarlos (decisión 63). Contesta `201` con **el ticket actualizado en la
-// misma forma que la ficha, con su lista de observadores**; es idempotente, así que añadir a quien ya
-// observa contesta igual y la lista queda como estaba (decisión 74).
+// The account arrives in the body (`accountId`) and must be an active technician or developer,
+// as for tagging (docs/modules/tickets.md, decision 59), and **any technician or
+// developer** can do it, like removing them (decision 63). It answers `201` with **the updated ticket in the
+// same shape as the view, with its observer list**; it is idempotent, so adding someone who already
+// observes answers the same and the list stays as it was (decision 74).
 func (c *TicketController) AddObserver(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.AddObserverRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.AddObserverRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	detalle, err := c.service.AddObserver(
+	detail, err := c.service.AddObserver(
 		r.PathValue("number"),
-		entrada.AccountID,
+		input.AccountID,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
@@ -559,17 +704,17 @@ func (c *TicketController) AddObserver(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusCreated, dtos.ObserverEnvelope{
-		Ticket: dtos.NewObserverTicketResponse(detalle.Ticket, detalle.Observers),
+		Ticket: dtos.NewObserverTicketResponse(detail.Ticket, detail.Observers),
 	})
 }
 
-// RemoveObserver quita a una persona de los observadores de un ticket.
+// RemoveObserver removes a person from a ticket's observers.
 //
-// Lo puede hacer **cualquier técnico o desarrollador**, no sólo quien la etiquetó, y queda en el
-// historial (docs/modules/tickets.md, decisión 63). El `{id}` de la ruta es el de la **cuenta**, no el
-// de la fila de `ticket_observers`: quien se quita del ticket es una persona.
+// **Any technician or developer** can do it, not only whoever tagged them, and it stays in the
+// history (docs/modules/tickets.md, decision 63). The route's `{id}` is the **account's**, not the
+// `ticket_observers` row's: whoever is removed from the ticket is a person.
 func (c *TicketController) RemoveObserver(w http.ResponseWriter, r *http.Request) {
-	id, ok := idDeLaRuta(w, r, "id")
+	id, ok := idOfThePath(w, r, "id")
 	if !ok {
 		return
 	}
@@ -583,26 +728,26 @@ func (c *TicketController) RemoveObserver(w http.ResponseWriter, r *http.Request
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// Upload guarda un adjunto.
+// Upload stores an attachment.
 //
-// El archivo llega por `multipart`, y nginx admite hasta 30 MB para que quepan los 25 del tope.
+// The file arrives through `multipart`, and nginx allows up to 30 MB so that the 25 MB limit fits.
 func (c *TicketController) Upload(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseMultipartForm(services.MaxAttachmentBytes); err != nil {
 		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "tickets.attachment.tooBig")
 		return
 	}
 
-	archivo, cabecera, err := r.FormFile("file")
+	file, cabecera, err := r.FormFile("file")
 	if err != nil {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.attachment.invalid")
 		return
 	}
-	defer archivo.Close()
+	defer file.Close()
 
-	// El comentario es opcional: un adjunto puede ir en la descripción inicial.
+	// The comment is optional: an attachment can go in the initial description.
 	var commentID *int64
-	if valor := strings.TrimSpace(r.FormValue("commentId")); valor != "" {
-		id, err := strconv.ParseInt(valor, 10, 64)
+	if value := strings.TrimSpace(r.FormValue("commentId")); value != "" {
+		id, err := strconv.ParseInt(value, 10, 64)
 		if err != nil {
 			httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.attachment.invalid")
 			return
@@ -610,9 +755,9 @@ func (c *TicketController) Upload(w http.ResponseWriter, r *http.Request) {
 		commentID = &id
 	}
 
-	adjunto, err := c.service.Attach(
+	attachment, err := c.service.Attach(
 		r.PathValue("number"),
-		archivo,
+		file,
 		cabecera,
 		commentID,
 		auth.MustFromContext(r.Context()),
@@ -622,43 +767,43 @@ func (c *TicketController) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusCreated, dtos.AttachmentEnvelope{Attachment: dtos.NewAttachmentResponse(adjunto)})
+	httpx.WriteJSON(w, http.StatusCreated, dtos.AttachmentEnvelope{Attachment: dtos.NewAttachmentResponse(attachment)})
 }
 
-// Download sirve un adjunto, **con la comprobación de permisos delante**.
+// Download serves an attachment, **with the permission check in front**.
 //
-// Lo que se puede ver en línea va en línea; todo lo demás se descarga, con su nombre original y como
-// flujo de bytes. Nunca por una ruta estática: el adjunto de un ticket interno no puede ser alcanzable
-// por el solicitante (docs/modules/tickets.md, sección 4).
+// What can be viewed inline goes inline; everything else is downloaded, with its original name and as
+// a byte stream. Never through a static path: an internal ticket's attachment cannot be reachable
+// by the requester (docs/modules/tickets.md, section 4).
 func (c *TicketController) Download(w http.ResponseWriter, r *http.Request) {
-	id, ok := idDeLaRuta(w, r, "id")
+	id, ok := idOfThePath(w, r, "id")
 	if !ok {
 		return
 	}
 
-	archivo, err := c.service.Attachment(r.PathValue("number"), id, auth.MustFromContext(r.Context()))
+	file, err := c.service.Attachment(r.PathValue("number"), id, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
-	defer archivo.Reader.Close()
+	defer file.Reader.Close()
 
-	tipo, disposicion := services.ServirCon(archivo.Filename, archivo.Inline)
+	kind, disposicion := services.ServirWith(file.Filename, file.Inline)
 
-	w.Header().Set("Content-Type", tipo)
+	w.Header().Set("Content-Type", kind)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Disposition", disposicion+`; filename="`+nombreSeguro(archivo.Filename)+`"`)
-	w.Header().Set("Content-Length", strconv.FormatInt(archivo.Size, 10))
+	w.Header().Set("Content-Disposition", disposicion+`; filename="`+nameSeguro(file.Filename)+`"`)
+	w.Header().Set("Content-Length", strconv.FormatInt(file.Size, 10))
 
-	if _, err := io.Copy(w, archivo.Reader); err != nil {
-		// La cabecera ya ha salido: sólo queda dejarlo en el log.
+	if _, err := io.Copy(w, file.Reader); err != nil {
+		// The header has already gone out: all that is left is to record it in the log.
 		logs.LogWarning("se ha cortado la descarga del adjunto " + strconv.FormatInt(id, 10))
 	}
 }
 
-// idDeLaRuta lee un identificador de la dirección. Si no es un número, no existe.
-func idDeLaRuta(w http.ResponseWriter, r *http.Request, nombre string) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue(nombre), 10, 64)
+// idOfThePath reads an identifier from the address. If it is not a number, it does not exist.
+func idOfThePath(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "tickets.notFound")
 		return 0, false
@@ -667,18 +812,26 @@ func idDeLaRuta(w http.ResponseWriter, r *http.Request, nombre string) (int64, b
 	return id, true
 }
 
-// nombreSeguro quita de un nombre lo que rompería la cabecera: comillas, saltos de línea y rutas.
-func nombreSeguro(nombre string) string {
-	limpio := strings.ReplaceAll(nombre, `"`, "")
+// nameSeguro removes from a name what would break the header: quotes, line breaks, and paths.
+func nameSeguro(name string) string {
+	limpio := strings.ReplaceAll(name, `"`, "")
 	limpio = strings.ReplaceAll(limpio, "\n", "")
 	limpio = strings.ReplaceAll(limpio, "\r", "")
 
 	return strings.ReplaceAll(limpio, "\\", "")
 }
 
-// fail traduce el error del servicio a la clave y el código que le tocan.
+// fail translates the service error into the key and the code it gets.
 func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, repositories.ErrSystemNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "systems.notFound")
+	case errors.Is(err, services.ErrSystemForbidden):
+		httpx.WriteError(w, http.StatusForbidden, "systems.forbidden")
+	case errors.Is(err, services.ErrSystemDuplicate):
+		httpx.WriteError(w, http.StatusConflict, "systems.duplicate")
+	case errors.Is(err, services.ErrSystemNameRequired):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "systems.name.required")
 	case errors.Is(err, services.ErrTicketNotFound), errors.Is(err, repositories.ErrTicketNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "tickets.notFound")
 	case errors.Is(err, services.ErrCommentNotFound):
@@ -690,13 +843,13 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrCategoryNotFound), errors.Is(err, repositories.ErrCategoryNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "tickets.category.notFound")
 	case errors.Is(err, services.ErrTagDesconocida):
-		// **Una etiqueta que no está en el catálogo** y quien la pone no es el Administrador (decisión
-		// 84): es un dato que no vale, así que 422, como el resto de lo que el catálogo rechaza.
+		// **A tag that is not in the catalog** and whoever sets it is not the Administrator (decision
+		// 84): it is invalid data, so 422, like the rest of what the catalog rejects.
 		httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error())
 
 	case errors.Is(err, services.ErrTagNotFound), errors.Is(err, repositories.ErrTagNotFound):
-		// La etiqueta de la ruta no está en el catálogo: es un «no existe», no una errata de quien
-		// escribe.
+		// The route's tag is not in the catalog: it is a “does not exist”, not a typo by whoever
+		// writes.
 		httpx.WriteError(w, http.StatusNotFound, "tickets.tag.notFound")
 	case errors.Is(err, services.ErrSubjectRequired):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.subject.required")
@@ -708,14 +861,14 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrWritingUnavailable):
 		httpx.WriteError(w, http.StatusServiceUnavailable, err.Error())
 	case errors.Is(err, services.ErrBodyNotAllowed):
-		// El texto trae HTML que no está en la lista blanca: se dice cuál es el problema y no se guarda
-		// nada, en vez de limpiarlo por su cuenta (docs/modules/tickets.md, sección 2.3).
+		// The text brings HTML that is not in the allowlist: what the problem is is said and nothing is stored,
+		// instead of cleaning it on its own (docs/modules/tickets.md, section 2.3).
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.body.notAllowed")
 	case errors.Is(err, services.ErrEscalationReasonRequired):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.escalationReason.required")
 	case errors.Is(err, services.ErrMentionNotAllowed):
-		// Etiquetar es de Soporte y Desarrollo, y sólo a técnicos y desarrolladores activos: una
-		// mención que no vale rechaza el cuerpo entero, como el saneador (decisión 59).
+		// Tagging is Support's and Development's job, and only to active technicians and developers: an
+		// invalid mention rejects the entire body, like the sanitizer (decision 59).
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.mention.notAllowed")
 	case errors.Is(err, services.ErrCommentRequired):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.comment.required")
@@ -723,9 +876,9 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.state.unknown")
 	case errors.Is(err, services.ErrPriorityUnknown):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.priority.unknown")
-	case errors.Is(err, services.ErrCierreSinComentario):
-		// **Un ticket no se cierra sin decir por qué** (decisión 81): lo exige el servidor, no la
-		// pantalla, y se contesta con la clave que el frontend ya traduce.
+	case errors.Is(err, services.ErrCierreWithoutComment):
+		// **A ticket is not closed without saying why** (decision 81): the server requires it, not the
+		// screen, and it is answered with the key the frontend already translates.
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.cierre.sinComentario")
 	case errors.Is(err, services.ErrTransitionNotAllowed):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.transition.notAllowed")
@@ -755,8 +908,12 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.attachment.unsafe")
 	case errors.Is(err, services.ErrAttachmentScanUnavailable):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "tickets.attachment.scanUnavailable")
+	case errors.Is(err, services.ErrSystemRequired):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.system.required")
+	case errors.Is(err, services.ErrSystemInactive):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.system.inactive")
 	case errors.Is(err, services.ErrCategoryRequired):
-		// Un ticket sin categoría no se acepta: la categoría es obligatoria.
+		// A ticket without a category is not accepted: the category is mandatory.
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.category.required")
 	case errors.Is(err, services.ErrCategoryInactive):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.category.inactive")
@@ -767,38 +924,266 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrTagTooLong):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.tag.tooLong")
 	case errors.Is(err, services.ErrCategoryDuplicate):
-		// Renombrar (o crear) a un nombre que ya existe es un choque, no una errata.
+		// Renaming (or creating) to a name that already exists is a collision, not a typo.
 		httpx.WriteError(w, http.StatusConflict, "tickets.category.duplicate")
 	case errors.Is(err, services.ErrTagDuplicate), errors.Is(err, repositories.ErrTagDuplicate):
-		// Lo mismo en las etiquetas: el choque se compara por el nombre normalizado, así que `Red-Wifi`
-		// choca con `red-wifi`.
+		// The same in tags: the collision is compared by normalized name, so `Red-Wifi`
+		// collides with `red-wifi`.
 		httpx.WriteError(w, http.StatusConflict, "tickets.tag.duplicate")
 	case errors.Is(err, services.ErrCategoryLastActive):
-		// El catálogo no puede quedarse sin ninguna categoría activa: el alta no tendría qué ofrecer.
+		// The catalog cannot be left without any active category: creation would have nothing to offer.
 		httpx.WriteError(w, http.StatusConflict, "tickets.category.lastActive")
 	case errors.Is(err, services.ErrCategoryForbidden):
 		httpx.WriteError(w, http.StatusForbidden, "tickets.category.forbidden")
+	case errors.Is(err, services.ErrSubcategoryRequired):
+		// The category has active subcategories: one must be chosen. The server requires it, not only
+		// the screen.
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.subcategory.required")
+	case errors.Is(err, services.ErrSubcategoryNotFound), errors.Is(err, repositories.ErrSubcategoryNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "tickets.subcategory.notFound")
+	case errors.Is(err, services.ErrSubcategoryInactive):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.subcategory.inactive")
+	case errors.Is(err, services.ErrSubcategoryMismatch):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.subcategory.mismatch")
+	case errors.Is(err, services.ErrSubcategoryNotAvailable):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.subcategory.notAvailable")
+	case errors.Is(err, services.ErrSubcategoryNameRequired):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.subcategory.name.required")
+	case errors.Is(err, services.ErrSubcategoryDuplicate), errors.Is(err, repositories.ErrSubcategoryDuplicate):
+		httpx.WriteError(w, http.StatusConflict, "tickets.subcategory.duplicate")
+	case errors.Is(err, services.ErrSubcategoryForbidden):
+		httpx.WriteError(w, http.StatusForbidden, "tickets.subcategory.forbidden")
 	case errors.Is(err, services.ErrTagForbidden):
-		// Crear y renombrar una etiqueta es de Soporte y del Administrador, y **retirarla es sólo del
-		// Administrador**, porque toca todos los tickets que la llevan (decisión 73).
+		// Creating and renaming a tag is Support's and the Administrator's, and **retiring it is**
+		// **Administrator-only**, because it touches all the tickets that carry it (decision 73).
 		httpx.WriteError(w, http.StatusForbidden, "tickets.tag.forbidden")
+	case errors.Is(err, services.ErrTicketTypeInactive):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.type.inactive")
+	case errors.Is(err, services.ErrTicketTypeInvalid), errors.Is(err, services.ErrTicketTypeNotFound):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.type.invalid")
+	case errors.Is(err, services.ErrTicketTypeConflict):
+		httpx.WriteError(w, http.StatusConflict, "tickets.type.conflict")
+	case errors.Is(err, services.ErrReclassifyForbidden):
+		httpx.WriteError(w, http.StatusForbidden, "tickets.reclassify.forbidden")
+	case errors.Is(err, services.ErrReclassifySameType):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.reclassify.sameType")
+	case errors.Is(err, services.ErrReclassifyClosed):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.reclassify.closed")
+	case errors.Is(err, services.ErrReclassifyReason):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.reclassify.reasonRequired")
+	case errors.Is(err, services.ErrTicketTypesEmpty):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.ticketTypes.atLeastOne")
+	case errors.Is(err, services.ErrTicketTypeDefault):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.ticketTypes.defaultRequired")
+	case errors.Is(err, services.ErrTicketPrefixDup):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.ticketTypes.prefixDuplicate")
 	case errors.Is(err, services.ErrClosed):
-		// El ticket está cerrado: para escribir, primero se reabre.
+		// The ticket is closed: to write, it is first reopened.
 		httpx.WriteError(w, http.StatusConflict, "tickets.closed")
+	case errors.Is(err, services.ErrCierreWithInternalPending):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.close.internalPending")
+	case errors.Is(err, services.ErrDevolucionWithoutComment):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.devolution.commentRequired")
+	case errors.Is(err, services.ErrResolutionUnknown):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.resolution.unknown")
 	case errors.Is(err, services.ErrCommentNotYours), errors.Is(err, services.ErrRequesterNotYours),
 		errors.Is(err, services.ErrForbidden):
-		// Son permisos y no erratas: quien los recibe ha pedido algo que no le corresponde.
-		clave := "tickets.forbidden"
+		// They are permissions and not typos: whoever receives them asked for something that is not theirs.
+		key := "tickets.forbidden"
 		if errors.Is(err, services.ErrCommentNotYours) {
-			clave = "tickets.comment.notYours"
+			key = "tickets.comment.notYours"
 		}
 		if errors.Is(err, services.ErrRequesterNotYours) {
-			clave = "tickets.requester.notAllowed"
+			key = "tickets.requester.notAllowed"
 		}
 
-		httpx.WriteError(w, http.StatusForbidden, clave)
+		httpx.WriteError(w, http.StatusForbidden, key)
 	default:
 		logs.LogError("error inesperado en tickets: " + err.Error())
 		httpx.WriteError(w, http.StatusInternalServerError, KeyInternal)
 	}
+}
+
+func (c *TicketController) Systems(w http.ResponseWriter, r *http.Request) {
+	systems, err := c.service.Systems(auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	response := dtos.SystemListResponse{Systems: make([]dtos.SystemResponse, 0, len(systems))}
+	for _, s := range systems {
+		response.Systems = append(response.Systems, dtos.SystemResponse{ID: s.ID, Name: s.Name})
+	}
+	// Include active/tickets/tags in a parallel map so as not to bloat the shared ticket DTO.
+	type item struct {
+		ID      int64  `json:"id"`
+		Name    string `json:"name"`
+		Active  bool   `json:"active"`
+		Tickets int64  `json:"tickets"`
+		Tags    int64  `json:"tags"`
+	}
+	items := make([]item, 0, len(systems))
+	for _, s := range systems {
+		items = append(items, item{s.ID, s.Name, s.Active, s.Tickets, s.Tags})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"systems": items})
+}
+
+func (c *TicketController) CreateSystem(w http.ResponseWriter, r *http.Request) {
+	var input dtos.SystemRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	s, err := c.service.CreateSystem(input.Name, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, dtos.SystemResponse{ID: s.ID, Name: s.Name})
+}
+
+func (c *TicketController) UpdateSystem(w http.ResponseWriter, r *http.Request) {
+	var input dtos.SystemRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	s, err := c.service.UpdateSystem(id, input.Name, input.Active, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, dtos.SystemResponse{ID: s.ID, Name: s.Name})
+}
+
+func (c *TicketController) SystemTags(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	tags, err := c.service.SystemTags(id, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	response := dtos.SystemTagsResponse{Tags: make([]dtos.SystemTagResponse, 0, len(tags))}
+	for _, t := range tags {
+		response.Tags = append(response.Tags, dtos.SystemTagResponse{ID: t.ID, Name: t.Name, Tickets: t.Tickets})
+	}
+	httpx.WriteJSON(w, http.StatusOK, response)
+}
+
+func (c *TicketController) CreateSystemTag(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	var input dtos.SystemRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	t, err := c.service.CreateSystemTag(id, input.Name, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, dtos.SystemTagResponse{ID: t.ID, Name: t.Name})
+}
+
+func (c *TicketController) RenameSystemTag(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	var input dtos.SystemRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	if err := c.service.RenameSystemTag(id, input.Name, auth.MustFromContext(r.Context())); err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (c *TicketController) DeleteSystemTag(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	if err := c.service.DeleteSystemTag(id, auth.MustFromContext(r.Context())); err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (c *TicketController) GlobalDevelopmentTags(w http.ResponseWriter, r *http.Request) {
+	tags, err := c.service.GlobalDevelopmentTags(auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	response := dtos.SystemTagsResponse{Tags: make([]dtos.SystemTagResponse, 0, len(tags))}
+	for _, t := range tags {
+		response.Tags = append(response.Tags, dtos.SystemTagResponse{ID: t.ID, Name: t.Name, Tickets: t.Tickets})
+	}
+	httpx.WriteJSON(w, http.StatusOK, response)
+}
+
+func (c *TicketController) CreateGlobalDevelopmentTag(w http.ResponseWriter, r *http.Request) {
+	var input dtos.SystemRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	t, err := c.service.CreateGlobalDevelopmentTag(input.Name, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, dtos.SystemTagResponse{ID: t.ID, Name: t.Name})
+}
+
+func (c *TicketController) RenameGlobalDevelopmentTag(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	var input dtos.SystemRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	if err := c.service.RenameGlobalDevelopmentTag(id, input.Name, auth.MustFromContext(r.Context())); err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (c *TicketController) DeleteGlobalDevelopmentTag(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
+		return
+	}
+	if err := c.service.DeleteGlobalDevelopmentTag(id, auth.MustFromContext(r.Context())); err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

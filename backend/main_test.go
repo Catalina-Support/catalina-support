@@ -9,11 +9,11 @@ import (
 	"testing"
 )
 
-type pingerDePrueba struct{ err error }
+type pingerOfTest struct{ err error }
 
-func (p pingerDePrueba) PingContext(context.Context) error { return p.err }
+func (p pingerOfTest) PingContext(context.Context) error { return p.err }
 
-func respuestaDeHealth(t *testing.T, pinger databasePinger, probe schemaProbe) (int, map[string]string) {
+func responseOfHealth(t *testing.T, pinger databasePinger, probe schemaProbe) (int, map[string]string) {
 	t.Helper()
 	response := httptest.NewRecorder()
 	health(pinger, probe).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/health", nil))
@@ -25,8 +25,8 @@ func respuestaDeHealth(t *testing.T, pinger databasePinger, probe schemaProbe) (
 	return response.Code, body
 }
 
-func TestHealthDistingueEsquemaPendiente(t *testing.T) {
-	status, body := respuestaDeHealth(t, pingerDePrueba{}, func(context.Context) (bool, error) {
+func TestHealthDistinguishesPendingSchema(t *testing.T) {
+	status, body := responseOfHealth(t, pingerOfTest{}, func(context.Context) (bool, error) {
 		return false, nil
 	})
 	if status != http.StatusServiceUnavailable || body["status"] != "error" || body["errorKey"] != "database.schema_pending" {
@@ -37,8 +37,8 @@ func TestHealthDistingueEsquemaPendiente(t *testing.T) {
 	}
 }
 
-func TestHealthConBaseDesconectadaConservaErrorGenerico(t *testing.T) {
-	status, body := respuestaDeHealth(t, pingerDePrueba{err: errors.New("sin conexión")}, func(context.Context) (bool, error) {
+func TestHealthWithDisconnectedDatabasePreservesGenericError(t *testing.T) {
+	status, body := responseOfHealth(t, pingerOfTest{err: errors.New("sin conexión")}, func(context.Context) (bool, error) {
 		t.Fatal("no debe consultar el esquema si PostgreSQL no responde")
 		return false, nil
 	})
@@ -47,8 +47,8 @@ func TestHealthConBaseDesconectadaConservaErrorGenerico(t *testing.T) {
 	}
 }
 
-func TestHealthConEsquemaListo(t *testing.T) {
-	status, body := respuestaDeHealth(t, pingerDePrueba{}, func(context.Context) (bool, error) {
+func TestHealthWithReadySchema(t *testing.T) {
+	status, body := responseOfHealth(t, pingerOfTest{}, func(context.Context) (bool, error) {
 		return true, nil
 	})
 	if status != http.StatusOK || body["status"] != "ok" || body["database"] != "ok" {
@@ -56,8 +56,8 @@ func TestHealthConEsquemaListo(t *testing.T) {
 	}
 }
 
-func TestEsquemaPendienteHaceVisibleLaPantallaDeServidorNoDisponible(t *testing.T) {
-	handler := pendingSchemaHandler(pingerDePrueba{}, func(context.Context) (bool, error) { return false, nil })
+func TestPendingSchemaReturnsServiceUnavailableForAnyRoute(t *testing.T) {
+	handler := pendingSchemaHandler(pingerOfTest{}, func(context.Context) (bool, error) { return false, nil })
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/settings/brand", nil))
 

@@ -6,59 +6,59 @@ import { RouterLink } from '@angular/router';
 import { TranslationService } from '../../core/i18n/translation.service';
 import { BrandService } from '../../core/services/brand.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Tarjeta } from '../../shared/components/tarjeta';
+import { Notice } from '../../shared/components/notice';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Card } from '../../shared/components/card';
 
 /**
- * Pantalla de olvido: se pide el correo y se confirma que se ha mandado.
+ * Forgot-password screen: the email is requested and sending it is confirmed.
  *
- * **Nunca dice si esa cuenta existe**: el backend responde lo mismo en los dos casos, y la pantalla
- * tampoco lo insinúa (docs/modules/auth.md, sección 8). Quien lee el mensaje no puede deducir si
- * trabaja aquí alguien con ese correo.
+ * **It never says whether that account exists**: the backend answers the same in both cases, and the
+ * screen does not hint at it either (docs/modules/auth.md, section 8). Whoever reads the message
+ * cannot deduce whether someone with that email works here.
  */
 @Component({
   selector: 'app-forgot-password-page',
-  imports: [FormsModule, RouterLink, Aviso, Boton, Campo, Tarjeta],
+  imports: [FormsModule, RouterLink, Notice, Button, Field, Card],
   template: `
     <main class="flex min-h-dvh items-center justify-center p-4">
       <div class="w-full max-w-sm">
-        <app-tarjeta [titulo]="t().olvido.titulo" [descripcion]="t().olvido.explicacion">
-          @if (entornoCompartido()) {
+        <app-card [title]="t().olvido.titulo" [description]="t().olvido.explicacion">
+          @if (environmentShared()) {
             <div class="flex flex-col gap-4">
-              <app-aviso forma="informacion" [texto]="avisoCompartido()" />
+              <app-notice variant="informacion" [text]="noticeShared()" />
               <a routerLink="/login" class="text-center text-sm text-primario underline">{{
                 t().olvido.volver
               }}</a>
             </div>
-          } @else if (enviado()) {
+          } @else if (sent()) {
             <div class="flex flex-col gap-4">
-              <app-aviso forma="exito" [texto]="t().olvido.enviado" />
+              <app-notice variant="exito" [text]="t().olvido.enviado" />
               <a routerLink="/login" class="text-center text-sm text-primario underline">
                 {{ t().olvido.volver }}
               </a>
             </div>
           } @else {
-            <form class="flex flex-col gap-4" (ngSubmit)="mandar()">
-              <app-campo
+            <form class="flex flex-col gap-4" (ngSubmit)="send()">
+              <app-field
                 identificador="correo-olvido"
-                tipo="email"
+                type="email"
                 autocomplete="username"
-                [etiqueta]="t().olvido.correo"
-                [(valor)]="email"
+                [label]="t().olvido.correo"
+                [(value)]="email"
               />
 
-              @if (mensajeError(); as error) {
-                <app-aviso forma="error" [texto]="error" />
+              @if (errorMessage(); as error) {
+                <app-notice variant="error" [text]="error" />
               }
 
-              <app-boton
-                tipo="submit"
-                [ancho]="true"
-                [texto]="t().olvido.enviar"
-                [textoTrabajando]="t().olvido.enviando"
-                [trabajando]="mandando()"
+              <app-button
+                type="submit"
+                [width]="true"
+                [text]="t().olvido.enviar"
+                [textWorking]="t().olvido.enviando"
+                [working]="sending()"
               />
 
               <a routerLink="/login" class="text-center text-sm text-primario underline">
@@ -66,49 +66,49 @@ import { Tarjeta } from '../../shared/components/tarjeta';
               </a>
             </form>
           }
-        </app-tarjeta>
+        </app-card>
       </div>
     </main>
   `,
 })
 export class ForgotPasswordPage {
-  private readonly textos = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
-  private readonly marca = inject(BrandService);
-  protected readonly entornoCompartido = this.marca.entornoCompartido;
-  protected readonly avisoCompartido = this.marca.avisoCompartido;
+  private readonly texts = inject(TranslationService);
+  private readonly session = inject(SessionService);
+  private readonly brand = inject(BrandService);
+  protected readonly environmentShared = this.brand.environmentShared;
+  protected readonly noticeShared = this.brand.noticeShared;
 
   protected readonly email = signal('');
-  protected readonly mandando = signal(false);
-  protected readonly enviado = signal(false);
-  protected readonly mensajeError = signal('');
+  protected readonly sending = signal(false);
+  protected readonly sent = signal(false);
+  protected readonly errorMessage = signal('');
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  protected async mandar(): Promise<void> {
-    this.mensajeError.set('');
+  protected async send(): Promise<void> {
+    this.errorMessage.set('');
 
     if (!this.email().trim()) {
-      this.mensajeError.set(this.t().entrada.obligatorios);
+      this.errorMessage.set(this.t().entrada.obligatorios);
       return;
     }
 
-    this.mandando.set(true);
+    this.sending.set(true);
     try {
-      await this.sesion.pedirEnlace(this.email().trim());
-      this.enviado.set(true);
+      await this.session.requestLink(this.email().trim());
+      this.sent.set(true);
     } catch (error) {
-      // Un correo que no sale no se cuenta aquí: si el backend ha podido pedirlo, la respuesta es
-      // la misma a propósito. Sólo se enseña el fallo cuando la petición en sí no llegó.
+      // An email that is not sent is not reported here: if the backend could process the request, the
+      // answer is deliberately the same. A failure is only shown when the request itself did not arrive.
       if (error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500) {
-        this.enviado.set(true);
+        this.sent.set(true);
         return;
       }
-      this.mensajeError.set(this.textos.error('error interno'));
+      this.errorMessage.set(this.texts.error('error interno'));
     } finally {
-      this.mandando.set(false);
+      this.sending.set(false);
     }
   }
 }

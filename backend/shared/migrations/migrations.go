@@ -24,7 +24,7 @@ import (
 
 const advisoryLockID int64 = 0x434154414C494E41
 
-var migrationName = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.([0-9]+)\.sql$`)
+var migrationName = regexp.MustCompile(`^v([0-9]+)\.([0-9]+)\.sql$`)
 
 type Config struct {
 	Host, Port, User, Password, Database string
@@ -42,15 +42,12 @@ type migration struct {
 	checksum string
 }
 
-type semver struct{ major, minor, patch int }
+type semver struct{ feature, patch int }
 
-func (v semver) String() string { return fmt.Sprintf("%d.%d.%d", v.major, v.minor, v.patch) }
+func (v semver) String() string { return fmt.Sprintf("%d.%d", v.feature, v.patch) }
 func (v semver) compare(other semver) int {
-	if v.major != other.major {
-		return cmp(v.major, other.major)
-	}
-	if v.minor != other.minor {
-		return cmp(v.minor, other.minor)
+	if v.feature != other.feature {
+		return cmp(v.feature, other.feature)
 	}
 	return cmp(v.patch, other.patch)
 }
@@ -296,21 +293,21 @@ func pruneBackups(directory string, before time.Time) {
 
 func parseVersion(raw string) (semver, error) {
 	parts := strings.Split(raw, ".")
-	if len(parts) != 3 {
-		return semver{}, fmt.Errorf("%q is not strict SemVer", raw)
+	if len(parts) != 2 {
+		return semver{}, fmt.Errorf("%q is not FEATURE.PATCH", raw)
 	}
-	values := [3]int{}
+	values := [2]int{}
 	for i, part := range parts {
 		if part == "" || (len(part) > 1 && part[0] == '0') {
-			return semver{}, fmt.Errorf("%q is not strict SemVer", raw)
+			return semver{}, fmt.Errorf("%q is not FEATURE.PATCH", raw)
 		}
 		n, err := strconv.Atoi(part)
 		if err != nil || n < 0 {
-			return semver{}, fmt.Errorf("%q is not strict SemVer", raw)
+			return semver{}, fmt.Errorf("%q is not FEATURE.PATCH", raw)
 		}
 		values[i] = n
 	}
-	return semver{values[0], values[1], values[2]}, nil
+	return semver{values[0], values[1]}, nil
 }
 func mustVersion(raw string) semver { v, _ := parseVersion(raw); return v }
 func dsn(cfg Config) string {

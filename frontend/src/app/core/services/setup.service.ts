@@ -2,17 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
-  CatalogoLocalDeIA,
-  ConfiguracionDeIA,
-  ConfiguracionDeIAEscrita,
-  SaludoDeIA,
+  LocalAICatalog,
+  ConfigurationOfIA,
+  ConfigurationOfIAWritten,
+  GreetingOfIA,
 } from './settings.service';
 
 /**
- * La configuración del directorio tal y como la ve el asistente: **sin la contraseña**, con
- * `passwordSet` diciendo si hay una guardada.
+ * The directory configuration as the wizard sees it: **without the password**, with `passwordSet`
+ * saying whether one is stored.
  */
-export interface DirectorioDeInstalacion {
+export interface DirectoryOfInstallation {
   readonly host: string;
   readonly port: string;
   readonly useTls: boolean;
@@ -27,8 +27,8 @@ export interface DirectorioDeInstalacion {
   readonly passwordSet: boolean;
 }
 
-/** Lo mismo con Keycloak: el secreto no sale de aquí, sólo si hay uno puesto. */
-export interface KeycloakDeInstalacion {
+/** The same for Keycloak: the secret does not leave here, only whether one is set. */
+export interface KeycloakOfInstallation {
   readonly issuer: string;
   readonly internalIssuer?: string;
   readonly clientId: string;
@@ -36,8 +36,8 @@ export interface KeycloakDeInstalacion {
   readonly secretSet: boolean;
 }
 
-/** El correo saliente, **sin su contraseña**: en su lugar dice si hay una guardada. */
-export interface CorreoDeInstalacion {
+/** Outgoing email, **without its password**: instead it says whether one is stored. */
+export interface EmailOfInstallation {
   readonly host: string;
   readonly port: string;
   readonly securityMode: 'starttls' | 'tls_direct' | 'plain';
@@ -49,14 +49,14 @@ export interface CorreoDeInstalacion {
 }
 
 /**
- * El estado de la instalación tal y como lo cuenta `GET /api/setup`
- * (`docs/primer-arranque.md`, sección 2).
+ * The installation state as reported by `GET /api/setup`
+ * (`docs/primer-arranque.md`, section 2).
  *
- * **Sin secretos**: de la contraseña del directorio, del secreto de Keycloak y de la contraseña del
- * correo sólo llega si hay una puesta, nunca el valor. Y **sin la contraseña de la cuenta de
- * fábrica**: vive en `ADMIN_PASSWORD`, del entorno, y el asistente sólo cuenta de dónde sale.
+ * **No secrets**: for the directory password, the Keycloak secret and the email password, only whether
+ * one is set arrives, never the value. And **not the factory account password**: it lives in
+ * `ADMIN_PASSWORD`, in the environment, and the wizard only says where it comes from.
  */
-export interface EstadoDeInstalacion {
+export interface InstallationState {
   readonly installed: boolean;
   readonly aiRequired: boolean;
   readonly name: string;
@@ -65,21 +65,21 @@ export interface EstadoDeInstalacion {
   readonly entryMethod: string;
   readonly timeZone: string;
   readonly publicAppUrl: string;
-  readonly directory: DirectorioDeInstalacion;
-  readonly keycloak: KeycloakDeInstalacion;
-  readonly mail: CorreoDeInstalacion;
+  readonly directory: DirectoryOfInstallation;
+  readonly keycloak: KeycloakOfInstallation;
+  readonly mail: EmailOfInstallation;
   readonly aiAvailable: boolean;
-  readonly ai?: ConfiguracionDeIA;
+  readonly ai?: ConfigurationOfIA;
 }
 
 /**
- * Lo que se da por sabido si `GET /api/setup` **no contesta**.
+ * What is assumed if `GET /api/setup` **does not answer**.
  *
- * **Un fallo de red no puede dejar la aplicación sin puerta**: si la instalación no contesta, se
- * sigue por el camino de siempre —la entrada—, que es el que existía antes de que hubiera
- * asistente. Por eso aquí `installed` es `true`: sin respuesta, nadie va a `/setup`.
+ * **A network failure must not leave the application without a door**: if the installation does not
+ * answer, the usual path —entry— is followed, which was the one before the wizard existed. That is why
+ * `installed` is `true` here: with no response, nobody goes to `/setup`.
  */
-const SIN_RESPUESTA: EstadoDeInstalacion = {
+const WITHOUT_RESPONSE: InstallationState = {
   installed: true,
   aiRequired: false,
   name: '',
@@ -128,242 +128,242 @@ const SIN_RESPUESTA: EstadoDeInstalacion = {
   },
 };
 
-/** El paso 1 del asistente: la instalación. Los cinco pasos comparten forma y van uno a uno. */
-export interface Paso1 {
+/** Step 1 of the wizard: the installation. All five steps share their shape and go one by one. */
+export interface Step1 {
   readonly name: string;
   readonly language: string;
   readonly primaryColor: string;
 }
 
-export interface Paso2 {
+export interface Step2 {
   readonly entryMethod: string;
-  readonly directory: Partial<DirectorioDeInstalacion> & { bindPassword?: string };
-  readonly keycloak: Partial<KeycloakDeInstalacion> & { clientSecret?: string };
+  readonly directory: Partial<DirectoryOfInstallation> & { bindPassword?: string };
+  readonly keycloak: Partial<KeycloakOfInstallation> & { clientSecret?: string };
 }
 
-export interface Paso3 {
+export interface Step3 {
   readonly timeZone: string;
   readonly publicAppUrl: string;
 }
 
-export interface CorreoEscrito {
+export interface EmailWritten {
   readonly host: string;
   readonly port: string;
   readonly securityMode: 'starttls' | 'tls_direct' | 'plain';
   readonly insecureAccepted: boolean;
   readonly user: string;
-  /** Vacío quiere decir **«no la cambies»**: la guardada no sale nunca por la API. */
+  /** Empty means **"do not change it"**: the stored password never leaves through the API. */
   readonly password: string;
   readonly fromName: string;
   readonly fromEmail: string;
   readonly testRecipient?: string;
 }
 
-export interface ResultadoDeCorreo {
+export interface ResultOfEmail {
   readonly status: 'ok';
   readonly recipient: string;
 }
 
-export interface Paso4 {
-  readonly mail: CorreoEscrito;
+export interface Step4 {
+  readonly mail: EmailWritten;
 }
 
-export interface Paso5 {
-  readonly ai: ConfiguracionDeIAEscrita;
+export interface Step5 {
+  readonly ai: ConfigurationOfIAWritten;
 }
 
 /**
- * El estado de la instalación, **preguntado una vez y recordado**.
+ * The installation state, **requested once and remembered**.
  *
- * Es lo que sostiene la guarda en las dos direcciones: quien llega a cualquier pantalla con la
- * instalación sin sellar va a `/setup`, y quien llega a `/setup` con la instalación sellada va a la
- * entrada (`docs/primer-arranque.md`, secciones 2 y 6).
+ * It supports the guard in both directions: anyone reaching any screen with an unsealed installation
+ * goes to `/setup`, and anyone reaching `/setup` with a sealed installation goes to entry
+ * (`docs/primer-arranque.md`, sections 2 and 6).
  *
- * Vive en `core` y no en un módulo porque **es de la instalación entera**: lo necesitan la guarda y
- * la pantalla del primer arranque antes de que exista ningún módulo con sesión.
+ * It lives in `core` and not in a module because **it belongs to the whole installation**: the guard
+ * and the first-start screen need it before any module with a session exists.
  */
 @Injectable({ providedIn: 'root' })
 export class SetupService {
   private readonly http = inject(HttpClient);
 
-  private readonly estadoActual = signal<EstadoDeInstalacion | null>(null);
+  private readonly stateCurrent = signal<InstallationState | null>(null);
 
-  /** La petición en curso, para que dos llamadas seguidas no pidan el estado dos veces. */
-  private enCurso: Promise<EstadoDeInstalacion> | null = null;
+  /** The request in progress, so two consecutive calls do not request the state twice. */
+  private inProgress: Promise<InstallationState> | null = null;
 
-  /** El estado que se conoce, o `null` mientras no se haya preguntado. */
-  readonly estado = this.estadoActual.asReadonly();
+  /** The known state, or `null` while it has not been requested. */
+  readonly state = this.stateCurrent.asReadonly();
 
-  /** Una activación válida desde Configuración desbloquea inmediatamente la navegación existente. */
-  marcarIAConfigurada(): void {
-    const actual = this.estadoActual();
-    if (actual) {
-      this.estadoActual.set({ ...actual, aiRequired: false });
+  /** A valid activation from Settings immediately unlocks the existing navigation. */
+  markIAConfigured(): void {
+    const current = this.stateCurrent();
+    if (current) {
+      this.stateCurrent.set({ ...current, aiRequired: false });
     }
   }
 
   /**
-   * El estado de la instalación, **preguntado como mucho una vez por arranque**.
+   * The installation state, **requested at most once per start**.
    *
-   * El resultado se guarda en la señal; mientras la primera petición está en vuelo, las demás
-   * llamadas esperan a esa misma. Si la petición falla, se recuerda el estado «sin respuesta», que
-   * es el que lleva a la entrada y no bloquea nada.
+   * The result is stored in the signal; while the first request is in flight, other calls wait for
+   * that same one. If the request fails, the "no response" state is remembered, which leads to entry
+   * and blocks nothing.
    */
-  async estadoDeInstalacion(): Promise<EstadoDeInstalacion> {
-    const conocido = this.estadoActual();
-    if (conocido) {
-      return conocido;
+  async stateOfInstallation(): Promise<InstallationState> {
+    const known = this.stateCurrent();
+    if (known) {
+      return known;
     }
 
-    if (!this.enCurso) {
-      this.enCurso = this.pedirEstado().finally(() => {
-        this.enCurso = null;
+    if (!this.inProgress) {
+      this.inProgress = this.requestState().finally(() => {
+        this.inProgress = null;
       });
     }
 
-    return this.enCurso;
+    return this.inProgress;
   }
 
-  /** Si la instalación ya está sellada. Es lo que deciden las dos guardas. */
-  async estaInstalada(): Promise<boolean> {
-    return (await this.estadoDeInstalacion()).installed;
+  /** Whether the installation is already sealed. This is what the two guards decide on. */
+  async isInstalled(): Promise<boolean> {
+    return (await this.stateOfInstallation()).installed;
   }
 
-  /** Guarda el paso 1: el nombre, el idioma y el color institucional. */
-  async guardarInstalacion(paso: Paso1): Promise<EstadoDeInstalacion> {
-    return this.guardar('/api/setup/installation', paso);
+  /** Saves step 1: the name, the language and the institutional color. */
+  async saveInstallation(step: Step1): Promise<InstallationState> {
+    return this.save('/api/setup/installation', step);
   }
 
-  /** Guarda el paso 2: cómo se entra y sus dos configuraciones. */
-  async guardarEntrada(paso: Paso2): Promise<EstadoDeInstalacion> {
-    return this.guardar('/api/setup/entry', paso);
+  /** Saves step 2: how the installation is entered and its two configurations. */
+  async saveEntry(step: Step2): Promise<InstallationState> {
+    return this.save('/api/setup/entry', step);
   }
 
-  /** Guarda el paso 3: la región horaria y la dirección pública. */
-  async guardarUbicacion(paso: Paso3): Promise<EstadoDeInstalacion> {
-    return this.guardar('/api/setup/location', paso);
+  /** Saves step 3: the time zone and the public address. */
+  async saveLocation(step: Step3): Promise<InstallationState> {
+    return this.save('/api/setup/location', step);
   }
 
   /**
-   * Guarda el paso 4: el correo saliente.
+   * Saves step 4: outgoing email.
    *
-   * **Se puede dejar sin poner**: si el host va vacío, el backend no guarda nada y deja seguir. La
-   * instalación funciona igual, sólo que no sale ningún correo.
+   * **It can be left unset**: if the host is empty, the backend saves nothing and lets the user
+   * continue. The installation works the same, only no email is sent.
    */
-  async guardarCorreo(paso: Paso4): Promise<EstadoDeInstalacion> {
-    return this.guardar('/api/setup/mail', paso);
+  async saveEmail(step: Step4): Promise<InstallationState> {
+    return this.save('/api/setup/mail', step);
   }
 
-  /** Prueba una generación real y activa la IA obligatoria sólo si responde correctamente. */
-  async guardarIA(paso: Paso5): Promise<EstadoDeInstalacion> {
-    return this.guardar('/api/setup/ai', paso);
+  /** Tests a real generation and enables mandatory AI only if it responds correctly. */
+  async saveIA(step: Step5): Promise<InstallationState> {
+    return this.save('/api/setup/ai', step);
   }
 
-  async modelosLocales(): Promise<CatalogoLocalDeIA> {
-    return firstValueFrom(this.http.get<CatalogoLocalDeIA>('/api/setup/ai/models'));
+  async modelsLocales(): Promise<LocalAICatalog> {
+    return firstValueFrom(this.http.get<LocalAICatalog>('/api/setup/ai/models'));
   }
-  async descargarModelo(id: string, acceptLicense: boolean): Promise<void> {
+  async downloadModel(id: string, acceptLicense: boolean): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/setup/ai/models/${encodeURIComponent(id)}/download`, { acceptLicense }),
     );
   }
-  async activarModelo(id: string): Promise<void> {
+  async activateModel(id: string): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/setup/ai/models/${encodeURIComponent(id)}/activate`, {}),
     );
   }
-  async desactivarModelo(id: string): Promise<void> {
+  async deactivateModel(id: string): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/setup/ai/models/${encodeURIComponent(id)}/deactivate`, {}),
     );
   }
-  async eliminarModelo(id: string): Promise<void> {
+  async removeModel(id: string): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/setup/ai/models/${encodeURIComponent(id)}`));
   }
-  async cancelarDescarga(id: string): Promise<void> {
+  async cancelDownload(id: string): Promise<void> {
     await firstValueFrom(
       this.http.delete(`/api/setup/ai/models/${encodeURIComponent(id)}/download`),
     );
   }
-  async eliminarParcial(id: string): Promise<void> {
+  async removePartial(id: string): Promise<void> {
     await firstValueFrom(
       this.http.delete(`/api/setup/ai/models/${encodeURIComponent(id)}/partial`),
     );
   }
-  async subirLogo(oscuro: boolean, archivo: File): Promise<void> {
+  async uploadLogo(oscuro: boolean, file: File): Promise<void> {
     const data = new FormData();
-    data.append('logo', archivo, archivo.name);
+    data.append('logo', file, file.name);
     await firstValueFrom(
-      this.http.post(`/api/setup/brand/logo?variant=${oscuro ? 'oscuro' : 'claro'}`, data),
+      this.http.post(`/api/setup/brand/logo?variant=${oscuro ? 'dark' : 'light'}`, data),
     );
   }
-  async restablecerLogo(oscuro: boolean): Promise<void> {
+  async resetLogo(oscuro: boolean): Promise<void> {
     await firstValueFrom(
-      this.http.delete(`/api/setup/brand/logo?variant=${oscuro ? 'oscuro' : 'claro'}`),
+      this.http.delete(`/api/setup/brand/logo?variant=${oscuro ? 'dark' : 'light'}`),
     );
   }
-  async subirIcono(archivo: File): Promise<void> {
+  async uploadIcon(file: File): Promise<void> {
     const data = new FormData();
-    data.append('icon', archivo, archivo.name);
+    data.append('icon', file, file.name);
     await firstValueFrom(this.http.post('/api/setup/brand/site-icon', data));
   }
-  async restablecerIcono(): Promise<void> {
+  async resetIcon(): Promise<void> {
     await firstValueFrom(this.http.delete('/api/setup/brand/site-icon'));
   }
-  async probarModeloActivo(): Promise<SaludoDeIA> {
-    return firstValueFrom(this.http.post<SaludoDeIA>('/api/setup/ai/models/active/test', {}));
+  async testModelActive(): Promise<GreetingOfIA> {
+    return firstValueFrom(this.http.post<GreetingOfIA>('/api/setup/ai/models/active/test', {}));
   }
 
-  /** Sella la instalación: es lo que hace que el asistente no vuelva a aparecer. */
-  async terminar(): Promise<EstadoDeInstalacion> {
-    const estado = await firstValueFrom(
-      this.http.post<EstadoDeInstalacion>('/api/setup/finish', {}),
+  /** Seals the installation: this is what stops the wizard from appearing again. */
+  async finish(): Promise<InstallationState> {
+    const state = await firstValueFrom(
+      this.http.post<InstallationState>('/api/setup/finish', {}),
     );
 
-    return this.adoptar(estado);
+    return this.adopt(state);
   }
 
   /**
-   * Prueba la conexión del paso 2 —el directorio o Keycloak, según el método— **con lo que hay
-   * escrito en pantalla**, antes de guardarlo.
+   * Tests the step 2 connection —the directory or Keycloak, depending on the method— **with what is
+   * written on screen**, before saving it.
    *
-   * No guarda nada y no devuelve estado: contesta si la prueba ha ido bien o falla con su clave,
-   * igual que las pruebas de Configuración (`docs/primer-arranque.md`, sección 3).
+   * It saves nothing and returns no state: it answers whether the test succeeded or fails with its
+   * key, like the Settings tests (`docs/primer-arranque.md`, section 3).
    */
-  async probarEntrada(paso: Paso2): Promise<void> {
-    await firstValueFrom(this.http.post('/api/setup/entry/test', paso));
+  async testEntry(step: Step2): Promise<void> {
+    await firstValueFrom(this.http.post('/api/setup/entry/test', step));
   }
 
   /**
-   * Prueba la conexión del correo saliente del paso 4 **con lo que hay escrito en pantalla**, antes
-   * de guardarlo.
+   * Tests the outgoing email connection from step 4 **with what is written on screen**, before saving
+   * it.
    *
-   * Completa un envío real al destinatario efímero y no guarda los datos.
+   * It completes a real send to the ephemeral recipient and saves no data.
    */
-  async probarCorreo(paso: Paso4): Promise<ResultadoDeCorreo> {
-    return firstValueFrom(this.http.post<ResultadoDeCorreo>('/api/setup/mail/test', paso));
+  async testEmail(step: Step4): Promise<ResultOfEmail> {
+    return firstValueFrom(this.http.post<ResultOfEmail>('/api/setup/mail/test', step));
   }
 
-  /** Una petición que devuelve el estado nuevo: el asistente avanza con lo que le contestan. */
-  private async guardar(url: string, cuerpo: object): Promise<EstadoDeInstalacion> {
-    const estado = await firstValueFrom(this.http.post<EstadoDeInstalacion>(url, cuerpo));
+  /** A request that returns the new state: the wizard advances with what it is told. */
+  private async save(url: string, body: object): Promise<InstallationState> {
+    const state = await firstValueFrom(this.http.post<InstallationState>(url, body));
 
-    return this.adoptar(estado);
+    return this.adopt(state);
   }
 
-  /** Se guarda el estado y se devuelve, para que la pantalla lo use sin volver a leerlo. */
-  private adoptar(estado: EstadoDeInstalacion): EstadoDeInstalacion {
-    this.estadoActual.set(estado);
+  /** Stores the state and returns it, so the screen can use it without reading it again. */
+  private adopt(state: InstallationState): InstallationState {
+    this.stateCurrent.set(state);
 
-    return estado;
+    return state;
   }
 
-  /** Pide el estado y, si no contesta, deja el de «sin respuesta». */
-  private async pedirEstado(): Promise<EstadoDeInstalacion> {
+  /** Requests the state and, if it does not answer, leaves the "no response" one. */
+  private async requestState(): Promise<InstallationState> {
     try {
-      return this.adoptar(await firstValueFrom(this.http.get<EstadoDeInstalacion>('/api/setup')));
+      return this.adopt(await firstValueFrom(this.http.get<InstallationState>('/api/setup')));
     } catch {
-      return this.adoptar(SIN_RESPUESTA);
+      return this.adopt(WITHOUT_RESPONSE);
     }
   }
 }

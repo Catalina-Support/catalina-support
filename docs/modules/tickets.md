@@ -1,414 +1,187 @@
-# Tickets: modelo de datos, transiciones y módulos
+# Tickets: data model, transitions, and modules
 
-> **Estado:** as-built
-> **Última actualización:** 2026-11-03
->
-> **Corrección de QA, 2026-11-03.** El historial del usuario distinguía mal el paso a `escalado`: se
-> traducía como «En curso», igual que `en progreso`, y parecía un movimiento duplicado. Ahora el
-> usuario lee «pasó el ticket al equipo técnico», sin jerga interna.
->
-> **Propuesta del 2026-10-30, aprobada, implementada y verificada.** La sección 35 permite que Soporte cree un ticket a nombre de una
-> persona sin cuenta, creando la cuenta en el mismo alta. La cuenta local nace sin acceso; con AD
-> se exige que la persona esté en el directorio. No cambian los permisos de los demás papeles ni el
-> modelo de tickets.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-30.** La sección 34 corrige la
-> ficha del ticket: la asignación manual no depende del reparto y, en los tickets, manda el papel
-> operativo también cuando la cuenta tiene capacidad administrativa. La corrección alcanza a la
-> interfaz, que ocultaba el botón de reasignar en los internos a Soporte y trataba como sólo
-> lectura a Soporte y Desarrollo con capacidad Admin. No cambian API, modelo de datos ni permisos
-> del backend.
->
-> **Cambio coordinado aprobado, implementado y verificado el 2026-10-22.** La sección 32 corrige el aprovechamiento horizontal de
-> las cuatro bandejas de tickets. El responsable eligió 1A–4A en el repaso: conservar el menú,
-> reducir el margen exterior a 16 px, mantener Ticket y Acción fijos en los extremos y dar aire
-> interior a la primera y última columna. El responsable aprobó el alcance y la implementación
-> coincide con `interfaz-y-experiencia.md` y `modules/ai.md`.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-20.** La sección 27.3 corrige la discrepancia entre la matriz
-> aprobada y el flujo de comentarios: cuando el solicitante responde en un principal `en espera`,
-> comentario, retorno a `en progreso` e historial forman una sola transacción. El responsable cerró
-> las decisiones 1A–8A; no quedan decisiones abiertas. Pasaron las pruebas del servicio de tickets;
-> la suite completa sólo conserva el fallo ambiental conocido de reportería cuando no hay tickets
-> sembrados.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 31 fusiona las listas
-> generales en un solo módulo **Tickets**, con Principales como vista inicial e Internos como vista
-> alternativa. El responsable cerró 1A–25A salvo 6B, 12B, 14B, 20B y 25B.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 30 añade comentarios públicos y privados en el
-> ticket principal. Sustituye expresamente la regla que remitía toda conversación interna al ticket
-> interno: los principales no escalados también necesitan coordinación de equipo. El responsable
-> cerró y aprobó las decisiones 1A–26A. Pasaron las suites completas de backend y frontend, la
-> compilación y una comprobación real con Soporte y Usuario.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 29 redefine **Mis tickets** como una bandeja
-> personal estricta: asignados u observados, sin incorporar tickets por haberlos abierto o
-> comentado y sin incluir los no asignados. Soporte conserva sólo principales y Desarrollo sólo
-> internos; las listas generales mantienen el acceso al resto. La capacidad Admin no altera el
-> papel operativo. El responsable cerró las decisiones 1B y 3A–9A y aprobó el documento.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-19.** La prueba
-> `TestDesarrolloCambiaLaPrioridadDesdeElInterno` descubrió que `ChangePriority` reutiliza una
-> consulta GORM con bloqueo: después de localizar el interno por `number`, la búsqueda del principal
-> conserva por error ese mismo predicado y termina en `tickets.notFound`. La sección 18 ya establece
-> el comportamiento correcto. Se crea una consulta bloqueada nueva para cada tabla, se conserva una
-> sola transacción y la regresión demuestra tanto la actualización del
-> principal como la ficha interna devuelta. No cambian permisos, contrato HTTP, interfaz, correos ni
-> modelo de datos. Pasaron la regresión aislada y toda la suite backend.
->
-> **Implementado y verificado el 2026-10-18.** La sección 28 define las fuentes de datos y semántica
-> temporal que el nuevo Dashboard consume sin cambiar el flujo de tickets.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-16.** La sección 27 corrige el hueco
-> comprobado en navegador que impedía a Soporte devolver un ticket principal de «Esperando» a
-> «En progreso». El responsable eligió 1A. Pasaron las 238 pruebas del frontend, sus fronteras y la
-> compilación; el navegador ejecutó la transición real en `CS-2026-0011` y confirmó el historial y
-> la regeneración de Última acción. No cambian permisos, correo ni las demás transiciones.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-16.** La sección 26 adapta el consumo
-> incremental al nuevo contenedor desplazable de la tabla sin cambiar API, datos ni permisos. El
-> responsable eligió 1A–13A. Se coordina con `interfaz-y-experiencia.md` y corrige la prohibición
-> anterior de fijar verticalmente el encabezado. Pasaron nueve pruebas focalizadas, las fronteras y
-> la compilación; el navegador confirmó carga 20→27 y restauración del scroll interno.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-16.** La sección 25 define la carga
-> incremental de las cuatro bandejas sobre la paginación existente, sin cambiar la API. El
-> responsable eligió 1A–10A y no quedaron decisiones abiertas. Las pruebas cubren anexado sin
-> duplicados, error y reintento, texto y alineación; la compilación pasó. El navegador verificó la
-> secuencia real 20→27, el fin silencioso y la restauración al volver en la misma sesión.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-15.** La sección 24 declara
-> fija la columna Ticket durante el desplazamiento horizontal de las variantes de tabla. El
-> responsable eligió 1A–7A y, tras detectar que el contrato anterior suprimía ese desplazamiento,
-> corrigió el umbral con 1A–3A: tabla desplazable desde 768 px y tarjetas sólo por debajo. Se
-> coordina con `interfaz-y-experiencia.md`, no cambia contratos del módulo y no deja decisiones
-> abiertas. Pasaron la prueba específica y la compilación; la comprobación real confirmó el umbral,
-> el desplazamiento por teclado, la posición fija y los ocho temas.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-15.** La sección 23 hace
-> explícita la columna de apertura en la tabla de PC sin cambiar rutas, permisos ni respuesta del
-> módulo. El responsable eligió 1B, 2A, 3A, 4A, 5A, 6A, 7A–10A y, en el repaso integral de esta
-> tabla, 1A–12A, 13B+13C, 14A–24A. Corrigió expresamente el orden de las columnas. Se coordina con
-> `interfaz-y-experiencia.md` y no deja decisiones abiertas. Pasaron la prueba específica y la
-> compilación; la comprobación real cubrió tabla completa, tabla intermedia y tarjetas.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-15.** La sección 22 limita
-> Summary al planteamiento original, renombra `reason` a `escalationReason` y retira la ruta manual
-> de reintento. El responsable eligió 1A–20B con las correcciones de nombre técnico; se coordina con
-> `modules/ai.md`, `interfaz-y-experiencia.md` y `arquitectura.md`. No quedan decisiones abiertas y
-> la implementación al contrato aprobado. La migración se aplicó sólo en desarrollo; pasaron las
-> pruebas específicas de IA y tickets, las 231 pruebas del frontend y su compilación. La suite
-> completa del backend conserva el fallo previo de prioridad desde un interno, ajeno a este cambio.
->
-> **Corrección aprobada, implementada y verificada el 2026-10-15.** La sección 21 enlaza
-> explícitamente el comentario de un movimiento con su entrada de historial, construye el contexto
-> completo de principal e interno y garantiza que el estado objetivo sea el del ticket mostrado. Se
-> coordina con `modules/ai.md` y `arquitectura.md`; el responsable eligió 1A–14A, aprobó los tres
-> documentos y no quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-15, con aprobación explícita del responsable.** La sección 20 conserva resúmenes anteriores
-> cuando falla una regeneración y evita que su refresco destruya trabajo local. El responsable cerró
-> 1A–15A, con 8B, y retiró las ayudas redundantes del editor y de la propuesta válida; no quedan
-> decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección 19 elimina las tonalidades y el
-> modal previo de «Mejorar con IA», manteniendo revisión local por editor antes de reemplazar el
-> borrador. El responsable cerró 1A–15A con 3B, 6B, 7A, 10B y 11B; no quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 18 elimina de la vista
-> simultánea la columna interna que continúa reservada aunque su ficha esté oculta y baja a 1152 px
-> el ancho de comparación. El responsable eligió 1A–6A, 7B y 8B; no quedan decisiones abiertas.
->
-> **Implementado y verificado el 2026-10-14, con aprobación explícita del responsable.** La sección
-> 17 corrige la vista simultánea del principal y el interno para que cada conversación tenga scroll
-> propio y use todo el ancho.
->
-> **Enmienda implementada para 1.0.0, 2026-10-14.** La sección 16 incorpora la prioridad compartida,
-> sus permisos, historial, filtros, orden y datos de ejemplo conforme a 1A–25A. Retira la prioridad
-> de la exclusión histórica de la sección 7. El responsable la aprobó explícitamente.
->
-> **Segundo hallazgo de ruido corregido y verificado, 2026-10-13.** Aunque la ausencia del ticket interno ya
-> quedó corregida, el seeder mostró el mismo falso error al comprobar una categoría normalizada
-> antes de crearla. La sección 15 extiende la regla a todas las ausencias esperadas del repositorio
-> de tickets. El responsable eligió y aprobó 1A–4A; la suite pasó contra PostgreSQL real.
->
-> **Hallazgo corregido e implementación verificada el 2026-10-13: idioma y consulta esperada.** El bloque 8 encontró
-> un resumen en otro idioma y que leer un principal no escalado imprime `record not found` como si
-> fuera un error. La sección 14 coordina el contrato de IA con `docs/modules/ai.md` y silencia sólo
-> esa ausencia normal. El responsable eligió 1A–12A, con 10B, y aprobó explícitamente la propuesta
-> el 2026-10-13.
->
-> **Enmienda implementada y verificada el 2026-10-08: capacidad de redacción en el detalle.** La
-> sección 13 hace que el detalle decida si la ayuda se ofrece según papel, permiso y una IA
-> configurada. El responsable aprobó 1A–3A y la corrección que mantiene la IA obligatoria.
->
-> **Corrección aprobada e implementada el 2026-10-08.** El repaso de implementación encontró que Playwright no
-> puede abrir un ticket de una instalación sellada sin IA: el bloqueo obligatorio actúa antes. El
-> responsable mantuvo la IA obligatoria. Se corrige la evidencia esperada sin cambiar el contrato ni
-> permitir el producto sin motor configurado. La evidencia final sigue esta corrección.
->
-> **Enmienda implementada y verificada el 2026-10-08: mejora de redacción con IA.** La sección 12
-> describe los editores que pueden solicitarla y cómo `tickets` entrega a `ai` el contexto mínimo
-> autorizado. Las decisiones 1A–21A fueron aprobadas; pasaron backend, frontend y Playwright en PC y
-> móvil sin tocar producción.
->
-> **Corrección propuesta el 2026-10-08.** La ruta inicialmente asignada a `/api/ai/**` contradecía
-> la regla que obliga a una pantalla de tickets a usar su propia API. El responsable eligió 20A:
-> `tickets` publica la operación, valida y delega en `ai`. Requiere aprobación documental antes de
-> implementar; el responsable la aprobó explícitamente.
->
-> **Corrección propuesta el 2026-10-08.** El plazo HTTP global de 60 segundos es menor que los 240
-> segundos admitidos por el motor. El responsable eligió 21A: esta ruta fija 270 segundos y ninguna
-> otra cambia. El responsable aprobó explícitamente el ajuste.
->
-> **Enmienda propuesta el 2026-10-06.** Lo existente continúa as-built. La sección 11 adapta los
-> resúmenes y avisos al idioma global: la API devuelve un texto por campo y los correos ya no se
-> agrupan por idioma de cuenta. El repaso quedó cerrado y la propuesta fue aprobada.
->
-> **Enmendado el 2026-09-27 (tercera vez)**, a petición del responsable, al usarlo: **las etiquetas
-> pasan a poder mantenerse** —se crean, se **renombran** (y el cambio vale para **todos** los tickets
-> que la llevan) y se **retiran** (y se quitan de esos tickets, preguntando antes)—, porque en la
-> pantalla no había forma de crearlas ni de corregirlas y **las categorías se llevaban todo el
-> protagonismo**. Siguen **naciendo solas** al escribirlas en un ticket: no hay que darlas de alta para
-> usarlas. Y las **dos mitades de la pantalla tienen el mismo peso** (decisión 72).
->
-> **Enmendado el 2026-09-27 (segunda vez)**, a petición del responsable, al usarlo: la lista lleva **un
-> solo botón de búsqueda** que abre un modal con todos los criterios, con un resumen de lo filtrado
-> (sección 5 y `docs/interfaz-y-experiencia.md`, sección 3.3) —las tres filas de filtros se comían la
-> pantalla y **la de categorías se salía**—; y la **vista del ticket al abrirlo** pasa a ser la del
-> papel de quien mira, con «Los dos» enseñando **sólo las dos conversaciones** (sección 5).
->
-> **Enmendado el 2026-09-27**, al pedir el responsable **categorías y etiquetas** para agrupar y
-> buscar: nace **`ticket_categories`** —«Red», «Software x», «Licencias»…— con la que **todo ticket
-> nace clasificado** (nunca hay uno sin categoría, y lo garantiza la propia base) y que se puede
-> corregir después, y **`ticket_tag_names`**
-> —opcionales, **en minúsculas y con guion medio** (`red-wifi`),
-> con sugerencias de las que ya existen—. **La categoría y las etiquetas son del principal** y el
-> interno las hereda al leerse. Las dos sirven para **filtrar** (chips) y para **buscar** (entran en la
-> misma caja de texto). El catálogo lo mantienen **Soporte y el Administrador**, y **retirar** una
-> categoría es cosa **sólo del Administrador**. Decisiones 64 a 68.
->
-> **Enmendado el 2026-09-27**, al pedir el responsable **poder etiquetar a otros técnicos y
-> desarrolladores** para que sean partícipes del ticket: nace el concepto de **observador**, que **no es
-> lo mismo que el asignado** —el ticket tiene **como mucho un asignado** (que sigue siendo opcional,
-> como estaba) **y muchos observadores**—. Se etiqueta **escribiendo en el comentario** (`@` o el botón
-> del editor), el nombre queda **resaltado como una mención**, y quien la lee ve a quién se llama. Los
-> observadores **salen en su «Mis tickets» con un chip propio** —actualmente Todos · Asignados ·
-> Observo, según la sección 29—, se ven
-> en la ficha como **«Observadores»** y **reciben los mismos avisos que el responsable**. Etiquetar es de
-> **Soporte y Desarrollo**. Decisiones 58 a 63, y una **plantilla de correo nueva** (la undécima).
->
-> **Y el responsable añadió, en la misma tanda**, que **se pueda quitar a un observador** y que **lo
-> pueda hacer cualquier técnico o desarrollador**: eso obliga a **guardar los observadores en su propia
-> tabla** —quien quita no es el autor del comentario y no puede reescribirlo— y deja una regla que hay
-> que decir en voz alta: **quitar manda sobre lo ya escrito**, así que la mención se queda en el
-> comentario pero **no vuelve a añadirlo**; vuelve sólo si alguien lo menciona **de nuevo** (decisión
-> 63). Quitar a alguien **queda en el historial** del ticket.
->
-> **Enmendado el 2026-09-27**, al pedir el responsable **dos columnas nuevas en la lista** que redacta
-> el módulo `ai` —**«Motivo»** y **«Última acción»**, en español y en inglés—, y **dos nombres que
-> cambian**: «Número» pasa a ser **«Ticket»** y «Última actualización», **«Fecha actualización»**
-> (decisiones 56 y 57). Este módulo **no cambia de esquema**: es `ai` quien guarda sus textos en su
-> propia tabla, y aquí sólo se **piden** al mover el ticket y se **leen en bloque** para pintar la
-> lista. El único endpoint nuevo es el botón de regenerar, y es de este módulo.
->
-> **Enmendado el 2026-09-26**, al pedir el responsable **dos cosas de los adjuntos**: que se puedan
-> mandar **archivos de texto y código** —un `.sql` no entraba, y es lo que se manda cuando el caso es
-> una consulta que falla o un despliegue que no arranca: se añaden **cuarenta y dos extensiones**
-> (decisión 54)—, y que **la imagen y el vídeo no ocupen todo el ancho** de la conversación, sino un
-> **tope de 480 × 360** que al pulsarlo se abre **en el visor grande** para verlo entero y descargarlo,
-> con el vídeo como **miniatura con su botón de reproducir** (decisión 55).
->
-> **Enmendado el 2026-09-26**, al pedir el responsable que **la bandeja sea «lo mío»** y que se pueda
-> ver **todo** desde su propio sitio: `GET /api/tickets` estrena el filtro **`mine`** —lo asignado a
-> mí o lo que observo actualmente (decisión 51, sustituida por la sección 29)—, **la Bandeja pasa a ser Mis
-> tickets** con chip de tipo para Soporte y Desarrollo, y el módulo `tickets` gana **dos listas**:
-> **Tickets principales** y **Tickets internos**, para los dos equipos (decisión 52). **«Asignármelo»
-> sale de la bandeja** —la reasignación se hace dentro del ticket, que es donde se ve a quién se le
-> pasa, y con las reglas de siempre— y las filas dicen **«Abrir»** (decisión 53). **Sin cambios en el
-> modelo de datos, en las transiciones ni en los permisos**: lo único nuevo del backend es el filtro.
->
-> **Enmendado el 2026-09-26**, al pedir el responsable que **los adjuntos se vean dentro del texto**,
-> en el sitio donde se escriben y en el orden en que se cargan: el texto de un ticket y el de un
-> comentario **dejan de ser texto plano y pasan a ser HTML con formato**, y **dentro va todo lo que se
-> adjunta** —las imágenes y los vídeos como elementos que se ven, el PDF y los demás archivos como
-> enlaces—. **Se ve igual al leer que al escribir**: la vista previa está también mientras se edita,
-> que es lo que se pidió. Se añaden **cuatro extensiones de vídeo** (`mp4`, `webm`, `mov`, `avi`) y
-> **cinco decisiones** (45 a 49). **Los correos no se tocan**: ninguno lleva el texto del ticket ni de
-> los comentarios.
->
-> **Es la decisión más cara de este documento**, y está tomada a sabiendas: un texto con formato abre
-> la puerta a HTML escrito a mano, y por eso entra con **lista blanca de etiquetas**, con **ninguna
-> dirección guardada en el texto** —los adjuntos se referencian por su nombre y la dirección se
-> resuelve al pintar— y con la búsqueda de la bandeja **quitando las etiquetas antes de buscar**.
->
-> **Pasa a as-built el 2026-09-26**: lo que describe este documento es lo que hace el código, backend
-> y pantallas.
->
-> Aprobado por el responsable el 2026-09-22 **después de tres repasos en forma de preguntas**: el
-> primero fijó las seis decisiones de modelo y de API (las dos tablas, los identificadores, el
-> `svg`, el re-escalado, la pantalla del prefijo y el 9999); el segundo, las transiciones que
-> faltaban, la edición del ticket, las tres formas de tocar una contraseña y seis huecos técnicos
-> —el más serio, que los adjuntos de 25 MB no habrían llegado nunca por el límite de nginx—; y el
-> tercero, al escribir `flujos.md`, la **devolución a Soporte** (regla 8) y quién resuelve el
-> principal (la regla 5, que cambió).
->
-> Es el tercer documento de la cadena. Con él, **`auth`, `users` y `tickets` quedan listos para
-> implementarse**, en ese orden. `flujos.md` va después y no bloquea empezar por `auth`.
->
-> **Enmendado el 2026-09-25**, al escribir el script de copias, con una **decisión del responsable**:
-> los adjuntos dejan de vivir sueltos en la raíz de `_files/` y pasan a la **carpeta de su ticket**
-> (`_files/2026/CS-2026-0042/`), con el interno en la suya. La sección 2.3 cuenta cómo queda, y el
-> nombre del archivo sigue siendo generado: lo que cambia es dónde se guarda, no cómo se llama.
->
-> **Enmendado el 2026-09-24**, al empezar a implementarlo, con el repaso en forma de preguntas previo
-> al código. Cinco cosas:
->
-> 1. La sección 0 decía que a la matriz de `docs/usuarios-y-permisos.md` le faltaba la fila de
->    **cerrar el ticket interno**. **Ya estaba** —la añadió la enmienda del 2026-09-22, como cuenta
->    la cabecera de este mismo documento—. Es una errata y queda corregida; no cambia nada.
-> 2. La tabla de endpoints de la sección 5 llevaba `GET` y `PUT /api/settings`, que **no son de este
->    módulo**: viven en `docs/modules/settings.md`, que además ya los lista. Se quitan de aquí.
-> 3. La sección 3.3 no decía **entre quién** se reparte un ticket interno cuando el Administrador
->    activa su reparto. Se fija: entre los usuarios activos con papel `desarrollo`, con el mismo
->    criterio del turno. **Es una corrección del responsable**: los internos nacen **sin repartir** y
->    el reparto es **configurable por el Administrador**, que es el valor que ya trae la base.
-> 4. La matriz estrena la fila de **reabrir el ticket interno** (Soporte): la transición existía en
->    la sección 3.2 y en la matriz no se veía.
-> 5. La bandeja del Administrador lleva **chip de tipo** (Principales · Internos · Todos), porque ve
->    los dos y necesita poder separarlos (`docs/interfaz-y-experiencia.md`, sección 3.3).
->
-> Y otras cuatro que salieron **al escribir el servicio** y que el modelo no tenía resueltas: el motivo
-> de un **re-escalado** va como comentario en el interno (30), un ticket **cerrado no se edita** (31),
-> los dos avisos de dentro van a una persona y no a todo el equipo (32), y el responsable de un interno
-> sale de Desarrollo (33). Todas son del responsable, del 2026-09-24, y están en el cuarto repaso.
->
-> **Enmendado el 2026-09-24**, al construir las pantallas: la sección 8 deja de listar
-> «la pantalla del prefijo de numeración» como pantalla de este módulo —se configura en
-> **Configuración**, con el resto de la instalación, y sus endpoints son de `settings`—, y el documento
-> recoge las cuatro decisiones que salieron al hacerlas (el repaso quinto): **«Nuevo ticket» para
-> Soporte** —su menú estrena la entrada, porque puede crear en nombre de otra persona y ese permiso no
-> tenía puerta; corrección del responsable—, el escalado **en un diálogo**, los adjuntos **con vista
-> previa**, y que **el detalle es una sola pantalla para los cuatro papeles**.
->
-> **Enmendado el 2026-09-24, al escribir `docs/modules/settings.md`** (aprobado por el responsable el
-> mismo día): esta tabla se llamaba `ticket_number_settings` y **sólo recogía el prefijo**, cuando el
-> reparto y los avisos de la sección 3.3 no cabían en ninguna parte. Pasa a llamarse
-> **`ticket_settings`** y recoge las cinco cosas: el prefijo, la asignación y el aviso de los tickets
-> principales y los de los internos.
->
-> **Estado de la implementación (2026-09-24): el módulo está entero**, backend y pantallas. El backend
-> —las ocho tablas, la numeración, el reparto, los endpoints y los ocho correos— está probado de
-> extremo a extremo; las pantallas —la bandeja, el alta y el detalle con la vista doble— están hechas y
-> probadas en un navegador, en PC y en móvil. Las siete tablas en
-> `v1.0.0.sql`, la numeración sin carreras, el reparto por turnos, los trece endpoints, los siete
-> avisos por correo y **78 comprobaciones de extremo a extremo** contra el entorno de desarrollo,
-> leyendo los correos del buzón de pruebas: el alta con su reparto, el triaje, el escalado, las dos
-> reglas de sincronización, la devolución, el re-escalado, el cierre, la reapertura, los comentarios
-> (editar, borrar), los adjuntos (subir, descargar, la extensión que no vale, el svg, los 25 MB) y los
-> permisos de los cuatro papeles. **Faltan las pantallas.**
+## 0. Request types and reclassification (1.0)
 
-## 0. El cierre del interno, y un hueco en un documento aprobado
+Tickets have a `request_type`: `incidente` or `desarrollo`.
 
-Las ocho reglas de sincronización de `docs/propósito-y-alcance.md` **no dicen quién cierra el
-ticket interno**. Se decidió que **se cierra a mano**, y no como consecuencia de cerrar el
-principal:
+- **Incident** keeps the current flow: Support owns the main ticket and Development works the
+  internal ticket after escalation.
+- **Development** has only a main ticket. It has no internal ticket or escalation, is assigned
+  directly to Development, and its public conversation is between Development and the requester.
+  Support has no access. Development resolves; Development or the requester closes and reopens.
+- Each type has its own configurable prefix and yearly sequence. The current Incident prefix is
+  preserved; Development starts with `DEV`. Prefixes are unique, uppercase, 2–8 characters and cannot
+  be `INT`.
+- Both types are active by default. When only one is active, the creation form fixes it. The default
+  type is configurable.
+- Disabling a type stops new tickets of that type but does not hide or renumber existing ones.
 
-- Lo cierran **Desarrollo o Soporte**, cuando lo dan por terminado.
-- **Cerrar el interno no cambia el estado del principal.**
-- **Re-escalar el principal lo reabre**, aunque estuviera cerrado (regla 3 de
-  `docs/propósito-y-alcance.md`).
+### Reclassification
 
-Eso **no contradice** el documento aprobado, así que no hay que enmendarlo. Y el permiso que faltaba
-—**cerrar el ticket interno**— **ya está en la matriz** desde la enmienda del 2026-09-22
-(`docs/usuarios-y-permisos.md`, sección 3): esta sección decía lo contrario y queda corregida
-(2026-09-24). Al implementarlo se añadió además la fila de **reabrir el interno**, que es la otra
-mitad de lo mismo.
+Only the Administrator can reclassify. It is not a state change:
 
-## 1. Alcance de este documento
+1. The old ticket is closed as reclassified; it keeps its number, comments and history.
+2. A new ticket is created with the target type and a new number.
+3. Subject, description, description attachments, priority, classification, tags and requester are
+   copied. Comments and history are not copied.
+4. The new ticket has `previous_ticket_id`, starts in `nuevo`, is assigned to the target team, and
+   gets a first private comment from the Administrator:
+   `Ticket anterior: <a href="/tickets/IN-2026-0005">IN-2026-0005</a>`.
+5. Both tickets link to each other; the old one remains closed and immutable.
 
-Fija **el modelo de datos**, **las transiciones de los dos ciclos de vida** con quién puede cada
-movimiento y sus efectos, **la lista cerrada de módulos y endpoints** y **los adjuntos**. No define
-los flujos paso a paso con sus correos (`flujos.md`), ni repite los permisos: los da por escritos en
+If an Incident with an open internal ticket is reclassified, the internal ticket is resolved with
+`resolution_kind = reclasificado` and closed as part of the same transaction.
+
+### API and numbering
+
+- `GET /api/tickets/types`, `GET/PUT /api/settings` for type configuration.
+- `POST /api/tickets` accepts `requestType`.
+- `POST /api/tickets/{number}/reclassify` accepts `{ requestType, reason }` and is Administrator-only.
+- `ticket_number_counters` is keyed by `(ticket_type, year)`.
+- `UNIQUE (request_type, number_year, number_seq)` allows `IN-2026-0001` and `DEV-2026-0001`.
+
+### 0.2 SLA and warnings (1.0)
+
+- SLA applies only to **Incident principal tickets**. Development tickets and internal tickets have no
+  SLA of their own.
+- The clock counts active time: it pauses in `resuelto` and `cerrado` and resumes without resetting
+  when the ticket is reopened.
+- The four priority SLAs and two warning lead times per priority are configured by the Administrator. A third, fixed email is sent when the active clock reaches zero.
+  Defaults: Critical 4 h / 2 h / 1 h; High 24 h / 8 h / 2 h; Medium 72 h / 36 h / 18 h; Low
+  168 h / 72 h / 24 h.
+- A notice is sent once per ticket and notice number. If both warning windows are already past when the
+  worker starts, only notice 2 is sent and notice 1 is recorded as skipped. If the SLA is already
+  expired, only the expiry email is sent and notices 1 and 2 are recorded as skipped.
+- Notice 1 goes to the main assignee and observers. Notice 2 and the expiry email go to the whole
+  Support team, observers and the assigned developer of an open internal ticket. Recipients are deduplicated.
+- The internal worker runs inside the backend every minute; it reads the current settings on each
+  cycle, so changing thresholds does not require a restart.
+- The ticket detail exposes a countdown: green before notice 1, yellow after notice 1, orange after
+  notice 2, and red and counting upward when expired. It shows `SLA paused` while resolved or closed. A third email, `ticket.slaExpired`, goes to the same recipients as notice 2 when the clock reaches zero; it is sent once and is not repeated after reopen or threshold changes.
+
+### 0.1 Systems and global visibility (1.0)
+
+- The create form explains the selected request type: Incident is for reporting a failure or asking
+  for support; Development is for requesting a feature or a new system. The explanation changes with
+  the selector, and Development labels the text field **Description/Justification**.
+
+
+- A Development ticket carries a **System** and has no Category or Subcategory. An Incident carries
+  a Category/Subcategory and has no System.
+- Systems are a catalogue with their own tags, maintained in their own `/systems` screen. The
+  Classification screen does not duplicate a Systems card or link. The Administrator and Development
+  maintain systems and their tags; only the Administrator maintains global Support tags.
+- `ticket_tag_names.scope` separates Support tags from Development tags. Development tickets
+  accept both the **global Development tags** (`system_id` null) and the tags of their own system;
+  Incident tickets only accept global Support tags.
+- `/my-tickets` for Development defaults to **Assigned** and shows Development tickets plus assigned
+  internal Incident tickets.
+- `/tickets` is a global list of **principals only** (Incident and Development), for Support,
+  Administrator and Development. It has no Principal/Internal switch. Internal Incident tickets are
+  reached from their principal.
+- Support reads Development tickets in `/tickets` but cannot comment, assign or move them. The
+  Administrator reads all and does not act. Development reads and acts on every ticket in that list,
+  including Incident principals, while assignment and escalation remain Support operations.
+- Closing and reopening a Development ticket belong to Development; the requester does not close it.
+- Reclassification asks for a System when the target is Development and for a Category when the
+  target is Incident.
+
+## 0. Closing the internal ticket, updated in 1.0.4
+
+The internal ticket **is no longer closed**. Its work cycle ends in `resuelto`; closing the main
+ticket sets `internal_tickets.closed_at` and the API presents it as `cerrado`, but the stored state
+remains `resuelto`. The main ticket **is not closed while the internal ticket is unresolved**.
+
+- Resolving the main ticket moves the open internal ticket to `resuelto` with result
+  `cierre_principal`.
+- If Development reopens the internal ticket (`resuelto → en progreso`), the main ticket does not
+  change; if it was `resuelto`, it remains `resuelto`.
+- Re-escalating the main ticket returns the internal ticket to `en progreso` and clears the
+  resolution date.
+
+## 1. Scope of this document
+
+It fixes **the data model**, **the transitions of the two lifecycles** with who can make each
+movement and its effects, **the closed list of modules and endpoints**, and **attachments**. It does not define
+the step-by-step flows with their emails (`flujo_incidente.md`), nor does it repeat permissions: it takes them as written in
 `docs/usuarios-y-permisos.md`.
 
-Está **aprobado**: con él y los dos documentos anteriores, `auth`, `users` y `tickets` se pueden
-implementar en ese orden (Regla 0 de `AGENTS.md`). La sección 9 recoge lo que se decidió en los dos
-repasos, incluidas las decisiones que corrigieron lo que yo proponía.
+It is **approved**: with it and the two previous documents, `auth`, `users`, and `tickets` can be
+implemented in that order (Rule 0 of `AGENTS.md`). Section 9 collects what was decided in the two
+reviews, including the decisions that corrected what I proposed.
 
-## 2. El modelo de datos
+## 2. The data model
 
-### 2.1 Dos tablas: `tickets` e `internal_tickets`
+### 2.1 Two tables: `tickets` and `internal_tickets`
 
-Los principales y los internos viven en **tablas separadas**. Tiene una consecuencia que hay que
-asumir a cambio y que se ve en la sección 2.3: **los comentarios, los adjuntos y el historial
-apuntan a una tabla o a la otra**, así que cada una de esas tres tablas lleva **dos columnas** —una
-por tipo— y una restricción que obliga a que exactamente una esté rellena. A cambio, cada tabla
-tiene sólo sus columnas, sin ninguna de relleno.
+Main and internal tickets live in **separate tables**. It has a consequence that must be
+accepted in exchange and that is seen in section 2.3: **comments, attachments, and history
+point to one table or the other**, so each of those three tables carries **two columns** —one
+per type— and a constraint requiring exactly one to be filled. In exchange, each table
+has only its own columns, with none for padding.
 
-**`tickets`** — los principales
+**`tickets`** — main tickets
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
-| `id` | `bigserial` | Clave interna. La API no la expone: expone el `number` |
-| `number` | `text` | `ACME-2026-0042`. **Único** |
-| `number_year` | `int` | Año del número, para ordenar y filtrar |
-| `number_seq` | `int` | Secuencial **por año** |
-| `subject` | `text` | Asunto. Obligatorio |
-| `description` | `text` | Descripción. Obligatoria |
+| `id` | `bigserial` | Internal key. The API does not expose it: it exposes the `number` |
+| `number` | `text` | `ACME-2026-0042`. **Unique** |
+| `number_year` | `int` | Year of the number, for sorting and filtering |
+| `number_seq` | `int` | Sequential **per year** |
+| `subject` | `text` | Subject. Required |
+| `description` | `text` | Description. Required |
 | `state` | `text` | `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
-| `requester_id` | `bigint` | Quien necesita la atención |
-| `created_by_id` | `bigint` | Quien lo creó. Puede no ser el solicitante |
-| `assignee_id` | `bigint` | Responsable. **Se pone al repartir el ticket**, y queda nulo sólo si no había ningún técnico activo |
-| `subject_edited_at` | `timestamptz` | Nulo mientras nadie haya editado el asunto |
-| `description_edited_at` | `timestamptz` | Nulo mientras nadie haya editado la descripción |
-| `resolved_at` | `timestamptz` | Cuándo quedó resuelto. Se limpia al reabrir |
-| `closed_at` | `timestamptz` | Cuándo se cerró. Se limpia al reabrir |
+| `requester_id` | `bigint` | The person who needs the attention |
+| `created_by_id` | `bigint` | The person who created it. May not be the requester |
+| `assignee_id` | `bigint` | Assignee. **Set when the ticket is dispatched**, and remains null only if there was no active technician |
+| `subject_edited_at` | `timestamptz` | Null until someone edits the subject |
+| `description_edited_at` | `timestamptz` | Null until someone edits the description |
+| `resolved_at` | `timestamptz` | When it was resolved. Cleared on reopening |
+| `closed_at` | `timestamptz` | When it was closed. Cleared on reopening |
 | `created_at`, `updated_at` | `timestamptz` | |
 
-**`internal_tickets`** — los internos
+**`internal_tickets`** — internal tickets
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `ticket_id` | `bigint` | Su principal. **Único**: es lo que garantiza un solo interno por principal |
-| `number` | `text` | `INT-ACME-2026-0042`. **Único** |
-| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`, `cerrado` |
-| `escalation_reason` | `text` | Por qué se escaló. Obligatorio, y no se edita |
-| `created_by_id` | `bigint` | Quien escaló |
-| `assignee_id` | `bigint` | Responsable en Desarrollo |
-| `resolved_at` | `timestamptz` | |
-| `closed_at` | `timestamptz` | |
+| `ticket_id` | `bigint` | Its main ticket. **Unique**: this is what guarantees one internal ticket per main ticket |
+| `number` | `text` | `INT-ACME-2026-0042`. **Unique** |
+| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`. Closing is **not** a state of its own |
+| `escalation_reason` | `text` | Why it was escalated. Required, and not edited |
+| `created_by_id` | `bigint` | The person who escalated it |
+| `assignee_id` | `bigint` | Assignee in Development |
+| `resolved_at` | `timestamptz` | When it was resolved. Cleared when the internal ticket is reopened |
+| `resolution_kind` | `text` | `trabajo`, `devuelto`, or `cierre_principal` |
+| `closed_at` | `timestamptz` | **Shared close**: set by closing the main ticket and cleared when it is reopened |
 | `created_at`, `updated_at` | `timestamptz` | |
 
-Decisiones que van con las tablas:
+Decisions that go with the tables:
 
-- **El interno no repite nada del principal.** Ni el solicitante, ni el asunto, ni la descripción:
-  su contenido es **el motivo del escalado**, y todo lo demás se lee de su principal. Aquí es donde
-  las dos tablas se portan mejor que una: sin columnas vacías ni de relleno.
-- **El número es inmutable**: se guarda entero en `number`, y no se recompone desde el prefijo
-  actual. Si mañana cambia el prefijo, los tickets viejos conservan el suyo.
-- **No hay `deleted_at`** en ninguna de las dos: no existe la acción de borrar un ticket.
-- El interno guarda **su propio número** (`INT-…`) en vez de calcularlo al vuelo, porque aparece en
-  todas las pantallas y en los correos.
-- **El asunto y la descripción se pueden editar** (el solicitante y Soporte, en el principal), y cada
-  uno deja su marca: `subject_edited_at` y `description_edited_at`, una por campo para saber **qué**
-  se cambió sin tener que leer el historial. No se guarda el texto anterior, igual que en los
-  comentarios.
-- **El motivo del escalado del interno no se edita.** Es la justificación de por qué se escaló, y
-  reescribirla es reescribir la historia.
+- **The internal ticket repeats nothing from the main ticket.** Not the requester, not the subject, not the description:
+  its content is **the reason for escalation**, and everything else is read from its main ticket. This is where
+  the two tables behave better than one: no empty or padding columns.
+- **The number is immutable**: it is stored whole in `number`, and is not recomposed from the current
+  prefix. If the prefix changes tomorrow, old tickets keep theirs.
+- **There is no `deleted_at`** in either of the two: the action of deleting a ticket does not exist.
+- The internal ticket stores **its own number** (`INT-…`) instead of computing it on the fly, because it appears in
+  all screens and emails.
+- **The subject and description can be edited** (the requester and Support, on the main ticket), and each
+  one leaves its mark: `subject_edited_at` and `description_edited_at`, one per field to know **what**
+  was changed without having to read the history. The previous text is not stored, as with
+  comments.
+- **The reason for escalation of the internal ticket is not edited.** It is the justification for why it was escalated, and
+  rewriting it is rewriting history.
 
-### 2.2 La numeración, sin carreras
+### 2.2 Numbering, without races
 
-El secuencial por año se lleva en una tabla de una fila por año:
+The per-year sequence is kept in a table with one row per year:
 
 ```sql
 ticket_number_counters (year int primary key, last_number int not null)
 ```
 
-Y se incrementa **en la misma transacción** que crea el ticket, con una sola sentencia atómica:
+And it is incremented **in the same transaction** that creates the ticket, with a single atomic statement:
 
 ```sql
 INSERT INTO ticket_number_counters (year, last_number) VALUES (2026, 1)
@@ -416,230 +189,228 @@ ON CONFLICT (year) DO UPDATE SET last_number = ticket_number_counters.last_numbe
 RETURNING last_number;
 ```
 
-Por qué así y no con `MAX(number) + 1`: dos tickets creados a la vez leerían el mismo máximo y
-sacarían el mismo número. Por qué no una `SEQUENCE` por año: obliga a crear objetos en la base cada
-1 de enero, y eso es un paso manual que se olvida.
+Why this way and not with `MAX(number) + 1`: two tickets created at the same time would read the same maximum and
+produce the same number. Why not a `SEQUENCE` per year: it forces creating objects in the database every
+January 1, and that is a manual step that gets forgotten.
 
-`number_seq` se rellena a **cuatro dígitos** (`0042`), pero **no se trunca**: a partir del 9999 el
-número crece a cinco dígitos y sigue siendo único y ordenable.
+`number_seq` is filled to **four digits** (`0042`), but **is not truncated**: from 9999 on, the
+number grows to five digits and remains unique and sortable.
 
-**Sólo los tickets principales consumen el secuencial.** El interno no gasta número: el suyo es el
-de su principal con `INT-` delante.
+**Only main tickets consume the sequence.** The internal ticket does not spend a number: its own is the
+one of its main ticket with `INT-` in front.
 
-El prefijo admite **mayúsculas y dígitos, de 2 a 8 caracteres** (`^[A-Z0-9]{2,8}$`): `CS` y `ACME`
-valen, `acme-2026` no. Se valida al guardarlo, no al usarlo.
+The prefix allows **uppercase letters and digits, from 2 to 8 characters** (`^[A-Z0-9]{2,8}$`): `CS` and `ACME`
+are valid, `acme-2026` is not. It is validated when storing it, not when using it.
 
-**El prefijo lo cambia un Administrador desde la aplicación**, no es configuración del servidor, y
-vive con el resto de la configuración de la instalación: **el módulo `settings`**
-(`docs/modules/settings.md`). `tickets` lo lee de ahí por su servicio cuando numera un ticket, igual
-que lee la configuración del reparto.
+**The prefix is changed by an Administrator from the application**, it is not server configuration, and it
+lives with the rest of the installation settings: **the `settings` module**
+(`docs/modules/settings.md`). `tickets` reads it from there through its service when numbering a ticket, just
+as it reads the dispatch settings.
 
-Es una tabla de **una sola fila** y no una de «ajustes» con clave y valor: una tabla así acaba siendo
-el cajón donde entra todo. Con una fila se ve de un vistazo **qué** es configurable, y añadir otro
-ajuste exige tocar el esquema, que es justo la conversación que conviene tener.
+It is a table with **a single row** and not an "adjustments" table with key and value: such a table ends up being
+the drawer where everything goes. With one row you see at a glance **what** is configurable, and adding another
+setting requires touching the schema, which is exactly the conversation that should be had.
 
-### 2.3 Comentarios, adjuntos e historial
+### 2.3 Comments, attachments, and history
 
-Las tres tablas que siguen apuntan a **un principal o a un interno**: llevan `ticket_id` y
-`internal_ticket_id`, y la restricción de que **exactamente una** esté rellena. Es el precio de
-tener dos tablas de tickets, y se paga aquí y sólo aquí.
+The three tables that follow point to **a main ticket or an internal ticket**: they carry `ticket_id` and
+`internal_ticket_id`, and the constraint that **exactly one** is filled. It is the price of
+having two ticket tables, and it is paid here and only here.
 
 **`ticket_comments`**
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `ticket_id` | `bigint` | El principal, o nulo |
-| `internal_ticket_id` | `bigint` | El interno, o nulo. Nunca los dos |
-| `author_id` | `bigint` | Quien escribe |
-| `body` | `text` | **HTML con formato, y puede ir vacío cuando el comentario trae adjuntos.** Lleva dentro los adjuntos que se colocaron (enmienda del 2026-09-26) |
-| `edited_at` | `timestamptz` | Nulo mientras nadie lo haya editado |
-| `deleted_at` | `timestamptz` | Nulo mientras siga vivo. Borrado **lógico** |
+| `ticket_id` | `bigint` | The main ticket, or null |
+| `internal_ticket_id` | `bigint` | The internal ticket, or null. Never both |
+| `author_id` | `bigint` | The person writing |
+| `body` | `text` | **Formatted HTML, and it may be empty when the comment brings attachments.** It carries inside the attachments that were placed (amendment of 2026-09-26) |
+| `edited_at` | `timestamptz` | Null until someone edits it |
+| `deleted_at` | `timestamptz` | Null while it remains alive. **Logical** deletion |
 | `created_at` | `timestamptz` | |
 
-- **Se pueden editar, pero sólo por quien lo escribió**, y el comentario queda marcado como
-  editado (`edited_at`). Nadie edita lo que dijo otro.
-- **No se guarda la versión anterior.** La marca dice *que* se editó, no *qué* decía antes; si
-  hiciera falta el texto previo, sería otro documento.
-- **El autor puede borrar el suyo, y queda la marca.** La fila no desaparece: la conversación
-  muestra que ahí hubo un comentario, con su autor y su fecha, y **el texto se vacía**. Se vacía a
-  propósito: si alguien pegó una contraseña o un dato que no debía, borrar tiene que borrar de
-  verdad, no esconder.
-- **Borrar un comentario no borra sus adjuntos**: siguen colgando del ticket y se descargan como
-  cualquier otro. Un adjunto puede ser la prueba de algo, y quien borra su texto no está pidiendo
-  que desaparezca el archivo.
-- **La regla original no contempló los principales sin escalar.** Antes se remitía todo lo que el
-  Usuario no debía leer al ticket interno; la propuesta de la sección 30 sustituye esa conclusión,
-  porque un principal que nunca se escala también necesita coordinación privada.
-- **Un comentario puede ser sólo un adjunto** (decisión 41, del responsable): «mira esto» con la
-  captura y sin escribir nada es algo que pasa todos los días, y obligar a escribir una frase para
-  mandar una captura es ruido. **Es lo que obliga a que `body` deje de ser obligatorio**, y el motivo
-  está dicho entero en la decisión: cuando el comentario se crea, sus archivos **todavía no han
-  subido** —van después, con su `commentId`—, así que el backend no puede saber si van a llegar.
-  **La regla que sí se sostiene se sostiene en la pantalla**: no se envía un comentario que no tenga
-  **ni texto ni archivos**, y eso se dice antes de enviarlo.
-- **Y al revés**: editar un comentario **sí** sigue exigiendo texto (decisión 42). Dejar un comentario
-  en blanco por la puerta de atrás, después de haberse escrito, no es lo mismo que nacer sin texto: lo
-  que se quiere en ese caso es borrarlo, y para eso está el borrado.
-- **Un comentario sin texto se lee por sus adjuntos**: en la conversación aparece con su autor, su
-  fecha y sus archivos, y **sin un hueco en blanco** que parezca un fallo de la pantalla.
+- **They can be edited, but only by whoever wrote it**, and the comment is marked as
+  edited (`edited_at`). Nobody edits what another person said.
+- **The previous version is not stored.** The mark says *that* it was edited, not *what* it said before; if
+  the previous text were needed, it would be another document.
+- **The author can delete their own, and the mark remains.** The row does not disappear: the conversation
+  shows that there was a comment there, with its author and date, and **the text is emptied**. It is emptied on
+  purpose: if someone pasted a password or data they should not have, deleting must really delete, not hide.
+- **Deleting a comment does not delete its attachments**: they remain attached to the ticket and are downloaded like
+  any other. An attachment can be the proof of something, and whoever deletes their text is not asking
+  for the file to disappear.
+- **The original rule did not contemplate main tickets without escalation.** Previously everything the
+  User should not read was referred to the internal ticket; the proposal in section 30 replaces that conclusion,
+  because a main ticket that is never escalated also needs private coordination.
+- **A comment can be only an attachment** (decision 41, from the owner): "look at this" with the
+  screenshot and without writing anything is something that happens every day, and forcing a sentence to be written
+  to send a screenshot is noise. **It is what forces `body` to stop being required**, and the reason
+  is stated in full in the decision: when the comment is created, its files **have not yet been
+  uploaded** —they go later, with their `commentId`—, so the backend cannot know whether they will arrive.
+  **The rule that does hold is held on the screen**: a comment that has
+  **neither text nor files** is not sent, and that is said before sending it.
+- **And the reverse**: editing a comment **does** still require text (decision 42). Leaving a comment
+  blank through the back door, after it has been written, is not the same as being born without text: what
+  is wanted in that case is to delete it, and that is what deletion is for.
+- **A comment without text is read through its attachments**: in the conversation it appears with its author, its
+  date, and its files, and **without a blank gap** that looks like a screen failure.
 
 **`ticket_attachments`**
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `ticket_id` | `bigint` | El principal, o nulo |
-| `internal_ticket_id` | `bigint` | El interno, o nulo. Nunca los dos |
-| `comment_id` | `bigint` | Nulo si el adjunto va en la descripción inicial |
+| `ticket_id` | `bigint` | The main ticket, or null |
+| `internal_ticket_id` | `bigint` | The internal ticket, or null. Never both |
+| `comment_id` | `bigint` | Null if the attachment goes in the initial description |
 | `uploaded_by_id` | `bigint` | |
-| `filename` | `text` | Nombre original, tal como lo subió la persona |
-| `stored_name` | `text` | **Ruta en disco**, relativa a la carpeta de archivos y generada: `2026/CS-2026-0042/ab12….png` |
+| `filename` | `text` | Original name, as the person uploaded it |
+| `stored_name` | `text` | **Path on disk**, relative to the files folder and generated: `2026/CS-2026-0042/ab12….png` |
 | `content_type` | `text` | |
 | `size_bytes` | `bigint` | |
 | `created_at` | `timestamptz` | |
 
-- Los archivos **no se guardan en la base de datos**, sino en disco, en la carpeta que indique
-  `FILES_PATH`. En los contenedores es un volumen montado (`_files`), igual que `_logs`: los adjuntos
-  sobreviven a los reinicios y se pueden copiar desde la máquina. `dev.yml` y `prod.yml` lo montan y
-  `config/env/*.env` define la variable.
-- **Cada ticket tiene su carpeta**: `_files/<año>/<número>/`, con el año del ticket y su número tal y
-  como se enseña (`_files/2026/CS-2026-0042/ab12….png`). **El ticket interno tiene la suya**, porque su
-  número es suyo: `_files/2026/INT-CS-2026-0042/`. Así, mirando el disco, se sabe de qué ticket es cada
-  archivo y qué se subió en la conversación interna, sin abrir la aplicación (decisión del responsable,
-  2026-09-25: antes eran archivos sueltos en la raíz de `_files/`, y no había forma de saber de quién
-  era cada uno).
-- **El nombre del archivo sigue siendo generado** (32 caracteres y su extensión): el original puede
-  repetirse, traer acentos o intentar salirse de la carpeta. **El original se queda en la base** para
-  enseñarlo, y el número de la carpeta también se limpia antes de usarse: nada que venga de fuera entra
-  en una ruta sin pasar por ahí.
-- **Los adjuntos subidos antes de las carpetas** viven sueltos en `_files/` y **se siguen viendo
-  igual**: `stored_name` es una ruta relativa, y un nombre suelto resuelve a la raíz de la carpeta de
-  archivos. **No se movió ninguno**: en desarrollo se borraron y se volvió a empezar, como pidió el
-  responsable, y en producción no hay nada todavía.
-- Si al borrar un archivo se queda vacía la carpeta de su ticket, se quita también. Sólo pasa en los
-  caminos de fallo —un archivo que se subió de más, una fila que no se pudo guardar—, porque **borrar
-  adjuntos ya subidos no entra en la 1.0.0** (sección 7).
-- **Límite de subida en nginx**: los vhosts llevan `client_max_body_size 30m;`. Sin él, nginx usa
-  **1 MB** por defecto y cualquier adjunto de más de un mega se rechazaría con un 413 antes de llegar
-  al backend. El 30 deja margen sobre los 25 MB del archivo.
-- **Se descargan por la API, nunca por una ruta estática**: el adjunto de un ticket interno no puede
-  ser alcanzable por el solicitante, y eso sólo se garantiza si cada descarga pasa por la
-  comprobación de permisos.
-- Límites: **25 MB por archivo** y **sin límite de cantidad**. Lo que sí es una lista cerrada es
-  la **extensión**: `pdf`; imágenes `png`, `jpg`, `jpeg`, `gif`, `webp`; **vídeo `mp4`, `webm`, `mov`,
-  `avi`** (añadidos el 2026-09-26, decisión 47); Office `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`,
-  `odt`, `ods`, `odp`; **texto y código** `txt`, `csv`, `log`, `md`, `css`, **`sql`, `json`, `xml`,
+- Files **are not stored in the database**, but on disk, in the folder indicated by
+  `FILES_PATH`. In containers it is a mounted volume (`_files`), like `_logs`: attachments
+  survive restarts and can be copied from the machine. `dev.yml` and `prod.yml` mount it and
+  `config/env/*.env` defines the variable.
+- **Each ticket has its folder**: `_files/<año>/<número>/`, with the ticket year and its number as
+  shown (`_files/2026/CS-2026-0042/ab12….png`). **The internal ticket has its own**, because its
+  number is its own: `_files/2026/INT-CS-2026-0042/`. Thus, looking at the disk, you know which ticket each
+  file belongs to and what was uploaded in the internal conversation, without opening the application (owner decision,
+  2026-09-25: before they were loose files at the root of `_files/`, and there was no way to know whose
+  each one was).
+- **The file name is still generated** (32 characters and its extension): the original can be
+  repeated, contain accents, or try to escape the folder. **The original stays in the database** to
+  show it, and the folder number is also cleaned before use: nothing that comes from outside enters
+  a path without going through there.
+- **Attachments uploaded before the folders** live loose in `_files/` and **are still displayed
+  the same way**: `stored_name` is a relative path, and a loose name resolves to the root of the files
+  folder. **None was moved**: in development they were deleted and started over, as the
+  owner requested, and in production there is nothing yet.
+- If deleting a file leaves the folder of its ticket empty, it is removed too. It only happens in
+  failure paths —a file uploaded by mistake, a row that could not be saved—, because **deleting
+  already-uploaded attachments is not part of 1.0.0** (section 7).
+- **Upload limit in nginx**: the vhosts carry `client_max_body_size 30m;`. Without it, nginx uses
+  **1 MB** by default and any attachment over one megabyte would be rejected with a 413 before reaching
+  the backend. The 30 leaves margin over the 25 MB of the file.
+- **They are downloaded through the API, never through a static route**: the attachment of an internal ticket cannot
+  be reachable by the requester, and that is only guaranteed if each download goes through the
+  permission check.
+- Limits: **25 MB per file** and **no quantity limit**. What is a closed list is
+  the **extension**: `pdf`; images `png`, `jpg`, `jpeg`, `gif`, `webp`; **video `mp4`, `webm`, `mov`,
+  `avi`** (added on 2026-09-26, decision 47); Office `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`,
+  `odt`, `ods`, `odp`; **text and code** `txt`, `csv`, `log`, `md`, `css`, **`sql`, `json`, `xml`,
   `yml`, `yaml`, `ini`, `conf`, `cnf`, `sh`, `bash`, `bat`, `ps1`, `py`, `js`, `ts`, `java`, `php`,
   `go`, `cs`, `rb`, `pl`, `kt`, `rs`, `swift`, `c`, `h`, `cpp`, `hpp`, `vue`, `jsx`, `tsx`,
-  `htaccess`, `env`, `properties`, `diff`, `patch`, `bak`, `old`** (añadidos el 2026-09-26,
-  decisión 54); y comprimidos y copias `zip`, `rar`, `tar`, `gz`, `tgz`, `7z`. Lo que no esté en la
-  lista se rechaza: no se acepta «cualquier cosa» y luego se mira.
-- **El texto y el código se guardan con su tipo y se descargan siempre**: no se pintan nunca en línea,
-  así que da igual lo que lleven dentro. Es lo mismo que ya valía para el Office y el `zip`, y es lo
-  que permite admitir un `.sh` o un `.sql` sin abrir un agujero: **lo único que se enseña dentro del
-  ticket es la imagen, el vídeo y el PDF** (`sePuedePrevisualizar`), y todo lo demás baja como
-  `application/octet-stream` con `attachment`, que es lo que impide que un archivo se abra solo.
-- **El texto también puede nombrar a una persona, y lo hace por su identificador**: una mención es
-  `<span data-mencion="12">María Pérez</span>`, y **nunca por el nombre escrito a mano**. Es la misma
-  idea que el `data-adjunto`: el nombre que se enseña es un adorno y el identificador es el dato, así
-  que si alguien se cambia los apellidos —o hay dos personas que se llaman igual— la mención sigue
-  apuntando a quien apuntaba (decisión 58).
-- **Al usuario no se le rechaza un texto que no ha escrito él** (2026-09-27): si edita la descripción
-  de un ticket que abrió Soporte en su nombre y esa descripción **ya llevaba una mención**, el cuerpo se
-  guarda —no ha etiquetado a nadie, sólo ha conservado lo que había—. Lo que se rechaza es que
-  **aparezca una mención nueva** en un cuerpo suyo.
-- **Sólo se puede etiquetar a técnicos y desarrolladores activos** y **sólo Soporte y Desarrollo pueden
-  hacerlo**: al guardar el comentario, el módulo **comprueba una a una** las menciones contra las
-  cuentas activas de esos dos papeles, y si alguna no vale **rechaza el comentario entero** con
-  `tickets.mention.notAllowed` —igual que el saneador rechaza el HTML que no admite: un texto que se
-  guarda a medias es peor que uno que se rechaza—. El usuario no etiqueta: no ve la lista de técnicos ni
-  tiene por qué (decisión 59).
-- **`svg` queda fuera a propósito**, aunque sea una imagen: un SVG puede llevar código dentro y se
-  abre en el navegador. Los demás formatos de imagen no.
-- **Sin antivirus** en la 1.0.0: queda dicho para que nadie lo dé por hecho.
+  `htaccess`, `env`, `properties`, `diff`, `patch`, `bak`, `old`** (added on 2026-09-26,
+  decision 54); and archives and backups `zip`, `rar`, `tar`, `gz`, `tgz`, `7z`. Whatever is not in the
+  list is rejected: "anything" is not accepted and then looked at.
+- **Text and code are stored with their type and always downloaded**: they are never rendered inline,
+  so it does not matter what they contain. It is the same that already applied to Office and `zip`, and it is
+  what allows admitting a `.sh` or a `.sql` without opening a hole: **the only thing shown inside the
+  ticket is images, video, and PDF** (`sePuedePrevisualizar`), and everything else downloads as
+  `application/octet-stream` with `attachment`, which is what prevents a file from opening by itself.
+- **Text can also name a person, and it does so by identifier**: a mention is
+  `<span data-mencion="12">María Pérez</span>`, and **never by the hand-written name**. It is the same
+  idea as `data-adjunto`: the name shown is decoration and the identifier is the data, so
+  if someone changes their surnames —or there are two people with the same name— the mention still
+  points to whom it pointed (decision 58).
+- **The user is not rejected for text they did not write** (2026-09-27): if they edit the description
+  of a ticket that Support opened on their behalf and that description **already carried a mention**, the body is
+  saved —they have not tagged anyone, they have only kept what was there—. What is rejected is that
+  **a new mention appears** in a body of theirs.
+- **Only active technicians and developers can be tagged** and **only Support and Development can
+  do it**: when saving the comment, the module **checks one by one** the mentions against the active
+  accounts of those two roles, and if any is invalid **it rejects the entire comment** with
+  `tickets.mention.notAllowed` —just as the sanitizer rejects HTML it does not allow: a text that is
+  half-saved is worse than one that is rejected—. The user does not tag: they do not see the list of technicians nor
+  do they need to (decision 59).
+- **`svg` is left out on purpose**, even though it is an image: an SVG can carry code inside and
+  opens in the browser. The other image formats do not.
+- **No antivirus** in 1.0.0: it is said so that no one takes it for granted.
 
 **`ticket_categories`**
 
-El catálogo de categorías de la instalación. **Es de `tickets`** y no de `settings`: son datos de los
-tickets, y su pantalla es una pantalla de este módulo (decisión 64).
+The installation's category catalog. **It belongs to `tickets`** and not to `settings`: they are ticket
+data, and its screen is a screen of this module (decision 64).
 
-| Columna | Para qué |
+| Column | Purpose |
 | --- | --- |
-| `id` | Clave |
-| `name` | El nombre, tal y como se lee: «Red», «Software x» |
-| `normalized` | El nombre en minúsculas y sin acentos, **único**: es lo que impide que el catálogo acabe con «Red» y «red» |
-| `active` | Si se ofrece al crear un ticket. **Retirar es desactivar** (decisión 66) |
-| `created_by_id`, `created_at` | Quién la creó y cuándo |
-| `deactivated_at` | Cuándo se retiró, si se retiró |
+| `id` | Key |
+| `name` | The name, as read: "Network", "Software x" |
+| `normalized` | The name in lowercase and without accents, **unique**: it is what prevents the catalog from ending up with "Network" and "network" |
+| `active` | Whether it is offered when creating a ticket. **Retiring is deactivating** (decision 66) |
+| `created_by_id`, `created_at` | Who created it and when |
+| `deactivated_at` | When it was retired, if it was retired |
 
-**`tickets.category_id`**: columna nueva, **`NOT NULL`** con clave ajena a `ticket_categories`
-(decisión 65). La trae la migración con la categoría **«General»** ya puesta a lo que exista.
+**`tickets.category_id`**: new column, **`NOT NULL`** with a foreign key to `ticket_categories`
+(decision 65). The migration brings it with the **"General"** category already set on whatever exists.
 
-**El catálogo de etiquetas** (decisión 72): el nombre de cada etiqueta, para poder crearla sin que la
-lleve ningún ticket, renombrarla de una sola vez y contarla.
+**The tag catalog** (decision 72): the name of each tag, so it can be created without being
+carried by any ticket, renamed all at once, and counted.
 
-| Columna | Para qué |
+| Column | Purpose |
 | --- | --- |
-| `id` | Clave |
-| `tag` | El nombre, ya normalizado: minúsculas, con guiones, sin acentos. **La forma normalizada es la que se guarda**, a diferencia del nombre de una categoría —que es un nombre que se lee—: una etiqueta es una clave con la que se agrupa |
-| `normalized` | El mismo nombre normalizado, **único**: es lo que impide `red-wifi` y `Red-Wifi` a la vez |
-| `created_by_id` | Quién la creó, **nulo** si nació de una base puesta al día o de una etiqueta de antes |
-| `created_at` | Cuándo |
+| `id` | Key |
+| `tag` | The name, already normalized: lowercase, hyphenated, without accents. **The normalized form is what is stored**, unlike the name of a category —which is a name that is read—: a tag is a key used to group |
+| `normalized` | The same normalized name, **unique**: it is what prevents `red-wifi` and `Red-Wifi` at the same time |
+| `created_by_id` | Who created it, **null** if it was born from an updated database or from an earlier tag |
+| `created_at` | When |
 
 **`ticket_tags`**
 
-**Qué ticket lleva qué etiqueta**: la tabla puente entre el ticket y el catálogo.
+**Which ticket carries which tag**: the bridge table between the ticket and the catalog.
 
-| Columna | Para qué |
+| Column | Purpose |
 | --- | --- |
-| `id` | Clave |
-| `ticket_id` | El ticket. Clave ajena con **borrado en cascada**, como los comentarios |
-| `tag_id` | La etiqueta, **clave ajena al catálogo con borrado en cascada**: retirar una etiqueta es borrar su fila del catálogo y sus enlaces se van con ella, en un solo movimiento |
-| `created_by_id`, `created_at` | Quién la puso en ese ticket y cuándo |
+| `id` | Key |
+| `ticket_id` | The ticket. Foreign key with **cascade deletion**, like comments |
+| `tag_id` | The tag, **foreign key to the catalog with cascade deletion**: retiring a tag deletes its row from the catalog and its links go with it, in a single movement |
+| `created_by_id`, `created_at` | Who put it on that ticket and when |
 
 **`ticket_observers`**
 
-Los observadores de un ticket: **quién sigue el ticket sin atenderlo**. Va aparte de la tabla de los
-tickets porque son **muchos por ticket** y porque la lista tiene que poder cambiar sin tocar el texto
-de nadie.
+The watchers of a ticket: **who follows the ticket without attending to it**. It goes apart from the ticket
+table because there are **many per ticket** and because the list must be able to change without touching anyone's text.
 
-| Columna | Para qué |
+| Column | Purpose |
 | --- | --- |
-| `id` | Clave |
-| `ticket_id` / `internal_ticket_id` | **Uno de los dos**, y sólo uno: cada hilo tiene sus observadores, igual que tiene sus comentarios |
-| `account_id` | Quién observa. **Clave ajena a `users`** |
-| `added_by_id` | Quién lo añadió —el autor de la mención—, o quién lo puso si algún día se añade a mano |
-| `created_at` | Cuándo |
+| `id` | Key |
+| `ticket_id` / `internal_ticket_id` | **One of the two**, and only one: each thread has its watchers, just as it has its comments |
+| `account_id` | Who watches. **Foreign key to `users`** |
+| `added_by_id` | Who added them —the author of the mention—, or who put them if at some point added by hand |
+| `created_at` | When |
 
-- **`UNIQUE (ticket_id, account_id)` y `UNIQUE (internal_ticket_id, account_id)`**: mencionar dos veces a
-  la misma persona no la pone dos veces. Con `NULL` de por medio —una columna nula siempre es distinta de
-  otra— hacen falta los dos índices únicos parciales, uno por cada lado, como en los comentarios.
-- **Se borra de verdad**: no hay marca de borrado. Quitar a un observador es quitarlo, y lo que queda
-  —que se le quitó, quién y cuándo— está en el historial.
+- **`UNIQUE (ticket_id, account_id)` and `UNIQUE (internal_ticket_id, account_id)`**: mentioning the same person twice
+  does not put them twice. With `NULL` involved —a null column is always different from
+  another— the two partial unique indexes are needed, one per side, as in comments.
+- **It is deleted for real**: there is no deletion mark. Removing a watcher is removing them, and what remains
+  —that they were removed, by whom, and when— is in the history.
 
 **`ticket_history`**
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `ticket_id` | `bigint` | El principal, o nulo |
-| `internal_ticket_id` | `bigint` | El interno, o nulo. Nunca los dos |
-| `actor_id` | `bigint` | Quién provocó el cambio. Nulo si lo hizo el sistema |
-| `event` | `text` | `creado`, `editado`, `asignado`, `estado`, `escalado`, `resuelto`, `cerrado`, `reabierto` |
-| `from_state`, `to_state` | `text` | Nulos cuando el cambio no es de estado |
-| `detail` | `text` | Texto libre: a quién se asignó, por qué se escaló… |
+| `ticket_id` | `bigint` | The main ticket, or null |
+| `internal_ticket_id` | `bigint` | The internal ticket, or null. Never both |
+| `actor_id` | `bigint` | Who caused the change. Null if the system did it |
+| `event` | `text` | `creado`, `editado`, `asignado`, `estado`, `escalado`, `resuelto`, `devuelto`, `cerrado`, `reabierto`, `comment_visibility_changed` |
+| `from_state`, `to_state` | `text` | Null when the change is not of state |
+| `detail` | `text` | Free text: who it was assigned to, why it was escalated… |
 | `created_at` | `timestamptz` | |
 
-El historial es **lo que hizo el sistema**; los comentarios son **lo que dijeron las personas**. La
-línea de tiempo de la pantalla es la mezcla de los dos ordenada por fecha, y el historial no lo
-escribe nadie a mano: lo genera cada transición.
+History is **what the system did**; comments are **what people said**. The
+screen timeline is the mixture of the two ordered by date, and history is not
+written by anyone by hand: each transition generates it.
 
-#### El texto de un ticket y de un comentario es HTML, y los adjuntos van dentro
+#### The text of a ticket and of a comment is HTML, and attachments go inside
 
-**Lo que alguien escribe en la descripción de un ticket o en un comentario es un texto con formato**, y
-**los archivos que adjunta viven dentro de ese texto**, en el sitio donde los puso, en el orden en que
-los cargó (decisión 45, del responsable, 2026-09-26).
+**What someone writes in a ticket description or in a comment is formatted text**, and
+**the files they attach live inside that text**, in the place where they put them, in the order in which
+they loaded them (decision 45, from the owner, 2026-09-26).
 
 ```text
 Hola mi PC no funciona, me aparece estos errores:
@@ -652,1480 +423,1937 @@ Solicito su ayuda por favor
 Gracias
 ```
 
-**Lo que se ve en cada sitio** (decisión 46):
+**What is seen in each place** (decision 46):
 
-| Qué se adjunta | Dentro del texto | En la lista del final |
+| What is attached | Inside the text | In the list at the end |
 | --- | --- | --- |
-| **Imagen** (`png`, `jpg`, `jpeg`, `gif`, `webp`) | **La imagen en línea**, con el ancho de la conversación | Igual que las de dentro, con sus botones |
-| **Vídeo** (`mp4`, `webm`, `mov`, `avi`) | **Un reproductor en línea**: el texto guarda `<video data-adjunto="grabacion.mp4"></video>` y **los controles los pone la pantalla al pintarlo** —el texto no los lleva, porque un atributo de más se rechaza— | |
-| **PDF** | Un **enlace** con el nombre del archivo: al pulsarlo se abre **el visor** | |
-| **Todo lo demás** (Word, Excel, texto, comprimidos…) | Un **enlace**: al pulsarlo **se descarga** | |
+| **Image** (`png`, `jpg`, `jpeg`, `gif`, `webp`) | **The image inline**, with the width of the conversation | Same as the inline ones, with their buttons |
+| **Video** (`mp4`, `webm`, `mov`, `avi`) | **An inline player**: the text stores `<video data-adjunto="grabacion.mp4"></video>` and **the screen adds the controls when painting it** —the text does not carry them, because an extra attribute is rejected— | |
+| **PDF** | A **link** with the file name: clicking it opens **the viewer** | |
+| **Everything else** (Word, Excel, text, archives…) | A **link**: clicking it **downloads it** | |
 
-**Y se ve igual al escribir que al leer** (lo pidió así el responsable): mientras se redacta, cada
-imagen y cada vídeo **se ven de verdad** en su sitio, no como un texto que los representa. Un cuadro de
-texto normal no puede llevar una imagen dentro, así que **el cuadro de escribir es un editor con
-formato** (`docs/interfaz-y-experiencia.md`, sección 6.5), con su barra de botones —negrita, cursiva,
-lista, enlace— **y el botón de adjuntar**, que mete el archivo donde está el cursor.
+**And it looks the same when writing as when reading** (the owner requested it this way): while writing, each
+image and each video **is really seen** in its place, not as text representing them. A normal text
+box cannot carry an image inside, so **the writing box is a formatted editor**
+(`docs/interfaz-y-experiencia.md`, section 6.5), with its button bar —bold, italic,
+list, link— **and the attach button**, which puts the file where the cursor is.
 
-**Las cuatro reglas que hacen que esto no se convierta en un agujero**:
+**The four rules that keep this from becoming a hole**:
 
-1. **Lista blanca de etiquetas.** El backend **no guarda cualquier HTML**: se aceptan párrafos, saltos,
-   negrita, cursiva, subrayado, tachado, listas, enlaces, imágenes y vídeos, y nada más. Un `<script>`,
-   un `onerror`, un `<iframe>` o un `<style>` **se rechazan** —la clave es `tickets.body.notAllowed`—,
-   y lo que llega fuera de la lista no se limpia en silencio: se dice, porque un texto que se guarda a
-   medias es peor que uno que se rechaza. **La referencia de un adjunto es obligatoria**: un `<img>`,
-   un `<video>` o un `<a>` sin ella se rechazan, porque un hueco no es nada. **Los comentarios de HTML
-   sí pasan**, que no son etiquetas y no se ejecutan: el navegador mete un `<!--StartFragment-->` al
-   pegar texto con formato, y rechazarlo rompería pegar.
-2. **Ninguna dirección se guarda dentro del texto.** Un adjunto se referencia **por su nombre**
-   —`<img data-adjunto="captura1.png">`— y **la dirección se resuelve al pintar**, con la lista de
-   adjuntos del ticket que ya se ha leído. Así **no hay forma de meter una imagen de fuera** (un
-   contador que avisa a un tercero de que alguien abrió el ticket), ni un `data:` gigante, ni una
-   dirección que caduque. Un `src` que no sea el de un adjunto de **ese** ticket se rechaza.
-3. **El texto no se guarda con las direcciones provisionales.** Mientras se escribe, el editor enseña
-   el archivo desde el navegador (`blob:`); eso **no llega a la base**: lo que se guarda es la
-   referencia por nombre, y el `blob:` se cae al guardar.
-4. **La búsqueda de la bandeja quita las etiquetas antes de buscar.** La bandeja busca por número,
-   asunto y texto (`ILIKE`), y buscar «p» o «img» sobre el HTML crudo encontraría **todos** los tickets
-   con una imagen. La consulta **quita las etiquetas** antes de comparar. Lo que queda fuera, y se dice:
-   un `&amp;` escrito a mano no se encuentra buscando «&», y **la búsqueda no mira dentro de los
-   comentarios**, sólo el asunto y la descripción, como hasta ahora.
+1. **Tag whitelist.** The backend **does not store any HTML**: paragraphs, line breaks,
+   bold, italic, underline, strikethrough, lists, links, images, and videos are accepted, and nothing else. A `<script>`,
+   an `onerror`, an `<iframe>`, or a `<style>` **are rejected** —the key is `tickets.body.notAllowed`—,
+   and what arrives outside the list is not silently cleaned: it is said, because a text that is saved
+   halfway is worse than one that is rejected. **The reference of an attachment is mandatory**: an `<img>`,
+   a `<video>`, or an `<a>` without it are rejected, because a gap is nothing. **HTML comments
+   do pass**, which are not tags and do not execute: the browser inserts an `<!--StartFragment-->` when
+   pasting formatted text, and rejecting it would break pasting.
+2. **No address is stored inside the text.** An attachment is referenced **by its name**
+   —`<img data-adjunto="captura1.png">`— and **the address is resolved when painting**, with the list of
+   attachments of the ticket that has already been read. Thus **there is no way to insert an image from outside** (a
+   counter that notifies a third party that someone opened the ticket), nor a giant `data:`, nor an
+   address that expires. A `src` that is not the one of an attachment of **that** ticket is rejected.
+3. **The text is not stored with provisional addresses.** While writing, the editor shows
+   the file from the browser (`blob:`); that **does not reach the database**: what is stored is the
+   reference by name, and the `blob:` is dropped on save.
+4. **The queue search removes tags before searching.** The queue searches by number,
+   subject, and text (`ILIKE`), and searching for "p" or "img" over raw HTML would find **all** tickets
+   with an image. The query **removes the tags** before comparing. What is left out, and it is said:
+   a hand-written `&amp;` is not found by searching for "&", and **the search does not look inside
+   comments**, only the subject and description, as before.
 
-**Los adjuntos que el texto no nombra se siguen enseñando al final**, en su lista, como hasta ahora
-(decisión 49). Es lo que hace que **los tickets y comentarios que ya existen se vean igual** y que no
-se pierda nada de lo que se colgó antes de esta decisión. También es donde caen los que se suben sin
-poder colocarse.
+**Attachments that the text does not name are still shown at the end**, in their list, as before
+(decision 49). It is what makes **tickets and comments that already exist look the same** and ensures that
+nothing attached before this decision is lost. It is also where those uploaded without
+being able to be placed fall.
 
-**Y un adjunto de dentro del texto no se puede borrar solo él**: quitarlo del texto **no borra el
-archivo** —sigue en la lista del final, porque un adjunto puede ser la prueba de algo (sección 2.3)—.
-Para que desaparezca haría falta poder borrar adjuntos, que sigue **fuera de la 1.0.0** (sección 7).
+**And an attachment inside the text cannot be deleted by itself**: removing it from the text **does not delete the
+file** —it remains in the list at the end, because an attachment can be the proof of something (section 2.3)—.
+For it to disappear, it would be necessary to be able to delete attachments, which remains **outside 1.0.0** (section 7).
 
-**Y hay un sitio donde el texto se escribe solo**: el **motivo de un re-escalado**, que la decisión 30
-manda como comentario del interno. Ese motivo es texto plano —el diálogo de escalar no tiene editor—,
-así que **se escapa al escribirlo** (`&`, `<`, `>`), o un motivo con un `<` se leería como una
-etiqueta. El `escalation_reason` del interno sigue siendo texto plano y se queda como está.
+**And there is a place where the text writes itself**: the **reason for a re-escalation**, which decision 30
+sends as a comment on the internal ticket. That reason is plain text —the escalation dialog has no editor—,
+so **it is escaped when writing it** (`&`, `<`, `>`), or a reason with a `<` would be read as a
+tag. The `escalation_reason` of the internal ticket remains plain text and stays as it is.
 
-**El orden de la carga**, que es lo que hay detrás de todo esto:
+**The loading order**, which is what is behind all this:
 
-1. Al adjuntar —pegando, arrastrando o con el botón— **se sube el archivo** y el editor lo enseña
-   mientras se sigue escribiendo.
-2. Al enviar, **el texto se guarda con la referencia por nombre** ya en su sitio.
-3. Si un archivo **no sube**, la regla es la de la decisión 44: el comentario se queda publicado, se
-   dice qué archivo falta y el botón lo sube **al mismo comentario**, sin volver a escribirlo. Lo que
-   cambia es que ahora el hueco del archivo que falta **se ve también en el texto**, como un recuadro
-   que dice que ese archivo no subió.
+1. When attaching —by pasting, dragging, or with the button— **the file is uploaded** and the editor shows it
+   while writing continues.
+2. When sending, **the text is stored with the reference by name** already in its place.
+3. If a file **does not upload**, the rule is that of decision 44: the comment remains published, it is
+   said which file is missing, and the button uploads it **to the same comment**, without writing it again. What
+   changes is that now the gap of the missing file **is also seen in the text**, as a box
+   saying that file did not upload.
 
-**El alta de un ticket no necesita nada especial**, y esa es la ventaja de referenciar por nombre: el
-ticket se crea **con las referencias ya puestas** y sus archivos se suben después, colgando del
-ticket; al pintarlo, cada referencia se resuelve con el adjunto que tiene ese nombre. La persona ve un
-solo botón de crear, y la aplicación no vuelve a guardar el texto por el camino.
+**Ticket creation needs nothing special**, and that is the advantage of referencing by name: the
+ticket is created **with the references already in place** and its files are uploaded afterwards, hanging from the
+ticket; when painting it, each reference is resolved with the attachment that has that name. The person sees a
+single create button, and the application does not save the text again along the way.
 
-### 2.3.1 Los observadores
+### 2.3.1 Watchers
 
-**Un ticket tiene como mucho un asignado y muchos observadores**, y no son lo mismo: el asignado **es
-quien lo atiende** —y sigue siendo **opcional**, como estaba: un ticket nace sin responsable cuando no
-hay ningún técnico activo al que repartirlo—, y los observadores **siguen el ticket sin atenderlo**
-(decisión 60, corrección del responsable).
+**A ticket has at most one assignee and many watchers**, and they are not the same: the assignee **is
+who attends to it** —and remains **optional**, as it was: a ticket is born without an assignee when there
+is no active technician to dispatch it to—, and watchers **follow the ticket without attending to it**
+(decision 60, owner correction).
 
-| | Asignado | Observador |
+| | Assignee | Watcher |
 | --- | --- | --- |
-| Cuántos | **Como mucho uno** | **Los que hagan falta** |
-| Quién | Un técnico (principal) o un desarrollador (interno), por turno o a mano | Cualquier técnico o desarrollador activo, **etiquetado** |
-| Qué hace | Atiende: comenta, mueve el estado, cierra | Mira: **lo mismo que cualquier otro que ve el ticket**, no gana permisos |
-| De dónde sale | Del reparto, o de la ficha | **Del texto** —de las menciones de los comentarios de ese hilo— **o a mano, desde la ficha del ticket** (decisión 74) |
-| Correo | El del reparto y los avisos del ticket | **Los mismos avisos de personal que el asignado**, y el de que le etiquetaron |
-| Dónde lo ve | En «Asignados a mí» | En **«Observo»**, dentro de «Mis tickets» |
+| How many | **At most one** | **As many as needed** |
+| Who | A technician (main) or a developer (internal), by shift or by hand | Any active technician or developer, **tagged** |
+| What they do | Attend: comment, move the state, close | Watch: **the same as anyone else who sees the ticket**, they gain no permissions |
+| Where they come from | From dispatch, or from the card | **From the text** —from the mentions in the comments of that thread— **or by hand, from the ticket card** (decision 74) |
+| Email | The dispatch one and the ticket notices | **The same staff notices as the assignee**, and the one that they were tagged |
+| Where they see it | In "Assigned to me" | In **"Watching"**, inside "My tickets" |
 
-- **Ser observador no da permisos**: un observador ve el ticket porque ya podía verlo —los dos equipos
-  ven los principales y los internos—, y sigue sin poder comentar donde no le toca (Desarrollo no
-  escribe en el principal, `docs/usuarios-y-permisos.md`, regla 3).
-- **Los observadores de un interno son del interno** y los del principal, del principal: cada hilo tiene
-  los suyos, porque cada uno se lee aparte (sección 2.1).
-- **Se guardan en su tabla** (`ticket_observers`), y no se deducen del texto al vuelo: **quitar a un
-  observador lo puede hacer cualquier técnico o desarrollador**, y quien quita no es el autor del
-  comentario que lo nombró, así que la lista tiene que poder vivir sin el texto (decisión 63).
-- **Se añaden al escribir el comentario**: al guardar un comentario —nuevo o editado— **se añaden los
-  que se mencionan de nuevo** (en un comentario nuevo, todos; en uno editado, los que no estaban antes
-  en ese mismo comentario) y **se quitan los que ya no menciona ningún comentario del hilo**. Con eso
-  valen las dos cosas que se decidieron: **borrar la mención editando el comentario quita al
-  observador**, y **quitar a mano manda** —a quien se quitó no lo devuelve un guardado posterior, sólo
-  una mención nueva, que es una llamada deliberada—.
-- **Añadirlo a mano deja su entrada en el historial** (`observador_anadido`, con el nombre de quien
-  entra), como quitarlo (`observador`). **Y sólo cuando de verdad se añade**: repetirlo no deja otra.
-- **Quitarlo es una acción de la ficha**, con la misma regla que etiquetar: Soporte y Desarrollo. Y
-  **queda en el historial** («María quitó a Juan de los observadores»), como todo lo que pasa en el
+- **Being a watcher grants no permissions**: a watcher sees the ticket because they could already see it —both teams
+  see main and internal tickets—, and still cannot comment where it is not their place (Development does not
+  write on the main ticket, `docs/usuarios-y-permisos.md`, rule 3).
+- **Watchers of an internal ticket belong to the internal ticket** and those of the main ticket to the main ticket: each thread has
+  its own, because each is read separately (section 2.1).
+- **They are stored in their table** (`ticket_observers`), and are not inferred from the text on the fly: **removing a
+  watcher can be done by any technician or developer**, and the remover is not the author of the
+  comment that named them, so the list must be able to live without the text (decision 63).
+- **They are added when writing the comment**: when saving a comment —new or edited— **those mentioned
+  again are added** (in a new comment, all; in an edited one, those that were not before
+  in that same comment) and **those no longer mentioned by any comment in the thread are removed**. With that,
+  both things that were decided hold: **deleting the mention by editing the comment removes the
+  watcher**, and **removing by hand prevails** —someone removed is not brought back by a later save, only
+  by a new mention, which is a deliberate call—.
+- **Adding by hand leaves its entry in the history** (`observador_anadido`, with the name of who
+  enters), as does removing (`observador`). **And only when it is really added**: repeating it leaves no other.
+- **Removing is an action of the card**, with the same rule as tagging: Support and Development. And
+  **it remains in the history** ("María removed Juan from the watchers"), like everything that happens in the
   ticket.
-- **«Mención nueva» quiere decir nueva de verdad**: un **comentario nuevo** que vuelve a nombrar a
-  quien se quitó **sí lo vuelve a añadir** —es una llamada deliberada, y por eso vale—; lo que no lo
-  devuelve es **volver a guardar el mismo texto** (una edición del comentario que ya la llevaba).
-- **A quien se quita sigue nombrado en el comentario**: no se reescribe el texto de nadie. La mención
-  se lee como lo que es —una llamada que se hizo— y la lista de observadores dice quién lo sigue
-  ahora.
+- **"New mention" means really new**: a **new comment** that again names
+  someone who was removed **does add them again** —it is a deliberate call, and that is why it counts—; what does not
+  bring them back is **saving the same text again** (an edition of the comment that already carried it).
+- **Someone removed remains named in the comment**: nobody's text is rewritten. The mention
+  is read as what it is —a call that was made— and the watcher list says who follows it
+  now.
 
-### 2.3.2 Categorías y etiquetas
+### 2.3.2 Categories and tags
 
-**Dos cosas distintas, con dos trabajos distintos** (decisiones 64 a 68):
+**Two different things, with two different jobs** (decisions 64 to 68):
 
-| | **Categoría** | **Etiquetas** |
+| | **Category** | **Tags** |
 | --- | --- | --- |
-| Cuántas | **Exactamente una**: no hay ticket sin categoría | **Las que hagan falta**, o ninguna |
-| De dónde salen | De un **catálogo** cerrado que mantiene **sólo el Administrador** (decisión 83) | De un **catálogo** que mantiene **sólo el Administrador** (decisiones 83 y 84): **ya no nacen al escribirlas** |
-| Quién la pone | **Quien abre el ticket** —el usuario incluido—, y **Soporte la puede corregir** después. **Desarrollo no**: no escribe en el principal | **Soporte y Desarrollo**, cada uno desde el ticket en el que trabaja: **Soporte en el principal y Desarrollo en el interno** (decisión 85). Son del principal, y el interno las hereda |
-| Para qué sirve | **Agrupar**: «Red», «Software x», «Licencias»… es el *qué es* del ticket | **Matizar**: lo que no merece una categoría propia |
-| Cómo se escribe | Como se llame en el catálogo | **En minúsculas y con guion medio en lugar de espacios**: `red-wifi`, `licencia-office`. Sin acentos ni mayúsculas, y el editor lo va dejando así mientras se escribe |
-| Dónde vive | Columna del ticket, con clave ajena al catálogo | Su tabla, muchas por ticket |
-| Dónde se ve | **Un chip en el renglón** del ticket, debajo del número, y en la ficha | Los mismos chips, al lado |
+| How many | **Exactly one**: there is no ticket without a category | **As many as needed**, or none |
+| Where they come from | From a closed **catalog** maintained by **only the Administrator** (decision 83) | From a **catalog** maintained by **only the Administrator** (decisions 83 and 84): **they no longer emerge when written** |
+| Who sets it | **Whoever opens the ticket** —the user included—, and **Support can correct it** later. **Development cannot**: it does not write on the main ticket | **Support and Development**, each from the ticket they work on: **Support on the main ticket and Development on the internal ticket** (decision 85). They belong to the main ticket, and the internal ticket inherits them |
+| What it is for | **Grouping**: "Network", "Software x", "Licenses"… it is the *what it is* of the ticket | **Nuancing**: what does not deserve its own category |
+| How it is written | As named in the catalog | **Lowercase and with a hyphen instead of spaces**: `red-wifi`, `licencia-office`. No accents or uppercase, and the editor keeps it that way while writing |
+| Where it lives | Ticket column, with a foreign key to the catalog | Its table, many per ticket |
+| Where it is seen | **A chip on the ticket line**, below the number, and in the card | The same chips, next to it |
 
-**La categoría es del caso, no de cada mitad**: se guarda en el principal y **el interno la hereda al
-leerse**, como hereda el asunto (decisión 67). Lo mismo las etiquetas.
+**The category belongs to the case, not to each half**: it is stored in the main ticket and **the internal ticket inherits it when
+read**, as it inherits the subject (decision 67). The same for tags.
 
-**«No hay ticket sin categoría» lo garantiza la base, no la pantalla** (decisión 65): la columna es
-`NOT NULL` con clave ajena, así que ni una consulta a mano puede dejar un ticket sin clasificar. Para
-que eso valga desde el primer día, **la migración crea la categoría «General» y se la pone a todo lo
-que ya exista** —en producción no hay tickets, en desarrollo sí—, y **el catálogo no se puede quedar
-sin ninguna categoría activa**: retirar la última se rechaza con una clave.
+**"There is no ticket without a category" is guaranteed by the database, not the screen** (decision 65): the column is
+`NOT NULL` with a foreign key, so not even a manual query can leave a ticket unclassified. For
+that to hold from day one, **the migration creates the "General" category and sets it on everything
+that already exists** —in production there are no tickets, in development there are—, and **the catalog cannot be left
+without any active category**: retiring the last one is rejected with a key.
 
-**Retirar una categoría es desactivarla** (decisión 66), como se desactiva una cuenta: deja de
-ofrecerse al crear un ticket, y **los tickets que ya la tienen la conservan y la siguen enseñando**.
-No se borra nada, y por eso **no puede existir un ticket sin categoría** —borrar la categoría de un
-ticket en uso lo dejaría sin ella—.
+**Retiring a category is deactivating it** (decision 66), as an account is deactivated: it stops being
+offered when creating a ticket, and **tickets that already have it keep it and continue to show it**.
+Nothing is deleted, and that is why **there cannot be a ticket without a category** —deleting the category of a
+ticket in use would leave it without one—.
 
-**El catálogo de etiquetas lo mantiene sólo el Administrador** (decisiones **83** y **84**, que
-corrigen la 72 y la 73): se pueden **crear** en la pantalla, **renombrar** —y el renombrado **cambia la
-etiqueta en todos los tickets que la llevan**, no en uno— y **retirar** —y retirarla **la quita de esos
-tickets**, con un aviso por delante de a cuántos afecta—, y **las tres cosas son del Administrador**.
-**Ya no nacen al escribirlas**: poner en un ticket una etiqueta que no está en el catálogo se **rechaza**
-(`tickets.etiqueta.desconocida`), así que **quien etiqueta elige de las que hay** —que es lo que hace el
-modal de la ficha— y **los nombres nuevos los estrena el Administrador** en esa pantalla.
+**The tag catalog is maintained only by the Administrator** (decisions **83** and **84**, which
+correct 72 and 73): they can be **created** on the screen, **renamed** —and renaming **changes the
+tag on all tickets that carry it**, not on one— and **retired** —and retiring it **removes it from those
+tickets**, with a warning beforehand of how many are affected—, and **all three things belong to the Administrator**.
+**They no longer emerge when written**: putting a tag on a ticket that is not in the catalog is **rejected**
+(`tickets.etiqueta.desconocida`), so **whoever tags chooses from those that exist** —which is what the
+card modal does— and **new names are debuted by the Administrator** on that screen.
 
-**Y quién pone las etiquetas en un ticket son los dos equipos** (decisión **85**): **Soporte en el
-principal y Desarrollo en el interno**, cada uno desde el ticket en el que trabaja. Las etiquetas **son
-del principal** y el interno las **hereda** (decisión 67), así que cambiarlas desde cualquiera de los dos
-cambia **las mismas**.
+**And who puts tags on a ticket is both teams** (decision **85**): **Support on the
+main ticket and Development on the internal ticket**, each from the ticket they work on. Tags **belong
+to the main ticket** and the internal ticket **inherits them** (decision 67), so changing them from either one
+changes **the same ones**.
 
-**Las etiquetas se normalizan al guardar**: minúsculas, los espacios se vuelven guiones, y lo que no
-sea letra sin acento, número o guion se cae. **Se sugieren las que ya existen** mientras se escriben,
-para que no acaben siendo cinco maneras de decir lo mismo. **Nacen solas** —una etiqueta existe la
-primera vez que alguien la escribe en un ticket— y desde el **2026-09-27 también tienen catálogo**
-(decisión 72): su nombre vive en **`ticket_tag_names`** y `ticket_tags` dice **qué ticket la lleva**.
-Así se pueden **crear sin que las lleve nadie**, **renombrar** —y el cambio vale para todos los tickets
-que la llevan, porque el nombre está en un solo sitio— y **retirar** —que las quita de esos tickets—.
-**Una sola fuente de verdad**: el nombre en el catálogo, y la tabla puente para lo demás.
+**Tags are normalized on save**: lowercase, spaces become hyphens, and anything that is not
+an unaccented letter, number, or hyphen is dropped. **Existing ones are suggested** while writing,
+so they do not end up being five ways of saying the same thing. **They emerge on their own** —a tag exists the
+first time someone writes it in a ticket— and since **2026-09-27 they also have a catalog**
+(decision 72): its name lives in **`ticket_tag_names`** and `ticket_tags` says **which ticket carries it**.
+Thus they can be **created without anyone carrying them**, **renamed** —and the change applies to all tickets
+that carry it, because the name is in a single place— and **retired** —which removes them from those tickets—.
+**A single source of truth**: the name in the catalog, and the bridge table for the rest.
 
-**Y las dos sirven para lo mismo: encontrar** (decisión 68). La categoría se filtra con su chip, las
-etiquetas con los suyos, y **las dos entran en la caja de búsqueda**: buscar «red» encuentra los
-tickets de la categoría «Red» y los que llevan la etiqueta `red`.
+**And both serve the same purpose: finding** (decision 68). The category is filtered with its chip, the
+tags with theirs, and **both enter the search box**: searching for "network" finds the
+tickets of the "Network" category and those carrying the `red` tag.
 
-### 2.4 Restricciones
+### 2.3.3 Subcategories
 
-- `tickets.state` sólo admite los seis estados del principal; `internal_tickets.state`, los cinco
-  del interno. **El interno no puede estar `escalado`**: el interno *es* la escalación.
-- `internal_tickets.ticket_id` es **único**: un solo interno por principal, garantizado por la base
-  y no por el código.
-- En `ticket_comments`, `ticket_attachments` y `ticket_history`, **exactamente una** de las dos
-  columnas de destino está rellena.
-- `internal_tickets.escalation_reason` no puede estar vacío: escalar sin decir por qué es lo que
-  convierte una escalación en un «pásalo tú».
+**The second level is optional in the catalog and mandatory on the ticket when it exists** (2026-11-22,
+version 1.0.2). A category may have no subcategories; if it has **at least one active one**, a ticket
+**cannot be created or reclassified without choosing one**. The service enforces the rule and the
+database prevents a subcategory from belonging to another category.
 
-### 2.5 Índices
+- **Where it lives**: in its own `ticket_subcategories` table, with a mandatory `category_id`. It is
+  not a category with a parent: the schema therefore prevents more than one level.
+- **The name** is normalized like a category name (lowercase, no accents, no outer spaces) and is
+  unique **within its category**: two categories may each have their own "Web".
+- **The composite foreign key** `tickets (subcategory_id, category_id)` guarantees that the
+  subcategory belongs to the ticket's category. A null `subcategory_id` checks nothing, which is what
+  a category without subcategories needs.
+- **Who maintains it**: only the Administrator, like the rest of the catalog (decision 83). Support and
+  Development use and filter it; they do not create or change it.
+- **Retiring is deactivating**: it stops being offered, and the tickets that have it keep it and keep
+  showing it. Retiring the last active one is allowed: the category goes back to having no
+  subcategories and ticket creation stops asking for one.
+- **Existing tickets are not backfilled**: they keep `subcategory_id` null and remain valid and
+  editable. The obligation applies **when creating** and **when changing the classification**; editing
+  only the subject or description of an old ticket does not force it.
+- **It belongs to the main ticket and the internal one inherits it**, like the category and tags
+  (decision 67).
+- **It filters and searches**: there is a subcategory filter and search matches its name. The
+  Dashboard and XLSX still group by category; extending them is out of scope for this change.
+- **The API**: catalog categories carry `subcategories`; a ticket carries `subcategory`; create and
+  edit accept `subcategoryId`. The maintenance routes are
+  `POST /api/tickets/categories/{id}/subcategories`, `PATCH /api/tickets/subcategories/{id}`, and
+  `POST /api/tickets/subcategories/{id}/state`, all Administrator-only.
 
-| Índice | Para qué |
+The new keys are `tickets.subcategory.required` (422), `notFound` (404), `inactive` (422),
+`mismatch` (422), `notAvailable` (422), `name.required` (422), `duplicate` (409), and `forbidden`
+(403), with their Spanish and English text.
+
+### 2.4 Constraints
+
+- `tickets.state` only admits the six states of the main ticket; `internal_tickets.state`, the five
+  of the internal ticket. **The internal ticket cannot be `escalado`**: the internal ticket *is* the escalation.
+- `internal_tickets.ticket_id` is **unique**: a single internal ticket per main ticket, guaranteed by the database
+  and not by the code.
+- In `ticket_comments`, `ticket_attachments`, and `ticket_history`, **exactly one** of the two
+  destination columns is filled.
+- `internal_tickets.escalation_reason` cannot be empty: escalating without saying why is what
+  turns an escalation into a "pass it on yourself".
+
+### 2.5 Indexes
+
+| Index | Purpose |
 | --- | --- |
-| `tickets(number)` único | Buscar por número, que es como la gente habla de un ticket |
-| `internal_tickets(number)` único | Lo mismo, para los internos |
-| `internal_tickets(ticket_id)` único | El interno de cada principal, y sólo uno |
-| `tickets(state)` | Las bandejas de Soporte |
-| `internal_tickets(state)` | La bandeja de Desarrollo |
-| `tickets(requester_id)` | «Mis tickets» |
-| `tickets(assignee_id)` | Los tickets de una persona |
-| `ticket_comments(ticket_id, created_at)` y `(internal_ticket_id, created_at)` | La conversación en orden |
-| `ticket_history(ticket_id, created_at)` y `(internal_ticket_id, created_at)` | La línea de tiempo en orden |
-| `ticket_attachments(ticket_id)` y `(internal_ticket_id)` | Los adjuntos de un ticket |
-| **`ticket_tags(tag_id)`** | **Filtrar por etiqueta** y contar cuántos tickets la llevan (sección 2.3.2) |
-| **`ticket_tags(ticket_id, tag_id)`** único | La misma etiqueta no se repite en el mismo ticket |
-| **`ticket_tag_names(normalized)`** único | Que el catálogo no acabe con `red-wifi` y `Red-Wifi` |
-| **`ticket_categories(normalized)`** único | Que el catálogo no acabe con «Red» y «red» |
-| **`tickets(category_id)`** | Agrupar y contar los tickets de una categoría |
+| `tickets(number)` unique | Search by number, which is how people talk about a ticket |
+| `internal_tickets(number)` unique | The same, for internal tickets |
+| `internal_tickets(ticket_id)` unique | The internal ticket of each main ticket, and only one |
+| `tickets(state)` | Support queues |
+| `internal_tickets(state)` | Development queue |
+| `tickets(requester_id)` | "My tickets" |
+| `tickets(assignee_id)` | The tickets of a person |
+| `ticket_comments(ticket_id, created_at)` and `(internal_ticket_id, created_at)` | The conversation in order |
+| `ticket_history(ticket_id, created_at)` and `(internal_ticket_id, created_at)` | The timeline in order |
+| `ticket_attachments(ticket_id)` and `(internal_ticket_id)` | The attachments of a ticket |
+| **`ticket_tags(tag_id)`** | **Filter by tag** and count how many tickets carry it (section 2.3.2) |
+| **`ticket_tags(ticket_id, tag_id)`** unique | The same tag is not repeated on the same ticket |
+| **`ticket_tag_names(normalized)`** unique | So the catalog does not end up with `red-wifi` and `Red-Wifi` |
+| **`ticket_categories(normalized)`** unique | So the catalog does not end up with "Network" and "network" |
+| **`tickets(category_id)`** | Group and count the tickets of a category |
+| **`ticket_subcategories(category_id, normalized)`** unique | So a category cannot repeat a subcategory name |
+| **`ticket_subcategories(category_id)`** | List and count the subcategories of a category |
+| **`tickets(subcategory_id)`** | Filter by subcategory and count its tickets |
 
-La búsqueda por texto usa `ILIKE` sobre asunto y descripción, **y desde el 2026-09-27 también sobre el
-nombre de la categoría y las etiquetas** del ticket (decisión 68). Es suficiente para el volumen de una
-mesa de ayuda interna; cuando deje de serlo, se pasa a índices de texto completo con su propio
-cambio.
+Text search uses `ILIKE` on subject and description, **and since 2026-09-27 also on the
+name of the category and the tags** of the ticket (decision 68). It is enough for the volume of an
+internal help desk; when it stops being enough, full-text indexes are adopted with their own
+change.
 
-## 3. Las transiciones
+## 3. Transitions
 
-### 3.1 Ticket principal
+### 3.1 Main ticket
 
-| Desde | Hasta | Quién | Efectos |
+| From | To | Who | Effects |
 | --- | --- | --- | --- |
-| — | `nuevo` | Usuario (el suyo) o Soporte (en nombre de otro) | Se asigna el número; **se reparte por turnos**; historial `creado`; correo **al técnico asignado** |
-| `nuevo` | `en progreso` | Soporte | Al asignárselo a alguien o al empezar |
-| `nuevo` | `escalado` | Soporte | Crea el interno. Exige motivo. Correo a Desarrollo |
-| `en progreso` | `en espera` | Soporte | Soporte pide información al usuario. **Correo al usuario** |
-| `en espera` | `en progreso` | Soporte o el usuario (al responder) | |
-| `en progreso` | `escalado` | Soporte | Crea el interno. Exige motivo. Correo a Desarrollo |
-| `en espera` | `escalado` | Soporte | Igual que el anterior |
-| `en progreso` | `resuelto` | Soporte | Resuelto **sin escalar**, o después de que Desarrollo resolviera el interno. Correo al usuario |
-| `en espera` | `resuelto` | Soporte | Llegó lo que se esperaba. **No hace falta pasar por `en progreso`** |
-| `nuevo`, `en progreso` o `en espera` | `cerrado` | Soporte o el usuario (el suyo) | **Cerrar sin resolver**: duplicados, pruebas, tickets creados por error |
-| `escalado` | `en progreso` | Sistema | Lo provoca el interno al pasar a `en espera` (regla 2) |
-| `escalado` | `en progreso` | Sistema | Lo provoca el interno al resolverse: **el caso vuelve a Soporte** (regla 5), que explica al usuario qué se hizo y lo resuelve |
-| `resuelto` | `escalado` | Soporte | Re-escalar sin reabrir: el interno vuelve a `en progreso` |
-| `resuelto` | `cerrado` | Soporte o el usuario | **No toca el interno**: ese se cierra aparte (sección 3.2). **Correo al usuario** |
-| `cerrado` | `en progreso` | Soporte o el usuario | Reabrir. Volver a escalar exige pasar por aquí |
+| — | `nuevo` | User (their own) or Support (on behalf of another) | The number is assigned; **it is dispatched by shifts**; `creado` history; email **to the assigned technician** |
+| `nuevo` | `en progreso` | Support | When assigning it to someone or when starting |
+| `nuevo` | `escalado` | Support | Creates the internal ticket. Requires a reason. Email to Development |
+| `en progreso` | `en espera` | Support | Support asks the user for information. **Email to the user** |
+| `en espera` | `en progreso` | Support or the user (upon replying) | |
+| `en progreso` | `escalado` | Support | Creates the internal ticket. Requires a reason. Email to Development |
+| `en espera` | `escalado` | Support | Same as the previous one |
+| `en progreso` | `resuelto` | Support | Resolved **without escalating**, or after Development resolved the internal ticket. **If the internal ticket is still open, it is resolved in the same transaction**. Email to the user |
+| `en espera` | `resuelto` | Support | What was expected arrived. **There is no need to go through `en progreso`** |
+| `nuevo`, `en progreso`, or `en espera` | `cerrado` | Support or the user (their own) | **Close without resolving**: duplicates, tests, tickets created by mistake. **Only if there is no internal ticket or it is already resolved** |
+| `escalado` | `en progreso` | System | Caused by the internal ticket when it moves to `en espera` (rule 2) |
+| `escalado` | `en progreso` | System | Caused by the internal ticket when it is resolved: **the case returns to Support** (rule 5), which explains to the user what was done and resolves it |
+| `resuelto` | `escalado` | Support | Re-escalate without reopening: the internal ticket returns to `en progreso` and the main ticket's `resolved_at` is cleared |
+| `resuelto` | `cerrado` | Support or the user | Also closes the resolved internal ticket with `closed_at` (section 3.2). **Email to the user** |
+| `resuelto` | `en progreso` | Support | **Manual return without closing**: clears `resolved_at`; the first `resuelto` stays in history |
+| `cerrado` | `en progreso` | Support or the user | Reopen. Clears the internal `closed_at`. Escalating again requires going through here |
 
-Cuatro reglas que salen de la tabla:
+Rules that come out of the table:
 
-- **Un ticket cerrado no se escala.** Para volver a escalarlo, primero se reabre.
-- **Nadie salta de `nuevo` a `resuelto`**: si se resolvió, es que alguien lo trabajó.
-- **Cerrar sin resolver sí se puede**, desde cualquier estado abierto, y la diferencia queda en el
-  historial: no hay un estado `cancelado` porque «seis estados y ni uno más», y porque un ticket
-  cerrado sin resolución no se comporta distinto de uno cerrado después de resolverlo.
-- **Al reabrir se limpian `resolved_at` y `closed_at`**, para que la pantalla no diga «resuelto el»
-  con una fecha vieja. El historial conserva cuándo pasó cada cosa.
+- **A closed ticket is not escalated.** To escalate it again, it is first reopened.
+- **Nobody jumps from `nuevo` to `resuelto`**: if it was resolved, someone worked on it.
+- **Closing without resolving is possible**, from any open state, and the difference remains in the
+  history: there is no `cancelado` state because "six states and not one more", and because a ticket
+  closed without resolution does not behave differently from one closed after resolving it.
+- **The main ticket is not closed with a pending internal ticket.** If an internal ticket exists and
+  is not `resuelto`, closing responds `tickets.close.internalPending`.
+- **Only Support resolves the main ticket, and only manually.** No internal move takes it to
+  `resuelto`; at most, while the main ticket is `escalado`, it returns it to `en progreso`.
+- **On reopening, `resolved_at` and `closed_at` are cleared**, and the internal `closed_at` too. The
+  history preserves when each thing happened.
 
-### 3.2 Ticket interno
+### 3.2 Internal ticket
 
-| Desde | Hasta | Quién | Efectos |
+| From | To | Who | Effects |
 | --- | --- | --- | --- |
-| — | `nuevo` | Sistema | Lo crea el escalado del principal, con su motivo |
-| `nuevo` | `en progreso` | Desarrollo | Al asignárselo o al empezar |
-| `en progreso` | `en espera` | Desarrollo | Desarrollo necesita algo de Soporte. El principal pasa a `en progreso` (regla 2). **Correo a Soporte** |
-| `en espera` | `en progreso` | Soporte o Desarrollo | Soporte responde |
-| `en progreso` | `resuelto` | Desarrollo | **El principal vuelve a `en progreso`**, a manos de Soporte (regla 5). **Aviso a Soporte** |
-| `en espera` | `resuelto` | Desarrollo | Llegó lo que se esperaba. **No hace falta pasar por `en progreso`** |
-| `nuevo`, `en progreso` o `en espera` | `cerrado` | Desarrollo o Soporte | **Cerrar sin resolver** (por ejemplo, escalado por error). **Devuelve el principal a `en progreso`** (regla 8). **Aviso a Soporte** |
-| `resuelto` | `cerrado` | Desarrollo o Soporte | **A mano**, cuando lo dan por terminado. No cambia nada del principal |
-| `cerrado` | `en progreso` | Soporte | Reabrir el interno: **es volver a escalar**. El principal pasa a `escalado` (regla 3) |
+| — | `nuevo` | System | Created by the escalation of the main ticket, with its reason |
+| `nuevo` | `en progreso` | Development | When assigning it or when starting |
+| `en progreso` | `en espera` | Development | Development needs something from Support. The main ticket moves to `en progreso` if it was `escalado` (rule 2). **Email to Support** |
+| `en espera` | `en progreso` | Support or Development | Support replies |
+| `en progreso` | `resuelto` | Development | Result `trabajo`. **The main ticket returns to `en progreso`** if it was `escalado` (rule 5). **Notice to Support** |
+| `en espera` | `resuelto` | Development | Result `trabajo`. What was expected arrived. **There is no need to go through `en progreso`** |
+| `nuevo`, `en progreso`, or `en espera` | `resuelto` | Development or Support | **"Not a code change"**: result `devuelto`; requires a comment. The main ticket returns to `en progreso` if it was `escalado`. **Notice to Support** |
+| `resuelto` | `en progreso` | Development | Reopens the internal ticket. **The main ticket does not change**, even if it is `resuelto` |
+| — | `cerrado` | — | **Does not exist as an internal transition**: closing is shared |
 
-El interno **no tiene `escalado`**: el interno *es* la escalación. Y su cierre es **manual**, no
-consecuencia del principal: se cierra cuando Desarrollo o Soporte lo dan por terminado, y re-escalar
-lo devuelve a `en progreso` aunque estuviera cerrado.
+The internal ticket **has no `escalado`**: the internal ticket *is* the escalation. It has no
+`cerrado` either: when the main ticket is closed, the internal ticket receives `closed_at` and the
+API presents it as `cerrado`, but in the table it remains `resuelto`. That shared close **does not
+change the state** and is cleared if the main ticket is reopened.
 
-**Cerrar el interno sin resolverlo devuelve el principal a `en progreso`** (regla 8): es la
-devolución a Soporte. Si lo dejara en `escalado`, el ticket se quedaría en el estado que significa
-«lo tiene Desarrollo» sin que nadie de Desarrollo lo esté mirando.
+**Resolving the main ticket resolves the open internal ticket** with result `cierre_principal` and a
+system history entry. If the internal ticket was already resolved, it is left alone. Conversely,
+**resolving or reopening the internal ticket never changes a main ticket that is already
+`resuelto`**: Support decides by hand whether it returns to `en progreso`.
 
-**Y resolver el interno no devuelve el caso al usuario por sí solo**: el principal pasa a
-`en progreso` para que Soporte escriba qué se hizo. La explicación que lee el usuario no puede ser
-el motivo del escalado ni las notas de Desarrollo.
+**"Not a code change" no longer closes the internal ticket**: it leaves it in `resuelto` with result
+`devuelto`, which requires an explanation. That way the main ticket can be closed (its internal
+ticket is resolved) without counting the case as work resolved by Development.
 
-### 3.3 El reparto de los tickets nuevos
+**And resolving the internal ticket does not return the case to the user by itself**: if the main
+ticket was `escalado`, it moves to `en progreso` so Support writes what was done. The explanation
+the user reads cannot be the escalation reason or Development's notes.
 
-Un ticket no nace en el aire: **se reparte por turnos** entre los técnicos de Soporte activos.
+### 3.3 Dispatch of new tickets
 
-- **Sólo entran los técnicos activos** con papel `soporte`. Un técnico desactivado no recibe tickets.
-- **El turno lo decide quién hace más tiempo que no recibe uno**: se ordenan los técnicos por la fecha
-  de su último ticket asignado y elige el primero. Quien nunca ha recibido uno va delante.
-- **Así no hace falta un puntero de turno** que guardar y que puede desincronizarse: la lista de
-  tickets ya dice a quién le tocó la última vez. Si mañana entra un técnico nuevo, recibe el
-  siguiente; si uno se desactiva, el turno sigue sin saltarse a nadie para siempre.
-- **La cuenta la lleva `tickets`**, que es quien tiene la tabla; la lista de técnicos se la pide a
-  `users` por su servicio, que es como se cruzan los módulos (`docs/arquitectura.md`, sección 4).
-- **Si no hay ningún técnico activo**, el ticket queda **sin responsable** y se queda en la bandeja de
-  Soporte. No hay a quién avisar, así que no se envía el aviso y se registra en el log.
-- **Los tickets que crea Soporte también pasan por el turno**, aunque los cree quien los vaya a
-  atender.
-- **Reasignar siempre se puede**: el reparto decide el punto de partida, no el destino.
+A ticket is not born in the air: **it is dispatched by shifts** among the active Support technicians.
 
-**Y todo esto es configurable**, porque no hay una única forma sensata de repartir. El administrador
-elige, **por cada tipo de ticket**, dos cosas por separado:
+- **Only active technicians** with the `soporte` role enter. A deactivated technician does not receive tickets.
+- **The shift is decided by who has gone longest without receiving one**: technicians are ordered by the date
+  of their last assigned ticket and the first one is chosen. Whoever has never received one goes first.
+- **Thus there is no need for a shift pointer** to store and that can become desynchronized: the list of
+  tickets already says who got the last one. If a new technician joins tomorrow, they receive the
+  next one; if one is deactivated, the shift continues without skipping anyone forever.
+- **The account is kept by `tickets`**, which is who has the table; the list of technicians is requested from
+  `users` through its service, which is how modules cross (`docs/arquitectura.md`, section 4).
+- **If there is no active technician**, the ticket remains **without an assignee** and stays in the Support
+  queue. There is no one to notify, so the notice is not sent and it is recorded in the log.
+- **Tickets created by Support also go through the shift**, even if they are created by the person who will
+  attend to them.
+- **Reassigning is always possible**: dispatch decides the starting point, not the destination.
 
-| Ajuste | Valores | Qué significa |
+**And all this is configurable**, because there is no single sensible way to dispatch. The administrator
+chooses, **for each ticket type**, two things separately:
+
+| Setting | Values | What it means |
 | --- | --- | --- |
-| **Asignación** | `ninguna` o `por turnos` | Si el ticket nace sin responsable o repartido |
-| **Aviso** | `a nadie`, `a todo el equipo` o `al asignado` | A quién se le manda el aviso de ticket nuevo |
+| **Assignment** | `ninguna` or `por turnos` | Whether the ticket is born without an assignee or dispatched |
+| **Notice** | `a nadie`, `a todo el equipo`, or `al asignado` | Who receives the new ticket notice |
 
-Los dos son independientes a propósito: se puede repartir sin avisar —los técnicos miran su bandeja—
-o avisar a todo el equipo sin repartir, que es como funciona un ticket que nadie ha cogido todavía.
-Con `asignación = ninguna`, el aviso `al asignado` no tiene sentido y la pantalla no lo ofrece.
+Both are independent on purpose: you can dispatch without notifying —technicians look at their queue—
+or notify the whole team without dispatching, which is how a ticket that nobody has taken yet works.
+With `asignación = ninguna`, the `al asignado` notice makes no sense and the screen does not offer it.
 
-Los valores por defecto, que son los que se han decidido aquí:
+The default values, which are the ones decided here:
 
-| | Asignación | Aviso |
+| | Assignment | Notice |
 | --- | --- | --- |
-| **Tickets principales** | `por turnos` | `al asignado` |
-| **Tickets internos** | `ninguna` | `a nadie` |
+| **Main tickets** | `por turnos` | `al asignado` |
+| **Internal tickets** | `ninguna` | `a nadie` |
 
-Los internos nacen sin repartir y sin aviso: la comunicación del equipo de Desarrollo es interna y
-son ellos los que están atentos a su bandeja.
+Internal tickets are born without dispatch and without notice: Development team communication is internal and
+they are the ones watching their queue.
 
-**Entre quién se reparte cada tipo** (aclarado el 2026-09-24, al implementarlo): el turno de los
-tickets **principales** se lleva entre los usuarios activos con papel `soporte`, y el de los
-**internos**, si el Administrador lo activa, entre los usuarios activos con papel `desarrollo`. Cada
-tipo lleva **su propia cuenta**: quien hace más tiempo que no recibe uno de ese tipo va delante. El
-reparto de los internos **viene apagado** (`ninguna`) y es el Administrador quien lo enciende
-(corrección del responsable, 2026-09-24); la lista de gente de cada papel se la da `users` a
-`tickets` por su servicio, igual que el resto.
+**Among whom each type is dispatched** (clarified on 2026-09-24, when implementing it): the shift for
+**main** tickets is kept among active users with the `soporte` role, and for **internal** tickets,
+if the Administrator activates it, among active users with the `desarrollo` role. Each
+type keeps **its own account**: whoever has gone longest without receiving one of that type goes first. The
+dispatch of internal tickets **comes turned off** (`ninguna`) and it is the Administrator who turns it on
+(owner correction, 2026-09-24); the list of people for each role is given by `users` to
+`tickets` through its service, like the rest.
 
-## 4. Adjuntos: de quién son
+## 4. Attachments: whose they are
 
-Los adjuntos siguen la misma regla que los comentarios, que es lo que dice la matriz aprobada: **si
-puedes comentar en un ticket, puedes adjuntar en él**. No es un permiso nuevo, es la aplicación del
-que ya existe.
+Attachments follow the same rule as comments, which is what the approved matrix says: **if
+you can comment on a ticket, you can attach to it**. It is not a new permission, it is the application of
+the one that already exists.
 
-| Ticket | Quién adjunta | Quién descarga |
+| Ticket | Who attaches | Who downloads |
 | --- | --- | --- |
-| Principal | El solicitante y Soporte | El solicitante, Soporte y Desarrollo (Desarrollo en sólo lectura) |
-| Interno | Soporte y Desarrollo | Soporte y Desarrollo |
+| Main | The requester and Support | The requester, Support, and Development (Development read-only) |
+| Internal | Support and Development | Support and Development |
 
-El solicitante **nunca** alcanza un adjunto del interno: ni por la API ni por una ruta de archivos,
-porque no existe tal ruta.
+The requester **never** reaches an attachment of the internal ticket: neither through the API nor through a file route,
+because no such route exists.
 
-**Tres formas de adjuntar**, y las tres llevan a lo mismo (decisión 43): **pegar** (`Ctrl+V`), con el
-cursor **en la caja de escribir o en el recuadro de los archivos**; **arrastrar y soltar** sobre el
-recuadro; y **elegir el archivo** con el botón. En una mesa de ayuda la mitad de los adjuntos son
-capturas de pantalla, y pegarlas es lo que hace todo el mundo sin pensarlo.
+**Three ways to attach**, and all three lead to the same place (decision 43): **paste** (`Ctrl+V`), with the
+cursor **in the writing box or in the files box**; **drag and drop** onto the box; and **choose the file**
+with the button. At a help desk half of the attachments are screenshots, and pasting them is what everyone does without thinking.
 
-- **Al pegar se acepta lo que venga en el pegado**, sea una captura o un archivo copiado del
-  explorador, **si está en la lista cerrada de extensiones**; lo que no esté se rechaza **con el mismo
-  aviso** que al elegirlo con el botón. Una sola regla para las tres formas.
-- **El pegado solo funciona con el foco donde se escribe**: en la caja de comentario y en el recuadro
-  de los archivos. Pegar en cualquier otra parte de la pantalla **no** añade nada, para que pegar no
-  sorprenda a nadie.
-- **Los archivos van con el comentario**: primero se publica el comentario y luego se suben sus
-  archivos, uno a uno, con su `commentId`. **Si uno falla** (decisión 44), el comentario **se queda**
-  —está escrito y lo ha visto quien lo escriba, y borrarlo dejaría un hueco en la conversación—, la
-  caja se vacía, y se avisa de **qué archivo falta** con un botón para **reintentarlo** sin volver a
-  escribir el comentario. Es lo que evita el comentario duplicado, que es lo que pasaba cuando el
-  fallo se contaba como si no hubiera pasado nada.
+- **When pasting, whatever comes in the paste is accepted**, whether a screenshot or a file copied from the
+  explorer, **if it is in the closed list of extensions**; what is not is rejected **with the same
+  notice** as when choosing it with the button. One rule for the three ways.
+- **Pasting only works with focus where writing happens**: in the comment box and in the files
+  box. Pasting anywhere else on the screen **does not** add anything, so that pasting does not
+  surprise anyone.
+- **Files go with the comment**: first the comment is published and then its files are uploaded,
+  one by one, with their `commentId`. **If one fails** (decision 44), the comment **remains**
+  —it is written and whoever wrote it has seen it, and deleting it would leave a gap in the conversation—, the
+  box is emptied, and **which file is missing** is announced with a button to **retry** without writing the comment again. It is what prevents the duplicate comment, which is what happened when the
+  failure was counted as if nothing had happened.
 
-**Cómo se sirven**: los tipos que se pueden previsualizar —las **imágenes** (`png`, `jpg`, `jpeg`,
-`gif`, `webp`) y los **vídeos** (`mp4`, `webm`, `mov`, `avi`)— se sirven **en línea** para verlos
-dentro del ticket, y el **PDF** también, porque lo que lo enseña es el visor. **Todo lo demás se sirve
-siempre como descarga**, con `application/octet-stream` y `Content-Disposition: attachment`.
+**How they are served**: the types that can be previewed —**images** (`png`, `jpg`, `jpeg`,
+`gif`, `webp`) and **videos** (`mp4`, `webm`, `mov`, `avi`)— are served **inline** so they can be seen
+inside the ticket, and so is **PDF**, because the viewer is what shows it. **Everything else is always served as a download**, with `application/octet-stream` and `Content-Disposition: attachment`.
 
-El caso que obliga a esta regla es el **`svg`**, que **no se admite**: puede llevar código dentro y el
-navegador lo ejecuta al abrirlo, y desde el 2026-09-26 las imágenes se enseñan **en línea** dentro del
-texto, que es justo lo que no se puede hacer con un archivo que se ejecuta. Lo mismo vale para
-cualquier formato que el navegador interprete en vez de enseñarlo: lo que no está en la lista cerrada
-se rechaza.
+The case that forces this rule is **`svg`**, which **is not admitted**: it can carry code inside and the
+browser executes it when opening it, and since 2026-09-26 images are shown **inline** inside the
+text, which is exactly what cannot be done with a file that executes. The same applies to
+any format that the browser interprets instead of showing: what is not in the closed list
+is rejected.
 
-## 5. Los módulos y sus endpoints
+## 5. Modules and their endpoints
 
-Seis módulos, y no más:
+Six modules, and no more:
 
-| Módulo | Qué cubre |
+| Module | What it covers |
 | --- | --- |
-| `auth` | Entrar, salir, quién soy, contraseñas |
-| `users` | Cuentas, papeles, desactivación, origen |
-| `tickets` | Principales, internos, comentarios, adjuntos y su historial |
-| `mail` | Las plantillas de los correos, su edición y el envío |
-| `settings` | La configuración de la instalación: idioma, apariencia, numeración y reparto |
-| `ai` | Los dos resúmenes del ticket: **motivo** y **última acción**, en español y en inglés (`docs/modules/ai.md`). **Sin endpoints propios**: se llega por `tickets` |
+| `auth` | Sign in, sign out, who I am, passwords |
+| `users` | Accounts, roles, deactivation, origin |
+| `tickets` | Main, internal, comments, attachments, and their history |
+| `mail` | Email templates, their editing, and sending |
+| `settings` | Installation settings: language, appearance, numbering, and dispatch |
+| `ai` | The two ticket summaries: **reason** and **last action**, in Spanish and English (`docs/modules/ai.md`). **Without its own endpoints**: it is reached through `tickets` |
 
-Los dos tipos de ticket viven en **un solo módulo** (`tickets`): son la misma cosa contada de dos
-maneras, y separarlos obligaría a que dos módulos compartieran tablas, que es justo lo que la regla
-de modularidad prohíbe.
+The two ticket types live in **a single module** (`tickets`): they are the same thing told in two
+ways, and separating them would force two modules to share tables, which is exactly what the modularity
+rule forbids.
 
-### Los de los demás módulos, en su sitio
+### Those of other modules, in their place
 
-Los endpoints de `auth`, `users` y `mail` **no se listan aquí**: cada uno los detalla en su documento
-(`docs/modules/auth.md`, `docs/modules/users.md` y `docs/modules/mail.md`), y esta sección se queda
-con los de `tickets`. Una lista por módulo, y ninguna repetida: dos listas del mismo contrato acaban
-diciendo cosas distintas.
+The endpoints of `auth`, `users`, and `mail` **are not listed here**: each one details them in its document
+(`docs/modules/auth.md`, `docs/modules/users.md`, and `docs/modules/mail.md`), and this section keeps
+those of `tickets`. One list per module, and none repeated: two lists of the same contract end up
+saying different things.
 
 ### `tickets`
 
-| Método y ruta | Qué hace | Quién |
+| Method and route | What it does | Who |
 | --- | --- | --- |
-| `GET /api/tickets` | Bandeja y listas. Filtros: `type`, `state`, `q` (texto o número), **`mine`** (sólo lo mío) y paginación | Según la matriz: cada uno ve lo que le toca |
-| `POST /api/tickets` | Crea un principal. `requesterEmail` opcional, para crearlo en nombre de otro | Usuario, Soporte, Desarrollo |
-| `GET /api/tickets/assignees` | Quién puede ser el responsable de cada tipo de ticket | Soporte, Desarrollo y Administrador |
-| `GET /api/tickets/{number}` | Detalle, con comentarios, adjuntos e historial | Quien pueda verlo |
-| `POST /api/tickets/{number}/comments` | Comenta. **El cuerpo puede ir vacío**: sus archivos suben después, así que aquí no se sabe si van a llegar (decisión 41) | Quien pueda comentar |
-| `PATCH /api/tickets/{number}/comments/{id}` | Edita un comentario. Sólo su autor; deja la marca de editado | El autor del comentario |
-| `DELETE /api/tickets/{number}/comments/{id}` | Borra un comentario: vacía el texto y deja la marca de eliminado | El autor del comentario |
-| `POST /api/tickets/{number}/attachments` | Sube un adjunto (`multipart`) | Quien pueda comentar |
-| `GET /api/tickets/{number}/attachments/{id}` | Descarga, con comprobación de permisos | Quien pueda ver el ticket |
-| `PATCH /api/tickets/{number}` | Edita el asunto, la descripción o la categoría, con su marca. **Si el cuerpo trae sólo `tags`**, es la puerta de las etiquetas: **Desarrollo puede usarla desde el número de un interno**, y el cambio va **al ticket principal**, que es de quien son las etiquetas (decisión 85) | El solicitante y Soporte, en el principal. **Sólo etiquetas**: también Desarrollo, desde el interno |
-| `POST /api/tickets/{number}/assign` | Asigna responsable | Soporte; Desarrollo en los internos |
-| `POST /api/tickets/{number}/state` | Mueve el estado: `en progreso`, `en espera`, `resuelto`, `cerrado`, con `{ "state": "…", "comment": "…" }` —**el estado también se admite en `to`**, que es el nombre de esta tabla, y valen los dos—. **Al cerrar, el comentario es obligatorio** (decisión 81): sin él responde **422** con `tickets.cierre.sinComentario`, y con él **queda como un comentario de la conversación** | Quien pueda ese movimiento (sección 3) |
-| `POST /api/tickets/{number}/escalate` | Escala. Exige motivo. Crea el interno o lo reabre | Soporte |
-| `POST /api/tickets/{number}/reopen` | Reabre un principal cerrado | Soporte o el solicitante |
-| `GET /api/tickets?view=…` | Además de los filtros de siempre, **`view`**: `assigned` (asignados a mí), `watching` (los que observo actualmente) o vacío (la unión de ambos). Es el selector de «Mis tickets». **`view` matiza «lo mío», no lo sustituye**: `mine=1` sigue siendo el interruptor, y `assigned`/`watching` lo implican por sí solos. Las listas generales no mandan ni `mine` ni `view` y siguen devolviendo todo (sección 29) |
-| `GET /api/tickets/categories` | El catálogo: las activas para todo el mundo —el alta las necesita— y las retiradas para quien las mantiene |
-| `POST /api/tickets/categories` | Crea una categoría | Soporte y Administrador |
-| `PATCH /api/tickets/categories/{id}` | La renombra | Soporte y Administrador |
-| `POST /api/tickets/categories/{id}/state` | La retira o la vuelve a poner | **Sólo el Administrador** |
-| `POST /api/tickets/tags` | Crea una etiqueta | Soporte y Administrador |
-| `PATCH /api/tickets/tags/{tag}` | **La renombra en todos los tickets que la llevan** | Soporte y Administrador |
-| `DELETE /api/tickets/tags/{tag}` | **La retira y la quita de los tickets** | **Sólo el Administrador** |
-| `GET /api/tickets/tags?q=…` | Las etiquetas que ya existen —**como mucho diez**, por uso— para **sugerirlas** mientras se escriben. **Incluye las del catálogo que no lleva ningún ticket**, con `tickets: 0` | Cualquiera que haya entrado |
-| `GET /api/tickets/tags?all=1` | **El catálogo entero**, sin tope y por nombre: es el listado de la pantalla de mantenimiento, y sin él **una etiqueta recién creada que no lleva ningún ticket no se veía** (lo encontró la prueba del que hizo el catálogo, con diez etiquetas ya en uso). Con `all` se ignora `q`: es el catálogo, no una búsqueda | Cualquiera que haya entrado |
-| `POST /api/tickets/{number}/observers` | **Añade a un observador a mano**, con `{ "accountId": 12 }` en el cuerpo. Contesta **201** con `{ "ticket": { …, "observers": [ … ] } }`, y **es idempotente**: añadir a quien ya observa no es un error ni deja otra entrada en el historial | Soporte y Desarrollo |
-| `DELETE /api/tickets/{number}/observers/{id}` | Quita a un observador. Contesta `{ "status": "ok" }` —**no** la ficha—, y la pantalla recarga por su cuenta | Soporte y Desarrollo |
-| `POST /api/tickets/{number}/insights` | Vuelve a pedir al motor el **motivo** y la **última acción** (`docs/modules/ai.md`) | Soporte y Desarrollo |
+| `GET /api/tickets` | Queue and lists. Filters: `type`, `state`, `q` (text or number), **`mine`** (only mine), and pagination | According to the matrix: each one sees what corresponds to them |
+| `POST /api/tickets` | Creates a main ticket. `requesterEmail` optional, to create it on behalf of another | User, Support, Development |
+| `GET /api/tickets/assignees` | Who can be the assignee of each ticket type | Support, Development, and Administrator |
+| `GET /api/tickets/{number}` | Detail, with comments, attachments, and history | Whoever can see it |
+| `POST /api/tickets/{number}/comments` | Comments. **The body may be empty**: its files are uploaded later, so here it is not known whether they will arrive (decision 41) | Whoever can comment |
+| `PATCH /api/tickets/{number}/comments/{id}` | Edits a comment. Only its author; leaves the edited mark | The comment author |
+| `DELETE /api/tickets/{number}/comments/{id}` | Deletes a comment: empties the text and leaves the deleted mark | The comment author |
+| `POST /api/tickets/{number}/attachments` | Uploads an attachment (`multipart`) | Whoever can comment |
+| `GET /api/tickets/{number}/attachments/{id}` | Downloads, with permission check | Whoever can see the ticket |
+| `PATCH /api/tickets/{number}` | Edits the subject, description, or category, with its mark. **If the body brings only `tags`**, it is the tags door: **Development can use it from an internal number**, and the change goes **to the main ticket**, which is whose tags they are (decision 85) | The requester and Support, on the main ticket. **Only tags**: also Development, from the internal ticket |
+| `POST /api/tickets/{number}/assign` | Assigns an assignee | Support; Development on internal tickets |
+| `POST /api/tickets/{number}/state` | Moves the state: `en progreso`, `en espera`, `resuelto`, `cerrado`, with `{ "state": "…", "comment": "…" }` —**the state is also accepted in `to`**, which is the name of this table, and both are valid—. **When closing, the comment is mandatory** (decision 81): without it it responds **422** with `tickets.cierre.sinComentario`, and with it **it remains as a comment of the conversation** | Whoever can make that movement (section 3) |
+| `POST /api/tickets/{number}/escalate` | Escalates. Requires a reason. Creates the internal ticket or reopens it | Support |
+| `POST /api/tickets/{number}/reopen` | Reopens a closed main ticket | Support or the requester |
+| `GET /api/tickets?view=…` | In addition to the usual filters, **`view`**: `assigned` (assigned to me), `watching` (those I currently watch), or empty (the union of both). It is the "My tickets" selector. **`view` nuances "mine", it does not replace it**: `mine=1` remains the switch, and `assigned`/`watching` imply it by themselves. The general lists send neither `mine` nor `view` and continue returning everything (section 29) |
+| `GET /api/tickets/categories` | The catalog: active ones for everyone —the create form needs them— and retired ones for those who maintain them |
+| `POST /api/tickets/categories` | Creates a category | Support and Administrator |
+| `PATCH /api/tickets/categories/{id}` | Renames it | Support and Administrator |
+| `POST /api/tickets/categories/{id}/state` | Retires it or puts it back | **Only the Administrator** |
+| `POST /api/tickets/categories/{id}/subcategories` | Creates a subcategory under the category | **Only the Administrator** |
+| `PATCH /api/tickets/subcategories/{id}` | Renames it | **Only the Administrator** |
+| `POST /api/tickets/subcategories/{id}/state` | Retires it or puts it back | **Only the Administrator** |
+| `POST /api/tickets/tags` | Creates a tag | Support and Administrator |
+| `PATCH /api/tickets/tags/{tag}` | **Renames it on all tickets that carry it** | Support and Administrator |
+| `DELETE /api/tickets/tags/{tag}` | **Retires it and removes it from tickets** | **Only the Administrator** |
+| `GET /api/tickets/tags?q=…` | The tags that already exist —**at most ten**, by use— to **suggest** them while writing. **Includes catalog ones that no ticket carries**, with `tickets: 0` | Anyone who has signed in |
+| `GET /api/tickets/tags?all=1` | **The entire catalog**, without a cap and by name: it is the listing of the maintenance screen, and without it **a newly created tag that no ticket carried was not seen** (found by the test of the person who made the catalog, with ten tags already in use). With `all`, `q` is ignored: it is the catalog, not a search | Anyone who has signed in |
+| `POST /api/tickets/{number}/observers` | **Adds a watcher by hand**, with `{ "accountId": 12 }` in the body. Responds **201** with `{ "ticket": { …, "observers": [ … ] } }`, and **is idempotent**: adding someone who already watches is not an error and leaves no other history entry | Support and Development |
+| `DELETE /api/tickets/{number}/observers/{id}` | Removes a watcher. Responds `{ "status": "ok" }` —**not** the card—, and the screen reloads on its own | Support and Development |
+| `POST /api/tickets/{number}/insights` | Requests the **reason** and **last action** from the engine again (`docs/modules/ai.md`) | Support and Development |
 
-- **La API se dirige por número, no por `id`.** `ACME-2026-0042` es lo que la gente dice en voz alta
-  y lo que aparece en los correos; el `id` interno no sale de la base.
-- **`mine` es «lo mío», y se pregunta en el backend, no en la pantalla** (actualizado en la sección
-  29). Para Soporte y Desarrollo un ticket es mío si **me lo han asignado** o si **lo observo
-  actualmente**; solicitarlo o comentar no basta. El filtro se aplica a la consulta —con un
-  `EXISTS` sobre los observadores actuales— y no trayendo todo para
-  descartarlo después: la lista va paginada, y filtrar en la pantalla daría páginas de distinto
-  tamaño. **Un usuario sigue viendo sólo los suyos**, con o sin `mine` (sección 3 de
+- **The API is addressed by number, not by `id`.** `ACME-2026-0042` is what people say out loud
+  and what appears in emails; the internal `id` does not leave the database.
+- **`mine` is "mine", and it is asked in the backend, not on the screen** (updated in section
+  29). For Support and Development a ticket is mine if **it has been assigned to me** or if **I currently watch
+  it**; requesting or commenting is not enough. The filter is applied to the query —with an
+  `EXISTS` over the current watchers— and not by bringing everything to discard it afterwards: the list is paginated, and filtering on the screen would give pages of different
+  sizes. **A user still sees only their own**, with or without `mine` (section 3 of
   `docs/usuarios-y-permisos.md`).
-- **El interno se lee con el mismo endpoint**, pasando su número (`INT-ACME-2026-0042`): es un
-  ticket, y no necesita una ruta propia.
-- **El único borrado que existe es el de un comentario, y es lógico**: la fila se queda con su
-  marca. Un ticket no se borra, y un adjunto tampoco.
-- **El solicitante de un ticket creado en nombre de otro se identifica por su correo**
-  (`requesterEmail`), y no por su identificador: el correo **es** el identificador de las personas en
-  este producto (`docs/usuarios-y-permisos.md`, sección 3), y es lo que Soporte tiene a mano cuando
-  alguien llama. Así su pantalla no necesita leer la lista de cuentas, que es de otro módulo.
-- **`GET /api/tickets/assignees` existe para que la pantalla no tenga que llamar a `/api/users`**:
-  un módulo del frontend sólo habla con su propia API (`docs/arquitectura.md`, sección 4), así que la
-  lista de responsables posibles la da este módulo, que ya le pide a `users` los técnicos activos para
-  el turno. Devuelve las dos listas —Soporte y Desarrollo— y cada pantalla usa la suya.
-- **`GET` y `PUT /api/settings` no están en esta lista a propósito**: son de `settings` y viven en
-  `docs/modules/settings.md`, sección 7, que es donde se leen. Aquí estaban repetidos y se han
-  quitado (2026-09-24): dos listas del mismo contrato acaban diciendo cosas distintas.
-- **La configuración vive en `settings`**, y la pantalla de Configuración del frontend vive en
-  `core` porque es de la instalación y no de un módulo: es la excepción que recoge
-  `docs/arquitectura.md`, sección 4. La ve sólo un Administrador.
-- Las listas van paginadas. El formato de error es el único de la API: **`{"error": "clave"}`**, con
-  una **clave** y no un texto montado, definido en `shared/httpx`. El frontend decide cómo se dice y
-  en qué idioma, porque la interfaz está en español y en inglés
-  (`docs/interfaz-y-experiencia.md`). Es el mismo criterio que en Calibyou, donde los errores viajan
-  como `reception.documents.template.unknownField`.
+- **The internal ticket is read with the same endpoint**, passing its number (`INT-ACME-2026-0042`): it is a
+  ticket, and does not need its own route.
+- **The only deletion that exists is that of a comment, and it is logical**: the row remains with its
+  mark. A ticket is not deleted, and neither is an attachment.
+- **The requester of a ticket created on behalf of another is identified by their email**
+  (`requesterEmail`), and not by their identifier: email **is** the identifier of people in
+  this product (`docs/usuarios-y-permisos.md`, section 3), and it is what Support has at hand when
+  someone calls. Thus their screen does not need to read the list of accounts, which belongs to another module.
+- **`GET /api/tickets/assignees` exists so that the screen does not have to call `/api/users`**:
+  a frontend module only talks to its own API (`docs/arquitectura.md`, section 4), so the
+  list of possible assignees is given by this module, which already asks `users` for the active technicians for
+  the shift. It returns the two lists —Support and Development— and each screen uses its own.
+- **`GET` and `PUT /api/settings` are not in this list on purpose**: they belong to `settings` and live in
+  `docs/modules/settings.md`, section 7, which is where they are read. Here they were repeated and have been
+  removed (2026-09-24): two lists of the same contract end up saying different things.
+- **The settings live in `settings`**, and the frontend Settings screen lives in
+  `core` because it belongs to the installation and not to a module: it is the exception recorded in
+  `docs/arquitectura.md`, section 4. Only an Administrator sees it.
+- The lists are paginated. The error format is the only one of the API: **`{"error": "clave"}`**, with
+  a **key** and not a assembled text, defined in `shared/httpx`. The frontend decides how it is said and
+  in which language, because the interface is in Spanish and English
+  (`docs/interfaz-y-experiencia.md`). It is the same criterion as in Calibyou, where errors travel
+  as `reception.documents.template.unknownField`.
 
-### El aviso de que te han etiquetado
+### The notice that you have been tagged
 
-Es la **plantilla número once** (`ticket.mentioned`), la única que estrena esta función, y va **a cada
-persona mencionada**, una vez por comentario que la menciona:
+It is **template number eleven** (`ticket.mentioned`), the only one that debuts this function, and it goes **to each
+mentioned person**, once per comment that mentions them:
 
 | | |
 | --- | --- |
-| **Cuándo** | Al guardar un comentario con una mención **nueva** |
-| **A quién** | A quien se acaba de mencionar, y **no** a quien ya estaba mencionado antes (mencionar dos veces lo mismo no manda dos correos) |
-| **Qué lleva** | El número, el asunto y el enlace —como los demás avisos: **nunca el texto del ticket ni el del comentario** |
-| **Asunto** | «Te han etiquetado en {{numero}}: {{asunto}}» y su inglés |
+| **When** | When saving a comment with a **new** mention |
+| **To whom** | To whoever has just been mentioned, and **not** to whoever was already mentioned before (mentioning the same thing twice does not send two emails) |
+| **What it carries** | The number, the subject, and the link —like the other notices: **never the text of the ticket or of the comment** |
+| **Subject** | "You have been tagged in {{numero}}: {{asunto}}" and its English version |
 
-Y **los observadores reciben además los mismos correos de personal que el asignado** (decisión 61): el
-del reparto, el del escalado, el de «Desarrollo necesita algo» y el de «el ticket vuelve a Soporte».
+And **watchers also receive the same staff emails as the assignee** (decision 61): the
+dispatch one, the escalation one, the "Development needs something" one, and the "the ticket returns to Support" one.
 
-## 6. La migración
+## 6. The migration
 
-Todo el esquema entra en **`backend/migrations/v1.0.0.sql`**, el archivo único, transaccional e
-idempotente que manda `docs/arquitectura.md`. Tablas nuevas:
+The whole schema enters **`backend/migrations/v1.0.sql`**, the single, transactional, and
+idempotent file commanded by `docs/arquitectura.md`. New tables:
 
-| Tabla | Qué guarda |
+| Table | What it stores |
 | --- | --- |
-| `tickets` | Los tickets principales |
-| `internal_tickets` | Los internos, uno por principal |
-| `ticket_comments` | La conversación de los dos tipos |
-| `ticket_attachments` | Los adjuntos de los dos tipos |
-| `ticket_history` | Lo que hizo el sistema en los dos tipos |
-| `ticket_number_counters` | El secuencial de cada año |
-| `ticket_settings` | Una fila: el prefijo de la numeración **y el reparto y los avisos por tipo de ticket** |
-| **`ticket_categories`** | **El catálogo de categorías** de la instalación, con su nombre, su nombre normalizado (único) y si está activa (sección 2.3.2) |
-| **`ticket_tag_names`** | **El catálogo de etiquetas**: el nombre normalizado y único de cada una |
-| **`ticket_tags`** | **Qué ticket lleva qué etiqueta**: la tabla puente con el catálogo, única por ticket y etiqueta, con quién la puso |
+| `tickets` | Main tickets |
+| `internal_tickets` | Internal tickets, one per main ticket |
+| `ticket_comments` | The conversation of both types |
+| `ticket_attachments` | The attachments of both types |
+| `ticket_history` | What the system did in both types |
+| `ticket_number_counters` | The sequence of each year |
+| `ticket_settings` | One row: the numbering prefix **and dispatch and notices per ticket type** |
+| **`ticket_categories`** | **The category catalog** of the installation, with its name, its normalized name (unique), and whether it is active (section 2.3.2) |
+| **`ticket_subcategories`** | **The subcategory catalog** of the installation, hanging from a category, with its normalized name unique within it and whether it is active (section 2.3.3) |
+| **`ticket_tag_names`** | **The tag catalog**: the normalized and unique name of each one |
+| **`ticket_tags`** | **Which ticket carries which tag**: the bridge table with the catalog, unique per ticket and tag, with who put it |
 
-La puesta al día **también mete en `ticket_tag_names` las etiquetas que ya existían** —las que estaban
-como texto en `ticket_tags`— y engancha los tickets con su `tag_id` antes de quitar la columna vieja, así
-que una base con etiquetas de antes se pone al día sola (decisión 72).
+The update **also puts the tags that already existed into `ticket_tag_names`** —those that were
+as text in `ticket_tags`— and links the tickets with their `tag_id` before removing the old column, so
+a database with earlier tags updates itself (decision 72).
 
-Y **`tickets` gana `category_id`**, `NOT NULL` con clave ajena: **todo ticket nace clasificado**. La
-migración **crea «General» y se la pone a todo lo que ya exista** antes de poner el `NOT NULL`, así que
-una base con tickets a medias se pone al día sola (decisión 65).
+And **`tickets` gains `category_id`**, `NOT NULL` with a foreign key: **every ticket is born classified**. The
+migration **creates "General" and sets it on everything that already exists** before applying the `NOT NULL`, so
+a database with half-done tickets updates itself (decision 65).
 
-La migración **siembra el prefijo con `CS`**, para que se pueda crear el primer ticket sin pasar
-por la pantalla de configuración. Si no gusta, se cambia antes de crear el primero.
+The migration **seeds the prefix with `CS`**, so that the first ticket can be created without going
+through the settings screen. If it is not liked, it is changed before creating the first one.
 
-La migración **no siembra ninguna cuenta**: la del administrador de fábrica (`admin`) la crea el
-**arranque del backend** desde `ADMIN_PASSWORD`, porque la migración no puede leer variables de
-entorno (`docs/usuarios-y-permisos.md`, sección 8). Y no hay más datos de ejemplo: los tickets los
-crea la gente.
+The migration **does not seed any account**: the factory administrator account (`admin`) is created by the
+**backend startup** from `ADMIN_PASSWORD`, because the migration cannot read environment
+variables (`docs/usuarios-y-permisos.md`, section 8). And there is no more sample data: tickets are
+created by people.
 
-## 7. Qué NO entra en la 1.0.0
+## 7. What does NOT enter 1.0.0
 
-- **Borrar un comentario de otro** y **recuperar uno borrado**: el texto vaciado no se guarda.
-- **Editar o borrar adjuntos** ya subidos.
-- **Historial de versiones**: no se guarda el texto anterior de un comentario ni de un asunto editado.
-- **Editar el motivo del escalado** de un ticket interno.
-- **Borrar tickets.**
-- **Antivirus** y análisis del contenido de los adjuntos.
-- **Almacenamiento externo** (S3 y similares).
-- **Búsqueda de texto completo** con índices dedicados: se usa `ILIKE` hasta que duela.
-- **Exportar** tickets a CSV o PDF.
-- **Respuestas predefinidas** y plantillas.
-- **Campos personalizados** distintos de categoría y prioridad.
-- **Tiempo real** (websockets) y contadores en vivo.
-- **SLA, métricas e informes.**
-- **Fusión y duplicado de tickets.**
+- **Deleting another person's comment** and **recovering a deleted one**: the emptied text is not stored.
+- **Editing or deleting attachments** already uploaded.
+- **Version history**: the previous text of a comment or of an edited subject is not stored.
+- **Editing the escalation reason** of an internal ticket.
+- **Deleting tickets.**
+- **Antivirus** and analysis of attachment content.
+- **External storage** (S3 and similar).
+- **Full-text search** with dedicated indexes: `ILIKE` is used until it hurts.
+- **Exporting** tickets to CSV or PDF.
+- **Predefined responses** and templates.
+- **Custom fields** other than category and priority.
+- **Real time** (websockets) and live counters.
+- **External/contractual SLA management, advanced metrics and report scheduling.** The internal SLA worker is documented in section 0.2.
+- **Ticket merging and duplication.**
 
-## 8. Módulos de frontend
+## 8. Frontend modules
 
-| Módulo | Pantallas |
+| Module | Screens |
 | --- | --- |
-| `tickets` | **Mis tickets** (lo mío, con chip de tipo para Soporte y Desarrollo), **Tickets principales**, **Tickets internos**, la bandeja del Administrador, el detalle del ticket (conversación, adjuntos, historial), el alta de ticket y el formulario de escalado |
-| `users` | Lista de usuarios, alta, desactivación y cambio de origen |
-| — (`core`) | Entrar, salir, recuperar contraseña y las guardas de sesión, como manda `docs/usuarios-y-permisos.md` |
+| `tickets` | **My tickets** (mine, with type chip for Support and Development), **Main tickets**, **Internal tickets**, the Administrator queue, the ticket detail (conversation, attachments, history), ticket creation, and the escalation form |
+| `users` | User list, creation, deactivation, and origin change |
+| — (`core`) | Sign in, sign out, password recovery, and session guards, as commanded by `docs/usuarios-y-permisos.md` |
 
-**Las cuatro listas son la misma pantalla** con distinto filtro y distinto nombre: separarlas sería
-duplicar la tabla, los filtros y la paginación para cambiar una condición. **Sus rutas son cuatro**
-—`/tickets`, `/tickets/main`, `/tickets/internal` y la del Administrador, que es `/tickets`—, y las
-dos del «todo» **sólo se ofrecen a Soporte y Desarrollo** (2026-09-26).
+**The four lists are the same screen** with a different filter and a different name: separating them would
+duplicate the table, filters, and pagination to change one condition. **Their routes are four**
+—`/tickets`, `/tickets/main`, `/tickets/internal`, and the Administrator's, which is `/tickets`—, and the
+two of "everything" **are only offered to Support and Development** (2026-09-26).
 
-**El prefijo de la numeración no es una pantalla de `tickets`**, aunque aquí estuviera listado: se
-configura en **Configuración**, con el resto de la instalación, y sus endpoints son de `settings`. Una
-pantalla de este módulo que llamara a `/api/settings` rompería la regla dura de modularidad
-(`docs/arquitectura.md`, sección 4). Corregido el 2026-09-24.
+**The numbering prefix is not a `tickets` screen**, although it was listed here: it is
+configured in **Settings**, with the rest of the installation, and its endpoints belong to `settings`. A
+screen of this module that called `/api/settings` would break the hard modularity rule
+(`docs/arquitectura.md`, section 4). Corrected on 2026-09-24.
 
-## 9. Lo que se decidió en los repasos
+## 9. What was decided in the reviews
 
-### Primer repaso: el modelo y la API
+### First review: the model and the API
 
-| # | Decisión | Quedó así |
+| # | Decision | It remained this way |
 | --- | --- | --- |
-| 1 | **Tablas** | **Dos tablas** (`tickets` e `internal_tickets`), con dos columnas de destino en comentarios, adjuntos e historial |
-| 2 | **Identificadores** | `bigserial` por dentro; la API se dirige por el número del ticket |
-| 3 | **`svg`** | **Se admite**, pero siempre como descarga, nunca en línea. **Corregido el 2026-09-26**: el código nunca lo admitió —no está en la lista cerrada de extensiones, ni en el backend ni en la pantalla—, y la sección 2.3 lo dice así desde su primera enmienda. Esta fila y la sección 4 decían lo contrario, y quedan corregidas: **`svg` no se admite**, y menos ahora que las imágenes se enseñan en línea dentro del texto, que es exactamente lo que no se puede hacer con un archivo que el navegador ejecuta |
-| 4 | **Re-escalar desde `resuelto`** | Directo, sin obligar a reabrir. Desde `cerrado`, hay que reabrir primero |
-| 5 | **El prefijo del número** | **Pantalla de administración**, con una fila en `ticket_number_settings` |
-| 22 | **La tabla del prefijo, renombrada** | Enmendado el 2026-09-24: pasa a `ticket_settings` y recoge también el reparto y los avisos, que no tenían tabla |
-| 6 | **El secuencial pasa de 9999** | El número crece a cinco dígitos; nunca se repite ni se trunca |
+| 1 | **Tables** | **Two tables** (`tickets` and `internal_tickets`), with two destination columns in comments, attachments, and history |
+| 2 | **Identifiers** | `bigserial` inside; the API is addressed by the ticket number |
+| 3 | **`svg`** | **It is admitted**, but always as a download, never inline. **Corrected on 2026-09-26**: the code never admitted it —it is not in the closed list of extensions, neither in the backend nor on the screen—, and section 2.3 says so from its first amendment. This row and section 4 said the opposite, and are corrected: **`svg` is not admitted**, and even less now that images are shown inline inside the text, which is exactly what cannot be done with a file that the browser executes |
+| 4 | **Re-escalating from `resuelto`** | Directly, without forcing a reopen. From `cerrado`, it must be reopened first |
+| 5 | **The number prefix** | **Administration screen**, with a row in `ticket_number_settings` |
+| 22 | **The prefix table, renamed** | Amended on 2026-09-24: it becomes `ticket_settings` and also collects dispatch and notices, which had no table |
+| 6 | **The sequence passes 9999** | The number grows to five digits; it is never repeated or truncated |
 
-### Segundo repaso: las transiciones, la edición y los huecos
+### Second review: transitions, editing, and gaps
 
-| # | Decisión o hueco | Quedó así |
+| # | Decision or gap | It remained this way |
 | --- | --- | --- |
-| 7 | **Cerrar sin resolver** | Se puede, desde cualquier estado abierto (duplicados, pruebas). No hay estado `cancelado` |
-| 8 | **Resolver desde `en espera`** | Permitido, en los dos tipos de ticket, sin pasar por `en progreso` |
-| 9 | **Editar el ticket** | Asunto **y** descripción, con marca por campo (`subject_edited_at`, `description_edited_at`). El motivo del escalado no se edita |
-| 10 | **Contraseñas** | El usuario `local` la cambia cuando quiere; al darse de alta la crea desde el correo; un administrador puede **lanzar un reseteo**, que también va por correo |
-| 11 | **Límite de subida de nginx** | `client_max_body_size 30m;` en los dos vhosts: sin él, nginx cortaba en 1 MB |
-| 12 | **Los adjuntos en disco** | Variable `FILES_PATH` y volumen `_files` en `dev.yml` y `prod.yml`, como `_logs` |
-| 13 | **El correo** | Apartado nuevo en `docs/arquitectura.md` (sección 9): `shared/mail` con `net/smtp`, variables `SMTP_*`, y un fallo de correo **no** tumba la acción |
-| 14 | **Formato del prefijo** | Mayúsculas y dígitos, de 2 a 8 (`^[A-Z0-9]{2,8}$`) |
-| 15 | **Intentos de login** | Zona `limit_req` para el login y para pedir el correo de recuperación, en los dos vhosts |
-| 16 | **Fechas al reabrir** | `resolved_at` y `closed_at` se limpian al reabrir; el historial conserva cuándo pasó cada cosa |
+| 7 | **Closing without resolving** | It is possible, from any open state (duplicates, tests). There is no `cancelado` state |
+| 8 | **Resolving from `en espera`** | Allowed, in both ticket types, without going through `en progreso` |
+| 9 | **Editing the ticket** | Subject **and** description, with a mark per field (`subject_edited_at`, `description_edited_at`). The escalation reason is not edited |
+| 10 | **Passwords** | The `local` user changes it whenever they want; when registering they create it from the email; an administrator can **launch a reset**, which also goes by email |
+| 11 | **nginx upload limit** | `client_max_body_size 30m;` in both vhosts: without it, nginx cut at 1 MB |
+| 12 | **Attachments on disk** | `FILES_PATH` variable and `_files` volume in `dev.yml` and `prod.yml`, like `_logs` |
+| 13 | **Email** | New section in `docs/arquitectura.md` (section 9): `shared/mail` with `net/smtp`, `SMTP_*` variables, and an email failure **does not** bring down the action |
+| 14 | **Prefix format** | Uppercase and digits, from 2 to 8 (`^[A-Z0-9]{2,8}$`) |
+| 15 | **Login attempts** | `limit_req` zone for login and for requesting the recovery email, in both vhosts |
+| 16 | **Dates on reopening** | `resolved_at` and `closed_at` are cleared on reopening; the history preserves when each thing happened |
 
-### Tercer repaso: la devolución y el cierre (al escribir `flujos.md`)
+### Third review: the return and closing (when writing `flujo_incidente.md`)
 
-| # | Decisión | Quedó así |
+| # | Decision | It remained this way |
 | --- | --- | --- |
-| 17 | **La devolución a Soporte** | Cerrar el interno sin resolverlo **devuelve el principal a `en progreso`**: es la **regla 8**, nueva en `docs/propósito-y-alcance.md` |
-| 18 | **Quién resuelve el principal** | **Soporte**, siempre, y con su explicación para el usuario. La **regla 5** cambia: cuando Desarrollo resuelve el interno, el principal vuelve a `en progreso` en lugar de quedar resuelto |
-| 19 | **Comentar en un ticket cerrado** | No se puede: para seguir hablando hay que reabrirlo |
-| 20 | **Plazo para reabrir** | Ninguno |
-| 21 | **El formato de los correos** | Texto plano, con el número, el asunto y el enlace |
+| 17 | **The return to Support** | Closing the internal ticket without resolving it **returns the main ticket to `en progreso`**: it is **rule 8**, new in `docs/propósito-y-alcance.md` |
+| 18 | **Who resolves the main ticket** | **Support**, always, and with its explanation for the user. **Rule 5** changes: when Development resolves the internal ticket, the main ticket returns to `en progreso` instead of remaining resolved |
+| 19 | **Commenting on a closed ticket** | It cannot be done: to keep talking it must be reopened |
+| 20 | **Deadline to reopen** | None |
+| 21 | **The email format** | Plain text, with the number, subject, and link |
 
-Los huecos del segundo repaso (11 al 15) están aplicados en los vhosts, en `dev.yml`/`prod.yml`, en
-`config/env/*.env` y en `docs/arquitectura.md`, no sólo escritos aquí.
+The gaps of the second review (11 to 15) are applied in the vhosts, in `dev.yml`/`prod.yml`, in
+`config/env/*.env`, and in `docs/arquitectura.md`, not only written here.
 
-### Cuarto repaso: lo que faltaba al empezar a implementarlo (2026-09-24)
+### Fourth review: what was missing when starting to implement it (2026-09-24)
 
-| # | Decisión o hallazgo | Quedó así |
+| # | Decision or finding | It remained this way |
 | --- | --- | --- |
-| 23 | **La fila que ya existía** | La sección 0 decía que a la matriz le faltaba «cerrar el ticket interno»: llevaba ahí desde el 2026-09-22. Corregida la sección |
-| 24 | **Los endpoints repetidos** | `GET` y `PUT /api/settings` salen de la tabla de `tickets`: son de `settings`, que ya los lista |
-| 25 | **El turno de los internos** | Entre los usuarios activos con papel `desarrollo`, con su propia cuenta por tipo. **Corrección del responsable**: los internos nacen **sin repartir**, y el reparto lo enciende el Administrador |
-| 26 | **Reabrir el interno** | Fila nueva en la matriz: **Soporte**. Era la mitad que faltaba de «cerrar el interno» |
-| 27 | **La bandeja del Administrador** | **Chip de tipo** (Principales · Internos · Todos): ve los dos y necesita separarlos |
-| 28 | **El troceo del trabajo** | **El backend entero primero** —tablas, numeración, reparto, endpoints y los siete correos— y las pantallas después, contra una API que ya no se mueve |
-| 29 | **Los correos** | Salen **en la misma tanda que el backend**: el aviso es parte de la transición que lo provoca, y se prueban leyendo el buzón |
-| 30 | **El motivo de un re-escalado** | Va **como comentario en el ticket interno**, escrito por quien escala: el motivo original no se reescribe —es la justificación de la primera vez— y el nuevo queda donde Desarrollo lo lee |
-| 31 | **Editar un ticket cerrado** | **No se edita**: primero se reabre. Es la misma regla que ya estaba decidida para los comentarios, y no deja dos maneras de decir lo mismo |
-| 32 | **A quién van los dos avisos de dentro** | «Ha vuelto a tu bandeja» al **responsable del principal**, y «Desarrollo necesita algo» a **quien escaló**. Si esa cuenta ya no está activa, se avisa a todo el equipo de Soporte activo en su lugar: es lo que hace que «tu bandeja» signifique algo y no un correo para todos |
-| 33 | **El responsable de un interno** | Sale de **Desarrollo**: usuarios activos con ese papel, que son también entre quienes reparte el turno si el Administrador lo enciende |
+| 23 | **The row that already existed** | Section 0 said that the matrix was missing "closing the internal ticket": it had been there since 2026-09-22. Section corrected |
+| 24 | **The repeated endpoints** | `GET` and `PUT /api/settings` leave the `tickets` table: they belong to `settings`, which already lists them |
+| 25 | **The internal shift** | Among active users with the `desarrollo` role, with its own account per type. **Owner correction**: internal tickets are born **without dispatch**, and the Administrator turns dispatch on |
+| 26 | **Reopening the internal ticket** | New row in the matrix: **Support**. It was the missing half of "closing the internal ticket" |
+| 27 | **The Administrator queue** | **Type chip** (Main · Internal · All): it sees both and needs to separate them |
+| 28 | **The work breakdown** | **The entire backend first** —tables, numbering, dispatch, endpoints, and the seven emails— and the screens afterwards, against an API that no longer moves |
+| 29 | **The emails** | They go out **in the same batch as the backend**: the notice is part of the transition that causes it, and they are tested by reading the mailbox |
+| 30 | **The reason for a re-escalation** | It goes **as a comment on the internal ticket**, written by whoever escalates: the original reason is not rewritten —it is the justification of the first time— and the new one remains where Development reads it |
+| 31 | **Editing a closed ticket** | **It is not edited**: it is reopened first. It is the same rule already decided for comments, and it does not leave two ways of saying the same thing |
+| 32 | **Who the two internal notices go to** | "It has returned to your queue" to the **assignee of the main ticket**, and "Development needs something" to **whoever escalated**. If that account is no longer active, all active Support is notified instead: it is what makes "your queue" mean something and not an email for everyone |
+| 33 | **The assignee of an internal ticket** | Comes from **Development**: active users with that role, who are also among whom the shift dispatches if the Administrator turns it on |
 
-### Quinto repaso: las pantallas (2026-09-24)
+### Fifth review: the screens (2026-09-24)
 
-| # | Decisión o hallazgo | Quedó así |
+| # | Decision or finding | It remained this way |
 | --- | --- | --- |
-| 34 | **«Nuevo ticket» para Soporte** | Su menú estrena la entrada, y son tres: Soporte puede crear un ticket en nombre de otra persona y ese permiso no tenía puerta. **Corrección del responsable** |
-| 35 | **El escalado** | **Un diálogo**, con el motivo como campo principal y obligatorio, como el alta de cuentas |
-| 36 | **Los adjuntos** | **Con vista previa** las imágenes y los PDF; lo demás se descarga siempre, que es lo que ya hacía el backend |
-| 37 | **El prefijo y el reparto** | Se configuran en **Configuración**, no en una pantalla de `tickets`: sus endpoints son de `settings` y la regla dura de modularidad lo impide. La sección 8 de este documento los listaba como pantalla suya y queda corregido |
-| 38 | **El detalle** | **Una sola pantalla para los cuatro papeles**: lo que cambia es lo que cada uno puede hacer dentro, no la pantalla |
-| 39 | **Crear en nombre de otro** | El solicitante se identifica **por su correo** (`requesterEmail`), no por su identificador: es lo que Soporte tiene a mano y evita que su pantalla lea la lista de cuentas |
-| 45 | **Los adjuntos van dentro del texto** | **Decisión del responsable, 2026-09-26**: lo que se escribe en la descripción de un ticket y en un comentario **es un texto con formato**, y **los archivos que se adjuntan viven dentro de él**, en el sitio donde se pusieron y en el orden en que se cargaron. **Es la decisión más cara del documento**: el texto deja de ser texto plano, y con él conviven la lista blanca de etiquetas, la búsqueda que quita las etiquetas y la migración que convierte lo que ya existe |
-| 46 | **Qué se ve de cada adjunto** | **Decisión del responsable, 2026-09-26**: **imágenes y vídeos en línea** —con el ancho de la conversación y un reproductor con controles—; **el PDF como enlace**, que al pulsarlo abre el visor; **todo lo demás como enlace**, que al pulsarlo descarga. **La vista previa se ve también mientras se edita**, que es lo que se pidió: el cuadro de escribir es un editor con formato, no un cuadro de texto |
-| 47 | **Cuatro extensiones de vídeo** | **Elección del responsable, 2026-09-26**, y **más ancha que mi recomendación**: se admiten `mp4` y `webm` —que cualquier navegador reproduce— **y también `mov` y `avi`**, que son formatos de cámara y que muchos navegadores **no saben reproducir**. Consecuencia dicha y aceptada: si el navegador no puede, el reproductor no arranca y queda el botón de descargar del visor. **No crece el tope de 25 MB**, así que son unos segundos de vídeo |
-| 48 | **El visor** | **Decisión del responsable, 2026-09-26**: el modal que ya existía —imagen o PDF dentro— pasa a ser **más grande** y lleva **Descargar** y **Abrir en una pestaña**. Es también la forma de ver una imagen a tamaño completo, porque en línea va con el ancho de la conversación |
-| 49 | **Lo que el texto no nombra, al final** | **Decisión del responsable, 2026-09-26**: un adjunto que el texto no referencia **se sigue enseñando en su lista, al final**, como hasta ahora. Es lo que hace que **los tickets que ya existen se vean igual** y que no se pierda nada de lo colgado antes de este cambio |
-| 41 | **Un comentario puede ser sólo un adjunto** | **Elección del responsable, 2026-09-25**, y **no la que yo recomendaba**: yo proponía seguir exigiendo texto; él decidió que se pueda mandar sólo el archivo. **Consecuencia dicha y aceptada**: `body` **deja de ser obligatorio** en la tabla, porque cuando el comentario se crea sus archivos todavía no han subido y el backend no puede saber si van a llegar; la regla «texto **o** archivos» se sostiene en la pantalla, que es quien lo sabe |
-| 42 | **Editar un comentario sigue exigiendo texto** | **Decisión del responsable, 2026-09-25**: la puerta de atrás se cierra. Dejar en blanco un comentario que ya se escribió no es lo mismo que nacer sin texto, y lo que se quiere en ese caso es borrarlo |
-| 43 | **Pegar, arrastrar y elegir el archivo** | **Decisión del responsable, 2026-09-25**: las tres formas llevan a lo mismo y comparten la lista cerrada de extensiones y su aviso. **Al pegar se acepta lo que venga** —captura o archivo copiado— si es de un tipo admitido, y **el pegado sólo funciona con el foco en la caja de escribir o en el recuadro**, para que no añada archivos sin querer |
-| 44 | **Si una subida falla, el comentario se queda** | **Decisión del responsable, 2026-09-25**: el comentario ya está publicado, así que no se borra; se avisa de **qué archivo** no subió y se puede **reintentar** al mismo comentario. Antes, un fallo ahí dejaba la caja con el texto otra vez y lo más probable era acabar con dos comentarios iguales |
-| 50 | **Quién reasigna, y desde dónde** | **Decisión del responsable, 2026-09-26**: **la reasignación se hace dentro del ticket** —en su ficha, con el selector de responsables y su botón— y **«Asignármelo» desaparece de la bandeja**, en la tabla y en las tarjetas. Las reglas no cambian: en el principal reasigna **Soporte**, a **cualquier técnico activo**; en el interno reasignan **Soporte y Desarrollo**, a **cualquier desarrollador activo**. Así `support1` pasa su ticket a `support2` desde el ticket, que es donde se ve a quién se le pasa; el atajo de la lista asignaba sin más, y era lo que dejaba la reasignación sin hacer |
-| 56 | **Dos columnas que redacta el motor de IA** | **Decisión del responsable, 2026-09-27**: la lista estrena **«Motivo»** —de qué va el ticket— y **«Última acción»** —qué fue lo último que pasó—, **redactadas por el módulo `ai`** en español y en inglés (`docs/modules/ai.md`). **Los textos viven en la tabla de `ai`**, no en la de tickets: aquí sólo se piden y se leen, y el módulo de tickets **no cambia de esquema** |
-| 57 | **Los dos nombres de la cabecera** | **Decisión del responsable, 2026-09-27**: **«Número» pasa a «Ticket»** —es lo que la columna enseña y como se llama lo que hay dentro— y **«Última actualización» pasa a «Fecha actualización»**, que dice que es una fecha y no un suceso. La columna de la derecha pasa a ser la fecha, y el suceso lo cuenta **«Última acción»** |
-| 54 | **El texto y el código también se adjuntan** | **Decisión del responsable, 2026-09-26**, al no poder mandar un `.sql`: la lista cerrada se queda **cerrada** y se le añaden **texto y código** —`sql`, `json`, `xml`, `yml`/`yaml`, `ini`, `conf`, `cnf`, `sh`, `bash`, `bat`, `ps1`, `py`, `js`, `ts`, `java`, `php`, `go`, `cs`, `rb`, `pl`, `kt`, `rs`, `swift`, `c`, `h`, `cpp`, `hpp`, `vue`, `jsx`, `tsx`, `htaccess`, `env`, `properties`, `diff`, `patch`, `bak`, `old`— **y comprimidos** (`tar`, `gz`, `tgz`, `7z`). **No se pintan nunca en línea**: se sirven como `text/plain` y se descargan, que es lo que permite admitir un `sh` sin abrir un agujero. **La alternativa que él descartó** era abrir la lista entera con una lista negra: más cómodo, y deja entrar cualquier cosa que nadie ha pensado |
-| 55 | **La imagen y el vídeo, con tope y al visor** | **Decisión del responsable, 2026-09-26**: en la descripción y en los comentarios la imagen y el vídeo se ven **como mucho a 480 × 360**, sin deformarse, y **al pulsarlos se abren en el visor grande** —con **Descargar** y **Abrir en una pestaña**—, que es donde se ven enteros. **El vídeo pasa a ser una miniatura con su botón de reproducir** y se reproduce **en el visor**: antes mandaba su reproductor dentro de la conversación y el visor sólo salía cuando el navegador no sabía reproducirlo. **Lo que se guarda no cambia** —la referencia sin `controls`—, y el ancho tampoco es un dato guardado: es cómo se pinta. **El tope se escribe `min(100%, 480px)`**, y no `480px`: un máximo sólo limita, así que con el valor fijo una imagen de 480 px **se salía de la pantalla en un móvil de 412** y el documento se ensanchaba a 530 —lo encontró la capa de Playwright, porque el clic en un botón de la misma tarjeta dejó de funcionar— |
-| 64 | **Categorías y etiquetas son de `tickets`** | **Decisión del responsable, 2026-09-27**: el catálogo de categorías vive en este módulo y su pantalla es **una pantalla de tickets** —«Categorías y etiquetas»—, no una sección de Configuración: son datos de los tickets, y un módulo del frontend sólo habla con su propia API (`docs/arquitectura.md`, sección 4). **Lo mantienen Soporte y el Administrador**, y **retirar** una categoría es **sólo del Administrador** |
-| 65 | **No hay ticket sin categoría, y lo garantiza la base** | **Decisión del responsable, 2026-09-27**: **una categoría por ticket, obligatoria**. Se implementa con la columna **`NOT NULL`** y clave ajena, no con una comprobación en la pantalla, y la migración **crea «General» y se la pone a todo lo que ya exista**. El catálogo **no se puede quedar sin ninguna categoría activa**: retirar la última se rechaza |
-| 66 | **Retirar una categoría es desactivarla** | **Decisión del responsable, 2026-09-27**, sobre la mía de prohibir borrar la que esté en uso: **retirar es desactivar** —deja de ofrecerse al crear un ticket y **los tickets que la tienen la conservan**—, como se desactiva una cuenta. **No se borra ninguna fila**, y es lo que hace que «no hay ticket sin categoría» se pueda cumplir siempre |
-| 67 | **De la categoría, del principal; el interno hereda** | **Decisión del responsable, 2026-09-27**: la categoría y las etiquetas son **del caso**, se guardan en el principal y **el interno las hereda al leerse**, como hereda el asunto. Clasificar el mismo caso dos veces —una por cada mitad— sería pedir trabajo de más |
-| 68-quater | **El recuento del catálogo cuenta principales, y el filtro respeta la lista** | **Aclarado el 2026-09-27**, porque parecía un desajuste: el número que enseña el catálogo al lado de cada categoría son **los tickets principales** que la tienen, y **filtrar por esa categoría en la lista de internos devuelve los internos** —que la heredan de su principal—. Es decir, **no es la misma pregunta**: «cuántos tickets tienen esta categoría» (los principales: la categoría es suya) y «qué tickets salen al filtrar por ella en esta lista» (los de esa lista, y el interno la hereda para poder buscarse). Se deja así, y **se dice aquí** para que nadie lo lea como un fallo |
-| 68-ter | **Las claves del catálogo y de las etiquetas** | `tickets.category.required` (422), `tickets.category.notFound` (404), `tickets.category.inactive` (422), `tickets.category.name.required` (422), `tickets.category.duplicate` (409), `tickets.category.lastActive` (409), `tickets.category.forbidden` (403), `tickets.tag.required` (422) y `tickets.tag.tooLong` (422) —**no hay `tag.invalid`**: la normalización convierte en vacío lo que no vale, y eso es `tag.required`, así que una clave que no puede salir no se pone—. Todas con su texto en español y en inglés (`docs/interfaz-y-experiencia.md`, sección 8) |
-| 69 | **Un solo botón de búsqueda, con modal** | **Corrección del responsable, 2026-09-27**, al usarlo: «ya tengo tres filas para cuatro criterios, y puedo tener más». Los criterios —texto, vista, tipo, estado, categoría y etiqueta— viven en **un modal** que abre el botón «Buscar», y **en la cabecera de la lista queda un resumen** de lo que está filtrado con su botón de quitar: una lista limpia y, a la vez, se entiende por qué salen pocos tickets. El desbordamiento que lo provocó —la fila de categorías saliéndose de la pantalla— **también se arregla** (sección 5) |
-| 70 | **La vista del ticket, por papel** | **Corrección del responsable, 2026-09-27**: al abrir un ticket, **Soporte ve el principal** y **Desarrollo el interno**, y los dos pueden cambiar a Principal · Los dos · Interno cuando quieran. **Si abres el número de un interno, se ve el interno** aunque seas Soporte: es lo que espera quien pulsa ese enlace. Y **«Los dos» enseña sólo las conversaciones** —las dos columnas de la izquierda—, sin las fichas: con las cuatro columnas «se ve muy saturado» |
-| 71 | **«Qué se puede hacer» se va** | **Corrección del responsable, 2026-09-27**: el título de la tarjeta de acciones de la ficha **se malinterpretaba** y se retira. Los botones siguen diciendo lo que hacen, que es lo que hacía falta |
-| 72 | **Las etiquetas se mantienen, con el mismo peso que las categorías** | **Corrección del responsable, 2026-09-27**: en la pantalla no había forma de **crear ni de corregir** una etiqueta y **las categorías se llevaban todo el protagonismo**. Se elige **una pantalla con dos mitades iguales** —no dos módulos—, y las etiquetas se pueden **crear**, **renombrar** y **retirar**. Renombrar **vale para todos los tickets** que la lleven, y retirar **la quita de ellos**, avisando antes de a cuántos afecta: una etiqueta vive en muchos tickets, y cambiar una no puede cambiar sólo uno. **Siguen naciendo solas** al escribirlas en un ticket |
-| 73 | **Quién mantiene las etiquetas** —**corregida por la 83**: lo mantiene sólo el Administrador** — | **Propuesta histórica, 2026-09-27**, implementada inicialmente el 2026-09-28: crear y renombrar correspondían a Soporte y al Administrador; retirar, sólo al Administrador. La decisión 83 la reemplazó y cerró expresamente: hoy todo el catálogo lo mantiene únicamente el Administrador |
-| 80 | **El control de estados, y el comentario obligatorio al cerrar** | **Corrección del responsable, 2026-09-29**, sobre la 78: el desplegable **no es una lista de acciones**, es **para cambiar de estado el ticket**, y se presenta **la lista de estados** en los principales y en los internos. Y **cerrar siempre se confirma en una ventana y pide un comentario obligatorio**, también desde el backend (ver la 81). La lista enseña **los estados a los que el ticket puede pasar ahora**, con **el actual como primera opción** (marcado, sin poder elegirlo), y **el que necesita un texto lo pide en esa misma ventana**: el motivo al escalar, qué se ha hecho al resolver, la pregunta al ponerse en espera, y **el comentario al cerrar**. **Las acciones con nombre no desaparecen: son estados** —lo comprobó quien lo implementó en el propio código—: en un interno, **«En espera» es devolver el caso a Soporte sin cerrarlo** (regla 2 de la sección 3.3) y **«Cerrado» sin resolver es devolverlo y cerrarlo** (regla 8), que es lo que hacían «Necesito algo de Soporte» y «No es un cambio de código»; y en un principal, **«En espera» es preguntarle al usuario** y **«Cerrado» desde cerrado es reabrirlo**, que es lo que hacían «Preguntar al usuario» y «Reabrir» |
-| 82 | **Las etiquetas son de Soporte y Desarrollo, y el alta no las pide** | **Decisión del responsable, 2026-09-29**: **el usuario no pone etiquetas** —ni las ve en su ticket—: son una forma de **clasificar y filtrar** que usan **Soporte y Desarrollo**. Así que **el alta no lleva campo de etiquetas** (la categoría sí, que es obligatoria y la elige quien abre el ticket) y **la línea de etiquetas de la ficha no se le enseña al usuario**. Y se etiqueta **mejor**: en la ficha, un botón abre **un modal con todas las etiquetas del catálogo** —con cuántos tickets lleva cada una—, un **buscador**, y **casillas para marcar y desmarcar varias a la vez**; las que el ticket ya lleva salen marcadas y **«Guardar» aplica todo de una vez** (y «Cancelar» no cambia nada) |
-| 90 | **El número manda, y el cartel de «interno» sobra** | **Decisión del responsable, 2026-09-29**: en la cabecera del ticket, **el número se ve más** —es el texto más grande de la fila, y crece en pantallas anchas— y **desaparece el cartel «El ticket interno»** que iba al lado: con el número del interno y su estado ya se sabe cuál se está mirando, y el cartel era ruido. **Y los botones de sólo icono se achican**: medían 44 px y los lápices de la ficha pesaban demasiado; ahora 36, que sigue por encima de lo que se puede pulsar |
-| 89 | **La lista de a quién etiquetar, junto al cursor** | **Decisión del responsable, 2026-09-29**: al escribir `@` en un comentario, la lista de personas **sale junto al cursor** —donde se está escribiendo— y no encima del bloque del comentario, que es donde estaba y donde el ojo no la encuentra. La lista se coloca **bajo la línea que se escribe**, y si no cabe ahí, **encima**, siempre dentro de la pantalla. El **botón «Etiquetar»** sigue abriendo la misma lista en su sitio de siempre, para quien no use el atajo |
-| 87 | **La cabecera enseña primero el ticket de tu equipo** | **Decisión del responsable, 2026-09-29**: en la cabecera del ticket, **el número más relevante es el del ticket con el que trabaja quien mira**: para **Desarrollo, el interno** —y el principal queda como referencia, en apagado—; para **Soporte y el Administrador, el principal** —y el interno, como referencia—. **Y desaparecen los enlaces «Ver el ticket interno» y «Ver el principal»** de la cabecera de cada columna: para pasar de uno a otro ya está **el conmutador** «Principal · Los dos · Interno», que es el sitio donde se elige qué se ve |
-| 88 | **«En espera» sólo se confirma; cerrar sigue pidiendo el porqué** | **Decisión del responsable, 2026-09-29**, que corrige parte de la 80: pasar el ticket a **«En espera»** —en el principal, que era «Preguntar al usuario»; en el interno, que era «Necesito algo de Soporte»— **se confirma en su ventana y ya no pide ningún texto**. **Cerrar sigue exigiendo el comentario** (decisión 81): es el único estado que lo pide. El motivo al escalar y qué se ha hecho al resolver **siguen pidiéndose**, que son los que de verdad hacen falta para entender el ticket después |
-| 86 | **Las listas: el número solo, y una columna de clasificación** | **Decisión del responsable, 2026-09-29**, al mirar la bandeja: en las tablas de resumen, la columna **«Ticket» enseña sólo el número** (los chips de la clasificación la ensuciaban), el **«Estado»** se queda con el estado, y **la categoría y las etiquetas se agrupan en una columna nueva: «Clasificación»**. Es donde se leen juntas, que es lo que son: cómo está clasificado el ticket |
-| 85 | **Las etiquetas las ponen los dos equipos, y son del principal** | **Decisión del responsable, 2026-09-29**, al aclararse la 82: las etiquetas **se aplican al ticket principal** y **el interno las hereda** (decisión 67), y **tanto Soporte como Desarrollo pueden ponerlas, cambiarlas y quitarlas** en los tickets. En la pantalla, cada uno desde **el ticket en el que trabaja** —Soporte en el principal, Desarrollo en el interno—, y **cambiarlas desde cualquiera de los dos cambia las del principal**, porque son las mismas: no hay dos juegos de etiquetas. **Lo que no cambia**: Desarrollo no escribe el texto del principal (asunto, descripción o categoría), y el catálogo lo sigue curando el Administrador (decisión 84) |
-| 84 | **El catálogo se cura: las etiquetas no nacen al escribirlas** | **Decisión del responsable, 2026-09-29**, al comprobarse que se contradecían la 72 y la 83: hasta hoy, escribir una etiqueta nueva en un ticket **la creaba en el catálogo** —medido: Soporte ponía `etiqueta-nueva-de-soporte` en un ticket, respondía **200** y aparecía en el catálogo—, así que «sólo el Administrador crea las etiquetas» no se cumplía. Ahora **etiquetar un ticket con un nombre que no está en el catálogo se rechaza** (`422`, `tickets.etiqueta.desconocida`) a quien no sea Administrador: **quien etiqueta elige de las que hay** —que es lo que hace el modal de la ficha— y **los nombres nuevos los estrena el Administrador en el catálogo**. El Administrador **no toca tickets** (mira sin botones), así que su camino es la pantalla del catálogo, y desde ahí la etiqueta queda disponible para todos |
-| 83 | **El catálogo lo mantiene sólo el Administrador** | **Decisión del responsable, 2026-09-29**, que **cierra la duda que quedaba abierta en la 73**: **crear, renombrar y retirar** —tanto **categorías** como **etiquetas**— es **sólo del Administrador**. Soporte y Desarrollo **usan** el catálogo —clasifican tickets y filtran con él— pero **no lo cambian**. Es la 73 corregida: allí se propuso que Soporte pudiera crear y renombrar, y el responsable lo ha decidido al revés |
-| 81 | **Un ticket no se cierra sin decir por qué** | **Decisión del responsable, 2026-09-29**: cerrar —lo haga Soporte, Desarrollo o el propio solicitante— **exige un comentario**, y lo exige **el backend**, no sólo la pantalla: se pide en la ventana de confirmación y se guarda **como un comentario de la conversación**, así que quien lo lea ve por qué se cerró. Por la API, cerrar sin comentario responde **422** con `tickets.cierre.sinComentario`. Es la misma regla que la categoría obligatoria: lo que no puede faltar lo garantiza el servidor |
-| 78 | **Un solo control para mover el ticket, en vez de cuatro botones** | **Decisión del responsable, 2026-09-28**: los botones sueltos de la ficha —«Preguntar al usuario», «Escalar», «Resolver», «Cerrar» en el principal, y «Necesito algo de Soporte», «No es un cambio de código», «Resolver» y «Cerrar» en el interno— **se juntan en un desplegable**, para que la ficha no sea un muro de botones. Se decide **por las acciones y no por los estados** (`docs/interfaz-y-experiencia.md`, sección 8): el desplegable enseña **lo que hace cada una** —«Empezar», «Preguntar al usuario», «Escalar», «Resolver», «Cerrar», «Reabrir»—, y **el estado sigue viéndose en su chip**. Elegir una la ejecuta, y **si esa acción pide algo** —el motivo, la pregunta, qué se ha hecho— **sale su ventana como hasta ahora**; las que preguntan siguen preguntando. **Dónde vive**: con un solo ticket a la vista, **en la fila de arriba**, junto a «Principal · Los dos · Interno»; con **los dos** a la vista, **en la cabecera de cada columna**, porque cada ticket tiene su estado y desde un solo control no se sabría a cuál se le cambia. **Y «Escalar a Desarrollo» pasa a «Escalar»**: la palabra —y el estado «Escalado»— ya dicen de qué equipo es |
-| 77 | **La cabecera del interno, y las ventanas centradas** | **Corrección del responsable, 2026-09-28**: (1) en la cabecera del ticket, **también el número del interno** —abriendo un interno sólo se veía el del principal— y **el botón dice «Volver»**, no «Volver a la bandeja»; (2) **las ventanas salían en la esquina**, porque la preparación de Tailwind pone `margin: 0` a todo y el `<dialog>` nativo se centra con `margin: auto`: se les devuelve, con altura máxima y desplazamiento propio; y (3) **el ✕ de la ventana se llama «Cerrar»**, no «Cancelar», que era el mismo nombre que el botón de dentro |
-| 76 | **Los iconos del ticket son los del proyecto** | **Corrección del responsable, 2026-09-28**: el botón de copiar el número y el lápiz de editar «no se distinguen bien». Eran dos caracteres —`⧉` y `✏`—, y el segundo **sale como emoji de colores** según la fuente del equipo. Ahora son **svg propios** de `app-icono` —dos hojas superpuestas para copiar, un visto para confirmarlo y un lápiz inclinado para editar—, y **`app-boton` recibe el icono por su nombre**, no por su carácter. Es lo que ya hacía el menú: dibujos propios, sin bibliotecas de iconos |
-| 75 | **La cabecera de una lista, en una sola fila** | **Decisión del responsable, 2026-09-28**: el **nombre del módulo**, los **filtros** y **«Nuevo ticket»** van **en la misma fila** —eran dos renglones—, para ganarle ese alto a la tabla de tickets. Vale para las tres listas (`Mis tickets`, `Tickets principales` y `Tickets internos`); en un ancho corto se reparten solos |
-| 74 | **Se edita donde se muestra, y los observadores se añaden a mano** | **Corrección del responsable, 2026-09-28**, al usar el ticket: no encontraba dónde cambiar la **categoría** ni las **etiquetas** —estaban en un formulario aparte, dentro de la tarjeta de acciones—, y el asunto y la descripción, en un diálogo. A partir de aquí, **cada dato lleva su control donde se lee**: la categoría con su desplegable, las etiquetas con sus fichas y su campo para añadir, los observadores con su «Añadir» —**nuevo**: hasta ahora sólo se llegaba por una mención—, y el asunto y la descripción con su lápiz en el sitio. **Los formularios aparte se retiran.** Quien puede editarlo no cambia: el solicitante en su ticket y Soporte |
-| 68-quinquies | **El catálogo de etiquetas se pide entero, y el de sugerencias sigue capado** | **Corrección mía, 2026-09-27**, al encontrar el fallo: la misma ruta servía para dos cosas con necesidades opuestas —sugerir mientras se escribe (diez, por uso) y mantener el catálogo (todo)—, y con diez etiquetas ya en uso **una recién creada no se veía en la pantalla de mantenimiento**, que es justo para lo que se pidió. La ruta acepta **`all=1`**, y el listado completo va **por nombre** (orden estable: agrupar por uso haría bailar la lista al usar o renombrar) |
-| 68-bis | **Lo que la implementación fijó, y el documento no** | **Anotado el 2026-09-27**, al cerrar la parte del backend: **una etiqueta no pasa de 32 caracteres** (`tickets.tag.tooLong`) —cabe `licencia-office-2026`, se lee en un chip y no estropea la lista—; **las sugerencias son como mucho 10**, por uso y luego por nombre; el catálogo **enseña las retiradas sólo a Soporte y Administrador** (a los demás les llegan sólo las activas, que es lo que el alta necesita); **la «General» de fábrica no la creó nadie** (`created_by_id` nulo) y las etiquetas sí llevan quién las puso; la clave ajena de la categoría es **`RESTRICT`** —no se borra una categoría que tenga tickets, y por eso **retirar es desactivar**— y las etiquetas van con **`CASCADE`**; la normalización de la **categoría** sólo baja a minúsculas, quita acentos y recorta (los espacios de dentro se respetan, porque es un nombre que se lee) mientras que la de la **etiqueta** además convierte espacios en guiones, junta los repetidos y tira lo que no sea letra, número o guion —por eso `red_wifi` es `redwifi`—; y el filtro de los **internos** une la tabla de los principales, porque la categoría y las etiquetas son suyas |
-| 68 | **Las dos sirven para filtrar y para buscar** | **Decisión del responsable, 2026-09-27**: categoría y etiquetas tienen **sus chips de filtro** en la lista y, además, **entran en la caja de búsqueda**: buscar «red» encuentra los tickets de la categoría «Red» y los de la etiqueta `red`. **Las etiquetas son texto libre en minúsculas y con guion medio** (`red-wifi`) —**corrección del responsable** sobre «en minúsculas» a secas: los espacios se vuelven guiones—, con **sugerencias** de las que ya existen, y sin catálogo que mantener |
-| 58 | **La mención se guarda por identificador** | **Decisión del responsable, 2026-09-27**: el texto nombra a una persona como `<span data-mencion="12">María Pérez</span>`, **nunca por el nombre escrito a mano**: los nombres se repiten y cambian, y una mención guardada por nombre se rompe sola. Es la misma idea que el `data-adjunto`. La etiqueta y el atributo entran en la **lista blanca del saneador**, con la misma regla que lo demás |
-| 59 | **Quién etiqueta, y a quién** | **Decisión del responsable, 2026-09-27**: **Soporte y Desarrollo**, y **sólo a técnicos y desarrolladores activos**. Al guardar el comentario se comprueban una a una, y una que no valga **rechaza el comentario entero** con `tickets.mention.notAllowed`. **El usuario no etiqueta**: no ve la lista de técnicos ni tiene por qué |
-| 60 | **Observador no es asignado** | **Corrección del responsable, 2026-09-27**, sobre mi propuesta, que hablaba sólo de «partícipes»: el ticket tiene **como mucho un asignado —el que atiende— y muchos observadores —los que lo siguen—**, y no son lo mismo. **El asignado sigue siendo opcional**, como estaba: el responsable corrigió su propia corrección al ver que un ticket sin técnicos activos no tiene a quién repartirse. **Ser observador no da permisos**: sólo hace que el ticket esté en tu bandeja |
-| 61 | **Los observadores reciben los mismos avisos que el responsable** | **Decisión del responsable, 2026-09-27**, y **no la que yo recomendaba** —yo proponía sólo el aviso del etiquetado—: quien observa recibe **los mismos correos de personal** que el asignado, además del de que le etiquetaron. **Consecuencia dicha y aceptada**: un ticket con tres observadores manda cuatro correos por movimiento. Los avisos que van **al usuario** (lo resolvimos, lo cerramos, te preguntamos algo) **no se duplican** a los observadores: son de quien abrió el ticket |
-| 62 | **Cómo se ven los observados** | **Actualizada el 2026-10-19 por la sección 29**: «Mis tickets» muestra en su primera fila **Todos · Asignados · Observo** y arranca en **Todos**. La ficha del ticket mantiene su lista de **«Observadores»**. |
-| 63 | **Quitar a un observador** | **Decisión del responsable, 2026-09-27**: **se puede quitar**, y **cualquier técnico o desarrollador** puede hacerlo —no sólo quien lo etiquetó—. Eso obliga a **guardar los observadores en una tabla** (`ticket_observers`), porque quien quita no es el autor del comentario y no puede reescribirlo, y deja la regla que hay que decir en voz alta: **quitar manda sobre lo ya escrito** —la mención se queda en el comentario, como prueba de la llamada que se hizo, pero **no vuelve a añadirlo**; vuelve sólo si alguien lo menciona **de nuevo**—. Quitar a alguien **queda en el historial** |
-| 51 | **Qué es «lo mío»** | **Sustituida el 2026-10-19 por la sección 29**: para Soporte y Desarrollo sólo cuenta la asignación o la observación actuales. Se conserva aquí el número de la decisión para explicar la evolución, pero abrir y comentar ya no incorporan el ticket. |
-| 52 | **Tres listas: lo mío, todo lo principal y todo lo interno** | **Actualizada el 2026-10-19**: **Mis tickets** es la bandeja personal; Soporte reúne sus principales asignados u observados y Desarrollo sus internos asignados u observados. **Tickets principales** y **Tickets internos** conservan el acceso general autorizado. Admin acumulativo no altera el nivel operativo; el Administrador puro mantiene su bandeja general de sólo lectura. |
-| 53 | **Los textos y el menú que se van** | **Decisión del responsable, 2026-09-26**: las filas de la lista dicen **«Abrir»** (`Open`) y no «Abrir el ticket» —en una columna de acciones, la palabra «ticket» sobra—; **fuera el texto** «Lo que lleva más tiempo esperando va primero. Lo cerrado no estorba.» —la regla sigue, callada: el orden se ve en la lista—; **«Nuevo ticket» sale del menú lateral**, porque se confundía con un módulo, y se queda **dentro de la bandeja**, que es donde se crea; y **el idioma pasa a ser un desplegable** como el del tema, con su mismo ancho y sin la etiqueta a la vista |
-| 40 | **Quién puede ser el responsable** | Lo dice **este módulo** (`GET /api/tickets/assignees`), no `users`: la pantalla del frontend sólo puede hablar con su propia API |
-
-## 10. Qué habilita este documento
-
-Aprobar `docs/modules/tickets.md` cierra la lista de módulos y deja **`auth`, `users` y `tickets`** listos
-para implementarse, en ese orden:
-
-1. `auth` — sin sesión no hay nada que proteger.
-2. `users` — Soporte necesita dar de alta a la gente, y el prefijo se configura.
-3. `tickets` — el producto.
-
-`flujos.md` queda después: describe el recorrido paso a paso de cada caso (alta, triaje, escalado,
-resolución, cierre y reapertura) con sus correos, y no bloquea empezar por `auth`.
-
-## 11. Implementación: resúmenes y avisos en el idioma global
-
-El contrato `Resumen` y los DTO de lista y detalle dejan de transportar dos textos. Cada campo lleva
-estado, un único `text`, `language`, proveedor/modelo y clave de error. La pantalla muestra el texto
-conservado aunque su idioma sea anterior al global; durante una regeneración individual muestra
-pendiente.
-
-El módulo continúa reconstruyendo el texto para `ai`, pero le entrega también el idioma global. Un
-cambio global no toca los resúmenes existentes ni crea un lote. Los nuevos y los que se recalculan
-por un movimiento del ticket o por «Volver a resumir» usan el idioma global vigente.
-
-Los avisos de tickets dejan de leer `persona.Language` y de agrupar destinatarios por idioma. Piden
-a `mail` un único envío en el idioma global. No cambian destinatarios, momentos, permisos, estados,
-comentarios, adjuntos ni transiciones. El responsable confirmó este alcance el 2026-10-06. El
-El 2026-10-07 el responsable corrigió el alcance: no habrá regeneración acumulada ni confirmación de
-costo para resúmenes; la confirmación comercial corresponde sólo a traducir plantillas. No quedan
-decisiones abiertas; corrección aprobada explícitamente.
-
-## 12. Implementación: mejora de borradores desde un ticket
-
-Soporte y Desarrollo ven «Mejorar con IA» junto a los editores de descripción y comentario que ya
-pueden utilizar, tanto al crear contenido como al editarlo. El Usuario que requiere soporte no lo ve
-ni puede invocarlo por API. El Administrador tampoco recibe esta capacidad: su papel continúa siendo
-de observación y configuración, sin intervención operativa en tickets.
-
-`POST /api/tickets/{number}/writing/improve` recibe el tipo de editor (`description` o `comment`),
-el borrador y la tonalidad. Antes de delegar en `ai`, el backend aplica
-los permisos existentes del ticket y del campo. Para un principal obtiene el nombre de quien lo
-abrió; para un interno obtiene el nombre de la persona de Soporte vinculada al caso. `tickets` no
-expone conversación ni adjuntos a este recorrido y `ai` no escribe directamente en ninguna tabla de
-tickets.
-
-El controlador amplía sólo durante esta operación la fecha límite de escritura a 270 segundos. La
-validación, autorización y lectura del destinatario ocurren antes de llamar al motor; un rechazo no
-consume generación. El límite global de las demás respuestas continúa en 60 segundos.
-
-Aceptar una propuesta sólo cambia el contenido local del editor. Guardar la descripción o publicar
-el comentario sigue siendo una acción separada, con las validaciones, saneamiento, adjuntos,
-menciones e historial existentes. No cambian estados, avisos, permisos de edición ni transiciones.
-
-La suite completa del backend y las 224 pruebas del frontend pasan. Playwright recorre la operación
-en PC y móvil contra el adaptador compatible desechable: confirma revisión previa, aplicación local
-sin comentario publicado y ausencia del botón para el Usuario. Producción no se levantó ni cambió.
-
-## 13. Implementación: capacidad de redacción en el detalle
-
-La respuesta de detalle incorpora `capabilities.aiWriting`, calculada por el backend para la persona
-y el ticket solicitados. Vale `true` únicamente cuando coinciden las tres condiciones: el papel es
-Soporte o Desarrollo, puede usar al menos uno de los editores de redacción presentes en esa vista y
-existe una IA configurada. La ausencia o caída temporal del motor no cambia los permisos existentes
-ni la autorización de `POST /api/tickets/{number}/writing/improve`.
-
-`tickets` pregunta internamente a `ai` si hay configuración, sin importar el módulo de configuración
-ni publicar otra ruta. El detalle no expone modalidad, proveedor, modelo, dirección, credencial ni
-salud. El frontend toma esta capacidad como única señal para montar el botón y el modal.
-
-La capacidad se vuelve a calcular en cada lectura del detalle. Si cambia la configuración mientras
-la ficha está abierta, la pantalla adopta el cambio en su siguiente recarga normal; no se añade
-sondeo ni conexión en tiempo real. Las pruebas del servicio cubren adaptador ausente, configuración
-falsa y configuración verdadera, además de los cuatro papeles y un ticket cerrado. Una prueba del
-módulo de IA confirma que una dirección configurada conserva la capacidad aunque no responda. El
-recorrido Playwright se limita al caso configurado, porque el bloqueo global impide entrar a tickets
-sin la IA obligatoria. El responsable eligió 1A, 2A y 3A y confirmó mantener esa obligatoriedad; no
-quedan decisiones abiertas.
-
-La suite completa del backend y las 225 pruebas del frontend pasan el 2026-10-08. El recorrido
-configurado de Playwright pasa en PC y móvil. El entorno desechable se eliminó al terminar y
-producción no se tocó.
-
-## 14. Implementación: resúmenes en el idioma global y ausencia normal del interno
-
-`tickets` continúa entregando a `ai` el idioma global del despliegue y conserva literalmente el
-contenido escrito por las personas. El andamiaje que construye —rótulos del asunto, descripción,
-estado, adjuntos y conversación, además de los eventos del historial— usa ese mismo idioma. No se
-añade idioma a la cuenta, sesión, ticket ni petición del cliente.
-
-El módulo sólo recibe un resumen listo cuando `ai` ha validado su idioma. Una respuesta claramente
-distinta no aparece en listas ni detalles marcada con el idioma pedido: permanece pendiente durante
-el reintento permitido o pasa a `ai.invalid`. Los textos anteriores se conservan y sólo cambian por
-un movimiento normal o por «Volver a resumir»; no se crea una regeneración masiva.
-
-La lectura de un principal sin ticket interno conserva exactamente su resultado funcional:
-`InternalByTicket` devuelve «no existe» sin error. La consulta se formula de manera que GORM no
-registre esa ausencia esperada como error. Errores reales de base siguen propagándose y
-registrándose; no se baja globalmente el nivel del logger ni se silencian otras consultas.
-
-Las pruebas verifican un principal nunca escalado sin salida de error, un error real que sí se
-propaga y un interno existente que se devuelve. La repetición pública del bloque 8 confirma además
-que el detalle normal no llena los logs con `record not found`. No cambian API, modelo de datos,
-permisos, estados, transiciones ni interfaz. El responsable eligió 3A y las decisiones coordinadas
-1A–12A, con 10B. No quedan decisiones abiertas.
-### 14.1 Implementación y verificación
-
-El contexto de resumen obtiene el idioma global al construir cada encargo y localiza sus rótulos, actores del sistema y nombres conocidos de eventos sin modificar el contenido escrito por las personas. `InternalByTicket` usa una consulta que distingue cero filas mediante `RowsAffected`, por lo que la ausencia normal no dispara el log de `record not found`; los errores reales siguen propagándose. Las pruebas del servicio y del repositorio, además de la suite backend completa, pasaron el 2026-10-13.
-
-## 15. Implementación: ausencias esperadas en tickets y catálogos
-
-La regla ya aplicada al interno inexistente se extiende a las demás consultas del módulo cuyo
-contrato admite ausencia: búsqueda de ticket, comentario o adjunto para responder con su resultado
-de dominio, y comprobaciones de categoría o nombre normalizado antes de crear o rechazar un
-duplicado. Cero filas se distinguirá con `RowsAffected`; cualquier error real seguirá propagándose.
-
-Las pruebas conservan las respuestas actuales y comprueban el nivel del logger, incluida la
-creación de una categoría nueva sin `record not found` y un fallo SQL que sí debe permanecer como
-error. No cambia el catálogo, el seeder, la numeración ni ningún endpoint.
-
-Las búsquedas singulares de tickets, comentarios, adjuntos, categorías y nombres de etiqueta usan
-ahora `Find` y `RowsAffected`. La prueba con PostgreSQL real confirmó una categoría ausente sin
-evento de error y un fallo SQL real visible; las pruebas existentes conservaron los resultados de
-dominio. La suite backend completa y `go vet` pasaron el 2026-10-13.
-
-## 16. Prioridad de los tickets
-
-`tickets.priority` es obligatorio y admite únicamente `low`, `medium`, `high` y `critical`, con
-`medium` como valor predeterminado. La migración abierta `v1.0.0.sql` añade la columna de forma
-idempotente, completará cualquier fila previa con `medium` y aplicará la restricción. Aunque no hay
-tickets productivos que convertir, esta secuencia conserva la migración repetible.
-
-Crear acepta la prioridad propuesta por el Usuario o por Soporte cuando crea en su nombre. Una ruta
-del módulo permite cambiarla en tickets abiertos: Soporte desde el principal y Desarrollo sólo si
-puede acceder al interno. El cambio actualiza el principal dentro de una transacción y añade un
-evento de historial con valor anterior, nuevo, autor y fecha. Guardar el mismo valor no crea evento
-ni correo. Un ticket cerrado rechaza el cambio.
-
-Las respuestas de alta, lista y detalle incluyen la prioridad. El principal y el interno exponen el
-mismo valor; no se añade una columna al interno. Las listas aceptan varias prioridades como filtro y
-un orden explícito. El orden predeterminado es crítica, alta, media y baja; dentro del nivel, el
-más antiguo primero. Filtros y orden viven en la URL. No cambian búsqueda, estados, asignación,
-reparto ni resúmenes de IA.
-
-La primera llegada histórica a `critical`, incluida la creación, solicita el aviso definido en
-`docs/flujos.md`. Una marca persistente en el principal evita repetirlo aunque después se baje y se
-vuelva a subir. El envío ocurre después de guardar: un fallo SMTP se comunica al actor sin revertir
-prioridad ni historial.
-
-`v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql` reparte los 25 tickets de forma realista: mayoría media, algunos bajos y altos y
-pocos críticos. Las pruebas cubren valores inválidos, valor predeterminado, permisos, ticket
-cerrado, historial, valor compartido, filtros combinados, orden estable y aviso único no bloqueante.
-
-### 16.1 Implementación y verificación
-
-La prioridad vive únicamente en el principal y se proyecta en el interno. `PATCH
-/api/tickets/{number}/actions/priority` aplica los permisos por tipo, bloquea tickets cerrados y
-registra el cambio en la línea de tiempo. La marca `critical_notified_at` se fija en la misma
-transacción que la primera llegada a crítica; el correo se intenta después del `COMMIT` y su fallo
-vuelve como aviso sin deshacer datos. La suite backend completa, las 228 pruebas del frontend, la
-compilación y el recorrido E2E focalizado pasaron el 2026-10-14.
-
-## 17. Disposición de la vista simultánea
-
-La forma `losdos` no altera datos ni contratos del módulo. En PC cambia su contenedor: ocupa todo el
-ancho disponible, usa dos columnas iguales y limita su altura al espacio restante bajo la cabecera
-del detalle. Cada instancia de `app-ticket-vista` es una región desplazable independiente y conserva
-su cabecera, línea de tiempo y editor en el mismo flujo.
-
-Principal e interno no sincronizan posición ni altura de contenido. Recargar datos conserva la forma
-elegida, pero no incorpora persistencia nueva para la posición de scroll. Las formas `principal` e
-`interno` continúan con el comportamiento actual.
-
-Por debajo del ancho de comparación se presenta un solo ticket. No se apilan dos conversaciones ni
-se reduce cada una a media pantalla; el conmutador sigue siendo la forma de pasar de principal a
-interno. Las pruebas verifican las dos regiones, el ancho 50/50, el scroll aislado y la regresión de
-las vistas individuales. No cambia API, permisos, historial ni comentarios.
-
-La implementación conserva la cabecera común fuera de las regiones desplazables y mantiene cada
-editor al final de su conversación. Pasaron las 228 pruebas del frontend y la compilación; el
-recorrido en navegador real verificó columnas iguales, scroll aislado y una sola vista a 900 px.
-
-## 18. Conversación completa dentro de cada mitad
-
-La forma `losdos` ya crea dos regiones exteriores iguales, pero cada instancia conserva la rejilla
-interna de la ficha individual. Como `soloLaConversacion` oculta los detalles laterales sin retirar
-su columna, cada conversación usa dos tercios de su región y deja el tercio restante vacío.
-
-Con `soloLaConversacion`, el componente usará una única columna al 100%. Todo lo que pertenece a la
-conversación —cabecera, asunto, motivo de escalado, descripción, comentarios, historial y editor—
-se ensancha junto. El espacio entre las dos instancias sigue siendo de 24 px y cada región conserva
-su desplazamiento propio. Las previsualizaciones conservan su tope de 480 × 360 y el editor sólo
-crece horizontalmente.
-
-Sin `soloLaConversacion`, el componente mantiene `2fr 1fr`: la vista individual no cambia y sigue
-mostrando conversación y ficha. Las pruebas distinguirán explícitamente ambos modos y el recorrido
-real comprobará aprovechamiento del ancho, ausencia de desbordamiento horizontal y scroll aislado.
-La forma `losdos` estará disponible desde 1152 px; a 1151 px o menos se mantiene una sola vista. No
-cambian contratos ni comportamiento del módulo.
-
-La plantilla aplica una columna completa únicamente con `soloLaConversacion`; sin esa entrada sigue
-usando `2fr 1fr`. Las 229 pruebas del frontend, la compilación y el recorrido real en 1800, 1152 y
-1151 px confirmaron el ancho completo, la ausencia de scroll horizontal y la regresión responsive.
-
-## 19. Implementación: mejora inmediata y revisión local
-
-`POST /api/tickets/{number}/writing/improve` deja de recibir `tone`. Recibe `editor`, `text` y,
-únicamente al pedir otra propuesta, `previousSuggestion`. El último campo debe corresponder a la
-propuesta visible de ese editor y no se persiste. `tickets` conserva autorización, límites, acceso
-al editor y resolución del nombre contextual antes de delegar en `ai`.
-
-Pulsar **Mejorar con IA** envía inmediatamente el borrador actual. La respuesta no escribe tablas,
-no guarda la descripción y no publica el comentario: permanece como propuesta local de sólo lectura
-para ese editor. Cada editor abierto conserva su propia propuesta; generar en descripción no
-descarta la de comentario ni viceversa.
-
-**Usar propuesta** reemplaza únicamente el borrador local y cierra la revisión. **Conservar
-original** descarta y oculta la propuesta sin tocar el borrador. No existe acción propia de copiar:
-el texto es seleccionable y se puede copiar con las capacidades normales del navegador. Guardar o
-publicar sigue siendo una acción separada.
-
-Si el borrador cambia mientras se genera o después de recibir el resultado, la propuesta permanece
-visible y seleccionable, pero **Usar propuesta** queda deshabilitado por obsoleta. **Generar otra
-propuesta** usa el borrador actual y entrega sólo la última salida como redacción a evitar. Un fallo
-no crea revisión ni modifica el editor; vuelve al estado inicial y se comunica mediante toast.
-
-Las pruebas cubren los DTO sin tono, propuesta independiente por editor, aplicación local, descarte,
-texto seleccionable, obsolescencia al editar, regeneración distinta, error por toast y ausencia de
-guardado automático. No cambian permisos, estados, historial, adjuntos ni transiciones.
-
-La implementación pasó las 230 pruebas del frontend y la compilación de producción. En navegador
-real, una cuenta de Soporte generó una propuesta directamente bajo el editor sin modal ni selector,
-la conservó seleccionable al cambiar el borrador, vio **Usar propuesta** deshabilitado por obsoleta
-y descartó la salida con **Conservar original** sin perder el texto ni publicar el comentario. Las
-pruebas afectadas del backend también pasan; la única falla de la suite completa sigue siendo el
-caso ajeno de prioridad descrito en `modules/ai.md`.
-
-## 20. Implementación: regeneración segura de resúmenes
-
-Crear un ticket solicita **Motivo** y **Última acción** como hasta ahora. Para la apertura, el texto
-de última acción incluye que la persona abrió el ticket y describió el problema. Editar asunto o
-descripción vuelve a pedir ambos campos; comentarios y transiciones conservan las reglas vigentes.
-
-Cada campo distingue texto vigente, texto anterior desactualizado, generación y error. Al pedir una
-nueva versión no se borra de inmediato la anterior: permanece disponible y se marca desactualizada
-hasta recibir una respuesta válida. Si los dos intentos fallan, el campo conserva ese texto y
-muestra su error propio. Sin texto anterior, presenta sólo el error. **Motivo** y **Última acción**
-tienen cada uno su acción **Reintentar**, sin obligar a regenerar el otro.
-
-La consulta periódica de resúmenes actualiza únicamente su estado y contenido. No reconstruye el
-editor de descripción, el de comentario, el comentario que se está editando ni sus componentes de
-redacción asistida. La misma regla se aplica al reintento manual: borradores, adjuntos locales y
-propuestas de IA sobreviven intactos. Guardar o publicar continúa siendo una acción separada.
-
-Las pruebas cubren creación, edición, actualización independiente de cada campo, conservación del
-anterior, errores específicos, reintentos y ausencia de pérdida local durante sondeo y acciones
-manuales. No cambian numeración, permisos, historial, correo, adjuntos ni transiciones del ticket.
-El editor conserva formato, pegado, arrastre, selección y comentarios compuestos sólo por archivos,
-pero deja de explicarlos en un párrafo permanente. La propuesta válida conserva título, contenido y
-acciones sin añadir un estado neutro que repita que ya está lista.
-
-El endpoint de reintento devuelve el estado `pendiente` recién persistido, no la copia del ticket
-leída antes de encolar. La pantalla sondea luego sólo la ficha para extraer sus `insights` y los
-mezcla en memoria; no emite la recarga completa del detalle. El recorrido de `CS-2026-0027`
-confirmó que el borrador y la propuesta inline sobrevivieron a un reintento de **Motivo**, y que una
-edición de descripción volvió a producir ambos campos con el contenido actualizado.
-
-## 21. Implementación: contexto enlazado para los resúmenes
-
-### 21.1 Evento y comentario como una unidad
-
-Cuando un movimiento lleva comentario, ambos se guardan en la misma transacción como hoy, y además
-la entrada de `ticket_history` referencia expresamente el `ticket_comment` creado. No se infiere la
-relación por cercanía de fechas ni se usa simplemente «el comentario anterior». Así un cierre puede
-entregarse a IA como una unidad verificable: quién cerró, de qué estado venía, a cuál llegó y qué
-explicación escribió.
-
-Los movimientos anteriores a esta relación siguen siendo legibles. Si no tienen vínculo persistido,
-la última acción usa el evento sin adjudicarle un comentario antiguo; el respaldo determinista dice
-actor y acción. Los datos de ejemplo que no incluyen comentario de cierre no inventan uno.
-
-### 21.2 Lectura coordinada del principal y el interno
-
-El constructor de contexto parte siempre del número solicitado. Si es interno, publica su estado,
-fechas, responsable, comentarios e historial —no el estado del principal— y añade después todos los
-datos funcionales del principal. Si es principal, hace lo inverso y añade el interno cuando existe.
-Ambos bloques se distinguen por número y tipo.
-
-El último evento objetivo se calcula sólo sobre la cronología del ticket solicitado. El servicio
-entrega aparte la cronología de la pareja para contexto. Incluye categoría, etiquetas, prioridad,
-solicitante, creador, responsables, observadores, nombres de adjuntos y fechas, además de asunto,
-descripción, motivo, comentarios e historial. La ausencia de interno es normal y no genera error.
-
-### 21.3 Persistencia, regeneración y alcance
-
-`ticket_history` incorpora una referencia opcional al comentario asociado. El servicio de movimiento
-recibe el identificador creado y lo guarda en la entrada de historial dentro de la misma transacción.
-La consulta de conversación expone esa relación al constructor de contexto sin cambiar la respuesta
-pública del ticket.
-
-La regeneración de `ultima_accion` se solicita en segundo plano para todos los tickets cuya versión
-de contexto sea anterior a la vigente. Es idempotente, reanudable y no bloquea el arranque. Los
-movimientos nuevos continúan solicitando únicamente los campos que ya les corresponden; **Razón**
-sólo cambia al crear o editar el problema original, y el motivo del interno permanece inmutable.
-
-Las pruebas de servicio y repositorio cubren atomicidad, vínculo correcto, evento sin comentario,
-principal sin interno, estados diferentes entre la pareja, orden cronológico y reconstrucción tras
-reinicio. No cambian transiciones, comentario obligatorio al cerrar, permisos, correo, numeración,
-DTO público ni interfaz.
-
-La prueba de cierre confirma que comentario e historial comparten el identificador dentro de la
-transacción; la prueba de contexto confirma que el interno cerrado toma su propio estado, actor y
-comentario vinculados. Las pruebas afectadas pasan. La suite completa conserva el fallo previo y
-ajeno de prioridad desde un interno, sin relación con el contexto o los resúmenes.
-
-## 22. Implementación: disparadores estables y contrato inglés de resúmenes
-
-Crear un principal solicita `summary` y `lastAction`. Editar su título o descripción vuelve a pedir
-`summary`; la edición conserva también el movimiento que actualiza `lastAction`. Ninguna otra
-acción solicita Summary. Crear el interno solicita su Summary a partir de `escalationReason` y su
-Last action; una futura edición de `escalationReason` volvería a solicitar ambos campos.
-
-El contrato público de insights cambia de `motivo` a `summary`. El campo del interno cambia de
-`reason` a `escalationReason` en DTO, servicios y frontend; la columna SQL ya existente
-`escalation_reason` conserva su nombre inglés. No se aceptan ni emiten alias anteriores porque la
-1.0.0 aún no está publicada. El endpoint que reintentaba un insight se elimina: tickets sólo pide
-generación como consecuencia de una creación o actualización válida.
-
-La lectura distingue resultado vigente, generación y error. En generación o error sin resultado
-vigente entrega texto vacío para que la interfaz muestre `—`; no presenta el resultado anterior
-como actual. Las pruebas cubren la matriz de disparadores, ambos tipos de ticket, JSON nuevo,
-rechazo de nombres anteriores, desaparición de la ruta manual y continuidad de borradores locales
-durante el sondeo automático.
-
-## 23. Contrato visible de la tabla resumen
-
-Las cuatro bandejas comparten el mismo orden amplio:
-
-`Ticket · Priority · State · Subject · Classification · Summary · Last action · Requested by · Assignee · Update date · Action`.
-
-No cambia el conjunto de datos ni su significado. Ticket no salta ni se trunca; Subject, Summary y
-Last action tienen dos líneas como máximo y permiten consultar el texto completo; Classification
-limita sus chips a dos líneas y resume el resto como `+N`; las personas admiten dos líneas y usan
-`—` si faltan; Update date separa fecha y hora. Priority y State se centran; el encabezado Action se
-alinea a la izquierda y su botón se centra. Las tres columnas ajustan su ancho al contenido.
-
-El texto completo truncado y las etiquetas reunidas en `+N` son accesibles con cursor y teclado.
-`+N` enumera las etiquetas ocultas también en su nombre accesible. El cambio a tarjetas depende del
-ancho real del contenedor, incluido el espacio que deja el menú lateral. No se incorporan nuevas
-formas de ordenar Priority ni Update date.
-
-Las bandejas de escritorio conservan una última columna para abrir el ticket. Su contrato visible
-es **Action/Acción** en la cabecera y **Open/Abrir** en cada fila. La cabecera se alinea a la izquierda
-y el contenido se centra; la columna se ajusta al ancho mínimo del botón en vez de reservar una
-medida fija.
-
-No se traslada la acción a la columna Ticket ni se elimina: el número y el botón siguen siendo dos
-enlaces explícitos al mismo detalle. Tampoco se convierte la fila completa en enlace. En las
-tarjetas móviles, el botón permanece al final como hoy.
-
-En ancho intermedio sólo salen Requested by y Assignee; las otras nueve columnas permanecen. Desde
-768 px la tabla conserva sus medidas y admite desplazamiento horizontal nativo. Sólo por debajo de
-ese umbral cambia a tarjetas, que muestran los mismos datos en el mismo orden conceptual y conservan
-Open/Abrir al final.
-
-El cambio es exclusivamente de presentación. No modifica endpoint, `routerLink`, autorización,
-consulta, paginación, filtros, orden, datos de Summary o Last action ni modelo persistente. Las
-pruebas del componente verifican orden, visibilidad responsive, límites, valores ausentes,
-encabezado en ambos idiomas, celda final y variante móvil; la comprobación de navegador cubre PC
-amplio, ancho intermedio y móvil y confirma que el botón se percibe como parte de la tabla.
-
-## 24. Identidad de fila durante el desplazamiento horizontal
-
-La columna **Ticket** es la referencia fija de cada fila en las tablas amplia e intermedia. Su
-encabezado y sus celdas permanecen en el borde inicial al desplazar horizontalmente las demás
-columnas. Conservan el ancho, el texto sin salto y el enlace existentes.
-
-La tabla existe desde 768 px y, si sus columnas superan el ancho disponible, usa el desplazamiento
-horizontal nativo del contenedor sin degradado ni aviso adicional. Sólo por debajo usa tarjetas.
-
-Las celdas Ticket del cuerpo se fijan sólo en horizontal; su encabezado se fija en ambos ejes según
-la sección 26. No incluye otra columna y no cambia la variante de tarjetas. La superficie opaca y el
-separador derecho proceden del tema para impedir que el contenido desplazado se vea detrás del
-número. No cambia API, autorización, navegación, datos ni orden.
-
-La prueba de interfaz verifica el comportamiento en los ocho temas y en los dos anchos de tabla,
-incluidos el foco y la activación del enlace.
-
-## 25. Consumo incremental de las listas
-
-El endpoint paginado y sus parámetros `page` y `perPage` no cambian. La pantalla solicita páginas de
-20 elementos en secuencia y las acumula para presentarlas como una sola lista. Sólo solicita la
-siguiente cuando existe según `total`, no hay otra solicitud en curso y el marcador cercano al final
-entra en el área visible. La respuesta se anexa respetando el orden del backend y evitando números
-de ticket repetidos.
-
-Un cambio de filtro, búsqueda, vista, tipo u orden crea una consulta nueva: descarta la acumulación,
-vuelve a `page=1` y lleva el scroll al inicio. Un error de una página posterior conserva las páginas
-anteriores y permite reintentar exactamente la fallida. La pantalla no presenta controles ni texto
-de paginación y no solicita páginas después de alcanzar el total.
-
-La memoria de navegación vive sólo en el frontend y sólo durante la sesión actual de la página. Por
-cada bandeja conserva consulta, tickets acumulados, siguiente página y posición vertical para
-restaurarlos cuando se vuelve desde el detalle. No usa almacenamiento persistente y se pierde al
-recargar o cerrar la pestaña. No cambia el contrato del backend, los permisos ni la respuesta JSON.
-
-La variante de tabla y la de tarjetas comparten esta lógica. El indicador, el error reintentable y
-el anuncio de cuántos elementos se añadieron son presentación; no generan notificaciones ni eventos
-del ticket.
-
-## 26. Carga incremental dentro de la tabla desplazable
-
-En las variantes de tabla, el contenedor de la lista pasa a ser la raíz visible de la carga
-incremental. El marcador del siguiente bloque se evalúa respecto de su scroll vertical interno y
-mantiene la anticipación existente. Alcanzarlo solicita exactamente la página posterior; varios
-cruces no crean solicitudes paralelas y el total continúa marcando el final silencioso.
-
-La tabla conserva la respuesta paginada existente, bloques de 20 y deduplicación por número. El
-nuevo alto disponible, los encabezados fijos, el separador y los tooltips son presentación y no
-alteran endpoint, parámetros, orden, filtros, autorización ni estructura JSON. En tarjetas, el
-marcador sigue observándose respecto del desplazamiento normal de la página.
-
-Al volver desde un detalle se restauran los bloques acumulados y la posición del contenedor que
-corresponda: scroll interno en tabla y scroll de página en tarjetas. La memoria permanece efímera y
-se descarta al recargar o cerrar la pestaña, como en la sección 25.
-
-Las pruebas verifican la raíz de observación en ambas variantes, carga anticipada, exclusión de
-concurrencia, restauración del desplazamiento correcto y continuidad de error/reintento. No cambia
-ningún contrato de backend.
-
-## 27. Implementación: retorno de Esperando a En progreso
-
-### 27.1 Hallazgo reproducido
-
-El recorrido integral del 2026-10-16 dejó un ticket principal en `en espera` y entró después como
-Soporte. El selector de estado sólo ofreció escalar, resolver o cerrar, aunque el contrato del
-módulo admite volver a `en progreso`. La causa está en la matriz visible del frontend: ofrece la
-acción de empezar a Desarrollo desde un interno nuevo y a Soporte desde un interno en espera, pero
-omite el mismo retorno de Soporte en el principal.
-
-### 27.2 Comportamiento implementado
-
-Cuando un ticket principal esté en `en espera`, Soporte verá **En progreso** y podrá efectuar esa
-transición. Conserva la confirmación y el mismo endpoint, historial, correo y regeneración de Última
-acción que ya corresponden al movimiento. El Usuario continúa sin cambiar estados;
-Desarrollo continúa sin operar el principal; el Administrador conserva sólo lectura.
-
-No se añaden estados ni rutas, y no cambia la traducción contextual de `en espera`: el Usuario sigue
-viendo **Waiting for you/Esperándote** y los equipos **Waiting/Esperando**. Las pruebas cubren la
-matriz de acciones del principal e interno, la ausencia de opciones no autorizadas y el recorrido
-real Esperando → En progreso con Soporte.
-
-### 27.3 Respuesta del solicitante como transición automática
-
-La matriz de la sección 3.1 ya promete que el Usuario devuelve el principal de `en espera` a
-`en progreso` al responder, pero el flujo construido sólo guarda el comentario. Esa discrepancia se
-corrige en el servicio, no mediante una acción nueva de la interfaz.
-
-Cuando se crea un comentario nuevo en el ticket principal, el servicio bloquea y relee el
-principal dentro de la misma transacción. Si sigue `en espera` y el autor es exactamente su
-solicitante (`requester_id`), guarda el comentario, cambia el estado a `en progreso` y añade la
-entrada de historial atribuida a esa persona. Las tres operaciones se confirman o revierten juntas.
-El bloqueo garantiza que dos respuestas simultáneas produzcan dos comentarios, pero una sola
-transición y una sola entrada de historial.
-
-Cualquier comentario nuevo del solicitante cuenta como respuesta, incluido el cuerpo inicialmente
-vacío que después recibirá adjuntos. Editar o borrar comentarios, subir un adjunto posteriormente,
-comentar como observador, Soporte, Desarrollo o Administrador y comentar en el interno no provocan
-la transición. Tampoco se cambia un principal que ya dejó de estar `en espera`.
-
-No se envía un correo adicional por el cambio automático: se conservan únicamente los avisos que
-ya correspondan al comentario. El contrato HTTP permanece igual y devuelve el comentario; la
-pantalla relee el detalle por su flujo normal para mostrar el estado vigente. La transición vuelve
-a solicitar **Última acción** una sola vez y no cambia permisos, estados ni rutas.
-
-Las pruebas contra PostgreSQL cubren al solicitante correcto y el actor del historial, otra
-identidad, el comentario sin cuerpo, el hilo interno y la edición posterior. La transacción incluye
-comentario, actualización e historial, y la relectura usa `SELECT ... FOR UPDATE`: por ello un fallo
-revierte el conjunto y dos respuestas concurrentes sólo pueden observar una vez `en espera`. El
-flujo no incorpora ninguna llamada de correo adicional.
-
-#### 27.3.1 Registro de decisiones
-
-El responsable decidió el 2026-10-20: una sola transacción (1A), cualquier comentario nuevo incluso
-vacío (2A), historial atribuido al solicitante (3A), ningún correo adicional (4A), coincidencia
-exacta con `requester_id` (5A), ninguna transición al editar (6A), bloqueo y relectura concurrente
-(7A) y contrato HTTP sin cambios (8A). No quedan decisiones abiertas.
-
-## 28. Datos operativos para reportería
-
-`tickets` conserva la autoridad sobre estados, prioridades, responsables, categorías e historial.
-Expone al módulo Dashboard una consulta de lectura con alcance ya autorizado; Dashboard no importa
-repositorios de tickets ni reconstruye permisos. Los eventos existentes determinan creación,
-primera respuesta humana, primera resolución, reapertura y cierre. Eventos automáticos no cuentan
-como respuesta. Principal e interno mantienen métricas separadas.
-
-La antigüedad pendiente se calcula por intervalos abiertos: nace con el ticket, se detiene al
-resolver y vuelve a correr si se reabre. El backend devuelve instantes UTC y aplica la zona global
-al delimitar periodos y exportar. No se modifica ningún estado, transición, correo o resumen de IA.
-
-El repositorio de lectura vive en `modules/tickets/repositories`, reconstruye el estado al corte y
-entrega hechos tipados al puerto de Dashboard. Una prueba contra PostgreSQL ejecuta la consulta real
-y valida tipos, números y antigüedad no negativa.
-
-## 29. Pertenencia estricta de «Mis tickets»
-
-`/tickets` es una bandeja personal calculada con el estado actual. Contiene únicamente:
-
-- tickets asignados a la cuenta que ha iniciado sesión;
-- tickets donde esa cuenta figura actualmente como observadora.
-
-No entran por haber sido abiertos, solicitados o comentados por esa persona, ni por carecer de
-responsable. Al retirar a una persona de observadores, el ticket desaparece de **Mis tickets** en la
-siguiente actualización, salvo que siga asignado a ella. La mención y el historial permanecen, pero
-no vuelven a conceder pertenencia.
-
-El papel operativo fija el nivel: Soporte sólo reúne principales y Desarrollo sólo internos. La
-capacidad Admin no amplía ni transforma esta bandeja; Soporte + Admin continúa como Soporte y
-Desarrollo + Admin como Desarrollo. Los demás tickets autorizados se consultan en **Tickets
-principales** y **Tickets internos**, que conservan su alcance actual.
-
-La API mantiene `view=assigned` y `view=watching`; la vista vacía combina ambos conjuntos, sin
-duplicar un ticket que cumpla las dos condiciones. Se elimina de la semántica de `mine` la apertura
-y la participación por comentarios. No cambia quién puede leer una ficha encontrada desde las
-listas generales, asignar, autoasignarse o administrar observadores.
-
-### 29.1 Registro de decisiones
-
-El responsable decidió el 2026-10-19: excluir no asignados (1B); excluir apertura y comentarios
-(3A y 9A); separar estrictamente principales para Soporte e internos para Desarrollo (6A); abrir en
-la combinación de asignados y observados (7A); y conservar el papel operativo cuando existe
-capacidad Admin (5A). Además corrigió expresamente que dejar de observar retira el ticket de la
-bandeja si no está asignado. No quedan decisiones abiertas.
-
-## 30. Comentarios privados en el ticket principal
-
-El principal admite comentarios con visibilidad técnica `public` o `private`; los nombres visibles
-son **Public / Private** y **Público / Privado**. Todo comentario nuevo empieza en `public`. Soporte
-puede publicar ambos tipos en cualquier principal que pueda abrir. Desarrollo obtiene una excepción
-precisa: puede escribir comentarios `private` en los principales a los que accede, pero nunca una
-respuesta `public` al Usuario. Los comentarios que acompañan movimientos de estado del principal
-permanecen siempre públicos.
-
-Un comentario privado lo leen Soporte y Desarrollo con acceso al principal, y el Administrador puro
-lo puede auditar en sólo lectura. El Usuario no recibe
-la fila, un marcador, el contenido, las menciones ni sus adjuntos; el backend aplica la exclusión en
-la lectura, búsqueda y descarga. Pedir directamente un adjunto privado como Usuario responde 404.
-El adjunto hereda dinámicamente la visibilidad de su comentario, de modo que cambiarla cambia también
-su acceso sin duplicar archivos.
-
-Sólo el autor, mientras conserve permiso para comentar, puede editar el cuerpo o alternar la
-visibilidad. El cambio vale inmediatamente en ambos sentidos. El historial añade una entrada con
-actor, visibilidad anterior, nueva e instante, sin copiar el contenido. Pasar de público a privado
-no puede retirar un correo ya entregado ni borrar el hecho auditado, pero no presenta confirmación
-ni advertencia adicional. El borrado lógico conserva las reglas actuales.
-
-Las menciones funcionan igual: validan técnicos o desarrolladores activos, añaden observadores y
-mandan su aviso interno. Además, una nueva nota privada notifica por correo al responsable y a los
-observadores del principal, sin duplicados y sin enviárselo al propio autor. El correo contiene
-número, asunto, autor y enlace; nunca cuerpo ni adjuntos. El solicitante no es destinatario.
-
-La búsqueda del Usuario excluye el texto privado; la búsqueda autorizada de Soporte y Desarrollo sí
-lo considera. Si el principal se escala, sus notas privadas permanecen únicamente en el principal:
-no se copian ni se proyectan en la conversación interna. Desarrollo puede consultarlas cambiando a
-la vista del principal.
-
-El modelo añade una visibilidad obligatoria con `public` como valor inicial para filas existentes.
-La API de creación acepta la visibilidad autorizada y la edición permite cambiar cuerpo y/o
-visibilidad; las respuestas se filtran antes de construir comentarios, adjuntos, observadores,
-contexto de IA y resultados de búsqueda. Las pruebas deben cubrir autorización por papel, cambio en
-ambos sentidos, historial, búsqueda, descarga por URL, destinatarios sin autor, movimientos siempre
-públicos y ausencia total para el Usuario.
-
-### 30.1 Registro de decisiones
-
-El responsable decidió el 2026-10-19: escritura y lectura para ambos equipos (1A–2A), selector
-**Public / Private** (3A corregida), permanencia sólo en el principal al escalar (4C), adjuntos con
-privacidad heredada (5A), `public` inicial (6A), cambio bidireccional por el autor (7B y 11A), dos
-resúmenes de IA (8A y 24A), avisos internos (9A, 21A–23A), menciones vigentes (10A), chip y fondo
-(12A), auditoría sin contenido (13A), invisibilidad total para el Usuario (14A), cambio sin aviso
-(15C), Desarrollo sólo privado (16A), Soporte con ambos tipos (17A), movimientos públicos (18A),
-búsqueda por audiencia (19A), adjuntos ajenos como 404 (20A), regeneración inmediata de IA (25A) y
-lectura administrativa sin edición (26A). No quedan decisiones abiertas.
-
-## 31. Lista general unificada de tickets
-
-Soporte, Desarrollo y las cuentas combinadas que tengan uno de esos roles disponen de un único
-módulo **Tickets**. Dentro se elige **Principales** o **Internos**; Principales es siempre la vista
-inicial al entrar desde el menú. **Mis tickets** permanece separado y conserva su alcance personal.
-
-La dirección canónica es `/tickets?type=main|internal`. `/tickets` y cualquier `type` desconocido
-se normalizan a `?type=main`. Cambiar de opción actualiza la URL y Atrás/Adelante restaura la vista.
-Las rutas antiguas de las dos listas se eliminan sin redirecciones: no se conserva código de
-compatibilidad y responden 404.
-
-Cada vista mantiene por separado búsqueda, filtros, orden y datos cargados mientras se permanece en
-la pantalla. El selector no muestra cantidades. Desarrollo puede consultar principales y comentar
-en ellos, pero todo comentario suyo nace obligatoriamente `private`; no recibe selector de
-visibilidad ni puede publicar. Soporte y Desarrollo pueden leer esas notas privadas, además de las
-cuentas combinadas con esos roles; el Usuario nunca las recibe.
-
-Los contratos de lista comparten pantalla y estado, pero los permisos y consultas de
-principal e interno siguen siendo explícitos en el backend. Las pruebas verifican navegación,
-permisos combinados y la visibilidad privada forzada para Desarrollo.
-
-## 32. Bandejas con ancho útil y extremos legibles
-
-### 32.1 Hallazgo
-
-Las cuatro bandejas limitan hoy su contenido a 88 rem y el armazón añade 40 px a cada lado en
-escritorio. En una pantalla amplia ambos espacios se acumulan: la tabla queda más estrecha de lo
-necesario y su columna final puede permanecer fuera de la captura aunque exista ancho físico. Esto
-no coincide con la presentación completa que necesita el producto.
-
-### 32.2 Contrato de escritorio
-
-**Mis tickets** y las vistas general, principal e interna usan todo el ancho que les entrega el
-armazón. El menú lateral conserva su estado y su comportamiento actuales; plegarlo no es requisito
-para obtener el nuevo ancho. En estas bandejas, el armazón deja 16 px a izquierda y derecha en
-escritorio y se retira el máximo de 88 rem. No se alteran los límites de lectura de formularios ni
-de otras páginas.
-
-La tabla distribuye el espacio adicional entre Subject, Classification, Summary y Last action sin
-reducir la tipografía ni la altura de fila. Desde 1440 px, con el menú desplegado y datos normales,
-se procura presentar las once columnas sin desplazamiento horizontal. El scroll nativo permanece
-como respaldo cuando el contenido, la traducción, el zoom o un ancho menor no permiten cumplirlo.
-
-Ticket continúa fija al borde inicial y Action pasa a estar fija al borde final durante el
-desplazamiento horizontal. Ambas usan superficies opacas, separadores del tema y orden de apilado
-que impide ver texto por detrás. La primera celda incorpora espacio interior adicional respecto del
-borde izquierdo de la tabla y la última respecto del borde derecho; ese aire no se obtiene creando
-márgenes externos nuevos ni estrechando las columnas centrales.
-
-Por debajo de 768 px se mantienen las tarjetas actuales. No cambian columnas, datos, truncado,
-orden, filtros, permisos, rutas, carga incremental ni acciones.
-
-### 32.3 Verificación
-
-Las pruebas cubren las cuatro bandejas, ancho completo, margen de 16 px, extremos fijos y padding
-exterior de Ticket y Action. El recorrido en navegador comprueba escritorio con menú abierto y
-plegado, desplazamiento a un ancho intermedio, zoom, foco visible, ocho temas y tarjetas móviles.
-También confirma que Summary y Last action conservan dos líneas legibles y que Action no tapa la
-columna anterior.
-
-### 32.4 Registro de decisiones
-
-El responsable corrigió el 2026-10-22 la premisa inicial: el problema no era plegar el menú sino la
-suma del máximo de contenido y los márgenes laterales. Eligió aplicar el cambio a las cuatro
-bandejas (1A), 16 px laterales (2A), fijar Action a la derecha (3A) y conservar el menú. Añadió
-padding interior junto a los bordes izquierdo y derecho. No quedan decisiones abiertas.
-
-### 32.5 Implementación y verificación
-
-La bandeja compensa 24 px del padding de escritorio del armazón y deja 16 px efectivos por lado;
-retira el máximo de 88 rem. La tabla usa mínimos de 72 rem con personas y 64 rem sin ellas. Ticket
-incorpora 16 px al borde inicial; Action mide 6 rem, incorpora 16 px al borde final y queda fija a
-la derecha con separador opaco.
-
-Pasaron las 252 pruebas del frontend, las fronteras y la compilación de producción. La regresión
-focal posterior del ancho final pasó sus 10 pruebas. Chromium confirmó, con menú abierto, 1680 px de
-tabla dentro de 1920 px y 1200 px dentro de 1440 px, sin scroll horizontal; Acción midió 96 px y se
-vio completa. A 390 px se conservaron las 20 tarjetas visibles. La revisión visual comprobó además
-padding, bordes, truncado y foco en los extremos.
-
-## 33. Coherencia al cambiar el tipo de la lista general
-
-> **Propuesta del 2026-10-23.** El recorrido efímero comprobó que el conmutador puede marcar
-> Internos mientras la tabla conserva Principales. El responsable eligió 2A y cerró el repaso con
-> 3A y 5A. No quedan decisiones abiertas; falta la aprobación explícita.
-
-En `/tickets`, **Principales** e **Internos** forman una sola selección: URL, botón marcado, consulta
-y filas visibles deben referirse siempre al mismo tipo. Al cambiar la opción se invalida cualquier
-petición anterior, se vacía la tabla y se muestra la carga hasta recibir el nuevo tipo. Una respuesta
-tardía del tipo anterior no puede repoblarla.
-
-La navegación conserva por separado filtros y resultados recordados, pero sólo los restaura después
-de comprobar que pertenecen al tipo vigente. No cambian API, permisos, filtros, orden, carga
-incremental ni rutas de detalle.
-
-La regresión demora deliberadamente una respuesta, alterna ambos tipos y comprueba URL, estado
-accesible del conmutador y números visibles después de cada cambio.
-
-## 34. Asignación manual y papel operativo en la ficha
-
-> **Aprobada, implementada y verificada el 2026-10-30.** El recorrido real encontró que Soporte no
-> puede reasignar un ticket interno desde su ficha y que una cuenta de Soporte o Desarrollo con
-> capacidad Admin queda de sólo lectura en los tickets. La sección 3.3 y la sección 14 de
-> `usuarios-y-permisos.md` ya fijan lo contrario; el fallo estaba en la interfaz. No cambian API,
-> modelo de datos ni permisos del backend.
-
-### 34.1 Hallazgo
-
-La ficha decide quién puede reasignar con dos reglas que no coinciden con el backend:
-
-1. En un **ticket interno**, `puedeAsignar()` sólo se lo enseña a Desarrollo, mientras que el
-   servicio `Assign` y la decisión 50 permiten reasignar a **Soporte y Desarrollo**. Como los
-   internos nacen sin reparto por defecto, Soporte ve «Sin responsable» y no tiene forma de poner
-   uno.
-2. `soloLectura` se calcula con la **capacidad administrativa**, no con el papel exclusivo. Una
-   cuenta `soporte` o `desarrollo` con `isAdmin` verdadero pierde el botón de reasignar —y también
-   la edición y el cierre—, aunque la sección 14 establece que **en tickets manda el papel
-   operativo**. Sólo el Administrador puro mira sin botones.
-
-La misma regla se repite en el control de estados (`acciones-del-ticket.ts`), donde el cierre se
-oculta con la misma señal.
-
-Y, además, la pantalla del ticket volvía a la **vista por defecto en cada recarga**, no sólo al
-abrir el ticket. Después de reasignar un interno, Soporte saltaba al principal y el aviso de
-«Ticket asignado» desaparecía. La vista se elige al abrir el ticket y se conserva en las recargas.
-
-### 34.2 Contrato
-
-- **La asignación manual no depende del reparto.** Da igual que el ticket haya nacido por turnos,
-  sin reparto o ya asignado: quien puede reasignar lo hace desde la ficha, con el botón junto al
-  responsable y su ventana de selección.
-- **En el principal reasigna Soporte**; **en el interno reasignan Soporte y Desarrollo**, a
-  cualquier persona activa del papel que corresponda. Es la decisión 50 y la matriz del backend.
-- **En tickets manda el papel operativo.** Soporte + Administrador trabaja como Soporte y
-  Desarrollo + Administrador como Desarrollo. La capacidad administrativa no convierte la ficha en
-  sólo lectura; el **Administrador puro** sigue mirando sin botones (sección 14 de
+| 34 | **"New ticket" for Support** | Its menu debuts the entry, and there are three: Support can create a ticket on behalf of another person and that permission had no door. **Owner correction** |
+| 35 | **Escalation** | **A dialog**, with the reason as the main and mandatory field, like account creation |
+| 36 | **Attachments** | **With preview** for images and PDFs; everything else is always downloaded, which is what the backend already did |
+| 37 | **The prefix and dispatch** | They are configured in **Settings**, not on a `tickets` screen: their endpoints belong to `settings` and the hard modularity rule forbids it. Section 8 of this document listed them as its screen and is corrected |
+| 38 | **The detail** | **A single screen for the four roles**: what changes is what each one can do inside, not the screen |
+| 39 | **Creating on behalf of another** | The requester is identified **by their email** (`requesterEmail`), not by their identifier: it is what Support has at hand and prevents their screen from reading the account list |
+| 45 | **Attachments go inside the text** | **Owner decision, 2026-09-26**: what is written in a ticket description and in a comment **is formatted text**, and **the files attached live inside it**, in the place where they were put and in the order in which they were loaded. **It is the most expensive decision in the document**: the text stops being plain text, and with it coexist the tag whitelist, the search that removes tags, and the migration that converts what already exists |
+| 46 | **What is seen of each attachment** | **Owner decision, 2026-09-26**: **images and videos inline** —with the width of the conversation and a player with controls—; **PDF as a link**, which when clicked opens the viewer; **everything else as a link**, which when clicked downloads. **The preview is also seen while editing**, which is what was requested: the writing box is a formatted editor, not a text box |
+| 47 | **Four video extensions** | **Owner choice, 2026-09-26**, and **broader than my recommendation**: `mp4` and `webm` are admitted —which any browser plays— **and also `mov` and `avi`**, which are camera formats and which many browsers **cannot play**. Consequence stated and accepted: if the browser cannot, the player does not start and the viewer's download button remains. **The 25 MB cap does not grow**, so they are a few seconds of video |
+| 48 | **The viewer** | **Owner decision, 2026-09-26**: the modal that already existed —image or PDF inside— becomes **larger** and carries **Download** and **Open in a tab**. It is also the way to see an image at full size, because inline it goes with the width of the conversation |
+| 49 | **What the text does not name, at the end** | **Owner decision, 2026-09-26**: an attachment that the text does not reference **is still shown in its list, at the end**, as before. It is what makes **tickets that already exist look the same** and ensures that nothing attached before this change is lost |
+| 41 | **A comment can be only an attachment** | **Owner choice, 2026-09-25**, and **not the one I recommended**: I proposed continuing to require text; he decided that only the file can be sent. **Consequence stated and accepted**: `body` **stops being required** in the table, because when the comment is created its files have not yet been uploaded and the backend cannot know whether they will arrive; the rule "text **or** files" is held on the screen, which is who knows it |
+| 42 | **Editing a comment still requires text** | **Owner decision, 2026-09-25**: the back door is closed. Leaving blank a comment that was already written is not the same as being born without text, and what is wanted in that case is to delete it |
+| 43 | **Pasting, dragging, and choosing the file** | **Owner decision, 2026-09-25**: the three ways lead to the same place and share the closed list of extensions and its notice. **When pasting, whatever comes is accepted** —screenshot or copied file— if it is of an admitted type, and **pasting only works with focus in the writing box or in the box**, so that it does not add files unintentionally |
+| 44 | **If an upload fails, the comment remains** | **Owner decision, 2026-09-25**: the comment is already published, so it is not deleted; **which file** did not upload is announced and **retrying** to the same comment is possible. Before, a failure there left the box with the text again and the most likely outcome was two identical comments |
+| 50 | **Who reassigns, and from where** | **Owner decision, 2026-09-26**: **reassignment is done inside the ticket** —in its card, with the assignee selector and its button— and **"Assign to me" disappears from the queue**, in the table and in the cards. The rules do not change: on the main ticket **Support** reassigns, to **any active technician**; on the internal ticket **Support and Development** reassign, to **any active developer**. Thus `support1` passes their ticket to `support2` from the ticket, which is where you see who it is being passed to; the list shortcut assigned without more, and that was what left reassignment undone |
+| 56 | **Two columns written by the AI engine** | **Owner decision, 2026-09-27**: the list debuts **"Reason"** —what the ticket is about— and **"Last action"** —what was the last thing that happened—, **written by the `ai` module** in Spanish and English (`docs/modules/ai.md`). **The texts live in the `ai` table**, not in the ticket one: here they are only requested and read, and the tickets module **does not change schema** |
+| 57 | **The two header names** | **Owner decision, 2026-09-27**: **"Number" becomes "Ticket"** —it is what the column shows and what the thing inside is called— and **"Last update" becomes "Update date"**, which says it is a date and not an event. The right column becomes the date, and the event is told by **"Last action"** |
+| 54 | **Text and code are also attached** | **Owner decision, 2026-09-26**, when a `.sql` could not be sent: the closed list remains **closed** and **text and code** are added —`sql`, `json`, `xml`, `yml`/`yaml`, `ini`, `conf`, `cnf`, `sh`, `bash`, `bat`, `ps1`, `py`, `js`, `ts`, `java`, `php`, `go`, `cs`, `rb`, `pl`, `kt`, `rs`, `swift`, `c`, `h`, `cpp`, `hpp`, `vue`, `jsx`, `tsx`, `htaccess`, `env`, `properties`, `diff`, `patch`, `bak`, `old`— **and archives** (`tar`, `gz`, `tgz`, `7z`). **They are never rendered inline**: they are served as `text/plain` and downloaded, which is what allows admitting a `sh` without opening a hole. **The alternative he discarded** was opening the entire list with a blacklist: more convenient, and it lets in anything no one has thought of |
+| 55 | **Image and video, with a cap and to the viewer** | **Owner decision, 2026-09-26**: in the description and in comments images and videos are seen **at most at 480 × 360**, without deforming, and **when clicked they open in the large viewer** —with **Download** and **Open in a tab**—, which is where they are seen whole. **Video becomes a thumbnail with its play button** and is played **in the viewer**: before, it sent its player inside the conversation and the viewer only appeared when the browser could not play it. **What is stored does not change** —the reference without `controls`—, and the width is not stored data either: it is how it is painted. **The cap is written `min(100%, 480px)`**, and not `480px`: a maximum only limits, so with the fixed value a 480 px image **overflowed the screen on a 412 mobile** and the document widened to 530 —found by the Playwright layer, because clicking a button on the same card stopped working— |
+| 64 | **Categories and tags belong to `tickets`** | **Owner decision, 2026-09-27**: the category catalog lives in this module and its screen is **a ticket screen** —"Categories and tags"—, not a Settings section: they are ticket data, and a frontend module only talks to its own API (`docs/arquitectura.md`, section 4). **It is maintained by Support and the Administrator**, and **retiring** a category is **only the Administrator's** job |
+| 65 | **There is no ticket without a category, and the database guarantees it** | **Owner decision, 2026-09-27**: **one category per ticket, mandatory**. It is implemented with the **`NOT NULL`** column and a foreign key, not with a screen check, and the migration **creates "General" and sets it on everything that already exists**. The catalog **cannot be left without any active category**: retiring the last one is rejected |
+| 66 | **Retiring a category is deactivating it** | **Owner decision, 2026-09-27**, over mine of forbidding deleting the one in use: **retiring is deactivating** —it stops being offered when creating a ticket and **tickets that have it keep it**—, as an account is deactivated. **No row is deleted**, and it is what makes "there is no ticket without a category" always fulfillable |
+| 67 | **The category belongs to the main ticket; the internal ticket inherits it** | **Owner decision, 2026-09-27**: the category and tags are **of the case**, they are stored in the main ticket and **the internal ticket inherits them when read**, as it inherits the subject. Classifying the same case twice —one per half— would be asking for extra work |
+| 68-quater | **The catalog count counts main tickets, and the filter respects the list** | **Clarified on 2026-09-27**, because it looked like a mismatch: the number shown by the catalog next to each category is **the main tickets** that have it, and **filtering by that category in the internal list returns the internal tickets** —which inherit it from their main ticket—. That is, **it is not the same question**: "how many tickets have this category" (the main ones: the category is theirs) and "which tickets appear when filtering by it in this list" (those of that list, and the internal ticket inherits it so it can be found). It is left this way, and **it is said here** so that no one reads it as a failure |
+| 91 | **The subcategory is optional in the catalog and mandatory on the ticket when it exists** | **Owner decision, 2026-11-22**, for version 1.0.2: a category may have no subcategories; if it has **at least one active one**, a new ticket and a change of classification **require choosing one**. It is stored in `ticket_subcategories` and the composite foreign key prevents it from belonging to another category. Existing tickets are not backfilled and remain editable |
+| 92 | **Only the Administrator maintains the subcategory catalog** | **Owner decision, 2026-11-22**: creating, renaming, retiring, and reactivating subcategories belongs to the Administrator, like the rest of the catalog (decision 83). Retiring is deactivating; tickets keep theirs. Retiring the last active one is allowed, and the category stops requiring a subcategory |
+| 93 | **The subcategory belongs to the main ticket, the internal one inherits it, and both filter and search** | **Owner decision, 2026-11-22**: the subcategory follows the same rule as the category and tags (decision 67). A `subcategory` filter is added and search matches its name; the Dashboard and XLSX do not change in this version |
+| 94 | **The classification is saved whole or not at all** | **Implementation decision, 2026-11-22**: when changing to a category with subcategories, the ticket view does not save half of it: it waits for the subcategory and sends both in the same `PATCH`. If the category has no subcategories, the category is saved and the backend clears the previous subcategory |
+| 68-ter | **The keys of the catalog and of tags** | `tickets.category.required` (422), `tickets.category.notFound` (404), `tickets.category.inactive` (422), `tickets.category.name.required` (422), `tickets.category.duplicate` (409), `tickets.category.lastActive` (409), `tickets.category.forbidden` (403), `tickets.tag.required` (422), and `tickets.tag.tooLong` (422) —**there is no `tag.invalid`**: normalization turns what is invalid into empty, and that is `tag.required`, so a key that cannot come out is not included—. All with their text in Spanish and English (`docs/interfaz-y-experiencia.md`, section 8) |
+| 69 | **A single search button, with a modal** | **Owner correction, 2026-09-27**, upon using it: "I already have three rows for four criteria, and I can have more". The criteria —text, view, type, state, category, and tag— live in **a modal** opened by the "Search" button, and **at the top of the list there remains a summary** of what is filtered with its remove button: a clean list and, at the same time, it is understood why few tickets appear. The overflow that caused it —the category row overflowing the screen— **is also fixed** (section 5) |
+| 70 | **The ticket view, by role** | **Owner correction, 2026-09-27**: when opening a ticket, **Support sees the main ticket** and **Development the internal ticket**, and both can switch to Main · Both · Internal whenever they want. **If you open an internal number, the internal ticket is seen** even if you are Support: it is what whoever clicks that link expects. And **"Both" shows only the conversations** —the two left columns—, without the cards: with the four columns "it looks very saturated" |
+| 71 | **"What can be done" goes away** | **Owner correction, 2026-09-27**: the title of the card's actions card **was misinterpreted** and is removed. The buttons still say what they do, which is what was needed |
+| 72 | **Tags are maintained, with the same weight as categories** | **Owner correction, 2026-09-27**: on the screen there was no way to **create or correct** a tag and **categories took all the spotlight**. **A screen with two equal halves** is chosen —not two modules—, and tags can be **created**, **renamed**, and **retired**. Renaming **applies to all tickets** that carry it, and retiring **removes it from them**, warning beforehand how many are affected: a tag lives in many tickets, and changing one cannot change only one. **They still emerge on their own** when written in a ticket |
+| 73 | **Who maintains tags** —**corrected by 83: only the Administrator maintains them** — | **Historical proposal, 2026-09-27**, initially implemented on 2026-09-28: creating and renaming corresponded to Support and the Administrator; retiring, only the Administrator. Decision 83 replaced it and expressly closed it: today the entire catalog is maintained only by the Administrator |
+| 80 | **The state control, and the mandatory comment when closing** | **Owner correction, 2026-09-29**, over 78: the dropdown **is not a list of actions**, it is **for changing the ticket state**, and **the list of states** is presented on main and internal tickets. And **closing is always confirmed in a window and asks for a mandatory comment**, also from the backend (see 81). The list shows **the states the ticket can move to now**, with **the current one as the first option** (marked, and not selectable), and **the one that needs a text asks for it in that same window**: the reason when escalating, what was done when resolving, the question when putting it on hold, and **the comment when closing**. **Named actions do not disappear: they are states** — verified by whoever implemented it in the code itself—: on an internal ticket, **"On hold" is returning the case to Support without closing it** (rule 2 of section 3.3) and **"Closed" without resolving used to return it and close it** (rule 8), which is what "I need something from Support" and "It is not a code change" did; **in 1.0.4 the return no longer closes it: it leaves the internal ticket in `resuelto` with result `devuelto`**; and on a main ticket, **"On hold" is asking the user** and **"Closed" from closed is reopening it**, which is what "Ask the user" and "Reopen" did |
+| 82 | **Tags belong to Support and Development, and the create form does not ask for them** | **Owner decision, 2026-09-29**: **the user does not set tags** —nor sees them in their ticket—: they are a way of **classifying and filtering** used by **Support and Development**. So **the create form has no tags field** (the category does, which is mandatory and chosen by whoever opens the ticket) and **the tags line of the card is not shown to the user**. And tagging is **better**: in the card, a button opens **a modal with all catalog tags** —with how many tickets each one carries—, a **search**, and **checkboxes to mark and unmark several at once**; those the ticket already carries appear checked and **"Save" applies everything at once** (and "Cancel" changes nothing) |
+| 90 | **The number rules, and the "internal" sign is unnecessary** | **Owner decision, 2026-09-29**: in the ticket header, **the number is more visible** —it is the largest text of the row, and it grows on wide screens— and **the "The internal ticket" sign** next to it **disappears**: with the internal number and its state you already know which one is being looked at, and the sign was noise. **And icon-only buttons are shrunk**: they measured 44 px and the card pencils weighed too much; now 36, which is still above what can be tapped |
+| 89 | **The list of whom to tag, next to the cursor** | **Owner decision, 2026-09-29**: when writing `@` in a comment, the list of people **appears next to the cursor** —where writing is happening— and not above the comment block, which is where it was and where the eye does not find it. The list is placed **below the line being written**, and if it does not fit there, **above**, always within the screen. The **"Tag" button** still opens the same list in its usual place, for those who do not use the shortcut |
+| 87 | **The header shows your team's ticket first** | **Owner decision, 2026-09-29**: in the ticket header, **the most relevant number is that of the ticket the viewer works with**: for **Development, the internal ticket** —and the main one remains as a reference, dimmed—; for **Support and the Administrator, the main ticket** —and the internal one, as a reference—. **And the links "View the internal ticket" and "View the main ticket"** disappear from the header of each column: to switch from one to the other there is already **the switcher** "Main · Both · Internal", which is the place where what is seen is chosen |
+| 88 | **"On hold" is only confirmed; closing still asks for the reason** | **Owner decision, 2026-09-29**, which corrects part of 80: moving the ticket to **"On hold"** —on the main ticket, which was "Ask the user"; on the internal ticket, which was "I need something from Support"— **is confirmed in its window and no longer asks for any text**. **Closing still requires the comment** (decision 81): it is the only state that asks for it. The reason when escalating and what was done when resolving **are still requested**, which are the ones really needed to understand the ticket later |
+| 86 | **The lists: the number alone, and a classification column** | **Owner decision, 2026-09-29**, looking at the queue: in the summary tables, the **"Ticket"** column **shows only the number** (the classification chips dirtied it), **"State"** keeps the state, and **category and tags are grouped in a new column: "Classification"**. It is where they are read together, which is what they are: how the ticket is classified |
+| 85 | **Tags are set by both teams, and belong to the main ticket** | **Owner decision, 2026-09-29**, upon clarifying 82: tags **are applied to the main ticket** and **the internal ticket inherits them** (decision 67), and **both Support and Development can put them, change them, and remove them** on tickets. On the screen, each from **the ticket they work on** —Support on the main ticket, Development on the internal ticket—, and **changing them from either one changes those of the main ticket**, because they are the same: there are not two sets of tags. **What does not change**: Development does not write the main ticket text (subject, description, or category), and the catalog is still curated by the Administrator (decision 84) |
+| 84 | **The catalog is curated: tags do not emerge when written** | **Owner decision, 2026-09-29**, when it was verified that 72 and 83 contradicted each other: until today, writing a new tag in a ticket **created it in the catalog** —measured: Support put `etiqueta-nueva-de-soporte` on a ticket, it responded **200**, and it appeared in the catalog—, so "only the Administrator creates tags" was not fulfilled. Now **tagging a ticket with a name that is not in the catalog is rejected** (`422`, `tickets.etiqueta.desconocida`) for anyone who is not an Administrator: **whoever tags chooses from those that exist** —which is what the card modal does— and **new names are debuted by the Administrator in the catalog**. The Administrator **does not touch tickets** (looks without buttons), so their path is the catalog screen, and from there the tag becomes available to everyone |
+| 83 | **The catalog is maintained only by the Administrator** | **Owner decision, 2026-09-29**, which **closes the doubt still open in 73**: **creating, renaming, and retiring** —both **categories** and **tags**— is **only the Administrator's** job. Support and Development **use** the catalog —classify tickets and filter with it— but **do not change it**. It is 73 corrected: there it was proposed that Support could create and rename, and the owner has decided the opposite |
+| 81 | **A ticket is not closed without saying why** | **Owner decision, 2026-09-29**: closing —whether done by Support, Development, or the requester— **requires a comment**, and **the backend** requires it, not only the screen: it is requested in the confirmation window and stored **as a comment of the conversation**, so whoever reads it sees why it was closed. Through the API, closing without a comment responds **422** with `tickets.cierre.sinComentario`. It is the same rule as the mandatory category: what cannot be missing is guaranteed by the server |
+| 78 | **A single control to move the ticket, instead of four buttons** | **Owner decision, 2026-09-28**: the loose buttons of the card —"Ask the user", "Escalate", "Resolve", "Close" on the main ticket, and "I need something from Support", "It is not a code change", "Resolve", and "Close" on the internal ticket— **are brought together in a dropdown**, so that the card is not a wall of buttons. It is decided **by actions and not by states** (`docs/interfaz-y-experiencia.md`, section 8): the dropdown shows **what each one does** —"Start", "Ask the user", "Escalate", "Resolve", "Close", "Reopen"—, and **the state is still seen in its chip**. Choosing one executes it, and **if that action asks for something** —the reason, the question, what was done— **its window appears as before**; those that ask keep asking. **Where it lives**: with a single ticket in view, **in the top row**, next to "Main · Both · Internal"; with **both** in view, **in the header of each column**, because each ticket has its state and from a single control it would not be known which one is being changed. **And "Escalate to Development" becomes "Escalate"**: the word —and the "Escalated" state— already say which team it belongs to |
+| 77 | **The internal header, and centered windows** | **Owner correction, 2026-09-28**: (1) in the ticket header, **also the internal number** —opening an internal ticket showed only that of the main ticket— and **the button says "Back"**, not "Back to the queue"; (2) **the windows appeared in the corner**, because the Tailwind preparation sets `margin: 0` on everything and the native `<dialog>` centers itself with `margin: auto`: it is restored, with maximum height and its own scrolling; and (3) **the window's ✕ is called "Close"**, not "Cancel", which was the same name as the button inside |
+| 76 | **The ticket icons are the project's** | **Owner correction, 2026-09-28**: the copy-number button and the edit pencil "are not easily distinguished". They were two characters —`⧉` and `✏`—, and the second one **comes out as a colored emoji** depending on the machine's font. Now they are **the project's own SVG** from `app-icono` —two overlapping sheets to copy, a check to confirm it, and a slanted pencil to edit—, and **`app-boton` receives the icon by name**, not by its character. It is what the menu already did: its own drawings, without icon libraries |
+| 75 | **A list header, in a single row** | **Owner decision, 2026-09-28**: the **module name**, the **filters**, and **"New ticket"** go **in the same row** —they were two lines—, to gain that height for the ticket table. It applies to the three lists (`Mis tickets`, `Tickets principales`, and `Tickets internos`); at a short width they distribute themselves |
+| 74 | **Editing where it is shown, and watchers added by hand** | **Owner correction, 2026-09-28**, upon using the ticket: he could not find where to change the **category** or the **tags** —they were in a separate form, inside the actions card—, and the subject and description, in a dialog. From here on, **each piece of data carries its control where it is read**: the category with its dropdown, tags with their chips and their field to add, watchers with their "Add" —**new**: until now they were only reached through a mention—, and the subject and description with their pencil in place. **Separate forms are removed.** Who can edit it does not change: the requester on their ticket and Support |
+| 68-quinquies | **The tag catalog is requested whole, and the suggestions one remains capped** | **My correction, 2026-09-27**, upon finding the failure: the same route served two purposes with opposite needs —suggesting while writing (ten, by use) and maintaining the catalog (everything)—, and with ten tags already in use **a newly created one was not seen on the maintenance screen**, which is exactly what it was requested for. The route accepts **`all=1`**, and the complete listing goes **by name** (stable order: grouping by use would make the list dance when using or renaming) |
+| 68-bis | **What the implementation fixed, and the document did not** | **Noted on 2026-09-27**, when closing the backend part: **a tag does not exceed 32 characters** (`tickets.tag.tooLong`) —`licencia-office-2026` fits, it is read in a chip and does not spoil the list—; **suggestions are at most 10**, by use and then by name; the catalog **shows retired ones only to Support and Administrator** (others receive only active ones, which is what the create form needs); **the factory "General" was created by no one** (`created_by_id` null) and tags do carry who set them; the category's foreign key is **`RESTRICT`** —a category with tickets is not deleted, and that is why **retiring is deactivating**— and tags go with **`CASCADE`**; the normalization of the **category** only lowercases, removes accents, and trims (inner spaces are respected, because it is a name that is read) while that of the **tag** also turns spaces into hyphens, joins repeats, and drops anything that is not a letter, number, or hyphen —which is why `red_wifi` is `redwifi`—; and the filter for **internal tickets** joins the main ticket table, because the category and tags are theirs |
+| 68 | **Both serve to filter and to search** | **Owner decision, 2026-09-27**: category and tags have **their filter chips** in the list and, in addition, **enter the search box**: searching for "network" finds tickets of the "Network" category and those of the `red` tag. **Tags are free text in lowercase and with a hyphen** (`red-wifi`) —**owner correction** over "lowercase" alone: spaces become hyphens—, with **suggestions** from those that already exist, and without a catalog to maintain |
+| 58 | **The mention is stored by identifier** | **Owner decision, 2026-09-27**: the text names a person as `<span data-mencion="12">María Pérez</span>`, **never by the hand-written name**: names are repeated and change, and a mention stored by name breaks by itself. It is the same idea as `data-adjunto`. The tag and the attribute enter the sanitiser's **whitelist**, with the same rule as the rest |
+| 59 | **Who tags, and whom** | **Owner decision, 2026-09-27**: **Support and Development**, and **only active technicians and developers**. When saving the comment they are checked one by one, and an invalid one **rejects the entire comment** with `tickets.mention.notAllowed`. **The user does not tag**: they do not see the list of technicians nor need to |
+| 60 | **Watcher is not assignee** | **Owner correction, 2026-09-27**, over my proposal, which spoke only of "participants": the ticket has **at most one assignee —the one who attends— and many watchers —those who follow it—**, and they are not the same. **The assignee remains optional**, as it was: the owner corrected his own correction upon seeing that a ticket without active technicians has no one to dispatch to. **Being a watcher grants no permissions**: it only makes the ticket be in your queue |
+| 61 | **Watchers receive the same notices as the assignee** | **Owner decision, 2026-09-27**, and **not the one I recommended** —I proposed only the tagging notice—: whoever watches receives **the same staff emails** as the assignee, in addition to the one that they were tagged. **Consequence stated and accepted**: a ticket with three watchers sends four emails per movement. The notices that go **to the user** (we resolved it, we closed it, we are asking you something) **are not duplicated** to watchers: they belong to whoever opened the ticket |
+| 62 | **How watched tickets are seen** | **Updated on 2026-10-19 by section 29**: "My tickets" shows in its first row **All · Assigned · Watching** and starts on **All**. The ticket card keeps its list of **"Watchers"**. |
+| 63 | **Removing a watcher** | **Owner decision, 2026-09-27**: **they can be removed**, and **any technician or developer** can do it —not only whoever tagged them—. That requires **storing watchers in a table** (`ticket_observers`), because the remover is not the comment author and cannot rewrite it, and leaves the rule that must be said out loud: **removing prevails over what was already written** —the mention remains in the comment, as proof of the call that was made, but **does not add them again**; it returns only if someone mentions them **again**—. Removing someone **is recorded in the history** |
+| 51 | **What "mine" is** | **Replaced on 2026-10-19 by section 29**: for Support and Development only the current assignment or watch counts. The decision number is kept here to explain the evolution, but opening and commenting no longer include the ticket. |
+| 52 | **Three lists: mine, all main, and all internal** | **Updated on 2026-10-19**: **My tickets** is the personal queue; Support gathers its assigned or watched main tickets and Development its assigned or watched internal tickets. **Main tickets** and **Internal tickets** retain the authorized general access. Cumulative Admin does not alter the operational level; the pure Administrator keeps their general read-only queue. |
+| 53 | **The texts and menu that go away** | **Owner decision, 2026-09-26**: the list rows say **"Open"** (`Open`) and not "Open the ticket" —in an actions column, the word "ticket" is superfluous—; **out goes the text** "What has been waiting longest goes first. Closed ones do not get in the way." —the rule remains, silent: the order is seen in the list—; **"New ticket" leaves the side menu**, because it was confused with a module, and stays **inside the queue**, which is where it is created; and **language becomes a dropdown** like the theme one, with the same width and without the visible label |
+| 40 | **Who can be the assignee** | **This module** says it (`GET /api/tickets/assignees`), not `users`: the frontend screen can only talk to its own API |
+
+## 10. What this document enables
+
+Approving `docs/modules/tickets.md` closes the list of modules and leaves **`auth`, `users`, and `tickets`** ready
+to be implemented, in that order:
+
+1. `auth` — without a session there is nothing to protect.
+2. `users` — Support needs to register people, and the prefix is configured.
+3. `tickets` — the product.
+
+`flujo_incidente.md` comes later: it describes the step-by-step journey of each case (creation, triage, escalation,
+resolution, closing, and reopening) with its emails, and does not block starting with `auth`.
+
+## 11. Implementation: summaries and notices in the global language
+
+The `Resumen` contract and the list and detail DTOs stop carrying two texts. Each field carries
+state, a single `text`, `language`, provider/model, and error key. The screen shows the preserved
+text even if its language is older than the global one; during an individual regeneration it shows
+pending.
+
+The module continues rebuilding the text for `ai`, but also gives it the global language. A global
+change does not touch existing summaries or create a batch. New ones and those recalculated
+by a ticket movement or by "Summarize again" use the current global language.
+
+Ticket notices stop reading `persona.Language` and stop grouping recipients by language. They ask
+`mail` for a single send in the global language. Recipients, moments, permissions, states,
+comments, attachments, and transitions do not change. The owner confirmed this scope on 2026-10-06.
+On 2026-10-07 the owner corrected the scope: there will be no accumulated regeneration or cost
+confirmation for summaries; commercial confirmation corresponds only to translating templates. No open
+decisions remain; correction explicitly approved.
+
+## 12. Implementation: improving drafts from a ticket
+
+Support and Development see "Improve with AI" next to the description and comment editors they can
+already use, both when creating content and when editing it. The User who requires support does not see it
+and cannot invoke it through the API. The Administrator does not receive this capability either: their role remains
+observation and configuration, without operational intervention in tickets.
+
+`POST /api/tickets/{number}/writing/improve` receives the editor type (`description` or `comment`),
+the draft, and the tone. Before delegating to `ai`, the backend applies
+the existing permissions of the ticket and the field. For a main ticket it obtains the name of whoever
+opened it; for an internal ticket it obtains the name of the Support person linked to the case. `tickets` does not
+expose conversation or attachments to this journey and `ai` does not write directly to any ticket
+table.
+
+The controller extends the write deadline to 270 seconds only during this operation. Validation,
+authorization, and reading of the recipient occur before calling the engine; a rejection does not
+consume generation. The global limit for the other responses remains at 60 seconds.
+
+Accepting a proposal only changes the local content of the editor. Saving the description or publishing
+the comment remains a separate action, with the existing validations, sanitization, attachments,
+mentions, and history. States, notices, editing permissions, and transitions do not change.
+
+The full backend suite and the 224 frontend tests pass. Playwright runs the operation
+on PC and mobile against the disposable compatible adapter: it confirms prior review, local application
+without a published comment, and absence of the button for the User. Production was not started or changed.
+
+## 13. Implementation: writing capability in the detail
+
+The detail response incorporates `capabilities.aiWriting`, calculated by the backend for the requested
+person and ticket. It is `true` only when the three conditions coincide: the role is
+Support or Development, they can use at least one of the writing editors present in that view, and
+an AI is configured. The absence or temporary failure of the engine does not change the existing permissions
+or the authorization of `POST /api/tickets/{number}/writing/improve`.
+
+`tickets` internally asks `ai` whether there is configuration, without importing the settings module
+or publishing another route. The detail does not expose modality, provider, model, address, credential, or
+health. The frontend takes this capability as the only signal to mount the button and the modal.
+
+The capability is recalculated on each read of the detail. If the configuration changes while
+the card is open, the screen adopts the change on its next normal reload; no polling or real-time connection is added. The service tests cover a missing adapter, false configuration,
+and true configuration, in addition to the four roles and a closed ticket. A test of the AI
+module confirms that a configured address preserves the capability even if it does not respond. The
+Playwright journey is limited to the configured case, because the global block prevents entering tickets
+without the mandatory AI. The owner chose 1A, 2A, and 3A and confirmed keeping that mandatory nature; no open
+decisions remain.
+
+The full backend suite and the 225 frontend tests pass on 2026-10-08. The configured
+Playwright journey passes on PC and mobile. The disposable environment was removed at the end and
+production was not touched.
+
+## 14. Implementation: summaries in the global language and normal absence of the internal ticket
+
+`tickets` continues giving `ai` the global language of the deployment and preserves literally the
+content written by people. The scaffolding it builds —labels for subject, description,
+state, attachments, and conversation, in addition to history events— uses that same language. No
+language is added to the account, session, ticket, or client request.
+
+The module only receives a ready summary when `ai` has validated its language. A clearly
+different response does not appear in lists or details marked with the requested language: it remains pending during
+the allowed retry or moves to `ai.invalid`. Previous texts are preserved and only change through
+a normal movement or "Summarize again"; no mass regeneration is created.
+
+Reading a main ticket without an internal ticket preserves exactly its functional result:
+`InternalByTicket` returns "does not exist" without error. The query is formulated so that GORM does not
+record that expected absence as an error. Real database errors continue to propagate and
+be recorded; the logger level is not globally lowered nor are other queries silenced.
+
+The tests verify a never-escalated main ticket with no error output, a real error that does
+propagate, and an existing internal ticket that is returned. The public repetition of block 8 also confirms
+that the normal detail does not fill the logs with `record not found`. API, data model,
+permissions, states, transitions, and interface do not change. The owner chose 3A and the coordinated decisions
+1A–12A, with 10B. No open decisions remain.
+### 14.1 Implementation and verification
+
+The summary context obtains the global language when building each assignment and localizes its labels, system actors, and known event names without modifying the content written by people. `InternalByTicket` uses a query that distinguishes zero rows through `RowsAffected`, so the normal absence does not trigger the `record not found` log; real errors continue to propagate. The service and repository tests, in addition to the full backend suite, passed on 2026-10-13.
+
+## 15. Implementation: expected absences in tickets and catalogs
+
+The rule already applied to the nonexistent internal ticket is extended to the other queries of the module whose
+contract admits absence: searching for a ticket, comment, or attachment to respond with its domain
+result, and checks of category or normalized name before creating or rejecting a
+duplicate. Zero rows will be distinguished with `RowsAffected`; any real error will continue to propagate.
+
+The tests preserve the current responses and check the logger level, including the
+creation of a new category without `record not found` and an SQL failure that must indeed remain as
+an error. The catalog, seeder, numbering, and no endpoint change.
+
+The singular searches for tickets, comments, attachments, categories, and tag names now use
+`Find` and `RowsAffected`. The test with real PostgreSQL confirmed an absent category without an
+error event and a real SQL failure visible; the existing tests preserved the domain
+results. The full backend suite and `go vet` passed on 2026-10-13.
+
+## 16. Ticket priority
+
+`tickets.priority` is mandatory and admits only `low`, `medium`, `high`, and `critical`, with
+`medium` as the default value. The open migration `v1.0.sql` adds the column idempotently,
+will fill any previous row with `medium`, and will apply the constraint. Although there are no
+production tickets to convert, this sequence keeps the migration repeatable.
+
+Creation accepts the priority proposed by the User or by Support when creating on their behalf. A route
+of the module allows changing it on open tickets: Support from the main ticket and Development only if it
+can access the internal one. The change updates the main ticket within a transaction and adds a
+history event with the previous value, new value, author, and date. Saving the same value creates no event
+or email. A closed ticket rejects the change.
+
+The creation, list, and detail responses include the priority. The main and internal tickets expose the
+same value; no column is added to the internal ticket. The lists accept several priorities as a filter and
+an explicit order. The default order is critical, high, medium, and low; within the level, the
+oldest first. Filters and order live in the URL. Search, states, assignment,
+dispatch, and AI summaries do not change.
+
+The first historical arrival at `critical`, including creation, requests the notice defined in
+`docs/flujo_incidente.md`. A persistent mark on the main ticket avoids repeating it even if it is later lowered and
+raised again. Sending occurs after saving: an SMTP failure is communicated to the actor without reverting
+priority or history.
+
+`v1.0_dev_en.sql` or `v1.0_dev_es.sql` distributes the 25 tickets realistically: mostly medium, some low and high, and
+few critical. The tests cover invalid values, default value, permissions, closed ticket,
+history, shared value, combined filters, stable order, and a single non-blocking notice.
+
+### 16.1 Implementation and verification
+
+Priority lives only in the main ticket and is projected onto the internal ticket. `PATCH
+/api/tickets/{number}/actions/priority` applies the permissions by type, blocks closed tickets, and
+records the change in the timeline. The `critical_notified_at` mark is set in the same
+transaction as the first arrival at critical; the email is attempted after `COMMIT` and its failure
+returns as a notice without undoing data. The full backend suite, the 228 frontend tests, the
+build, and the focused E2E journey passed on 2026-10-14.
+
+## 17. Layout of the simultaneous view
+
+The `losdos` form does not alter data or contracts of the module. On PC it changes its container: it takes up all the
+available width, uses two equal columns, and limits its height to the remaining space under the detail
+header. Each instance of `app-ticket-vista` is an independent scrollable region and preserves
+its header, timeline, and editor in the same flow.
+
+Main and internal tickets do not synchronize position or content height. Reloading data preserves the chosen
+form, but does not incorporate new persistence for scroll position. The `principal` and
+`interno` forms continue with the current behavior.
+
+Below the comparison width a single ticket is presented. Two conversations are not stacked nor
+is each reduced to half a screen; the switcher remains the way to go from main to
+internal. The tests verify the two regions, the 50/50 width, isolated scroll, and the regression of
+individual views. API, permissions, history, and comments do not change.
+
+The implementation keeps the common header outside the scrollable regions and maintains each
+editor at the end of its conversation. The 228 frontend tests and the build passed; the
+real browser journey verified equal columns, isolated scroll, and a single view at 900 px.
+
+## 18. Full conversation inside each half
+
+The `losdos` form already creates two equal outer regions, but each instance preserves the internal
+grid of the individual card. Since `soloLaConversacion` hides the side details without removing
+their column, each conversation uses two thirds of its region and leaves the remaining third empty.
+
+With `soloLaConversacion`, the component will use a single column at 100%. Everything that belongs to the
+conversation —header, subject, escalation reason, description, comments, history, and editor—
+widens together. The space between the two instances remains 24 px and each region preserves
+its own scrolling. Previews preserve their 480 × 360 cap and the editor only
+grows horizontally.
+
+Without `soloLaConversacion`, the component keeps `2fr 1fr`: the individual view does not change and continues
+showing conversation and card. The tests will explicitly distinguish both modes and the real journey
+will check width utilization, absence of horizontal overflow, and isolated scroll.
+The `losdos` form will be available from 1152 px; at 1151 px or less a single view is kept. No
+contracts or module behavior change.
+
+The template applies a full column only with `soloLaConversacion`; without that input it still
+uses `2fr 1fr`. The 229 frontend tests, the build, and the real journey at 1800, 1152, and
+1151 px confirmed the full width, the absence of horizontal scroll, and the responsive regression.
+
+## 19. Implementation: immediate improvement and local review
+
+`POST /api/tickets/{number}/writing/improve` stops receiving `tone`. It receives `editor`, `text` and,
+only when requesting another proposal, `previousSuggestion`. The last field must correspond to the
+visible proposal of that editor and is not persisted. `tickets` preserves authorization, limits, access
+to the editor, and contextual name resolution before delegating to `ai`.
+
+Pressing **Improve with AI** immediately sends the current draft. The response writes no tables,
+does not save the description, and does not publish the comment: it remains as a local read-only proposal
+for that editor. Each open editor preserves its own proposal; generating in description does not
+discard the comment one or vice versa.
+
+**Use proposal** replaces only the local draft and closes the review. **Keep original** discards and
+hides the proposal without touching the draft. There is no separate copy action:
+the text is selectable and can be copied with the browser's normal capabilities. Saving or
+publishing remains a separate action.
+
+If the draft changes while generating or after receiving the result, the proposal remains
+visible and selectable, but **Use proposal** is disabled as outdated. **Generate another
+proposal** uses the current draft and delivers only the last output as wording to avoid. A failure
+does not create a review or modify the editor; it returns to the initial state and is communicated through a toast.
+
+The tests cover the DTOs without tone, independent proposal per editor, local application, discard,
+selectable text, obsolescence when editing, different regeneration, error by toast, and absence of
+automatic saving. Permissions, states, history, attachments, and transitions do not change.
+
+The implementation passed the 230 frontend tests and the production build. In a real
+browser, a Support account generated a proposal directly under the editor without a modal or selector,
+kept it selectable when changing the draft, saw **Use proposal** disabled as outdated,
+and discarded the output with **Keep original** without losing the text or publishing the comment. The
+affected backend tests also pass; the only failure of the full suite remains the unrelated
+priority case described in `modules/ai.md`.
+
+## 20. Implementation: safe regeneration of summaries
+
+Creating a ticket requests **Reason** and **Last action** as before. For the opening, the last action
+text includes that the person opened the ticket and described the problem. Editing the subject or
+description requests both fields again; comments and transitions preserve the current rules.
+
+Each field distinguishes current text, outdated previous text, generation, and error. When requesting
+a new version, the previous one is not immediately deleted: it remains available and is marked outdated
+until a valid response is received. If both attempts fail, the field preserves that text and
+shows its own error. Without previous text, it presents only the error. **Reason** and **Last action**
+each have their **Retry** action, without forcing the other to regenerate.
+
+The periodic summary query updates only its state and content. It does not rebuild the description editor,
+the comment editor, the comment being edited, or their assisted writing components. The same rule
+applies to manual retry: drafts, local attachments, and AI proposals survive intact. Saving or publishing
+continues to be a separate action.
+
+The tests cover creation, editing, independent update of each field, preservation of the
+previous one, specific errors, retries, and absence of local loss during polling and manual
+actions. Numbering, permissions, history, email, attachments, and ticket transitions do not change.
+The editor preserves formatting, pasting, dragging, selection, and comments made up only of files,
+but stops explaining them in a permanent paragraph. The valid proposal preserves title, content, and
+actions without adding a neutral state that repeats that it is already ready.
+
+The retry endpoint returns the newly persisted `pendiente` state, not the copy of the ticket
+read before enqueuing. The screen then polls only the card to extract its `insights` and
+merges them in memory; it does not emit the full reload of the detail. The `CS-2026-0027` journey
+confirmed that the draft and the inline proposal survived a retry of **Reason**, and that a
+description edit again produced both fields with updated content.
+
+## 21. Implementation: linked context for summaries
+
+### 21.1 Event and comment as a unit
+
+When a movement carries a comment, both are saved in the same transaction as today, and in addition
+the `ticket_history` entry expressly references the created `ticket_comment`. The
+relationship is not inferred by proximity of dates nor is simply "the previous comment" used. Thus a closure can
+be delivered to AI as a verifiable unit: who closed it, what state it came from, which one it reached, and what
+explanation they wrote.
+
+Movements prior to this relationship remain readable. If they have no persisted link,
+the last action uses the event without attributing an old comment to it; the deterministic fallback says
+actor and action. The sample data that does not include a closing comment does not invent one.
+
+### 21.2 Coordinated reading of the main and internal tickets
+
+The context builder always starts from the requested number. If it is internal, it publishes its state,
+dates, assignee, comments, and history —not the state of the main ticket— and then adds all the
+functional data of the main ticket. If it is main, it does the reverse and adds the internal ticket when it exists.
+Both blocks are distinguished by number and type.
+
+The last target event is calculated only over the chronology of the requested ticket. The service
+delivers separately the chronology of the pair for context. It includes category, tags, priority,
+requester, creator, assignees, watchers, attachment names, and dates, in addition to subject,
+description, reason, comments, and history. The absence of an internal ticket is normal and generates no error.
+
+### 21.3 Persistence, regeneration, and scope
+
+`ticket_history` incorporates an optional reference to the associated comment. The movement service
+receives the created identifier and stores it in the history entry within the same transaction.
+The conversation query exposes that relationship to the context builder without changing the public
+ticket response.
+
+The regeneration of `ultima_accion` is requested in the background for all tickets whose context
+version is earlier than the current one. It is idempotent, resumable, and does not block startup. New
+movements continue requesting only the fields that already correspond to them; **Reason**
+only changes when creating or editing the original problem, and the internal ticket reason remains immutable.
+
+The service and repository tests cover atomicity, correct link, event without comment,
+main ticket without internal ticket, different states between the pair, chronological order, and reconstruction after
+restart. Transitions, mandatory comment when closing, permissions, email, numbering,
+public DTO, and interface do not change.
+
+The closing test confirms that comment and history share the identifier within the
+transaction; the context test confirms that the closed internal ticket takes its own state, actor, and
+linked comment. The affected tests pass. The full suite retains the previous and
+unrelated priority failure from an internal ticket, unrelated to context or summaries.
+
+## 22. Implementation: stable triggers and English contract for summaries
+
+Creating a main ticket requests `summary` and `lastAction`. Editing its title or description requests
+`summary` again; the edit also preserves the movement that updates `lastAction`. No other
+action requests Summary. Creating the internal ticket requests its Summary from `escalationReason` and its
+Last action; a future edit of `escalationReason` would request both fields again.
+
+**1.0.3 correction, implemented.** The code follows this rule: creating a ticket and editing the
+subject or description request `summary` and `lastAction`; commenting, editing or deleting a
+comment, changing category or tags, assigning, moving, reopening, or closing request only
+`ultima_accion`. Previously, commenting and editing a comment requested Summary again and multiplied
+the engine queue. The public and internal versions of the main ticket are preserved.
+
+The public insights contract changes from `motivo` to `summary`. The internal field changes from
+`reason` to `escalationReason` in DTOs, services, and frontend; the existing SQL column
+`escalation_reason` keeps its English name. Previous aliases are neither accepted nor emitted because
+1.0.0 is not yet published. The endpoint that retried an insight is removed: tickets only requests
+generation as a consequence of a valid creation or update.
+
+Reading distinguishes current result, generation, and error. In generation or error without a current
+result it delivers empty text so that the interface shows `—`; it does not present the previous result
+as current. The tests cover the trigger matrix, both ticket types, new JSON,
+rejection of previous names, disappearance of the manual route, and continuity of local drafts
+during automatic polling.
+
+## 23. Card presentation and quick view
+
+The four queues drop the eleven-column table and present **four columns with card-like rows**:
+8 px apart, with a border, rounded corners, and no internal lines or striping. The header is a light
+four-label row, visible from 768 px.
+
+The four columns are:
+
+- **Ticket**: number, priority, and state, stacked. This is the narrow column.
+- **Subject**: the text describing the case (two lines), classification chips, and a muted line
+  with requester and assignee. This is the wide column.
+- **Summary**: Reason (two lines) and Last action (two lines, muted).
+- **Updated**: date and time, plus the **Open** button.
+
+Desktop widths are **12 / 31 / 46 / 11%** from 1280 px, **20 / 34 / 28 / 18%** between 1024 and
+1279 px, and **24 / 30 / 27 / 19%** on tablet. The list fills the available height and leaves 16 px
+at the bottom, the same margin that separates the table from the sidebar.
+
+The whole row opens the quick view with a mouse and with the keyboard (Enter or Space from the
+focused row), with a visible focus ring. **Open** is a real link to `/tickets/{number}` and stops
+click propagation. The number and subject no longer navigate on their own. Below 768 px the card
+stacks in the same order and keeps **Open** at the end; there is no table or horizontal scrolling.
+
+Filters, search, order, incremental pagination, permissions, routes, and data are preserved. The
+change is exclusively presentational.
+
+### 23.1 Quick view
+
+Opening a row shows a native dialog with:
+
+- number, subject, and chips for state, priority, category, subcategory, and tags;
+- the full description, with internal scrolling if needed;
+- Reason and Last action;
+- requester, assignee, created, and updated;
+- **the last non-deleted comment the person is allowed to see**, with author and date, as plain
+  text and without attachments;
+- **Close** and **Open ticket**.
+
+The dialog is titled **with the ticket number only**. The view opens instantly with the row data, which already includes the description. The last comment
+is requested in the background from `GET /api/tickets/{number}`; while it arrives, the block says it
+is loading. If there are no visible comments, the block does not appear. The request is cached per
+ticket while the queue is mounted and discarded when the list reloads. A failure of that request
+does not prevent seeing the rest and does not show a toast: the comment block simply does not
+appear.
+
+The dialog uses `app-dialogo`, traps focus, closes with Escape, and returns focus to the row.
+**Open ticket** navigates to the full detail, which remains the only place with the conversation and
+attachments.
+
+### 23.2 Double-scroll fix
+
+The previous table could exceed its container's height and, in Chromium, its overflow still counted
+toward the document scroll. The result was two scrolls: the list's and the page's. Scrolling the page
+took the header and the sidebar out of view and made the list look broken.
+
+The new list has a single scroll: its own container. The page does not grow with the rows; the
+container clips its content with `contain: paint` in addition to `overflow: auto`, and the list
+header remains visible. The sidebar stays fixed again. The browser test checks
+`documentElement.scrollHeight === clientHeight` with a long list, on PC and mobile, and that reaching
+the end only moves the list container.
+
+### 23.3 Decision record
+
+On 2026-11-23 the owner chose **1A** (four columns), **2C** (quick view with the last comment),
+**3A** (Summary only when the subject or description changes), **4A** (global toast), and **5C**
+(compact dismissible demo notice). No open decisions remain.
+
+### 23.4 Verification
+
+The full backend suite and `go vet` pass; the 275 Angular tests and the production build do too. The
+six browser tests for the quick view and summaries pass on PC and mobile. In Chromium, with twenty
+rows, `documentElement.scrollHeight` was 821 px, equal to the visible height, and the header stayed at
+`y: 71` after scrolling the list 1,200 px. Migration `v1.0.sql` was applied in development with a
+prior backup, and the public→private change is covered against PostgreSQL.
+
+## 24. Row identity without fixed columns
+
+The previous section replaces the identity of the Ticket column with the identity of the whole card:
+there are no fixed columns or horizontal scrolling. The focused row, its focus ring, and the number
+are the reference; **Open** remains at the end of the card.
+
+Navigation, authorization, data, and order do not change. The interface test verifies the focused
+row, opening the quick view with the keyboard, closing with Escape, and **Open** navigation on PC and
+mobile, across the eight themes.
+
+## 25. Incremental consumption of lists
+
+The paginated endpoint and its `page` and `perPage` parameters do not change. The screen requests pages of
+20 items in sequence and accumulates them to present them as a single list. It only requests the
+next one when it exists according to `total`, no other request is in progress, and the marker near the end
+enters the visible area. The response is appended respecting the backend order and avoiding repeated ticket
+numbers.
+
+A change of filter, search, view, type, or order creates a new query: it discards the accumulation,
+returns to `page=1`, and takes the scroll to the top. An error in a later page preserves the previous
+pages and allows retrying exactly the failed one. The screen presents no pagination controls or text
+and does not request pages after reaching the total.
+
+Navigation memory lives only in the frontend and only during the current page session. For
+each queue it preserves query, accumulated tickets, next page, and vertical position to
+restore them when returning from the detail. It does not use persistent storage and is lost on
+reload or closing the tab. It does not change the backend contract, permissions, or JSON response.
+
+The table variant and the card variant share this logic. The indicator, the retryable error, and
+the announcement of how many items were added are presentation; they generate no notifications or ticket
+events.
+
+## 26. Incremental loading inside the scrollable list
+
+In the desktop list, the container becomes the visible root of incremental loading. The marker for
+the next block is evaluated against its internal vertical scroll and keeps the existing anticipation.
+Reaching it requests exactly the next page; several crossings do not create parallel requests and
+the total continues to mark the silent end.
+
+The list preserves the existing paginated response, blocks of 20, and deduplication by number. The
+new available height, visible header, and tooltips are presentation and do not alter endpoint,
+parameters, order, filters, authorization, or JSON structure. On mobile, the marker is observed
+against the normal page scroll.
+
+When returning from a detail, the accumulated blocks and the position of the corresponding container are restored:
+internal scroll on desktop and page scroll on mobile. Memory remains ephemeral and
+is discarded on reload or closing the tab, as in section 25.
+
+The tests verify the observation root in both variants, anticipated loading, exclusion of
+concurrency, restoration of the correct scroll, and error/retry continuity. No backend contract
+changes.
+
+## 27. Implementation: return from Waiting to In progress
+
+### 27.1 Reproduced finding
+
+The comprehensive journey of 2026-10-16 left a main ticket in `en espera` and then entered as
+Support. The state selector only offered escalate, resolve, or close, although the module contract
+admits returning to `en progreso`. The cause is in the visible frontend matrix: it offers the
+action of starting for Development from a new internal ticket and for Support from an internal ticket on hold, but
+omits the same return for Support on the main ticket.
+
+### 27.2 Implemented behavior
+
+When a main ticket is in `en espera`, Support will see **In progress** and can perform that
+transition. It preserves the confirmation and the same endpoint, history, email, and regeneration of Last
+action that already correspond to the movement. The User continues not changing states;
+Development continues not operating the main ticket; the Administrator remains read-only.
+
+No states or routes are added, and the contextual translation of `en espera` does not change: the User continues
+seeing **Waiting for you** and the teams **Waiting**. The tests cover the
+action matrix of main and internal tickets, the absence of unauthorized options, and the real journey
+Waiting → In progress with Support.
+
+### 27.3 Requester response as an automatic transition
+
+The matrix in section 3.1 already promises that the User returns the main ticket from `en espera` to
+`en progreso` upon replying, but the built flow only saves the comment. That discrepancy is
+corrected in the service, not through a new interface action.
+
+When a new comment is created on the main ticket, the service locks and rereads the
+main ticket within the same transaction. If it is still `en espera` and the author is exactly its
+requester (`requester_id`), it saves the comment, changes the state to `en progreso`, and adds the
+history entry attributed to that person. The three operations are confirmed or reverted together.
+The lock guarantees that two simultaneous replies produce two comments, but a single
+transition and a single history entry.
+
+Any new comment from the requester counts as a reply, including the body that is initially
+empty and will later receive attachments. Editing or deleting comments, uploading an attachment afterwards,
+commenting as a watcher, Support, Development, or Administrator, and commenting on the internal ticket do not cause
+the transition. Nor is a main ticket changed that has already stopped being `en espera`.
+
+No additional email is sent for the automatic change: only the notices that
+already correspond to the comment are preserved. The HTTP contract remains the same and returns the comment; the
+screen rereads the detail through its normal flow to show the current state. The transition requests
+**Last action** again only once and does not change permissions, states, or routes.
+
+The tests against PostgreSQL cover the correct requester and the history actor, another
+identity, the comment without a body, the internal thread, and later editing. The transaction includes
+comment, update, and history, and the reread uses `SELECT ... FOR UPDATE`: therefore a failure
+reverts the set and two concurrent replies can observe `en espera` only once. The
+flow does not incorporate any additional email call.
+
+#### 27.3.1 Decision record
+
+The owner decided on 2026-10-20: a single transaction (1A), any new comment even if
+empty (2A), history attributed to the requester (3A), no additional email (4A), exact match
+with `requester_id` (5A), no transition when editing (6A), locking and concurrent rereading
+(7A), and HTTP contract unchanged (8A). No open decisions remain.
+
+## 28. Operational data for reporting
+
+`tickets` preserves authority over states, priorities, assignees, categories, and history.
+It exposes to the Dashboard module a read query with already authorized scope; Dashboard does not import
+ticket repositories or reconstruct permissions. Existing events determine creation,
+first human response, first resolution, reopening, and closing. Automatic events do not count
+as a response. Main and internal tickets keep separate metrics.
+
+Pending age is calculated in open intervals: it is born with the ticket, stops upon
+resolution, and runs again if reopened. The backend returns UTC instants and applies the global zone
+when delimiting periods and exporting. No state, transition, email, or AI summary is modified.
+
+The read repository lives in `modules/tickets/repositories`, reconstructs the state at the cutoff, and
+delivers typed facts to the Dashboard port. A test against PostgreSQL runs the real query
+and validates types, numbers, and non-negative age.
+
+## 29. Strict membership of "My tickets"
+
+`/tickets` is a personal queue calculated with the current state. It contains only:
+
+- tickets assigned to the signed-in account;
+- tickets where that account currently appears as a watcher.
+
+They do not enter because they were opened, requested, or commented on by that person, nor because they lack an
+assignee. When a person is removed from watchers, the ticket disappears from **My tickets** on the
+next update, unless it is still assigned to them. The mention and history remain, but
+do not grant membership again.
+
+The operational role sets the level: Support only gathers main tickets and Development only internal ones. The
+Admin capability does not expand or transform this queue; Support + Admin continues as Support and
+Development + Admin as Development. The other authorized tickets are consulted in **Main
+tickets** and **Internal tickets**, which preserve their current scope.
+
+The API keeps `view=assigned` and `view=watching`; the empty view combines both sets, without
+duplicating a ticket that meets both conditions. Opening and participation through comments are removed from the semantics of `mine`. It does not change who can read a card found from the
+general lists, assign, self-assign, or manage watchers.
+
+### 29.1 Decision record
+
+The owner decided on 2026-10-19: exclude unassigned (1B); exclude opening and comments
+(3A and 9A); strictly separate main tickets for Support and internal tickets for Development (6A); open on
+the combination of assigned and watched (7A); and preserve the operational role when there is
+Admin capability (5A). He also expressly corrected that stopping watching removes the ticket from the
+queue if it is not assigned. No open decisions remain.
+
+## 30. Private comments on the main ticket
+
+The main ticket admits comments with technical visibility `public` or `private`; the visible names
+are **Public / Private** and **Público / Privado**. Every new comment starts as `public`. Support
+can publish both types on any main ticket they can open. Development obtains a precise exception:
+it can write `private` comments on the main tickets it accesses, but never a `public`
+reply to the User. Comments that accompany state movements of the main ticket
+always remain public.
+
+A private comment is read by Support and Development with access to the main ticket, and the pure Administrator
+can audit it read-only. The User does not receive
+the row, a marker, the content, the mentions, or their attachments; the backend applies the exclusion in
+reading, search, and download. Directly requesting a private attachment as a User responds 404.
+The attachment dynamically inherits the visibility of its comment, so changing it also changes
+its access without duplicating files.
+
+Only the author, while retaining permission to comment, can edit the body or toggle
+visibility. The change applies immediately in both directions. The history adds an entry with
+actor, previous visibility, new visibility, and instant, without copying the content. **1.0.3 correction, implemented:** the `comment_visibility_changed` event was not admitted by
+`ticket_history_event_check`, so PostgreSQL aborted the transaction and the screen showed the
+generic error. Migration `v1.0.sql` adds the event to the constraint without changing the data or
+the history filtering; the change in both directions is covered by a test against PostgreSQL.
+Changing from public to private
+cannot withdraw an email already delivered or erase the audited fact, but it presents no additional confirmation
+or warning. Logical deletion preserves the current rules.
+
+Mentions work the same: they validate active technicians or developers, add watchers, and
+send their internal notice. In addition, a new private note notifies by email the assignee and the
+watchers of the main ticket, without duplicates and without sending it to the author. The email contains
+number, subject, author, and link; never body or attachments. The requester is not a recipient.
+
+The User's search excludes private text; the authorized search of Support and Development does
+consider it. If the main ticket is escalated, its private notes remain only on the main ticket:
+they are not copied or projected into the internal conversation. Development can consult them by switching to
+the main ticket view.
+
+The model adds a mandatory visibility with `public` as the initial value for existing rows.
+The creation API accepts the authorized visibility and editing allows changing body and/or
+visibility; responses are filtered before building comments, attachments, watchers,
+AI context, and search results. The tests must cover authorization by role, change in
+both directions, history, search, download by URL, recipients without authorization, movements always
+public, and total absence for the User.
+
+### 30.1 Decision record
+
+The owner decided on 2026-10-19: writing and reading for both teams (1A–2A), selector
+**Public / Private** (3A corrected), permanence only on the main ticket when escalating (4C), attachments with
+inherited privacy (5A), initial `public` (6A), bidirectional change by the author (7B and 11A), two
+AI summaries (8A and 24A), internal notices (9A, 21A–23A), current mentions (10A), chip and background
+(12A), auditing without content (13A), total invisibility for the User (14A), change without notice
+(15C), Development private only (16A), Support with both types (17A), public movements (18A),
+audience-based search (19A), others' attachments as 404 (20A), immediate AI regeneration (25A), and
+administrative reading without editing (26A). No open decisions remain.
+
+## 31. Unified general ticket list
+
+Support, Development, and combined accounts with one of those roles have a single **Tickets**
+module. It lists the **principals** of Incident and Development; internal tickets are reached from
+their principal. **My tickets** remains separate and preserves its personal scope.
+
+The address is `/tickets`, without a `type` parameter. Legacy links with `type` are accepted but the
+parameter is removed from the URL with `replaceUrl`. Back/Forward restores filters and state; no
+Principal/Internal selector is shown.
+
+Development can write **public comments or private notes** in Development tickets. In Incident
+principals its comments remain private. The User only sees public comments and never private notes.
+Support and Development can read private notes; the User cannot infer them.
+
+The list contracts share screen and state, but the permissions and queries of each ticket type remain
+explicit in the backend. The tests verify navigation, permissions and visibility.
+
+## 32. Queues with useful width and legible ends
+
+### 32.1 Finding
+
+The four queues currently limit their content to 88 rem and the shell adds 40 px on each side on
+desktop. On a wide screen both spaces accumulate: the table becomes narrower than
+necessary and its final column may remain outside the capture even though physical width exists. This
+does not match the full presentation the product needs.
+
+### 32.2 Desktop contract
+
+> **1.0.3 supersedes this presentation.** Section 23 replaces the eleven-column table with four
+> card columns; what follows describes the previous contract and is kept as history.
+
+**My tickets** and the general, main, and internal views use all the width given to them by the
+shell. The side menu preserves its current state and behavior; collapsing it is not a requirement
+to obtain the new width. In these queues, the shell leaves 16 px on the left and right on
+desktop and the 88 rem maximum is removed. The reading limits of forms and
+other pages are not altered.
+
+The table distributes the additional space among Subject, Classification, Summary, and Last action without
+reducing typography or row height. From 1440 px, with the menu expanded and normal data,
+it seeks to present the eleven columns without horizontal scrolling. Native scrolling remains
+as a fallback when content, translation, zoom, or a smaller width does not allow it.
+
+Ticket remains fixed at the leading edge and Action becomes fixed at the trailing edge during
+horizontal scrolling. Both use opaque surfaces, theme separators, and stacking order
+that prevents text from being seen behind. The first cell incorporates additional inner space with respect to the
+left edge of the table and the last with respect to the right edge; that air is not obtained by creating
+new outer margins or narrowing the central columns.
+
+Below 768 px the current cards are maintained. Columns, data, truncation,
+order, filters, permissions, routes, incremental loading, and actions do not change.
+
+### 32.3 Verification
+
+The tests cover the four queues, full width, 16 px margin, fixed ends, and outer padding
+of Ticket and Action. The browser journey checks desktop with the menu open and
+collapsed, scrolling at an intermediate width, zoom, visible focus, eight themes, and mobile cards.
+It also confirms that Summary and Last action preserve two legible lines and that Action does not cover the
+previous column.
+
+### 32.4 Decision record
+
+The owner corrected the initial premise on 2026-10-22: the problem was not collapsing the menu but the
+sum of the content maximum and the side margins. He chose to apply the change to the four
+queues (1A), 16 px sides (2A), fix Action to the right (3A), and keep the menu. He added
+inner padding next to the left and right edges. No open decisions remain.
+
+### 32.5 Implementation and verification
+
+The queue compensates 24 px of the shell's desktop padding and leaves 16 px effective per side;
+it removes the 88 rem maximum. The table uses minimums of 72 rem with people and 64 rem without them. Ticket
+incorporates 16 px at the leading edge; Action measures 6 rem, incorporates 16 px at the trailing edge, and remains fixed to
+the right with an opaque separator.
+
+The 252 frontend tests, the boundaries, and the production build passed. The subsequent focused
+regression of the final width passed its 10 tests. Chromium confirmed, with the menu open, 1680 px of
+table within 1920 px and 1200 px within 1440 px, without horizontal scrolling; Action measured 96 px and
+was seen complete. At 390 px the 20 visible cards were preserved. The visual review also checked
+padding, borders, truncation, and focus at the ends.
+
+## 33. Consistency when changing the type of the general list
+
+> **Proposal of 2026-10-23.** The ephemeral journey verified that the switcher can mark
+> Internal while the table keeps Main. The owner chose 2A and closed the review with
+> 3A and 5A. No open decisions remain; explicit approval is pending.
+
+In `/tickets`, **Main** and **Internal** form a single selection: URL, marked button, query,
+and visible rows must always refer to the same type. When changing the option, any
+previous request is invalidated, the table is emptied, and loading is shown until the new type is received. A late
+response of the previous type cannot repopulate it.
+
+Navigation separately preserves remembered filters and results, but only restores them after
+checking that they belong to the current type. API, permissions, filters, order, incremental
+loading, and detail routes do not change.
+
+The regression deliberately delays a response, alternates both types, and checks URL, accessible
+state of the switcher, and visible numbers after each change.
+
+## 34. Manual assignment and operational role in the card
+
+> **Approved, implemented, and verified on 2026-10-30.** The real journey found that Support cannot
+> reassign an internal ticket from its card and that a Support or Development account with
+> Admin capability becomes read-only on tickets. Section 3.3 and section 14 of
+> `usuarios-y-permisos.md` already establish the opposite; the failure was in the interface. API,
+> data model, and backend permissions do not change.
+
+### 34.1 Finding
+
+The card decides who can reassign with two rules that do not match the backend:
+
+1. On an **internal ticket**, `puedeAsignar()` only shows it to Development, while the
+   `Assign` service and decision 50 allow reassignment by **Support and Development**. Since
+   internal tickets are born without dispatch by default, Support sees "No assignee" and has no way to set
+   one.
+2. `soloLectura` is calculated with **administrative capability**, not with the exclusive role. A
+   `soporte` or `desarrollo` account with `isAdmin` true loses the reassign button —and also
+   editing and closing—, although section 14 establishes that **in tickets the operational role
+   prevails**. Only the pure Administrator looks without buttons.
+
+The same rule is repeated in the state control (`acciones-del-ticket.ts`), where closing is
+hidden with the same signal.
+
+And, in addition, the ticket screen returned to the **default view on each reload**, not only when
+opening the ticket. After reassigning an internal ticket, Support jumped to the main ticket and the
+"Ticket assigned" notice disappeared. The view is chosen when opening the ticket and is preserved across reloads.
+
+### 34.2 Contract
+
+- **Manual assignment does not depend on dispatch.** It does not matter whether the ticket was born by shifts,
+  without dispatch, or already assigned: whoever can reassign does so from the card, with the button next to the
+  assignee and its selection window.
+- **On the main ticket, Support reassigns**; **on the internal ticket, Support and Development reassign**, to
+  any active person of the corresponding role. It is decision 50 and the backend matrix.
+- **In tickets the operational role prevails.** Support + Administrator works as Support and
+  Development + Administrator as Development. Administrative capability does not turn the card into
+  read-only; the **pure Administrator** continues looking without buttons (section 14 of
   `usuarios-y-permisos.md`).
-- **Un ticket cerrado sigue necesitando reabrirse antes de reasignarse.** Es el comportamiento
-  actual de la ficha y este cambio no lo altera: primero se reabre, después se asigna. El backend
-  no cambia.
-- **La vista elegida se conserva al recargar.** Asignar, comentar o mover un ticket ya no devuelve
-  a la vista por defecto: quien estaba en el interno sigue en el interno y ve su aviso.
-- No cambian los endpoints, los permisos del servidor, el reparto por turnos, los avisos por correo
-  ni la lista de candidatos.
+- **A closed ticket still needs to be reopened before reassigning.** It is the current behavior
+  of the card and this change does not alter it: first it is reopened, then assigned. The backend
+  does not change.
+- **The chosen view is preserved on reload.** Assigning, commenting, or moving a ticket no longer returns
+  to the default view: whoever was on the internal ticket remains on the internal ticket and sees their notice.
+- Endpoints, server permissions, shift dispatch, email notices,
+  and the candidate list do not change.
 
-### 34.3 Verificación
+### 34.3 Verification
 
-- Prueba de la vista: Soporte abre un interno sin responsable, ve el botón, elige a un
-  desarrollador y la petición sale a `POST /api/tickets/INT-…/assign`.
-- Prueba de la vista: Soporte con capacidad Admin conserva el botón y las acciones de su papel;
-  el Administrador puro sigue sin ellas.
-- Prueba del servicio: la matriz de `puedeAsignar` cubre principal e interno, los cuatro papeles y
-  la capacidad Admin acumulativa.
-- Recorrido de interfaz: Soporte reasigna un interno ya escalado en PC y móvil, y el ticket cambia
-  de bandeja sin perder la vista ni el aviso.
-- Pasaron las 260 pruebas del frontend, las fronteras, la compilación, las pruebas del servicio de
-  tickets y el recorrido de interfaz en PC y móvil. La suite del repositorio de tickets conserva el
-  fallo ambiental conocido de reportería cuando no hay tickets sembrados; no toca este cambio.
+- View test: Support opens an internal ticket without an assignee, sees the button, chooses a
+  developer, and the request goes to `POST /api/tickets/INT-…/assign`.
+- View test: Support with Admin capability preserves the button and the actions of their role;
+  the pure Administrator still lacks them.
+- Service test: the `puedeAsignar` matrix covers main and internal tickets, the four roles, and
+  cumulative Admin capability.
+- Interface journey: Support reassigns an already escalated internal ticket on PC and mobile, and the ticket changes
+  queue without losing the view or the notice.
+- The 260 frontend tests, the boundaries, the build, the ticket service tests,
+  and the interface journey on PC and mobile passed. The ticket repository suite retains the
+  known environmental reporting failure when there are no seeded tickets; it does not touch this change.
 
-## 35. Alta para un solicitante sin cuenta
+## 35. Creation for a requester without an account
 
-> **Aprobada, implementada y verificada el 2026-10-30.** El producto ya dice que Soporte puede abrir un ticket «para quien no
-> tiene acceso a la plataforma» ([propósito-y-alcance.md](../propósito-y-alcance.md)), pero el alta
-> exigía una cuenta activa y rechazaba el correo desconocido. Esta sección hace real esa promesa sin
-> cambiar el modelo de tickets ni los permisos de los demás papeles.
+> **Approved, implemented, and verified on 2026-10-30.** The product already says that Support can open a ticket "for whoever does not
+> have access to the platform" ([propósito-y-alcance.md](../propósito-y-alcance.md)), but creation
+> required an active account and rejected an unknown email. This section makes that promise real without
+> changing the ticket model or the permissions of the other roles.
 
-### 35.1 Hallazgo
+### 35.1 Finding
 
-`POST /api/tickets` acepta `requesterEmail`, pero `solicitante()` busca una cuenta activa por correo
-y, si no la encuentra, responde `tickets.requester.unknown`. Soporte no puede crear el ticket en el
-mismo paso: tiene que ir antes a Usuarios, crear la cuenta y volver. Con AD el camino existe, pero
-también fuera del alta del ticket.
+`POST /api/tickets` accepts `requesterEmail`, but `solicitante()` looks for an active account by email
+and, if it does not find it, responds `tickets.requester.unknown`. Support cannot create the ticket in the
+same step: they must first go to Users, create the account, and return. With AD the path exists, but
+also outside ticket creation.
 
-La cuenta que hace falta es una cuenta normal, con papel `usuario`; no es un solicitante sin cuenta
-ni un ticket sin `requester_id`. El modelo de tickets no cambia.
+The account needed is a normal account, with the `usuario` role; it is not a requester without an account
+nor a ticket without `requester_id`. The ticket model does not change.
 
-### 35.2 Contrato
+### 35.2 Contract
 
-- **Sólo Soporte** puede mandar `requesterEmail`; la regla actual no cambia. El alta añade
-  `requesterName` y `requesterLastName`, que sólo se usan cuando la cuenta no existe.
-- **La cuenta existe y está activa**: se usa tal cual. Los nombres escritos se ignoran.
-- **La cuenta no existe y el método es local**: se crea una cuenta `usuario`, origen `local`, activa,
-  **sin contraseña y sin correo de alta**. No recibe acceso a la plataforma; sirve para identificar
-  al solicitante y recibir los avisos del ticket. Se le puede dar acceso después desde Usuarios.
-  `requesterName` y `requesterLastName` son obligatorios.
-- **La cuenta no existe y el método es AD**: se busca a la persona en el directorio por su correo.
-  Si está, se crea o vincula con los datos del directorio, origen `ad`, sin contraseña local y con
-  papel `usuario`; los nombres del formulario no sustituyen a los del directorio. Si no está, se
-  rechaza con `tickets.requester.notInDirectory` y **no se crea ni el ticket ni la cuenta**.
-- **La cuenta no existe y el método es Keycloak**: no hay búsqueda de personas en el reino, así que
-  se rechaza con `tickets.requester.accountRequired` y se indica que la persona debe existir en
-  Keycloak o entrar una vez. No se crea una cuenta local que no podría entrar por ese método.
-- **La cuenta existe pero está desactivada**: se rechaza con `tickets.requester.inactive`; no se
-  reactiva desde el alta del ticket.
-- **La cuenta y el ticket van juntos**: si la cuenta no se puede crear o vincular, no se numera ni se
-  guarda el ticket. Si el ticket falla después, la cuenta creada en ese intento se conserva y se
-  puede reutilizar; no se deja un ticket a medias.
-- **No se envía correo de alta** al solicitante creado localmente. Los avisos del ticket siguen
-  siendo los de siempre: el solicitante recibe los correos de su ticket y puede responder cuando
-  tenga acceso.
-- **Si la cuenta se crea desde AD**, además del ticket se envía a la persona el correo nuevo
-  `auth.accountCreated` —«Se ha creado tu cuenta en la mesa de ayuda; entra con tu cuenta de la
-  organización»—. No lleva enlace de contraseña ni token. Si el correo falla, el ticket y la cuenta
-  siguen creados y el fallo queda en el log.
-- La respuesta del alta lleva `requesterCreated` y `requesterNotified` para que la pantalla pueda
-  decir lo que pasó: cuenta creada para el ticket (sin acceso) o cuenta creada desde AD con su
-  correo enviado.
-- No cambian el reparto por turnos, la asignación, los avisos, las transiciones ni la ficha del
-  ticket interno. El interno sigue mostrando el solicitante del principal y el desarrollador como
-  responsable.
+- **Only Support** can send `requesterEmail`; the current rule does not change. Creation adds
+  `requesterName` and `requesterLastName`, which are only used when the account does not exist.
+- **The account exists and is active**: it is used as is. The written names are ignored.
+- **The account does not exist and the method is local**: a `usuario` account is created, origin `local`, active,
+  **without a password and without a registration email**. It does not receive access to the platform; it serves to identify
+  the requester and receive the ticket notices. Access can be given later from Users.
+  `requesterName` and `requesterLastName` are mandatory.
+- **The account does not exist and the method is AD**: the person is searched in the directory by their email.
+  If they are there, they are created or linked with the directory data, origin `ad`, without a local password and with
+  the `usuario` role; the form names do not replace those of the directory. If they are not there, it is
+  rejected with `tickets.requester.notInDirectory` and **neither the ticket nor the account is created**.
+- **The account does not exist and the method is Keycloak**: there is no people search in the realm, so
+  it is rejected with `tickets.requester.accountRequired` and it is indicated that the person must exist in
+  Keycloak or sign in once. A local account that could not enter through that method is not created.
+- **The account exists but is deactivated**: it is rejected with `tickets.requester.inactive`; it is not
+  reactivated from ticket creation.
+- **The account and the ticket go together**: if the account cannot be created or linked, the ticket is not numbered nor
+  saved. If the ticket fails afterwards, the account created in that attempt is preserved and can
+  be reused; no half-done ticket is left.
+- **No registration email is sent** to the locally created requester. The ticket notices remain
+  as always: the requester receives the emails of their ticket and can reply when
+  they have access.
+- **If the account is created from AD**, in addition to the ticket, the new email
+  `auth.accountCreated` is sent to the person —"Your account has been created in the help desk; sign in with your organization
+  account"—. It carries no password link or token. If the email fails, the ticket and the account
+  remain created and the failure is recorded in the log.
+- The creation response carries `requesterCreated` and `requesterNotified` so that the screen can
+  say what happened: account created for the ticket (without access) or account created from AD with its
+  email sent.
+- Shift dispatch, assignment, notices, transitions, and the internal ticket card do not change. The internal ticket continues to show the main ticket requester and the developer as
+  assignee.
 
-### 35.3 Interfaz
+### 35.3 Interface
 
-El formulario de alta de Soporte conserva «¿Para quién es el ticket?» y añade **Nombre** y
-**Apellidos** debajo del correo, con una ayuda que dice lo que va a pasar:
+The Support creation form keeps "Who is the ticket for?" and adds **First name** and
+**Last name** below the email, with a help text saying what will happen:
 
-- si la cuenta existe, se usa la que hay;
-- si no existe y la instalación entra con cuentas locales, se crea sólo para el ticket y **no recibe
-  acceso**;
-- si la instalación entra con AD, la persona tiene que estar en el directorio;
-- si entra con Keycloak, la cuenta tiene que existir ya en el reino.
+- if the account exists, the existing one is used;
+- if it does not exist and the installation signs in with local accounts, it is created only for the ticket and **does not receive
+  access**;
+- if the installation signs in with AD, the person must be in the directory;
+- if it signs in with Keycloak, the account must already exist in the realm.
 
-Los campos de nombre no se exigen en la pantalla para no impedir el caso de una cuenta que ya
-existe; el backend los exige sólo cuando tiene que crear la cuenta local. El error vuelve con su
-clave y se lee en el aviso del formulario.
+The name fields are not required on the screen so as not to prevent the case of an account that already
+exists; the backend requires them only when it has to create the local account. The error returns with its
+key and is read in the form notice.
 
-Cuando la cuenta se crea, el ticket lo dice al abrirse: «Cuenta creada para el ticket» si fue
-local, o «Cuenta creada desde el directorio; se le ha enviado el aviso» si fue AD y el correo salió.
-Si el correo falla, el aviso lo dice sin deshacer el alta. El aviso viaja en el servicio del módulo
-y se consume una sola vez; no se pasa por la URL.
+When the account is created, the ticket says so when opened: "Account created for the ticket" if it was
+local, or "Account created from the directory; the notice has been sent" if it was AD and the email went out.
+If the email fails, the notice says so without undoing the creation. The notice travels in the module service
+and is consumed only once; it is not passed through the URL.
 
-### 35.4 Verificación
+### 35.4 Verification
 
-- Servicio: cuenta local creada sin contraseña, sin correo de alta y con papel `usuario`; el ticket
-  queda con esa cuenta como solicitante y con Soporte como creador.
-- Servicio: cuenta existente activa se reutiliza; cuenta inactiva se rechaza; AD encontrado crea o
-  vincula con los datos del directorio; AD no encontrado y Keycloak no encontrado rechazan sin
-  crear ticket.
-- Servicio: si falta nombre o apellidos en la creación local, se rechaza antes de numerar el ticket.
-- Interfaz: Soporte crea un ticket para un correo nuevo y la ficha muestra a esa persona como
-  solicitante y a Soporte en «Lo abrió».
-- Interfaz: con AD, el recorrido usa una persona del directorio; con Keycloak, el intento de un
-  correo desconocido muestra la clave de error y no crea nada.
-- Correo: la cuenta creada desde AD recibe `auth.accountCreated` una sola vez, sin enlace de
-  contraseña; una cuenta existente o vinculada no lo recibe.
-- Interfaz: tras crear una cuenta local o de AD, el alta navega al ticket y el aviso aparece allí,
-  una sola vez.
-- Pasaron las 260 pruebas del frontend, las fronteras, la compilación, las pruebas de los servicios
-  de tickets, usuarios y mail, y el recorrido de interfaz en PC y móvil. La migración `v1.0.1`
-  dejó las 28 filas de plantillas en la base aislada.
+- Service: local account created without a password, without a registration email, and with the `usuario` role; the ticket
+  remains with that account as requester and with Support as creator.
+- Service: existing active account is reused; inactive account is rejected; AD found creates or
+  links with the directory data; AD not found and Keycloak not found reject without
+  creating a ticket.
+- Service: if first name or last name is missing in local creation, it is rejected before numbering the ticket.
+- Interface: Support creates a ticket for a new email and the card shows that person as
+  requester and Support in "Opened by".
+- Interface: with AD, the journey uses a person from the directory; with Keycloak, the attempt with an
+  unknown email shows the error key and creates nothing.
+- Email: the account created from AD receives `auth.accountCreated` once, without a password
+  link; an existing or linked account does not receive it.
+- Interface: after creating a local or AD account, creation navigates to the ticket and the notice appears there,
+  once.
+- The 260 frontend tests, the boundaries, the build, the ticket, user, and mail service tests,
+  and the interface journey on PC and mobile passed. The `v1.0` migration
+  left the 28 template rows in the isolated database.
+
+### 35.5 Subcategory verification (1.0.2)
+
+- The migration `v1.0.sql` was applied twice in a row without error; existing tickets kept a null
+  subcategory, the composite foreign key rejected a subcategory from another category, and the
+  database reached 22 tables.
+- Service: a category without active subcategories accepts a ticket without one and rejects one
+  sent; a category with active subcategories requires it and distinguishes not found, inactive, and
+  mismatch.
+- API: creating a ticket in Software without `subcategoryId` returns `422 tickets.subcategory.required`;
+  the same call with the subcategory returns it in the ticket. Changing category and subcategory in the
+  same `PATCH` saves both; changing to a category without subcategories clears it.
+- Catalog: the Administrator creates, renames, retires, and restores subcategories; Support gets 403 on
+  those routes. The category listing nests `subcategories` and counts their tickets.
+- Both seeders leave six subcategories and no ticket missing one when its category requires it; the demo
+  verification checks the same counts.
+- Backend tests, `go vet`, frontend tests, the production build, and the PC/mobile interface journey pass.
+
+
+## 36. Flow 1.0.4: shared close and auditable returns
+
+**Implemented and verified on 2026-11-24, with migration `v1.0`.**
+
+- **The internal ticket is neither closed by itself nor by hand**: its states end in `resuelto`.
+  Closing the main ticket sets `internal_tickets.closed_at`; the API and UI show `cerrado`, but the
+  stored state remains `resuelto`.
+- **The main ticket is not closed with a pending internal ticket.** The check lives in the backend;
+  the UI does not offer `cerrado` and explains why.
+- **Resolving the main ticket resolves the open internal ticket** with
+  `resolution_kind = cierre_principal`. If Development moves the internal ticket afterwards, the main
+  ticket does not change.
+- **The manual `resuelto → en progreso` return of the main ticket belongs to Support.** It clears
+  `resolved_at`, but history keeps the first `resuelto`.
+- **"Not a code change"** leaves the internal ticket in `resuelto` with
+  `resolution_kind = devuelto` and requires a comment. It is not a close and does not count as
+  Development resolution.
+- **Reporting**: average resolution time excludes internal `devuelto` and `cierre_principal`
+  tickets. The Dashboard shows the returned count and the XLSX exports it.
+- **Existing data**: internal tickets in `cerrado` become `resuelto`; they keep or receive
+  `closed_at` if their main ticket was already closed. The migration is `v1.0.sql`.
+
+## Document control
+
+> **Version 1.0.** Adds request types, the Development main-only flow, independent numbering and Administrator reclassification.
+>
+> **Status:** as-built
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket no longer has its
+> own close: it ends in `resuelto`, and closing the main ticket sets `closed_at` on the internal one.
+> The main ticket cannot be closed while the internal ticket is unresolved; resolving the main
+> ticket resolves the open internal ticket with result `cierre_principal`. "Not a code change"
+> resolves the internal ticket with result `devuelto` and does not count as Development resolution.
+> The manual `resuelto` back to `en progreso` move belongs to Support and leaves the first
+> `resuelto` in history. The backend suite, frontend tests, build, and `v1.0` migration passed.
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** Queues have four card columns and the
+> row opens the quick view with the last visible comment; changing a comment's visibility leaves
+> history; Summary is regenerated only when the subject or description changes; backend results are
+> shown as toasts.
+>
+> **Subcategory amendment, implemented in 1.0.2 on 2026-11-22.** Sections 2.3.3, 2.4, 2.5, 5, and the
+> decision table include the optional second level and its eight error keys.
+>
+> **QA correction, 2026-11-03.** The user history misrepresented the move to `escalado`: it was
+> translated as "En curso", the same as `en progreso`, and looked like a duplicate movement. Now the
+> user reads "moved the ticket to the technical team", with no internal jargon.
+>
+> **Proposal of 2026-10-30, approved, implemented, and verified.** Section 35 allows Support to create a ticket on behalf of a
+> person without an account, creating the account in the same submission. The local account is born without access; with AD
+> the person is required to exist in the directory. Permissions for the other roles and the
+> ticket model do not change.
+>
+> **Correction approved, implemented, and verified on 2026-10-30.** Section 34 corrects the
+> ticket card: manual assignment does not depend on dispatch and, in tickets, the operational role
+> prevails even when the account has administrative capability. The correction reaches the
+> interface, which hid the reassign button on internal tickets from Support and treated Support and
+> Development with Admin capability as read-only. API, data model, and backend permissions do not
+> change.
+>
+> **Coordinated change approved, implemented, and verified on 2026-10-22.** Section 32 corrects the horizontal utilization of
+> the four ticket queues. The owner chose 1A–4A in the review: keep the menu,
+> reduce the outer margin to 16 px, keep Ticket and Action fixed at the ends, and give inner
+> breathing room to the first and last column. The owner approved the scope and the implementation
+> matches `interfaz-y-experiencia.md` and `modules/ai.md`.
+>
+> **Correction approved, implemented, and verified on 2026-10-20.** Section 27.3 corrects the discrepancy between the approved
+> matrix and the comment flow: when the requester replies on a main ticket `en espera`,
+> comment, return to `en progreso`, and history form a single transaction. The owner closed
+> decisions 1A–8A; no open decisions remain. The ticket service tests passed;
+> the full suite only retains the known environmental reporting failure when there are no seeded
+> tickets.
+>
+> **Amendment approved, implemented, and verified on 2026-10-20.** Section 31 merges the general lists
+> into a single **Tickets** module, with Main as the initial view and Internal as the alternative
+> view. The owner closed 1A–25A except 6B, 12B, 14B, 20B, and 25B.
+>
+> **Amendment approved, implemented, and verified on 2026-10-19.** Section 30 adds public and private comments to the
+> main ticket. It expressly replaces the rule that referred all internal conversation to the internal
+> ticket: main tickets that are not escalated also need team coordination. The owner
+> closed and approved decisions 1A–26A. The full backend and frontend suites passed, along with the
+> build and a real check with Support and User.
+>
+> **Amendment approved, implemented, and verified on 2026-10-19.** Section 29 redefines **My tickets** as a strict
+> personal queue: assigned or watched, without including tickets because they were opened or
+> commented on and without including unassigned ones. Support keeps only main tickets and Development only
+> internal ones; the general lists retain access to the rest. Admin capability does not alter the
+> operational role. The owner closed decisions 1B and 3A–9A and approved the document.
+>
+> **Correction approved, implemented, and verified on 2026-10-19.** The test
+> `TestDesarrolloCambiaLaPrioridadDesdeElInterno` found that `ChangePriority` reuses a
+> GORM query with a lock: after locating the internal ticket by `number`, the search for the main ticket
+> mistakenly keeps that same predicate and ends in `tickets.notFound`. Section 18 already establishes
+> the correct behavior. A new locked query is created for each table, a
+> single transaction is preserved, and the regression demonstrates both the update of the
+> main ticket and the returned internal card. Permissions, HTTP contract, interface, emails, and
+> data model do not change. The isolated regression and the entire backend suite passed.
+>
+> **Implemented and verified on 2026-10-18.** Section 28 defines the data sources and temporal
+> semantics that the new Dashboard consumes without changing the ticket flow.
+>
+> **Correction approved, implemented, and verified on 2026-10-16.** Section 27 fixes the gap
+> verified in the browser that prevented Support from returning a main ticket from "Waiting" to
+> "In progress". The owner chose 1A. The 238 frontend tests, its boundaries, and the
+> build passed; the browser executed the real transition on `CS-2026-0011` and confirmed the history and
+> the regeneration of Last action. Permissions, email, and the other transitions do not change.
+>
+> **Amendment approved, implemented, and verified on 2026-10-16.** Section 26 adapts incremental
+> consumption to the new scrollable table container without changing API, data, or permissions. The
+> owner chose 1A–13A. It is coordinated with `interfaz-y-experiencia.md` and corrects the previous
+> prohibition on vertically fixing the header. Nine focused tests, the boundaries, and the
+> build passed; the browser confirmed loading 20→27 and restoration of the internal scroll.
+>
+> **Amendment approved, implemented, and verified on 2026-10-16.** Section 25 defines the incremental
+> loading of the four queues on top of the existing pagination, without changing the API. The
+> owner chose 1A–10A and no open decisions remained. The tests cover appending without
+> duplicates, error and retry, text, and alignment; the build passed. The browser verified the
+> real sequence 20→27, the silent end, and restoration when returning within the same session.
+>
+> **Amendment approved, implemented, and verified on 2026-10-15.** Section 24 declares
+> the Ticket column fixed during horizontal scrolling in the table variants. The
+> owner chose 1A–7A and, after detecting that the previous contract suppressed that scrolling,
+> corrected the threshold with 1A–3A: scrollable table from 768 px and cards only below that. It is
+> coordinated with `interfaz-y-experiencia.md`, does not change module contracts, and leaves no open
+> decisions. The specific test and the build passed; the real check confirmed the threshold,
+> keyboard scrolling, the fixed position, and the eight themes.
+>
+> **Amendment approved, implemented, and verified on 2026-10-15.** Section 23 makes
+> the opening column explicit in the PC table without changing routes, permissions, or the module's
+> response. The owner chose 1B, 2A, 3A, 4A, 5A, 6A, 7A–10A and, in the comprehensive review of this
+> table, 1A–12A, 13B+13C, 14A–24A. He expressly corrected the order of the columns. It is coordinated with
+> `interfaz-y-experiencia.md` and leaves no open decisions. The specific test and the
+> build passed; the real check covered the full table, the intermediate table, and cards.
+>
+> **Amendment approved, implemented, and verified on 2026-10-15.** Section 22 limits
+> Summary to the original approach, renames `reason` to `escalationReason`, and removes the manual
+> retry route. The owner chose 1A–20B with the technical-name corrections; it is coordinated with
+> `modules/ai.md`, `interfaz-y-experiencia.md`, and `arquitectura.md`. No open decisions remain and
+> the implementation matches the approved contract. The migration was applied only in development; the specific AI and
+> ticket tests, the 231 frontend tests, and their build passed. The full backend suite retains the previous failure of priority from an internal ticket, unrelated to this change.
+>
+> **Correction approved, implemented, and verified on 2026-10-15.** Section 21 explicitly
+> links the comment of a movement with its history entry, builds the full context of main and
+> internal tickets, and guarantees that the target state is the one of the displayed ticket. It is
+> coordinated with `modules/ai.md` and `arquitectura.md`; the owner chose 1A–14A, approved the three
+> documents, and no open decisions remain.
+>
+> **Implemented and verified on 2026-10-15, with explicit approval from the owner.** Section 20 preserves previous summaries
+> when a regeneration fails and prevents its refresh from destroying local work. The owner closed
+> 1A–15A, with 8B, and removed the redundant aids from the editor and the valid proposal; no open
+> decisions remain.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section 19 removes the tones and the
+> prior modal from "Improve with AI", keeping a local review by editor before replacing the
+> draft. The owner closed 1A–15A with 3B, 6B, 7A, 10B, and 11B; no open decisions remain.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section
+> 18 removes from the simultaneous view the internal column that remained reserved even when its card was hidden and lowers the comparison width
+> to 1152 px. The owner chose 1A–6A, 7B, and 8B; no open decisions remain.
+>
+> **Implemented and verified on 2026-10-14, with explicit approval from the owner.** Section
+> 17 fixes the simultaneous view of the main and internal tickets so that each conversation has its own scroll
+> and uses the full width.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** Section 16 incorporates the shared priority,
+> its permissions, history, filters, order, and sample data according to 1A–25A. It removes priority
+> from the historical exclusion in section 7. The owner explicitly approved it.
+>
+> **Second noise finding corrected and verified, 2026-10-13.** Although the absence of the internal ticket was already
+> corrected, the seeder showed the same false error when checking a normalized category
+> before creating it. Section 15 extends the rule to all expected absences in the ticket
+> repository. The owner chose and approved 1A–4A; the suite passed against real PostgreSQL.
+>
+> **Finding corrected and implementation verified on 2026-10-13: language and expected query.** Block 8 found
+> a summary in another language and that reading a main ticket that was not escalated prints `record not found` as if
+> it were an error. Section 14 coordinates the AI contract with `docs/modules/ai.md` and silences only
+> that normal absence. The owner chose 1A–12A, with 10B, and explicitly approved the proposal
+> on 2026-10-13.
+>
+> **Amendment implemented and verified on 2026-10-08: writing capability in the detail.** Section
+> 13 makes the detail decide whether help is offered according to role, permission, and a configured AI.
+> The owner approved 1A–3A and the correction that keeps AI mandatory.
+>
+> **Correction approved and implemented on 2026-10-08.** The implementation review found that Playwright cannot
+> open a ticket on a sealed installation without AI: the mandatory block acts first. The
+> owner kept AI mandatory. The expected evidence is corrected without changing the contract or
+> allowing the product without a configured engine. The final evidence follows this correction.
+>
+> **Amendment implemented and verified on 2026-10-08: AI writing improvement.** Section 12
+> describes the editors that can request it and how `tickets` gives `ai` the minimum authorized
+> context. Decisions 1A–21A were approved; backend, frontend, and Playwright passed on PC and
+> mobile without touching production.
+>
+> **Correction proposed on 2026-10-08.** The route initially assigned to `/api/ai/**` contradicted
+> the rule requiring a ticket screen to use its own API. The owner chose 20A:
+> `tickets` publishes the operation, validates, and delegates to `ai`. It required documentary approval before
+> implementing; the owner explicitly approved it.
+>
+> **Correction proposed on 2026-10-08.** The global HTTP timeout of 60 seconds is less than the 240
+> seconds allowed by the engine. The owner chose 21A: this route sets 270 seconds and no
+> other one changes. The owner explicitly approved the adjustment.
+>
+> **Amendment proposed on 2026-10-06.** What exists remains as-built. Section 11 adapts the
+> summaries and notices to the global language: the API returns one text per field and emails are no longer
+> grouped by account language. The review was closed and the proposal was approved.
+>
+> **Amended on 2026-09-27 (third time)**, at the owner's request, upon using it: **tags
+> can now be maintained** —they are created, **renamed** (and the change applies to **all** tickets
+> that carry it) and **retired** (and removed from those tickets, asking first)—, because on the
+> screen there was no way to create or correct them and **categories took all the
+> spotlight**. They still **emerge on their own** when written in a ticket: there is no need to register them to
+> use them. And the **two halves of the screen have the same weight** (decision 72).
+>
+> **Amended on 2026-09-27 (second time)**, at the owner's request, upon using it: the list has **a
+> single search button** that opens a modal with all criteria, with a summary of what is filtered
+> (section 5 and `docs/interfaz-y-experiencia.md`, section 3.3) —the three filter rows ate up the
+> screen and **the category row overflowed**—; and the **ticket view when opening it** becomes the one of the
+> role of the person looking, with "Both" showing **only the two conversations** (section 5).
+>
+> **Amended on 2026-09-27**, when the owner requested **categories and tags** to group and
+> search: **`ticket_categories`** is born —"Network", "Software x", "Licenses"…— with which **every ticket
+> is born classified** (there is never one without a category, and the database itself guarantees it) and which can be
+> corrected later, and **`ticket_tag_names`**
+> —optional, **lowercase and hyphenated** (`red-wifi`),
+> with suggestions from those that already exist—. **The category and tags belong to the main ticket** and the
+> internal ticket inherits them when read. Both serve to **filter** (chips) and to **search** (they enter the
+> same text box). The catalog is maintained by **Support and the Administrator**, and **retiring** a
+> category is **only the Administrator's** job. Decisions 64 to 68.
+>
+> **Amended on 2026-09-27**, when the owner requested **being able to tag other technicians and
+> developers** so they become participants in the ticket: the concept of **watcher** is born, which **is not
+> the same as the assignee** —the ticket has **at most one assignee** (still optional,
+> as it was) **and many watchers**—. Tagging is done **by writing in the comment** (`@` or the editor
+> button), the name is **highlighted as a mention**, and whoever reads it sees who is being called. Watchers
+> **appear in their "My tickets" with their own chip** —currently All · Assigned ·
+> Watching, according to section 29—, are seen
+> in the card as **"Watchers"** and **receive the same notices as the assignee**. Tagging belongs to
+> **Support and Development**. Decisions 58 to 63, and a **new email template** (the eleventh).
+>
+> **And the owner added, in the same batch**, that **a watcher can be removed** and that **any technician or developer
+> can do it**: that requires **storing watchers in their own
+> table** —the remover is not the author of the comment and cannot rewrite it— and leaves a rule that must
+> be said out loud: **removing prevails over what was already written**, so the mention remains in the
+> comment but **does not add them again**; it returns only if someone mentions them **again** (decision
+> 63). Removing someone **is recorded in the ticket history**.
+>
+> **Amended on 2026-09-27**, when the owner requested **two new columns in the list** written by
+> the `ai` module —**"Reason"** and **"Last action"**, in Spanish and English—, and **two names that
+> change**: "Number" becomes **"Ticket"** and "Last update", **"Update date"**
+> (decisions 56 and 57). This module **does not change schema**: it is `ai` that stores its texts in its
+> own table, and here they are only **requested** when moving the ticket and **read in bulk** to paint the
+> list. The only new endpoint is the regenerate button, and it belongs to this module.
+>
+> **Amended on 2026-09-26**, when the owner requested **two things about attachments**: that **text and code
+> files** can be sent —a `.sql` did not go in, and that is what is sent when the case is
+> a query that fails or a deployment that does not start: **forty-two extensions** are added
+> (decision 54)—, and that **images and video do not take the full width** of the conversation, but rather a
+> **cap of 480 × 360** that when clicked opens **in the large viewer** to see it whole and download it,
+> with video as a **thumbnail with its play button** (decision 55).
+>
+> **Amended on 2026-09-26**, when the owner requested that **the queue be "mine"** and that it be possible to
+> see **everything** from its own place: `GET /api/tickets` debuts the **`mine`** filter —what is assigned to
+> me or what I currently watch (decision 51, replaced by section 29)—, **the Queue becomes My
+> tickets** with a type chip for Support and Development, and the `tickets` module gains **two lists**:
+> **Main tickets** and **Internal tickets**, for both teams (decision 52). **"Assign to me"
+> leaves the queue** —reassignment is done inside the ticket, which is where you see who it is being passed
+> to, and with the usual rules— and rows say **"Open"** (decision 53). **No changes to the
+> data model, transitions, or permissions**: the only new thing in the backend is the filter.
+>
+> **Amended on 2026-09-26**, when the owner requested that **attachments be seen inside the text**,
+> in the place where they are written and in the order in which they are loaded: the text of a ticket and of a
+> comment **cease to be plain text and become formatted HTML**, and **inside goes everything that is
+> attached** —images and videos as visible elements, PDF and other files as
+> links—. **It looks the same when reading as when writing**: the preview is also there while editing,
+> which is what was requested. **Four video extensions** are added (`mp4`, `webm`, `mov`, `avi`) and
+> **five decisions** (45 to 49). **Emails are not touched**: none carries the text of the ticket or of
+> the comments.
+>
+> **It is the most expensive decision in this document**, and it is taken knowingly: formatted text opens
+> the door to hand-written HTML, and therefore it enters with a **tag whitelist**, with **no
+> address stored in the text** —attachments are referenced by name and the address is
+> resolved when painting— and with the queue search **removing tags before searching**.
+>
+> **Becomes as-built on 2026-09-26**: what this document describes is what the code does, backend
+> and screens.
+>
+> Approved by the owner on 2026-09-22 **after three question-based reviews**: the
+> first fixed the six model and API decisions (the two tables, the identifiers, the
+> `svg`, re-escalation, the prefix screen, and 9999); the second, the missing transitions, ticket editing, the three ways to touch a password, and six technical gaps
+> —the most serious, that 25 MB attachments would never have arrived because of the nginx limit—; and the
+> third, when writing `flujo_incidente.md`, the **return to Support** (rule 8) and who resolves the
+> main ticket (rule 5, which changed).
+>
+> It is the third document in the chain. With it, **`auth`, `users`, and `tickets` are ready to
+> be implemented**, in that order. `flujo_incidente.md` comes later and does not block starting with `auth`.
+>
+> **Amended on 2026-09-25**, when writing the backup script, with an **owner decision**:
+> attachments no longer live loose at the root of `_files/` and move to the **folder of their ticket**
+> (`_files/2026/CS-2026-0042/`), with the internal ticket in its own. Section 2.3 explains how it ends up, and the
+> file name is still generated: what changes is where it is stored, not how it is called.
+>
+> **Amended on 2026-09-24**, when starting to implement it, with the question-based review prior
+> to code. Five things:
+>
+> 1. Section 0 said that the matrix of `docs/usuarios-y-permisos.md` was missing the row for
+>    **closing the internal ticket**. **It was already there** —the 2026-09-22 amendment added it, as
+>    the header of this same document recounts—. It is a typo and is corrected; nothing changes.
+> 2. The endpoint table in section 5 had `GET` and `PUT /api/settings`, which **are not from this
+>    module**: they live in `docs/modules/settings.md`, which also already lists them. They are removed from here.
+> 3. Section 3.3 did not say **among whom** an internal ticket is dispatched when the Administrator
+>    activates its dispatch. It is fixed: among active users with the `desarrollo` role, with the same
+>    shift criterion. **It is an owner correction**: internal tickets are born **without dispatch** and
+>    dispatch is **configurable by the Administrator**, which is the value the database already brings.
+> 4. The matrix debuts the row for **reopening the internal ticket** (Support): the transition existed in
+>    section 3.2 and was not visible in the matrix.
+> 5. The Administrator queue carries a **type chip** (Main · Internal · All), because it sees
+>    both and needs to be able to separate them (`docs/interfaz-y-experiencia.md`, section 3.3).
+>
+> And four others that came out **when writing the service** and that the model had not resolved: the reason
+> for a **re-escalation** goes as a comment on the internal ticket (30), a **closed ticket is not edited** (31),
+> the two internal notices go to one person and not to the whole team (32), and the assignee of an internal ticket
+> comes from Development (33). All are from the owner, from 2026-09-24, and are in the fourth review.
+>
+> **Amended on 2026-09-24**, when building the screens: section 8 stops listing
+> "the numbering prefix screen" as a screen of this module —it is configured in
+> **Settings**, with the rest of the installation, and its endpoints belong to `settings`—, and the document
+> collects the four decisions that came up when making them (the fifth review): **"New ticket" for
+> Support** —its menu debuts the entry, because it can create on behalf of another person and that permission had no
+> door; owner correction—, escalation **in a dialog**, attachments **with
+> preview**, and that **the detail is a single screen for the four roles**.
+>
+> **Amended on 2026-09-24, when writing `docs/modules/settings.md`** (approved by the owner the
+> same day): this table was called `ticket_number_settings` and **only collected the prefix**, when
+> dispatch and the notices of section 3.3 did not fit anywhere. It is renamed
+> **`ticket_settings`** and collects the five things: the prefix, assignment, and the notice for main and internal
+> tickets.
+>
+> **Implementation status (2026-09-24): the module is complete**, backend and screens. The backend
+> —the eight tables, numbering, dispatch, endpoints, and the eight emails— is tested
+> end to end; the screens —the queue, the create form, and the detail with the double view— are done and
+> tested in a browser, on PC and mobile. The seven tables in
+> `v1.0.sql`, race-free numbering, shift dispatch, the thirteen endpoints, the seven email
+> notices, and **78 end-to-end checks** against the development environment,
+> reading emails from the test mailbox: creation with its dispatch, triage, escalation, the two
+> synchronization rules, the return, re-escalation, closing, reopening, comments
+> (edit, delete), attachments (upload, download, the invalid extension, the svg, the 25 MB), and the
+> permissions of the four roles. **The screens are missing.**

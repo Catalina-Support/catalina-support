@@ -1,6 +1,6 @@
-# Frontend de desarrollo: Node 24 LTS + el proyecto Angular. El código entra por
-# volumen desde la máquina (ver dev.yml); el node_modules vive en un volumen con
-# nombre, que Docker rellena con lo que instala esta imagen.
+# Development frontend: Node 24 LTS + the Angular project. The code is mounted as
+# a volume from the machine (see dev.yml); node_modules lives in a named
+# volume, which Docker fills with what this image installs.
 FROM node:24-alpine
 
 WORKDIR /app

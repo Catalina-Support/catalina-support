@@ -7,17 +7,17 @@ import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { TranslationService } from '../../core/i18n/translation.service';
-import { SessionService, type Usuario } from '../../core/services/session.service';
+import { SessionService, type User } from '../../core/services/session.service';
 import { TicketPage } from './ticket-page';
-import { TicketVista } from './ticket-vista';
-import { type DetalleDeTicket } from './tickets.service';
+import { TicketView } from './ticket-view';
+import { type DetailOfTicket } from './tickets.service';
 
 /**
- * **Dónde vive el desplegable de acciones** (decisión 78), que es lo que se prueba aquí: con un solo
- * ticket a la vista hay **un control** en la fila de arriba; con los dos, **uno por columna**, porque
- * cada ticket tiene su estado y desde un solo control no se sabría a cuál se le cambia.
+ * **Where the actions dropdown lives** (decision 78), which is what is tested here: with a single
+ * ticket in sight there is **one control** in the top row; with both, **one per column**, because
+ * each ticket has its status and from a single control it would not be known which one is being changed.
  *
- * El resto de la pantalla —lo que manda cada control, la vista doble— se prueba en las otras suites.
+ * The rest of the screen —what each control sends, the dual view— is tested in the other suites.
  */
 
 const ANA = {
@@ -25,16 +25,16 @@ const ANA = {
   name: 'Ana',
   lastName: 'Ruiz',
   email: 'ana@demo.com',
-  role: 'usuario',
+  role: 'user',
 };
 
-const PRINCIPAL: DetalleDeTicket = {
+const MAIN: DetailOfTicket = {
   ticket: {
     number: 'CS-2026-0001',
     internal: false,
     subject: 'No va la red',
     description: '',
-    state: 'nuevo',
+    state: 'new',
     child: 'INT-CS-2026-0001',
     requester: ANA,
     createdAt: '2026-09-28T08:00:00Z',
@@ -45,13 +45,13 @@ const PRINCIPAL: DetalleDeTicket = {
   history: [],
 };
 
-const INTERNO: DetalleDeTicket = {
+const INTERNAL: DetailOfTicket = {
   ticket: {
     number: 'INT-CS-2026-0001',
     internal: true,
     subject: 'No va la red',
     description: '',
-    state: 'en progreso',
+    state: 'in_progress',
     parent: 'CS-2026-0001',
     requester: ANA,
     createdAt: '2026-09-28T08:00:00Z',
@@ -63,8 +63,8 @@ const INTERNO: DetalleDeTicket = {
 };
 
 /**
- * jsdom no trae el `<dialog>` nativo que usa `app-dialogo`. La pantalla monta dos —el de borrar un
- * comentario y el visor—, así que basta con que abrir y cerrar no revienten.
+ * jsdom does not bring the native `<dialog>` that `app-dialog` uses. The screen mounts two —the delete a
+ * comment one and the viewer—, so it is enough that opening and closing do not crash.
  */
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -78,11 +78,11 @@ beforeAll(() => {
 
 describe('TicketPage', () => {
   let http: HttpTestingController;
-  let usuario: WritableSignal<Usuario | null>;
+  let user: WritableSignal<User | null>;
 
   beforeEach(async () => {
     localStorage.clear();
-    usuario = signal<Usuario | null>(null);
+    user = signal<User | null>(null);
 
     await TestBed.configureTestingModule({
       imports: [TicketPage],
@@ -90,15 +90,15 @@ describe('TicketPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        // La sesión se sustituye por lo único que mira la pantalla: quién ha entrado y su papel.
+        // The session is replaced by the only thing the screen looks at: who signed in and their role.
         {
           provide: SessionService,
-          useValue: { usuario, esAdministrador: signal(false) },
+          useValue: { user, isAdministrator: signal(false) },
         },
       ],
     }).compileComponents();
 
-    TestBed.inject(TranslationService).cambiar('es');
+    TestBed.inject(TranslationService).change('es');
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -107,36 +107,36 @@ describe('TicketPage', () => {
     localStorage.clear();
   });
 
-  /** Deja correr las promesas: el backend de prueba contesta en el acto. */
+  /** Lets the promises run: the test backend answers immediately. */
   function esperar(): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve));
   }
 
-  /** Monta la pantalla con un principal que tiene interno, que es cuando existe la vista doble. */
+  /** Mounts the screen with a main ticket that has an internal one, which is when the dual view exists. */
   async function montar(
-    rol = 'soporte',
-    internoDetalle: DetalleDeTicket = INTERNO,
+    role = 'support',
+    internalDetail: DetailOfTicket = INTERNAL,
   ): Promise<ComponentFixture<TicketPage>> {
-    usuario.set({
+    user.set({
       id: 1,
       name: 'María',
       lastName: 'Pérez',
       email: 'maria@demo.com',
-      role: rol,
+      role: role,
       origin: 'local',
       factory: false,
     });
 
     const fixture = TestBed.createComponent(TicketPage);
-    fixture.componentRef.setInput('numero', 'CS-2026-0001');
-    // `ngOnInit` arranca la carga: el principal, su interno, los responsables y las categorías.
+    fixture.componentRef.setInput('number', 'CS-2026-0001');
+    // `ngOnInit` starts loading: the main one, its internal one, the assignees and the categories.
     fixture.detectChanges();
 
-    http.expectOne('/api/tickets/CS-2026-0001').flush(PRINCIPAL);
+    http.expectOne('/api/tickets/CS-2026-0001').flush(MAIN);
     await esperar();
     fixture.detectChanges();
 
-    http.expectOne('/api/tickets/INT-CS-2026-0001').flush(internoDetalle);
+    http.expectOne('/api/tickets/INT-CS-2026-0001').flush(internalDetail);
     await esperar();
     fixture.detectChanges();
 
@@ -151,108 +151,108 @@ describe('TicketPage', () => {
     return fixture;
   }
 
-  /** Pulsa el conmutador de la vista por su texto. */
-  function verLosDos(host: HTMLElement, fixture: ComponentFixture<TicketPage>): void {
-    const boton = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+  /** Presses the view switch by its text. */
+  function viewTheDos(host: HTMLElement, fixture: ComponentFixture<TicketPage>): void {
+    const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (candidato) => candidato.textContent?.trim() === 'Los dos',
     );
-    expect(boton).toBeTruthy();
-    boton!.click();
+    expect(button).toBeTruthy();
+    button!.click();
     fixture.detectChanges();
   }
 
-  it('con un solo ticket hay un desplegable, en la fila de arriba', async () => {
+  it('with a single ticket there is one dropdown, in the top row', async () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    // Uno solo, y **fuera** de las vistas de ticket: vive en la cabecera de la página.
-    expect(host.querySelectorAll('app-acciones-del-ticket').length).toBe(1);
-    expect(host.querySelector('app-ticket-vista app-acciones-del-ticket')).toBeNull();
+    // Only one, and **outside** the ticket views: it lives in the page header.
+    expect(host.querySelectorAll('app-ticket-actions').length).toBe(1);
+    expect(host.querySelector('app-ticket-view app-ticket-actions')).toBeNull();
   });
 
-  it('el chip de la cabecera es el del ticket cuyo número se enseña, no el del principal', async () => {
-    const resuelto: DetalleDeTicket = {
-      ...INTERNO,
-      ticket: { ...INTERNO.ticket, state: 'resuelto' },
+  it('the header chip belongs to the ticket whose number is shown, not the main one', async () => {
+    const resolved: DetailOfTicket = {
+      ...INTERNAL,
+      ticket: { ...INTERNAL.ticket, state: 'resolved' },
     };
-    const fixture = await montar('desarrollo', resuelto);
+    const fixture = await montar('development', resolved);
     const host = fixture.nativeElement as HTMLElement;
 
-    // Desarrollo entra por el interno: la cabecera enseña el `INT-…` y su chip tiene que decir
-    // «Resuelto», no el «En progreso» del principal.
+    // Development enters through the internal one: the header shows the `INT-…` and its chip has to say
+    // "Resolved", not the main one's "In progress".
     expect(host.querySelector('h1')?.textContent?.trim()).toBe('INT-CS-2026-0001');
-    expect(host.querySelector('app-estado')?.textContent).toContain('Resuelto');
+    expect(host.querySelector('app-status')?.textContent).toContain('Resuelto');
   });
 
-  it('con los dos tickets hay uno por columna, en la cabecera de cada una', async () => {
+  it('with both tickets there is one per column, in each column header', async () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    verLosDos(host, fixture);
+    viewTheDos(host, fixture);
 
-    const columnas = [...host.querySelectorAll('app-ticket-vista')];
-    expect(columnas.length).toBe(2);
+    const columns = [...host.querySelectorAll('app-ticket-view')];
+    expect(columns.length).toBe(2);
 
-    const pagina = host.querySelector('main');
-    expect(pagina?.className).toContain('max-w-none');
-    expect(pagina?.className).toContain('overflow-hidden');
+    const page = host.querySelector('main');
+    expect(page?.className).toContain('max-w-none');
+    expect(page?.className).toContain('overflow-hidden');
 
-    // **Uno en cada columna**: no hay un control único de arriba del que no se sabría a quién cambia.
-    for (const columna of columnas) {
-      expect(columna.querySelectorAll('header app-acciones-del-ticket').length).toBe(1);
-      expect(columna.className).toContain('overflow-y-auto');
-      expect(columna.getAttribute('role')).toBe('region');
-      expect(columna.getAttribute('tabindex')).toBe('0');
+    // **One in each column**: there is no single control above from which it would not be known whom it changes.
+    for (const column of columns) {
+      expect(column.querySelectorAll('header app-ticket-actions').length).toBe(1);
+      expect(column.className).toContain('overflow-y-auto');
+      expect(column.getAttribute('role')).toBe('region');
+      expect(column.getAttribute('tabindex')).toBe('0');
     }
 
-    expect(host.querySelectorAll('app-acciones-del-ticket').length).toBe(2);
+    expect(host.querySelectorAll('app-ticket-actions').length).toBe(2);
   });
 
-  it('el botón de volver es un icono a la izquierda del número y sigue llevando a la bandeja', async () => {
+  it('the back button is an icon to the left of the number and still leads to the inbox', async () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
     const router = TestBed.inject(Router);
     const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    const volver = host.querySelector<HTMLButtonElement>('button[aria-label="Volver"]');
-    expect(volver).toBeTruthy();
+    const backButton = host.querySelector<HTMLButtonElement>('button[aria-label="Volver"]');
+    expect(backButton).toBeTruthy();
 
-    // **A la izquierda del número**: el botón va antes que el `h1` en la cabecera.
-    const cabecera = host.querySelector('main > div');
-    const primero = cabecera?.firstElementChild;
+    // **To the left of the number**: the button goes before the `h1` in the header.
+    const header = host.querySelector('main > div');
+    const primero = header?.firstElementChild;
     expect(primero?.querySelector('button[aria-label="Volver"]')).toBeTruthy();
     expect(primero?.querySelector('h1')).toBeTruthy();
 
-    volver!.click();
+    backButton!.click();
     fixture.detectChanges();
 
     expect(navegar).toHaveBeenCalledWith(['/my-tickets']);
   });
 
-  it('conserva la vista del interno al recargar después de un cambio', async () => {
+  it('keeps the internal view when reloading after a change', async () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    // Soporte elige el interno a mano: no es su vista por defecto, pero es donde está trabajando.
-    const interno = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
+    // Support chooses the internal one by hand: it is not their default view, but it is where they are working.
+    const internal = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (candidato) => candidato.textContent?.trim() === 'Interno',
     );
-    expect(interno).toBeTruthy();
-    interno!.click();
+    expect(internal).toBeTruthy();
+    internal!.click();
     fixture.detectChanges();
 
-    const vista = fixture.debugElement.query(By.directive(TicketVista))
-      .componentInstance as TicketVista;
-    expect(vista.detalle().ticket.internal).toBe(true);
+    const view = fixture.debugElement.query(By.directive(TicketView))
+      .componentInstance as TicketView;
+    expect(view.detail().ticket.internal).toBe(true);
 
-    // Y un cambio del ticket recarga los datos: **la vista no puede volver al principal**.
-    vista.cambio.emit();
+    // And a ticket change reloads the data: **the view cannot go back to the main one**.
+    view.change.emit();
 
-    http.expectOne('/api/tickets/CS-2026-0001').flush(PRINCIPAL);
+    http.expectOne('/api/tickets/CS-2026-0001').flush(MAIN);
     await esperar();
     fixture.detectChanges();
 
-    http.expectOne('/api/tickets/INT-CS-2026-0001').flush(INTERNO);
+    http.expectOne('/api/tickets/INT-CS-2026-0001').flush(INTERNAL);
     await esperar();
     fixture.detectChanges();
 
@@ -264,8 +264,8 @@ describe('TicketPage', () => {
     await esperar();
     fixture.detectChanges();
 
-    const recargada = fixture.debugElement.query(By.directive(TicketVista))
-      .componentInstance as TicketVista;
-    expect(recargada.detalle().ticket.internal).toBe(true);
+    const recargada = fixture.debugElement.query(By.directive(TicketView))
+      .componentInstance as TicketView;
+    expect(recargada.detail().ticket.internal).toBe(true);
   });
 });

@@ -1,36 +1,36 @@
 @import 'tailwindcss';
 
 /*
- * Dónde están las clases. Tailwind v4 busca solo, pero aquí se lo decimos **explícitamente**: en
- * este proyecto las plantillas no son archivos `.html`, van dentro de los componentes `.ts`, y con
- * la detección automática no generaba **ni una sola utilidad** —la página salía como texto sin
- * estilos—. Declararlo es además lo que hace que las clases nuevas no dependan de una heurística.
+ * Where the classes are. Tailwind v4 searches on its own, but here we say it **explicitly**: in
+ * this project the templates are not `.html` files, they live inside `.ts` components, and with
+ * automatic detection it generated **not a single utility** —the page showed up as text without
+ * styles—. Declaring it is also what keeps new classes from depending on a heuristic.
  *
- * La ruta es relativa a este archivo (`src/styles.css`).
+ * The path is relative to this file (`src/styles.css`).
  */
 @source './app';
 @source './index.html';
 
 /*
- * LOS COLORES NO SE ESCRIBEN A MANO EN LOS COMPONENTES: salen de aquí
- * (docs/interfaz-y-experiencia.md, sección 6.2).
+ * COLORS ARE NOT WRITTEN BY HAND IN COMPONENTS: they come from here
+ * (docs/interfaz-y-experiencia.md, section 6.2).
  *
- * Cada color se declara **una sola vez** con `light-dark(claro, oscuro)`: cuál de los dos se usa lo
- * decide `color-scheme`, y `color-scheme` lo decide el tema. Así no hay dos listas de colores que se
- * puedan desincronizar —el riesgo de escribir la paleta dos veces— y añadir una paleta nueva son
- * unas líneas.
+ * Each color is declared **only once** with `light-dark(light, dark)`: which of the two is used is
+ * decided by `color-scheme`, and `color-scheme` is decided by the theme. This way there are no two color lists
+ * that can get out of sync —the risk of writing the palette twice— and adding a new palette is
+ * a few lines.
  *
- * El tema se elige con un atributo en `<html>`:
- *   - sin atributo → los dos temas de fábrica, siguiendo al sistema (lo que pida el navegador)
- *   - `data-theme="<tema>"` → lo fuerza. Hay ocho: dos de fábrica (`claro`, `oscuro`) y seis fijos
- * Lo pone `ThemeService` y, antes de arrancar, `main.ts`. **Nunca un script incrustado en el
- * `index.html`**: la CSP de producción es `script-src 'self'` y no lo permitiría.
+ * The theme is chosen with an attribute on `<html>`:
+ *   - no attribute → the two factory themes, following the system (what the browser asks for)
+ *   - `data-theme="<theme>"` → forces it. There are eight: two factory ones (`light`, `dark`) and six fixed ones
+ * `ThemeService` sets it and, before starting, `main.ts` does. **Never an inline script in
+ * `index.html`**: the production CSP is `script-src 'self'` and would not allow it.
  *
- * Los nombres están en español porque son los del producto, y son los mismos que usan las clases de
- * Tailwind (`bg-superficie`, `text-apagado`).
+ * The names are in Spanish because they are the product's, and they are the same ones used by the
+ * Tailwind classes (`bg-superficie`, `text-apagado`).
  */
 :root {
-  /* Por defecto, claro u oscuro según lo que pida el sistema. */
+  /* By default, light or dark according to what the system asks for. */
   color-scheme: light dark;
 
   --fondo: light-dark(#f5f6f8, #14181d);
@@ -41,10 +41,10 @@
   --texto: light-dark(#1b2430, #eef1f5);
   --texto-apagado: light-dark(#5a6572, #a9b3c0);
   /*
-   * El color institucional **lo pone la instalación** (docs/modules/settings.md): el administrador
-   * elige uno y el backend calcula los cuatro valores que hacen falta para que se lea en los dos
-   * temas de fábrica. Esto de aquí es el de fábrica, y `BrandService` lo sobrescribe en cuanto lo
-   * lee. Los seis temas fijos no lo usan: llevan su propio acento.
+   * The institutional color **is set by the installation** (docs/modules/settings.md): the administrator
+   * chooses one and the backend computes the four values needed for it to read well on both
+   * factory themes. This one here is the factory one, and `BrandService` overrides it as soon as it
+   * reads it. The six fixed themes do not use it: they carry their own accent.
    */
   --institucional-claro: #1d4ed8;
   --institucional-oscuro: #7ea2ff;
@@ -60,7 +60,7 @@
   --aviso: light-dark(#8a5300, #f0c070);
   --aviso-suave: light-dark(#fdf3e2, #352c1b);
   --foco: light-dark(#1d4ed8, #7ea2ff);
-  /* Dos series que deben distinguirse incluso cuando el acento del tema cambia. */
+  /* Two series that must be distinguishable even when the theme's accent changes. */
   --dashboard-created: var(--primario);
   --dashboard-closed: light-dark(#9a4d00, #ffd166);
 
@@ -73,33 +73,33 @@
 }
 
 /*
- * Forzar uno de los dos temas de fábrica es cambiar `color-scheme`: sus colores ya están declarados
- * arriba, con `light-dark()`. Son los dos **personalizables**, los que llevan el color institucional
- * que fija el administrador.
+ * Forcing one of the two factory themes means changing `color-scheme`: their colors are already declared
+ * above, with `light-dark()`. They are the two **customizable** ones, the ones that carry the institutional color
+ * set by the administrator.
  */
-:root[data-theme='claro'] {
+:root[data-theme='light'] {
   color-scheme: light;
 }
 
-:root[data-theme='oscuro'] {
+:root[data-theme='dark'] {
   color-scheme: dark;
 }
 
 /* ============================================================================================
- * Los seis temas fijos (docs/interfaz-y-experiencia.md, sección 6.2)
+ * The six fixed themes (docs/interfaz-y-experiencia.md, section 6.2)
  *
- * Cada uno es **un conjunto de valores de las mismas variables**, y ninguno toca los componentes:
- * añadir un tema nuevo es copiar un bloque y cambiar los colores. Todos tienen **su propio color de
- * acento** (decisión del responsable, 2026-09-23), elegido para no confundirse con los colores de
- * estado: el verde, el rojo y el ámbar ya significan algo.
+ * Each one is **a set of values for the same variables**, and none touches the components:
+ * adding a new theme is copying a block and changing the colors. All have **their own accent
+ * color** (owner's decision, 2026-09-23), chosen so as not to be confused with the state
+ * colors: green, red and amber already mean something.
  *
- * Los contrastes están medidos —texto sobre fondo, texto apagado, acento, el texto del botón y los
- * tres colores de estado sobre su fondo— y **hay una prueba que los vuelve a medir en el navegador
- * para los ocho temas**: una paleta que no se lee no entra.
+ * Contrasts are measured —text on background, muted text, accent, button text and the
+ * three state colors on their background— and **there is a test that measures them again in the browser
+ * for all eight themes**: a palette that does not read well does not get in.
  * ============================================================================================ */
 
-/* Papel (claro, cálido) */
-:root[data-theme='papel'] {
+/* Paper (light, warm) */
+:root[data-theme='paper'] {
   color-scheme: light;
 
   --fondo: #f8f5ef;
@@ -119,8 +119,8 @@
   --aviso-suave: #fbf0dd;
 }
 
-/* Niebla (claro, frío) */
-:root[data-theme='niebla'] {
+/* Mist (light, cool) */
+:root[data-theme='fog'] {
   color-scheme: light;
 
   --fondo: #eef2f7;
@@ -140,8 +140,8 @@
   --aviso-suave: #fbefdc;
 }
 
-/* Alto contraste (claro) */
-:root[data-theme='contraste'] {
+/* High contrast (light) */
+:root[data-theme='contrast'] {
   color-scheme: light;
 
   --fondo: #ffffff;
@@ -161,8 +161,8 @@
   --aviso-suave: #ffefd4;
 }
 
-/* Grafito (oscuro, neutro) */
-:root[data-theme='grafito'] {
+/* Graphite (dark, neutral) */
+:root[data-theme='graphite'] {
   color-scheme: dark;
 
   --fondo: #15171a;
@@ -182,8 +182,8 @@
   --aviso-suave: #372c18;
 }
 
-/* Noche (oscuro, azulado) */
-:root[data-theme='noche'] {
+/* Night (dark, blue) */
+:root[data-theme='night'] {
   color-scheme: dark;
 
   --fondo: #0e1622;
@@ -203,7 +203,7 @@
   --aviso-suave: #332a16;
 }
 
-/* Sepia (oscuro, cálido) */
+/* Sepia (dark, warm) */
 :root[data-theme='sepia'] {
   color-scheme: dark;
 
@@ -225,15 +225,15 @@
 }
 
 /*
- * `inline` es lo que hace que las utilidades de Tailwind lean estas variables en vez de copiar su
- * valor: así un tema puede cambiarlas en caliente, sin recompilar nada.
+ * `inline` is what makes Tailwind utilities read these variables instead of copying their
+ * value: this way a theme can change them live, without recompiling anything.
  */
 /*
-  **Una mención se ve como una mención** (decisión del responsable, 2026-09-29): va dentro del texto del
-  comentario —es texto, no un adorno— y tiene que **distinguirse a simple vista** de lo que se escribió a
-  mano. La arroba **la pone el estilo**, no el texto guardado: así las menciones que ya estaban escritas
-  se ven igual que las nuevas, y lo que se guarda sigue siendo el nombre (que es lo que se lee en los
-  correos y en el historial). El color y el fondo salen del tema, así que vale en los ocho.
+  **A mention looks like a mention** (owner's decision, 2026-09-29): it goes inside the comment
+  text —it is text, not an ornament— and it must **stand out at a glance** from what was written by
+  hand. The at sign **is added by the style**, not by the stored text: this way mentions that were already written
+  look the same as new ones, and what is stored is still the name (which is what is read in the
+  emails and in the history). The color and background come from the theme, so it works in all eight.
 */
 [data-mencion] {
   color: var(--primario);
@@ -275,9 +275,9 @@ body {
 }
 
 /*
- * El indicador nativo de los desplegables queda casi pegado al borde y no responde al relleno del
- * control. Se conserva el `<select>` real —y, con él, su interacción nativa—, pero se dibuja el
- * galón con `currentColor` para que tenga aire a la derecha y funcione en los ocho temas.
+ * The native dropdown indicator sits almost glued to the edge and does not respond to the
+ * control's padding. The real `<select>` is kept —and, with it, its native interaction—, but the
+ * chevron is drawn with `currentColor` so that it has room on the right and works in all eight themes.
  */
 select:not([multiple]) {
   appearance: none;
@@ -293,8 +293,8 @@ select:not([multiple]) {
 }
 
 /*
- * El foco siempre visible: es requisito de accesibilidad y se comprueba al construir cada
- * componente, no al final (docs/interfaz-y-experiencia.md, sección 8).
+ * Focus is always visible: it is an accessibility requirement and is checked when building each
+ * component, not at the end (docs/interfaz-y-experiencia.md, section 8).
  */
 :focus-visible {
   outline: 2px solid var(--foco);

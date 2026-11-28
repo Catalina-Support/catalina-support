@@ -11,27 +11,27 @@ import (
 	"catalina-support/backend/modules/mail/repositories"
 )
 
-// Service es lo que el resto del sistema usa para mandar correo.
+// Service is what the rest of the system uses to send mail.
 //
-// Nadie de fuera toca las plantillas ni el remitente: se pide un envío con una clave, un idioma,
-// unos destinatarios y unos datos. Quién recibe el correo lo decide quien pide, no este módulo
-// (docs/modules/mail.md, sección 2).
-// Instalacion es lo que este módulo necesita saber de la configuración de la instalación: **la
-// dirección pública**, para los enlaces de la vista previa, y **la zona horaria**, para escribir las
-// fechas. Lo declara quien lo usa y lo cumple el módulo `settings`
-// (docs/modules/settings.md, decisiones 14 y 15).
-type Instalacion interface {
-	DireccionPublica() string
-	ZonaHoraria() string
-	// SMTP es **el correo saliente configurado en la instalación**. El segundo valor dice si hay
-	// alguno puesto: en falso, el remitente usa el del entorno, que es como funcionaba antes
-	// (docs/primer-arranque.md, sección 5).
-	SMTP() (CorreoSaliente, bool)
+// No one outside touches the templates or the sender: a send is requested with a key, a language,
+// some recipients and some data. Who receives the mail is decided by the caller, not by this module
+// (docs/modules/mail.md, section 2).
+// Installation is what this module needs to know about the installation configuration: **the
+// public address**, for the preview links, and **the time zone**, to write
+// dates. It is declared by the consumer and implemented by the `settings` module
+// (docs/modules/settings.md, decisions 14 and 15).
+type Installation interface {
+	AddressPublic() string
+	TimeZone() string
+	// SMTP is **the outgoing mail configured in the installation**. The second value says whether
+	// any is set: when false, the sender uses the environment one, which is how it worked before
+	// (docs/primer-arranque.md, section 5).
+	SMTP() (EmailSaliente, bool)
 }
 
-// CorreoSaliente es el correo saliente tal y como lo necesita el remitente. Lo declara este
-// módulo y lo cumple el módulo de configuración, traducido por el cableado.
-type CorreoSaliente struct {
+// EmailSaliente is the outgoing mail as the sender needs it. It is declared by this
+// module and implemented by the settings module, translated by the wiring.
+type EmailSaliente struct {
 	Host             string
 	Port             string
 	SecurityMode     string
@@ -46,31 +46,31 @@ type Service struct {
 	repo         *repositories.TemplateRepository
 	sender       *Sender
 	publicAppURL string
-	// instalacion es de dónde salen la dirección y la zona de verdad; lo que hay en `publicAppURL`
-	// es el respaldo del entorno, para una instalación que ya lo tuviera puesto.
-	instalacion Instalacion
+	// installation is where the address and the zone really come from; what is in `publicAppURL`
+	// is the environment fallback, for an installation that already had it set.
+	installation Installation
 }
 
-// NewService construye el servicio.
+// NewService builds the service.
 func NewService(repo *repositories.TemplateRepository, sender *Sender, publicAppURL string) *Service {
 	return &Service{repo: repo, sender: sender, publicAppURL: publicAppURL}
 }
 
-// SetInstalacion fija de dónde salen la dirección pública y la zona horaria. Lo llama el cableado,
-// con el módulo de configuración: así este módulo no sabe quién se las da (docs/arquitectura.md, 4).
-func (s *Service) SetInstalacion(instalacion Instalacion) {
-	s.instalacion = instalacion
-	// **El remitente resuelve en cada envío**, así que se le da el mismo proveedor: cambiarlo en la
-	// pantalla vale sin reiniciar nada (docs/primer-arranque.md, sección 5).
+// SetInstallation sets where the public address and the time zone come from. It is called by the wiring,
+// with the settings module: that way this module does not know who provides them (docs/arquitectura.md, 4).
+func (s *Service) SetInstallation(installation Installation) {
+	s.installation = installation
+	// **The sender resolves on every send**, so it is given the same provider: changing it on the
+	// screen takes effect without restarting anything (docs/primer-arranque.md, section 5).
 	if s.sender != nil {
-		s.sender.SetInstalacion(instalacion)
+		s.sender.SetInstallation(installation)
 	}
 }
 
-// baseDeLosEnlaces es la dirección pública: **la de la configuración** y, si no hay, la del entorno.
-func (s *Service) baseDeLosEnlaces() string {
-	if s.instalacion != nil {
-		if base := strings.TrimRight(strings.TrimSpace(s.instalacion.DireccionPublica()), "/"); base != "" {
+// baseOfTheEnlaces is the public address: **the configured one** and, if there is none, the environment one.
+func (s *Service) baseOfTheEnlaces() string {
+	if s.installation != nil {
+		if base := strings.TrimRight(strings.TrimSpace(s.installation.AddressPublic()), "/"); base != "" {
 			return base
 		}
 	}
@@ -78,29 +78,29 @@ func (s *Service) baseDeLosEnlaces() string {
 	return strings.TrimRight(strings.TrimSpace(s.publicAppURL), "/")
 }
 
-// zonaHoraria es la de la instalación, o **UTC** si no se puede leer: la vista previa nunca se queda
-// sin fecha.
-func (s *Service) zonaHoraria() *time.Location {
-	if s.instalacion != nil {
-		if zona, err := time.LoadLocation(s.instalacion.ZonaHoraria()); err == nil {
-			return zona
+// timeZone is the installation's, or **UTC** if it cannot be read: the preview never ends up
+// without a date.
+func (s *Service) timeZone() *time.Location {
+	if s.installation != nil {
+		if zone, err := time.LoadLocation(s.installation.TimeZone()); err == nil {
+			return zone
 		}
 	}
 
 	return time.UTC
 }
 
-// Templates devuelve las veintiséis filas —trece plantillas en dos idiomas— para el editor.
+// Templates returns the twenty-six rows —thirteen templates in two languages— for the editor.
 func (s *Service) Templates() ([]repositories.Template, error) {
 	return s.repo.FindAll()
 }
 
-// Template devuelve una plantilla concreta.
+// Template returns a specific template.
 func (s *Service) Template(key, language string) (repositories.Template, error) {
 	return s.repo.Find(key, language)
 }
 
-// Update guarda el texto de una plantilla, si sus marcadores son los de ese correo.
+// Update saves a template's text, if its markers are the ones for that email.
 func (s *Service) Update(key, language, subject, body string, updatedByID *int64) error {
 	if err := validateTarget(key, language); err != nil {
 		return err
@@ -118,7 +118,7 @@ func (s *Service) Update(key, language, subject, body string, updatedByID *int64
 	return s.repo.Update(key, language, subject, body, updatedByID)
 }
 
-// Reset devuelve una plantilla a su texto de fábrica.
+// Reset returns a template to its factory text.
 func (s *Service) Reset(key, language string) error {
 	if err := validateTarget(key, language); err != nil {
 		return err
@@ -126,33 +126,33 @@ func (s *Service) Reset(key, language string) error {
 	return s.repo.Reset(key, language)
 }
 
-// Link construye un enlace con la dirección pública de la aplicación.
+// Link builds a link with the application's public address.
 //
-// Los enlaces no se escriben a mano en las plantillas: el mismo texto tiene que servir en
-// desarrollo y en producción (docs/modules/mail.md, sección 4).
+// Links are not written by hand in the templates: the same text has to work in
+// development and in production (docs/modules/mail.md, section 4).
 func (s *Service) Link(path string) string {
 	if !strings.HasPrefix(path, "/") {
 		path = "/" + path
 	}
-	// **La dirección de la configuración manda** (decisión 14): la vista previa tiene que enseñar el
-	// enlace que va a salir de verdad, no el del entorno.
-	return s.baseDeLosEnlaces() + path
+	// **The configured address wins** (decision 14): the preview has to show the
+	// link that will really go out, not the environment one.
+	return s.baseOfTheEnlaces() + path
 }
 
-// MissingEssential dice qué marcadores imprescindibles faltan en una plantilla, para que el editor
-// pueda avisar sin impedir guardar.
+// MissingEssential says which essential markers are missing from a template, so the editor
+// can warn without preventing a save.
 func (s *Service) MissingEssential(key, subject, body string) []string {
 	return MissingEssential(key, subject, body)
 }
 
-// Send manda un correo y devuelve el error si algo falla.
+// Send sends an email and returns the error if something fails.
 //
-// Es síncrono a propósito: lo usan la prueba del editor y quien quiera saber si salió. Para el resto
-// de los avisos está SendAsync.
+// It is synchronous on purpose: it is used by the editor test and by whoever wants to know whether it went out. For the rest
+// of the notifications there is SendAsync.
 func (s *Service) Send(key, language string, to []string, data map[string]string) error {
-	// Los avisos usan siempre el idioma global. El argumento se conserva de forma transitoria para
-	// no acoplar a los módulos que todavía entregan el idioma histórico de la cuenta.
-	if global, ok := s.instalacion.(interface{ Language() (string, error) }); ok {
+	// Notifications always use the global language. The argument is kept temporarily to
+	// avoid coupling to modules that still pass the account's historical language.
+	if global, ok := s.installation.(interface{ Language() (string, error) }); ok {
 		if chosen, err := global.Language(); err == nil && LanguageIsValid(chosen) {
 			language = chosen
 		}
@@ -188,51 +188,51 @@ func (s *Service) Send(key, language string, to []string, data map[string]string
 	return nil
 }
 
-// Probar comprueba **la conexión y la autenticación** del correo saliente, con los datos que se le
-// mandan, **sin mandar ningún correo**: lo usa el asistente de primer arranque, donde todavía no hay
-// destinatario y sólo se quiere saber si el servidor contesta y si las credenciales valen
-// (docs/primer-arranque.md, sección 3).
+// Probar checks **the connection and authentication** of outgoing mail, with the data it is
+// given, **without sending any email**: it is used by the first-run wizard, where there is still no
+// recipient and the only question is whether the server answers and the credentials are valid
+// (docs/primer-arranque.md, section 3).
 //
-// Es la prueba que el módulo ofrece hacia fuera; el protocolo vive en el remitente, que es quien sabe
-// hablar con un servidor de correo.
-func (s *Service) Probar(correo CorreoSaliente) error {
+// It is the test the module offers outward; the protocol lives in the sender, which is the one that knows
+// how to talk to a mail server.
+func (s *Service) Probar(email EmailSaliente) error {
 	if s.sender == nil {
 		return ErrNotConfigured
 	}
 
-	return s.sender.Probar(correo)
+	return s.sender.Probar(email)
 }
 
-// ProbarEnvio entrega el mensaje técnico fijo con la configuración escrita. No usa ni modifica
-// plantillas: su objetivo es comprobar también MAIL FROM, RCPT TO y DATA.
-func (s *Service) ProbarEnvio(correo CorreoSaliente, destinatario, idioma, instalacion string) error {
+// ProbarEnvio delivers the fixed technical message with the written configuration. It neither uses nor modifies
+// templates: its goal is to check MAIL FROM, RCPT TO and DATA as well.
+func (s *Service) ProbarEnvio(email EmailSaliente, recipient, language, installation string) error {
 	if s.sender == nil {
 		return ErrNotConfigured
 	}
-	idioma = strings.TrimSpace(idioma)
-	if idioma != "en" {
-		idioma = "es"
+	language = strings.TrimSpace(language)
+	if language != "en" {
+		language = "es"
 	}
-	nombre := strings.TrimSpace(instalacion)
-	if nombre == "" {
-		nombre = "Catalina Support"
+	name := strings.TrimSpace(installation)
+	if name == "" {
+		name = "Catalina Support"
 	}
-	asunto := "[prueba] Correo de prueba de " + nombre
-	nombreHTML := html.EscapeString(nombre)
-	cuerpo := "<p>Este es un correo de prueba de <strong>" + nombreHTML + "</strong>.</p><p>El servidor de correo aceptó el envío. No es necesario responder ni realizar ninguna acción.</p>"
-	if idioma == "en" {
-		asunto = "[test] Test email from " + nombre
-		cuerpo = "<p>This is a test email from <strong>" + nombreHTML + "</strong>.</p><p>The mail server accepted the message. No reply or action is required.</p>"
+	subject := "[prueba] Correo de prueba de " + name
+	nameHTML := html.EscapeString(name)
+	body := "<p>Este es un correo de prueba de <strong>" + nameHTML + "</strong>.</p><p>El servidor de correo aceptó el envío. No es necesario responder ni realizar ninguna acción.</p>"
+	if language == "en" {
+		subject = "[test] Test email from " + name
+		body = "<p>This is a test email from <strong>" + nameHTML + "</strong>.</p><p>The mail server accepted the message. No reply or action is required.</p>"
 	}
-	return s.sender.SendWithConfig([]string{destinatario}, asunto, cuerpo, correo)
+	return s.sender.SendWithConfig([]string{recipient}, subject, body, email)
 }
 
-// SendAsync manda un correo en segundo plano y no devuelve nada.
+// SendAsync sends an email in the background and returns nothing.
 //
-// Es lo que usan los avisos: quien crea un ticket no tiene por qué esperar a que responda el
-// servidor de correo, y un fallo de correo no puede tumbar la acción que lo provocó
-// (docs/arquitectura.md, sección 9). **El fallo queda en el log**, y eso es parte del contrato: un
-// correo que no sale y no se cuenta es un correo que nadie echa de menos.
+// It is what notifications use: whoever creates a ticket does not have to wait for the mail
+// server to answer, and a mail failure cannot bring down the action that triggered it
+// (docs/arquitectura.md, section 9). **The failure stays in the log**, and that is part of the contract: an
+// email that does not go out and is not reported is an email nobody misses.
 func (s *Service) SendAsync(key, language string, to []string, data map[string]string) {
 	if len(to) == 0 {
 		logs.LogWarning(fmt.Sprintf("correo %s (%s) sin destinatarios: no se envía", key, language))
@@ -240,22 +240,22 @@ func (s *Service) SendAsync(key, language string, to []string, data map[string]s
 	}
 
 	go func() {
-		// Aquí sólo se evita que el pánico de una goroutine tumbe el proceso entero.
+		// Here the only goal is to prevent a goroutine panic from bringing down the whole process.
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				logs.LogError(fmt.Sprintf("correo %s (%s): pánico al enviar: %v", key, language, recovered))
 			}
 		}()
 
-		// **El error se registra aquí, y no se pierde**: nadie más lo mira —el aviso sale de una
-		// goroutine y la acción que lo provocó ya ha terminado—, así que sin esta línea una plantilla
-		// mal puesta o un servidor de correo caído **no avisan a nadie, ni al log**. Es exactamente lo
-		// que pasó el 2026-09-27 con el aviso del etiquetado: la plantilla existía en la migración,
-		// `markers.go` no la conocía, y el correo no salió ni quedó rastro
-		// (docs/modules/mail.md, decisión 20).
+		// **The error is logged here, and it is not lost**: no one else looks at it —the notification comes from a
+		// goroutine and the action that triggered it has already finished—, so without this line a badly
+		// configured template or a downed mail server **notifies no one, not even the log**. It is exactly what
+		// happened on 2026-09-27 with the mention notification: the template existed in the migration,
+		// `markers.go` did not know it, and the email neither went out nor left a trace
+		// (docs/modules/mail.md, decision 20).
 		if err := s.Send(key, language, to, data); err != nil {
-			// La dirección del destinatario **sí** se registra, que es lo que permite responder a «no
-			// me ha llegado nada»; el contenido del correo, nunca (AGENTS.md).
+			// The recipient address **is** logged, which is what allows answering "it never
+			// arrived"; the content of the email, never (AGENTS.md).
 			logs.LogWarning(fmt.Sprintf(
 				"no se ha podido enviar el correo %s (%s) a %s: %s",
 				key,
@@ -267,14 +267,14 @@ func (s *Service) SendAsync(key, language string, to []string, data map[string]s
 	}()
 }
 
-// Preview devuelve el correo ya renderizado, con los mismos datos de ejemplo que la prueba.
+// Preview returns the email already rendered, with the same example data as the test.
 //
-// **Lo renderiza el backend a propósito**: la sustitución de marcadores y el escapado viven aquí, y
-// una segunda versión en el frontend acabaría enseñando una vista previa que miente
-// (docs/modules/mail.md, decisión 17).
+// **The backend renders it on purpose**: marker substitution and escaping live here, and
+// a second version in the frontend would end up showing a preview that lies
+// (docs/modules/mail.md, decision 17).
 //
-// `subject` y `body` son **el borrador que se está escribiendo**. Si llegan vacíos, se renderiza lo
-// que hay guardado: así la vista previa sirve antes de guardar, que es cuando hace falta.
+// `subject` and `body` are **the draft being written**. If they arrive empty, what is saved
+// is rendered: that way the preview works before saving, which is when it is needed.
 func (s *Service) Preview(key, language, subject, body string) (Preview, error) {
 	if err := validateTarget(key, language); err != nil {
 		return Preview{}, err
@@ -291,47 +291,48 @@ func (s *Service) Preview(key, language, subject, body string) (Preview, error) 
 
 	data := s.exampleData(key)
 
-	asunto, err := RenderSubject(key, subject, data)
+	var err error
+	subject, err = RenderSubject(key, subject, data)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	cuerpo, err := RenderBody(key, body, data)
+	body, err = RenderBody(key, body, data)
 	if err != nil {
 		return Preview{}, err
 	}
 
-	return Preview{Subject: asunto, Body: cuerpo, Text: HTMLToText(cuerpo)}, nil
+	return Preview{Subject: subject, Body: body, Text: HTMLToText(body)}, nil
 }
 
-// Preview es un correo ya renderizado, tal y como lo va a recibir alguien.
+// Preview is an already rendered email, as someone is going to receive it.
 type Preview struct {
 	Subject string
 	Body    string
-	// Text es la versión de texto, que es la que lee quien no pinta HTML.
+	// Text is the text version, which is what someone who does not render HTML reads.
 	Text string
 }
 
-// exampleData son los datos de ejemplo con el enlace ya compuesto.
+// exampleData is the example data with the link already composed.
 func (s *Service) exampleData(key string) map[string]string {
 	data := ExampleData(key, s.Link("/"))
-	// **La fecha de ejemplo se escribe en la zona de la instalación** (decisión 15): la vista previa
-	// tiene que enseñar lo mismo que va a salir, y en UTC saldría a otra hora.
-	data["cuando"] = time.Now().In(s.zonaHoraria()).Format("2006-01-02 15:04")
-	data["enlace"] = s.Link("/tickets/ACME-2026-0042")
+	// **The example date is written in the installation zone** (decision 15): the preview
+	// has to show the same as what will go out, and in UTC it would go out at another time.
+	data["when"] = time.Now().In(s.timeZone()).Format("2006-01-02 15:04")
+	data["link"] = s.Link("/tickets/ACME-2026-0042")
 
 	return data
 }
 
-// SendTest manda una prueba de una plantilla a quien la está editando.
+// SendTest sends a test of a template to whoever is editing it.
 //
-// Lleva datos de ejemplo y lo dice en el asunto, para que nadie confunda una prueba con un correo de
-// verdad.
+// It carries example data and says so in the subject, so no one confuses a test with a real
+// email.
 func (s *Service) SendTest(key, language, to string) error {
 	return s.SendTestWithData(key, language, to, s.exampleData(key))
 }
 
-// SendTestWithData es SendTest con los datos que se quieran, para las pruebas del módulo.
+// SendTestWithData is SendTest with whatever data is wanted, for the module's tests.
 func (s *Service) SendTestWithData(key, language, to string, data map[string]string) error {
 	if err := validateTarget(key, language); err != nil {
 		return err
@@ -354,18 +355,18 @@ func (s *Service) SendTestWithData(key, language, to string, data map[string]str
 	return s.sender.Send([]string{to}, "[prueba] "+subject, body)
 }
 
-// ExampleData son los datos de ejemplo que usa la prueba del editor.
+// ExampleData is the example data used by the editor test.
 func ExampleData(key, link string) map[string]string {
 	return map[string]string{
-		"numero":      "ACME-2026-0042",
-		"asunto":      "No puedo entrar al sistema",
-		"solicitante": "Ana Pérez",
-		"motivo":      "Es un cambio en el cálculo de la fecha de calibración",
-		"nombre":      "Ana",
-		"enlace":      link,
-		"caducidad":   "24 horas",
-		"cuando":      time.Now().Format("2006-01-02 15:04"),
-		"ip":          "10.0.0.1",
+		"number":    "ACME-2026-0042",
+		"subject":   "No puedo entrar al sistema",
+		"requester": "Ana Pérez",
+		"reason":    "Es un cambio en el cálculo de la fecha de calibración",
+		"name":      "Ana",
+		"link":      link,
+		"expiry":    "24 horas",
+		"when":      time.Now().Format("2006-01-02 15:04"),
+		"ip":        "10.0.0.1",
 	}
 }
 

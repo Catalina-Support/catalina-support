@@ -1,5 +1,32 @@
 # AGENTS.md
 
+## Regla — Código técnico y comentarios en inglés
+
+Todo el código técnico y **todos los comentarios** se escriben en inglés. Lo único que puede estar
+en español es el **texto visible de la interfaz**, que vive en los catálogos de traducción
+inglés/español.
+
+- Nombres de funciones, métodos, variables, constantes, tipos, interfaces, paquetes, módulos,
+  archivos, carpetas, pruebas y herramientas: **en inglés**.
+- Claves JSON, nombres de tablas y columnas, valores técnicos de dominio, eventos, estados y
+  parámetros de API: **en inglés**.
+- Comentarios de código, pruebas, plantillas y estilos: **en inglés**. No deben citar identificadores
+  antiguos en español.
+- Los textos de interfaz, correos y mensajes visibles viven en los catálogos de traducción y son lo
+  único que puede estar en español.
+- Las pruebas usan nombres técnicos y comentarios en inglés; sus descripciones visibles de interfaz
+  pueden estar en español.
+
+## Regla — Versión 1.0
+
+El proyecto se mantiene en la versión **1.0** salvo instrucción explícita del responsable para
+cambiarla.
+
+- Los renombrados, refactorizaciones y correcciones internas **no cambian la versión**.
+- No se crean migraciones nuevas sólo para un renombrado o una corrección de código: el cambio se
+  integra en la migración estable de la versión actual.
+- Si una modificación exige cambiar la versión, se pide autorización explícita antes de hacerlo.
+
 ## Regla 0 — Documentación antes que código (obligatoria)
 
 **En este proyecto no se escribe código sin un documento aprobado antes.** La documentación va
@@ -21,12 +48,16 @@ Cada documento de `docs/` empieza con una cabecera con su estado:
 | `aprobado` | Aprobado por el responsable del proyecto. Habilita implementar. |
 | `as-built` | El código ya existe y el documento describe lo que hace hoy. |
 
-Cabecera mínima (obligatoria en todos los documentos de `docs/`):
+Pie de control mínimo (obligatorio en todos los documentos de `docs/`):
 
 ```markdown
-> **Estado:** propuesta | aprobado | as-built
-> **Última actualización:** AAAA-MM-DD
+## Document control
+
+> **State:** proposal | approved | as-built
+> **Last updated:** YYYY-MM-DD
 ```
+
+El control va **al final**: lo primero que se lee es el contenido, no el historial.
 
 ### Ciclo obligatorio
 
@@ -60,7 +91,7 @@ procedimiento, y es el que ha funcionado en este proyecto:
    Cuando corrige, se aplica lo que dice y se anota **que corrigió** en el registro del documento.
 5. **Los hallazgos se reportan antes de tocar nada.** Si al escribir aparece que un documento
    aprobado no cuadra —una regla que falta, una fila que no existe, un límite que no se puede
-   cumplir—, se cuenta primero y se propone la enmienda. La enmienda se anota en la cabecera del
+   cumplir—, se cuenta primero y se propone la enmienda. La enmienda se anota en el pie de control del
    documento afectado, con la fecha.
 6. **Repaso en modo preguntas antes de cerrar.** Antes de aprobar un documento se repasa preguntando
    por lo que puede faltar, no releyéndolo en silencio. Ahí han aparecido los huecos de verdad: el
@@ -84,35 +115,34 @@ completo.
 | --- | --- |
 | `AGENTS.md`, `README.md` | Todo el repositorio |
 | `docs/README.md` | Índice y convenciones de `docs/`; no cubre código |
-| `docs/en/demo-accounts.md` | **as-built**: cuentas de demo creadas por los seeders |
-| `docs/informe_qa_20261105.md` | **as-built**: verificación integral de la versión 1.0.1 |
-| `docs/en/propósito-y-alcance.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
-| `docs/en/usuarios-y-permisos.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
-| `docs/en/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
-| `docs/en/flujos.md` | **as-built**: aviso único de primera prioridad crítica |
-| `docs/en/ambientes.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
-| `docs/en/interfaz-y-experiencia.md` | **as-built**: navegación y gráficos visibles del Dashboard sin detalle de tickets |
-| `docs/en/modules/settings.md` | **as-built**: selección y estado efectivo de aceleración local |
-| `docs/en/primer-arranque.md` | **as-built**: aceleración local en el paso 5 |
-| `docs/en/modules/ai.md` | **as-built**: aceleración Auto/CPU/NVIDIA del motor local |
-| `docs/en/modules/mail.md` | **as-built**: decimocuarta plantilla para cuentas creadas desde un ticket |
-| `docs/en/modules/auth.md` | **as-built**: identidad con papel operativo y capacidad administrativa |
-| `docs/en/modules/users.md` | **as-built**: persistencia, auditoría y avisos de administración |
-| `docs/en/arquitectura.md` | **as-built**: frontera CPU/NVIDIA y reinicio transaccional |
-| `docs/en/prueba-local.md` | **as-built**: verificación de aceleración, respaldo y rollback |
-| `docs/en/proyecto-abierto.md` | **as-built**: portada bilingüe, sitio oficial, demo y Ko-fi |
-| `docs/en/modules/dashboard.md` | **as-built**: Dashboard agregado, reportería y exportación XLSX |
-| `docs/en/entornos-compartidos.md` | **as-built**: aviso, cuotas, cuentas protegidas y antivirus configurables |
+| `docs/demo-accounts.md` | **as-built**: cuentas de demo creadas por los seeders |
+| `docs/archive/qa-2026-11-05.md` | **as-built**: verificación integral de la versión 1.0.1 |
+| `docs/propósito-y-alcance.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
+| `docs/usuarios-y-permisos.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
+| `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
+| `docs/flujo_incidente.md` | **as-built**: recorrido de Incidente y prioridad crítica |
+| `docs/flujo_desarrollo.md` | **as-built**: recorrido de Desarrollo, sin interno |
+| `docs/ambientes.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
+| `docs/interfaz-y-experiencia.md` | **as-built**: navegación y gráficos visibles del Dashboard sin detalle de tickets |
+| `docs/modules/settings.md` | **as-built**: selección y estado efectivo de aceleración local |
+| `docs/primer-arranque.md` | **as-built**: aceleración local en el paso 5 |
+| `docs/modules/ai.md` | **as-built**: aceleración Auto/CPU/NVIDIA del motor local |
+| `docs/modules/mail.md` | **as-built**: decimocuarta plantilla para cuentas creadas desde un ticket |
+| `docs/modules/auth.md` | **as-built**: identidad con papel operativo y capacidad administrativa |
+| `docs/modules/users.md` | **as-built**: persistencia, auditoría y avisos de administración |
+| `docs/arquitectura.md` | **as-built**: frontera CPU/NVIDIA y reinicio transaccional |
+| `docs/prueba-local.md` | **as-built**: verificación de aceleración, respaldo y rollback |
+| `docs/proyecto-abierto.md` | **as-built**: portada bilingüe, sitio oficial, demo y Ko-fi |
+| `docs/modules/dashboard.md` | **as-built**: Dashboard agregado, reportería y exportación XLSX |
+| `docs/entornos-compartidos.md` | **as-built**: aviso, cuotas, cuentas protegidas y antivirus configurables |
 | _(por definir)_ | _(se añade una fila por área cuando exista su documento)_ |
 
 La tabla se mantiene en `AGENTS.md`; el índice con el estado de cada documento vive en
 `docs/README.md`. Los nombres de documento se escriben en español y en minúsculas.
 
-**Idioma (decisión del responsable, 2026-11-05):** la documentación vigente se publica primero en
-**inglés** y tiene su espejo en **español**. Los documentos traducidos viven en `docs/en/` y
-`docs/es/`; mientras se completa la migración, los que aún no tienen espejo permanecen en `docs/` en
-español. Los registros históricos y el informe de QA pueden quedarse en español. La comunicación con
-el responsable sigue siendo en español.
+**Idioma (decisión del responsable, 2026-11-25):** la documentación canónica vive en `docs/` y
+`docs/modules/`, **sólo en inglés**. No hay espejos en `docs/en/` ni `docs/es/`. El informe de QA
+histórico vive en `docs/archive/`. La comunicación con el responsable sigue siendo en español.
 
 ## Proyecto
 
@@ -136,15 +166,19 @@ grande lo tiene.
 Esqueleto en pie y verificado (2026-09-22), y **cuatro módulos en marcha** (2026-09-24): los cuatro
 contenedores de desarrollo levantan (incluido el buzón de pruebas), y **el directorio de pruebas y
 Keycloak** viven cada uno en su archivo (`active-directory.yml`, `keycloak.yml`) y se levantan aparte
-con su comando —ya no hay perfil `auth`—, nginx publica el proyecto en `https://dev.catalina-support.example.com` con
+con su comando —ya no hay perfil `auth`—, nginx publica el proyecto en `https://dev.catalina-support.com` con
 TLS, el backend Go conecta con PostgreSQL y responde `GET /api/health` (también a través de nginx), y
 el frontend Angular 22 se sirve en desarrollo y pasa sus pruebas.
 
-La migración **`v1.0.0.sql`** está aplicada y **`v1.0.1.sql`** añade la plantilla 14: `mail_templates`
-y sus **veintiocho** plantillas, `users`,
-`password_tokens`, **las cinco tablas de configuración de una fila** (la instalación con **el nombre
-y el método de entrada**, la IA, el directorio, Keycloak y los tickets), las dos tablas auxiliares de
-IA y **las diez tablas de los tickets**—, y en desarrollo se suma uno de los juegos opcionales
+La migración **`v1.0.0.sql`** está aplicada, **`v1.0.1.sql`** añade la plantilla 14 de `mail_templates`
+y **`v1.0.2.sql`** añade **las subcategorías**: la tabla `ticket_subcategories` y la columna
+`tickets.subcategory_id`; **`v1.0.3.sql`** admite el evento `comment_visibility_changed` en
+`ticket_history` y **`v1.0.4.sql`** convierte el cierre del interno en `closed_at`, añade
+`resolution_kind` y el evento `devuelto`. El esquema reúne **veintidós tablas** —`mail_templates` y sus
+**veintiocho** plantillas, `users`, `password_tokens`, **las cinco tablas de configuración de una fila**
+(la instalación con **el nombre y el método de entrada**, la IA, el directorio, Keycloak y los
+tickets), las dos tablas auxiliares de IA y **las once tablas de los tickets**—, y en desarrollo se
+suma uno de los juegos opcionales
 **`v1.0.0_dev_en.sql`** o **`v1.0.0_dev_es.sql`**, mediante `./scripts/dev-seed-en.sh`,
 `./scripts/dev-seed-es.sh`, `seed-en` o `seed-es`. Hay **cuatro módulos en marcha**:
 
@@ -167,7 +201,7 @@ siguen fuera y son opcionales.
   el fragmento de la dirección. En los dos caminos de directorio **nadie da de alta a nadie**: la
   cuenta se crea, se vincula o se pone al día en el primer acceso. **La cuenta de fábrica entra
   siempre**, sea cual sea el método: es la puerta que permite volver a cambiarlo.
-- **`tickets` entero, backend y pantallas**: las diez tablas, la numeración sin carreras, el reparto
+- **`tickets` entero, backend y pantallas**: las once tablas, la numeración sin carreras, el reparto
   por turnos —configurable por tipo—, sus endpoints, los ocho avisos por correo y los permisos de los
   cuatro papeles, **y sus pantallas**: las listas —**Mis tickets**, **Tickets principales** y **Tickets
   internos**, más la bandeja del Administrador—, el alta, el detalle con la **vista doble** y el
@@ -203,7 +237,7 @@ propio, el favicon usa el logo claro personalizado o el claro de fábrica. El **
 logo, el icono y el color se guardan en la instalación (módulo `settings`), con su endpoint público porque la
 entrada se pinta antes de entrar.
 
-**La instalación dice qué versión es**: una constante del backend (`shared/version`, hoy `1.0.1`) que viaja en **la marca pública** y se lee **en la fila de salir del menú lateral, a la derecha, y en el pie de la pantalla de entrada** —decisión del responsable, 2026-09-25, que eligió el pie de la entrada además del menú—.
+**La instalación dice qué versión es**: una constante del backend (`shared/version`, hoy `1.0.4`) que viaja en **la marca pública** y se lee **en la fila de salir del menú lateral, a la derecha, y en el pie de la pantalla de entrada** —decisión del responsable, 2026-09-25, que eligió el pie de la entrada además del menú—.
 
 **La pantalla de Configuración está entera**: **el nombre de la instalación**, **cómo se entra** —el
 método de entrada, el directorio de la organización y Keycloak, con sus dos botones de «Probar la
@@ -315,6 +349,15 @@ Administrador**, y **retirar una categoría es sólo del Administrador** y es **
 ofrecerse y los tickets que la tienen la conservan—. **La categoría y las etiquetas son del principal**
 y el interno las hereda, y **las dos filtran y buscan** (`docs/modules/tickets.md`, decisiones 64 a 68).
 
+**Cada categoría puede tener subcategorías, y el ticket las elige cuando existen** (2026-11-22,
+versión 1.0.2): una categoría **puede quedarse sin subcategorías**, pero **si tiene alguna activa, el
+alta del ticket exige elegir una**; lo garantiza el backend y la base impide con una clave ajena
+compuesta que la subcategoría sea de otra categoría. **La subcategoría es opcional en el catálogo y
+obligatoria en el ticket cuando la categoría la ofrece.** El catálogo lo mantiene **sólo el
+Administrador**, retirar es desactivar y los tickets conservan la suya; **la subcategoría es del
+principal, el interno la hereda**, y **filtra, busca y se ve como segundo chip** junto a la categoría
+(`docs/modules/tickets.md`, decisiones 91 a 94).
+
 **Dentro del ticket, todo se edita donde se muestra** (2026-09-28): la **categoría** con su desplegable en
 su propia línea, las **etiquetas** con su aspa y su campo para añadir, los **observadores** con su
 «Añadir» y su buscador —además de llegar por una mención—, y el **asunto** y la **descripción** con su
@@ -403,7 +446,7 @@ de soporte manual (decisión del responsable, 2026-09-25).
 La cuenta de fábrica entra con la contraseña de `config/env/prod.env` —que no se versiona ni aparece
 en la documentación—. La base se copia a diario y además antes de cada actualización con esquema.
 
-**Lo que queda aparcado a propósito** (decisión del responsable, 2026-09-30): **el correo saliente de producción**, y con él **el alta de Soporte y Desarrollo** —sin correo no llega el enlace para establecer la contraseña, así que hoy sólo entra la cuenta de fábrica—; **abrir el dominio**, que sigue respondiendo 503 a propósito porque **la 1.0.1 no está cerrada**; y **la etiqueta `v1.0.1`**, que el responsable no quiere crear todavía porque puede haber cambios sobre la versión. **No se retoman hasta que el producto esté terminado.**
+**Lo que queda aparcado a propósito** (decisión del responsable, 2026-09-30): **el correo saliente de producción**, y con él **el alta de Soporte y Desarrollo** —sin correo no llega el enlace para establecer la contraseña, así que hoy sólo entra la cuenta de fábrica—; **abrir el dominio**, que sigue respondiendo 503 a propósito porque **la 1.0.4 no está cerrada**; y **la etiqueta `v1.0.4`**, que el responsable no quiere crear todavía porque puede haber cambios sobre la versión. **No se retoman hasta que el producto esté terminado.**
 
 **Las tres capas de pruebas están montadas**, incluidas las de interfaz: `docker compose -f tests.yml
 run --rm e2e` ejecuta Playwright **en un contenedor** (no en la máquina) contra una instalación
@@ -446,7 +489,7 @@ El detalle de lo que existe, lo que está sin verificar y lo que falta está en
 - `docs/propósito-y-alcance.md` (**as-built**, **3 enmiendas**): producto, los dos equipos y el modelo de tickets.
 - `docs/usuarios-y-permisos.md` (**as-built**): el idioma global no cambia permisos ni acceso y ya no pertenece a la cuenta.
 - `docs/modules/tickets.md` (**as-built**, **13 enmiendas**): resúmenes y avisos en el idioma global.
-- `docs/flujos.md` (**as-built**): todos los correos de sus recorridos usan el idioma global vigente.
+- `docs/flujo_incidente.md` (**as-built**): todos los correos de sus recorridos usan el idioma global vigente.
 - `docs/ambientes.md` (**as-built**): validaciones reales de los bloques 5 y 6 completadas y limpias.
 - `docs/interfaz-y-experiencia.md` (**as-built**): alinea 2/4/6 GiB, el toast de memoria y cierra la
   revisión WCAG 2.2 AA en las pantallas existentes.
@@ -582,7 +625,7 @@ docker compose -f dev.yml run --rm seed-es
 ./scripts/backup-db.sh prod       # producción
 ```
 
-En desarrollo se entra por **https://dev.catalina-support.example.com**, que es nginx (en la
+En desarrollo se entra por **https://dev.catalina-support.com**, que es nginx (en la
 máquina) delante de los contenedores, **y también por `http://127.0.0.1:11001` sin nginx**: el
 servidor de desarrollo reenvía `/api` al backend con su proxy (`frontend/proxy.conf.json`, declarado
 en `serve.options.proxyConfig` de `frontend/angular.json`), así que con el entorno levantado y el
@@ -600,7 +643,7 @@ sudo nginx -t && sudo systemctl reload nginx
 El vhost de producción (`https://support.example.com`) ya está instalado y con
 certificado, y **el despliegue a producción ya está hecho** (2026-09-25): los contenedores de
 `prod.yml` están levantados y verificados **por dentro** —salud, esquema aplicado y la cuenta de
-fábrica entrando—. **El dominio sigue respondiendo 503** a propósito, porque **la 1.0.1 no está
+fábrica entrando—. **El dominio sigue respondiendo 503** a propósito, porque **la 1.0.4 no está
 cerrada**: abrirlo es sustituir el bloque del aviso por el `proxy_pass` al frontend —que está
 comentado justo debajo, en `config/nginx/catalina-support-prod.conf`—, copiar el vhost y recargar
 nginx. Mientras el dominio está cerrado responde 503 con un aviso, y no un 502 de nginx, que
@@ -637,14 +680,14 @@ parecería una web rota.
   2026-09-23): es lo que permite responder a «no me ha llegado nada», y sin ella un envío fallido no
   se puede investigar. Fuera de eso, nada de datos personales: para referirse a una cuenta se usa su
   identificador, no su nombre.
-- **Base de datos**: el esquema vive en `backend/migrations/`, **un archivo por versión**
-  (`v1.0.0.sql`, `v1.1.0.sql`…) **más archivos de datos de ejemplo por versión e idioma con sufijo
-  `_dev_en` o `_dev_es`** (`v1.0.0_dev_en.sql`, `v1.0.0_dev_es.sql`), transaccionales e idempotentes, aplicados con
-  `psql -v ON_ERROR_STOP=1` en orden hasta la versión publicada. **El `_dev` no se aplica nunca en
-  producción**, y lo que la aplicación necesita para funcionar —las filas de configuración y las
-  plantillas de correo— va en el archivo de la versión, no en el de ejemplos. Nunca `AutoMigrate` ni
-  un `ALTER` a mano (`docs/ambientes.md`, sección 5).
-- **Cuenta de fábrica**: el usuario `admin` (papel `administrador`) **no está en la base de datos**:
+- **Base de datos**: el esquema estable vive en `backend/migrations/v1.0.sql`, **sin migraciones
+  nuevas para renombrados o refactorizaciones**, más los datos de ejemplo por idioma
+  `v1.0_dev_en.sql` y `v1.0_dev_es.sql`. Son transaccionales e idempotentes y se aplican con
+  `psql -v ON_ERROR_STOP=1`. **El `_dev` no se aplica nunca en producción**, y lo que la aplicación
+  necesita para funcionar —las filas de configuración y las plantillas de correo— va en el archivo
+  estable, no en el de ejemplos. Nunca `AutoMigrate` ni un `ALTER` a mano
+  (`docs/ambientes.md`, sección 5).
+- **Cuenta de fábrica**: el usuario `admin` (role `administrator`) **no está en la base de datos**:
   vive en la configuración y su contraseña es `ADMIN_PASSWORD`, obligatoria en producción y
   comprobada en cada entrada. Es la única cuenta sin correo, la única que no sigue la política de
   contraseñas y la única que no aparece en los tickets. El valor de producción vive sólo en

@@ -8,11 +8,11 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// El color institucional: se elige uno, pero la aplicación necesita dos (el del tema claro y el del
-// oscuro) y el texto que va encima. Esto comprueba que **siempre** se lee, elija lo que elija el
-// administrador.
-func TestColorsFromSeLeeSiempre(t *testing.T) {
-	// Colores difíciles a propósito: uno casi blanco, uno casi negro, uno chillón y uno apagado.
+// The institutional color: one is chosen, but the application needs two (the light theme one and the
+// dark one) and the text on top. This checks that it is **always** readable, whatever the
+// administrator chooses.
+func TestColorsFromAreAlwaysReadable(t *testing.T) {
+	// Deliberately difficult colors: one almost white, one almost black, one garish and one muted.
 	colores := []string{
 		"#1d4ed8", "#ffffff", "#000000", "#ffff00", "#7f7f7f",
 		"#ff0000", "#00ff00", "#0a0a0a", "#f5f5f5", "#8a2be2",
@@ -27,7 +27,7 @@ func TestColorsFromSeLeeSiempre(t *testing.T) {
 		if razon := contraste(colors.Dark, "#14181d"); razon < 4.5 {
 			t.Fatalf("con %s, el color del tema oscuro se lee a %.2f sobre el fondo oscuro", elegido, razon)
 		}
-		// Y el texto del botón, sobre su color.
+		// And the button text, on top of its color.
 		if razon := contraste(colors.OnLight, colors.Light); razon < 4.5 {
 			t.Fatalf("con %s, el texto del botón claro se lee a %.2f", elegido, razon)
 		}
@@ -37,21 +37,21 @@ func TestColorsFromSeLeeSiempre(t *testing.T) {
 	}
 }
 
-// El color de fábrica no se toca: es el que trae la aplicación y ya se lee.
-func TestColorsFromNoTocaElDeFabrica(t *testing.T) {
-	colors := colorsFrom(colorInstitucionalDeFabrica)
+// The factory color is not touched: it is the one the application ships with and it already reads.
+func TestColorsFromLeavesTheFactoryColorUntouched(t *testing.T) {
+	colors := colorsFrom(colorInstitucionalOfFabrica)
 
 	if !colors.IsDefault {
 		t.Fatal("el color de fábrica debería reconocerse como tal")
 	}
-	if colors.Light != colorInstitucionalDeFabrica {
+	if colors.Light != colorInstitucionalOfFabrica {
 		t.Fatalf("el color claro es %q y debería ser el elegido tal cual", colors.Light)
 	}
 }
 
-// Un color que no es un hexadecimal vale lo mismo que el de fábrica: la marca no puede romper el
-// arranque de la aplicación.
-func TestColorsFromConBasura(t *testing.T) {
+// A color that is not hexadecimal is worth the same as the factory one: the brand cannot break the
+// application startup.
+func TestColorsFromWithGarbage(t *testing.T) {
 	for _, basura := range []string{"", "azul", "#12345", "#gggggg", "rgb(1,2,3)"} {
 		colors := colorsFrom(basura)
 		if colors.Light == "" || colors.Dark == "" {
@@ -60,58 +60,58 @@ func TestColorsFromConBasura(t *testing.T) {
 	}
 }
 
-// El texto que va encima es el que más contrasta, no siempre blanco.
-func TestTextoEncima(t *testing.T) {
-	if textoEncima("#ffffff") != "#0d0f12" {
+// The text on top is the one with the most contrast, not always white.
+func TestTextOnTop(t *testing.T) {
+	if textEncima("#ffffff") != "#0d0f12" {
 		t.Fatal("sobre blanco el texto tiene que ser oscuro")
 	}
-	if textoEncima("#000000") != "#ffffff" {
+	if textEncima("#000000") != "#ffffff" {
 		t.Fatal("sobre negro el texto tiene que ser claro")
 	}
-	if textoEncima("#ffff00") != "#0d0f12" {
+	if textEncima("#ffff00") != "#0d0f12" {
 		t.Fatal("sobre amarillo el texto tiene que ser oscuro")
 	}
 }
 
-// La combinación que no tiene sentido: avisar al asignado sin repartir.
-func TestSoloAvisaAlAsignado(t *testing.T) {
-	if !soloAvisaAlAsignado("ninguna", "al_asignado") {
+// The combination that makes no sense: notifying the assignee without assigning.
+func TestOnlyNotifiesAssignee(t *testing.T) {
+	if !onlyAvisaToAssignee("none", "assignee") {
 		t.Fatal("avisar al asignado sin repartir debería rechazarse")
 	}
-	if soloAvisaAlAsignado("por_turnos", "al_asignado") {
+	if onlyAvisaToAssignee("round_robin", "assignee") {
 		t.Fatal("repartir y avisar al asignado es lo normal")
 	}
-	if soloAvisaAlAsignado("ninguna", "a_nadie") {
+	if onlyAvisaToAssignee("none", "nobody") {
 		t.Fatal("no repartir y no avisar es válido")
 	}
 }
 
-// Las validaciones se cortan antes de tocar la base: el repositorio es nil a propósito, así que si
-// alguna dejara pasar el valor, la prueba caería.
-func TestUpdateValidaAntesDeLaBase(t *testing.T) {
+// Validations stop before touching the database: the repository is nil on purpose, so if
+// any let the value through, the test would fail.
+func TestUpdateValidatesBeforeTheDatabase(t *testing.T) {
 	servicio := NewService(nil, t.TempDir())
-	administrador := auth.Identity{ID: 1, Role: auth.RoleAdministrador}
+	administrator := auth.Identity{ID: 1, Role: auth.RoleAdministrator}
 
-	valido := UpdateInput{
-		Name:                 NombreDeFabrica,
+	valid := UpdateInput{
+		Name:                 NameOfFabrica,
 		EntryMethod:          auth.MethodLocal,
 		Language:             "es",
 		PrimaryColor:         "#1d4ed8",
 		NumberPrefix:         "CS",
-		MainAssignment:       "por_turnos",
-		MainNotification:     "al_asignado",
-		InternalAssignment:   "ninguna",
-		InternalNotification: "a_nadie",
+		MainAssignment:       "round_robin",
+		MainNotification:     "assignee",
+		InternalAssignment:   "none",
+		InternalNotification: "nobody",
 	}
 
-	casos := []struct {
-		nombre string
+	cases := []struct {
+		name   string
 		cambia func(*UpdateInput)
-		clave  error
+		key    error
 	}{
 		{"idioma inventado", func(i *UpdateInput) { i.Language = "fr" }, ErrLanguageUnknown},
 		{
-			// El tope se cuenta en caracteres, no en bytes: «á» es uno.
+			// The limit counts characters, not bytes: "á" is one.
 			"nombre de sesenta y uno",
 			func(i *UpdateInput) { i.Name = strings.Repeat("a", MaxNameLength+1) },
 			ErrNameTooLong,
@@ -129,19 +129,19 @@ func TestUpdateValidaAntesDeLaBase(t *testing.T) {
 		{"aviso inventado", func(i *UpdateInput) { i.MainNotification = "por_correo" }, ErrNotificationUnknown},
 		{
 			"avisar al asignado sin repartir",
-			func(i *UpdateInput) { i.MainAssignment = "ninguna"; i.MainNotification = "al_asignado" },
+			func(i *UpdateInput) { i.MainAssignment = "none"; i.MainNotification = "assignee" },
 			ErrNotificationWithoutAssigment,
 		},
 		{
 			"lo mismo en los internos",
-			func(i *UpdateInput) { i.InternalAssignment = "ninguna"; i.InternalNotification = "al_asignado" },
+			func(i *UpdateInput) { i.InternalAssignment = "none"; i.InternalNotification = "assignee" },
 			ErrNotificationWithoutAssigment,
 		},
 		{"método inventado", func(i *UpdateInput) { i.EntryMethod = "saml" }, ErrMethodUnknown},
 		{"método vacío", func(i *UpdateInput) { i.EntryMethod = "" }, ErrMethodUnknown},
 		{
-			// **No se elige un método a medias**: con `ad` sin directorio, la instalación se quedaría sin
-			// puerta para todo el mundo menos la cuenta de fábrica.
+			// **A method is not chosen halfway**: with `ad` but no directory, the installation would be left without
+			// a door for everyone except the factory account.
 			"AD sin directorio configurado",
 			func(i *UpdateInput) { i.EntryMethod = auth.MethodAD },
 			ErrMethodNotConfigured,
@@ -153,22 +153,22 @@ func TestUpdateValidaAntesDeLaBase(t *testing.T) {
 		},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			entrada := valido
-			caso.cambia(&entrada)
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			input := valid
+			caso.cambia(&input)
 
-			_, err := servicio.Update(entrada, administrador)
-			if !errors.Is(err, caso.clave) {
-				t.Fatalf("se esperaba %v y llegó %v", caso.clave, err)
+			_, err := servicio.Update(input, administrator)
+			if !errors.Is(err, caso.key) {
+				t.Fatalf("se esperaba %v y llegó %v", caso.key, err)
 			}
 		})
 	}
 }
 
-// Y con datos buenos, el corte ya no es la validación: se llega a la base. Con el repositorio en nil
-// eso es un pánico, así que se envuelve para comprobar que pasó de la validación.
-func TestUpdateConDatosBuenosLlegaALaBase(t *testing.T) {
+// And with valid data, the stop is no longer validation: the database is reached. With the repository at nil
+// that is a panic, so it is wrapped to check that it got past validation.
+func TestUpdateWithValidDataReachesTheDatabase(t *testing.T) {
 	servicio := NewService(nil, t.TempDir())
 
 	defer func() {
@@ -178,18 +178,18 @@ func TestUpdateConDatosBuenosLlegaALaBase(t *testing.T) {
 	}()
 
 	_, _ = servicio.Update(UpdateInput{
-		// Sesenta justos: el tope está donde dice, ni uno menos.
+		// Exactly sixty: the limit is where it says, not one less.
 		Name:                 strings.Repeat("á", MaxNameLength),
 		EntryMethod:          auth.MethodLocal,
 		Language:             "es",
 		PrimaryColor:         "#1d4ed8",
 		NumberPrefix:         "ACME",
-		MainAssignment:       "ninguna",
-		MainNotification:     "a_todo_el_equipo",
-		InternalAssignment:   "ninguna",
-		InternalNotification: "a_nadie",
-		// **La zona horaria y la dirección son obligatorias en la validación** (decisiones 14 y 15):
-		// sin ellas no se llega a la base, que es lo que esta prueba comprueba.
+		MainAssignment:       "none",
+		MainNotification:     "whole_team",
+		InternalAssignment:   "none",
+		InternalNotification: "nobody",
+		// **The time zone and the address are required in validation** (decisions 14 and 15):
+		// without them the database is not reached, which is what this test checks.
 		TimeZone:     "America/Guayaquil",
 		PublicAppURL: "https://soporte.example.org",
 	}, auth.Identity{ID: 1})

@@ -1,10 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import type { CorreoDeInstalacion, CorreoEscrito, ResultadoDeCorreo } from './setup.service';
+import type { EmailOfInstallation, EmailWritten, ResultOfEmail } from './setup.service';
 
-/** Un hueco del logo, tal y como lo cuenta la configuración. */
-export interface HuecoDeLogo {
+/** A logo slot, as reported by the configuration. */
+export interface SlotOfLogo {
   readonly filled: boolean;
   readonly fileName?: string;
   readonly size?: number;
@@ -13,8 +13,8 @@ export interface HuecoDeLogo {
   readonly updatedAt?: string;
 }
 
-/** La configuración del directorio, tal y como viaja por la API. */
-export interface Directorio {
+/** The directory configuration, as it travels through the API. */
+export interface Directory {
   readonly host: string;
   readonly port: string;
   readonly useTls: boolean;
@@ -26,11 +26,11 @@ export interface Directorio {
   readonly attrName: string;
   readonly attrLastName: string;
   readonly attrId: string;
-  /** Si hay contraseña guardada. **El valor no llega nunca.** */
+  /** Whether a password is stored. **The value never arrives.** */
   readonly passwordSet: boolean;
 }
 
-/** La configuración de Keycloak, con la misma regla para el secreto. */
+/** The Keycloak configuration, with the same rule for the secret. */
 export interface Keycloak {
   readonly issuer: string;
   readonly internalIssuer?: string;
@@ -40,44 +40,43 @@ export interface Keycloak {
 }
 
 /**
- * La configuración de la instalación, tal y como la cuenta `GET /api/settings`
+ * The installation configuration, as reported by `GET /api/settings`
  * (`docs/modules/settings.md`).
  *
- * Es **un documento entero**, no un parche: se lee de una vez y se guarda entero con un `PUT`, así
- * que cada tarjeta de la pantalla manda lo suyo sobre lo que ya había.
+ * It is **a whole document**, not a patch: it is read at once and saved whole with a `PUT`, so each
+ * card on the screen sends its own part over what was already there.
  */
-export interface Configuracion {
+export interface Configuration {
   /**
-   * El nombre de la instalación: lo que se lee donde antes decía «Catalina Support».
+   * The installation name: what is read where it used to say "Catalina Support".
    *
-   * Va con **la marca** y no con la numeración: es cómo se llama esta instalación, y se enseña junto
-   * al logo en la pantalla de entrada y en el menú.
+   * It goes with **the brand** rather than numbering: it is what this installation is called, and it is
+   * shown next to the logo on the entry screen and in the menu.
    */
   readonly name: string;
   /**
-   * Cómo se entra en la instalación: el método y las dos configuraciones, **sin sus secretos**.
+   * How the installation is entered: the method and the two configurations, **without their secrets**.
    *
-   * Lo que llega de la contraseña de la cuenta de servicio y del secreto del cliente son dos
-   * booleanos —`passwordSet` y `secretSet`—, y nunca el valor: se guardan para hablar con el
-   * directorio y no salen por la API.
+   * What arrives for the service account password and the client secret are two booleans —
+   * `passwordSet` and `secretSet`— never the value: they are stored to talk to the directory and do not
+   * leave through the API.
    */
   readonly entryMethod: string;
-  readonly directory: Directorio;
+  readonly directory: Directory;
   readonly keycloak: Keycloak;
-  readonly mail: CorreoDeInstalacion;
+  readonly mail: EmailOfInstallation;
   readonly language: string;
   readonly primaryColor: string;
   /**
-   * La zona horaria de la instalación, en nombre IANA (`America/Guayaquil`).
+   * The installation time zone, as an IANA name (`America/Guayaquil`).
    *
-   * Es la que decide cómo se leen todas las fechas, aquí y en los correos: las fechas guardadas siguen
-   * en UTC, así que cambiarla no mueve ningún ticket, sólo cambia la hora a la que se lee.
+   * It decides how every date is read, here and in emails: stored dates remain in UTC, so changing it
+   * moves no ticket, only the time at which it is read.
    */
   readonly timeZone: string;
   /**
-   * La dirección pública de la instalación: la base de los enlaces que salen en los correos y la
-   * vuelta de Keycloak. La aplicación se navega en relativo, así que sirve cualquier dirección con la
-   * que se llegue a ella.
+   * The installation's public address: the base for links in emails and for the Keycloak return. The
+   * application is navigated relatively, so any address that reaches it works.
    */
   readonly publicAppUrl: string;
   readonly numberPrefix: string;
@@ -89,25 +88,40 @@ export interface Configuracion {
   readonly reportOverdueHighHours: number;
   readonly reportOverdueMediumHours: number;
   readonly reportOverdueLowHours: number;
+  readonly slaNotice1CriticalHours?: number;
+  readonly slaNotice1HighHours?: number;
+  readonly slaNotice1MediumHours?: number;
+  readonly slaNotice1LowHours?: number;
+  readonly slaNotice2CriticalHours?: number;
+  readonly slaNotice2HighHours?: number;
+  readonly slaNotice2MediumHours?: number;
+  readonly slaNotice2LowHours?: number;
   readonly updatedAt: string;
   /**
-   * El motor de IA: su dirección y su modelo.
+   * The AI engine: its address and its model.
    *
-   * Vacíos quieren decir «esta instalación no tiene motor»: la mesa de ayuda funciona entera sin él y
-   * los dos resúmenes del ticket se quedan sin texto. Son la fuente; el entorno (`AI_URL`,
-   * `AI_MODEL`) queda de respaldo (`docs/modules/ai.md`).
+   * Empty means "this installation has no engine": the help desk works fully without it and the two
+   * ticket summaries have no text. They are the source; the environment (`AI_URL`, `AI_MODEL`) is a
+   * fallback (`docs/modules/ai.md`).
    */
   readonly aiUrl: string;
   readonly aiModel: string;
-  readonly ai?: ConfiguracionDeIA;
+  readonly ai?: ConfigurationOfIA;
   readonly brand: {
-    readonly light: HuecoDeLogo;
-    readonly dark: HuecoDeLogo;
-    readonly siteIcon: HuecoDeLogo;
+    readonly light: SlotOfLogo;
+    readonly dark: SlotOfLogo;
+    readonly siteIcon: SlotOfLogo;
   };
 }
 
-export interface ConfiguracionDeIA {
+export interface TypeOfRequest {
+  readonly code: 'incident' | 'development';
+  readonly prefix: string;
+  readonly active: boolean;
+  readonly isDefault: boolean;
+}
+
+export interface ConfigurationOfIA {
   readonly mode: 'local' | 'remote' | 'provider' | '';
   readonly provider: string;
   readonly baseUrl: string;
@@ -120,12 +134,12 @@ export interface ConfiguracionDeIA {
   readonly accelerationMode: 'auto' | 'cpu' | 'nvidia';
 }
 
-export type ConfiguracionDeIAEscrita = Omit<ConfiguracionDeIA, 'credentialSet' | 'tested'> & {
+export type ConfigurationOfIAWritten = Omit<ConfigurationOfIA, 'credentialSet' | 'tested'> & {
   readonly credential: string;
   readonly language: string;
 };
 
-export interface ModeloLocalDeIA {
+export interface LocalAIModel {
   readonly id: string;
   readonly name: string;
   readonly version: string;
@@ -143,8 +157,8 @@ export interface ModeloLocalDeIA {
   readonly phase: string;
   readonly partial: boolean;
 }
-export interface CatalogoLocalDeIA {
-  readonly models: readonly ModeloLocalDeIA[];
+export interface LocalAICatalog {
+  readonly models: readonly LocalAIModel[];
   readonly diskAvailableBytes: number;
   readonly accelerationMode: 'auto' | 'cpu' | 'nvidia';
   readonly effectiveAcceleration: 'cpu' | 'nvidia';
@@ -152,7 +166,7 @@ export interface CatalogoLocalDeIA {
   readonly fallbackReason?: string;
   readonly restarting: boolean;
 }
-export interface SaludoDeIA {
+export interface GreetingOfIA {
   readonly greeting: string;
   readonly current: string;
   readonly timeZone: string;
@@ -164,7 +178,7 @@ export interface SaludoDeIA {
   readonly fallbackReason?: string;
 }
 
-export interface BorradorDeIdioma {
+export interface DraftOfLanguage {
   readonly key: string;
   readonly sourceLanguage: string;
   readonly targetLanguage: string;
@@ -177,54 +191,68 @@ export interface BorradorDeIdioma {
   readonly destinationCustomized: boolean;
 }
 
-/** Lo que se ha escrito del directorio, sin los campos que la API no acepta de vuelta. */
-export type DirectorioEscrito = Partial<Directorio> & { bindPassword?: string };
+/** What was written for the directory, without the fields the API does not accept back. */
+export type DirectoryWritten = Partial<Directory> & { bindPassword?: string };
 
-/** Lo mismo con Keycloak: la configuración escrita con su secreto, que sólo viaja hacia el backend. */
-export type KeycloakEscrito = Partial<Keycloak> & { clientSecret?: string };
+/** The same for Keycloak: the written configuration with its secret, which only travels to the backend. */
+export type KeycloakWritten = Partial<Keycloak> & { clientSecret?: string };
 
 /**
- * La configuración de la instalación: **un único servicio que centraliza sus llamadas HTTP**.
+ * The installation configuration: **a single service that centralizes its HTTP calls**.
  *
- * Vive en `core/services` porque la configuración **es de la instalación y no de un módulo**: es la
- * excepción que recoge `docs/arquitectura.md`, sección 4. Sigue el patrón de la casa
- * (`SetupService`): standalone, con las rutas **relativas** y **sólo** a `/api/settings/**`, y un
- * método por endpoint.
+ * It lives in `core/services` because configuration **belongs to the installation, not to a module**:
+ * it is the exception recorded in `docs/arquitectura.md`, section 4. It follows the house pattern
+ * (`SetupService`): standalone, with **relative** routes and **only** to `/api/settings/**`, and one
+ * method per endpoint.
  *
- * La pantalla se queda con el estado y la interacción —qué se está escribiendo, qué tarjeta pide
- * guardar y qué mensaje se enseña—, y pide aquí cada petición. Los secretos (la contraseña del
- * directorio y el secreto de Keycloak) **sólo viajan hacia el backend**: nunca vuelven.
+ * The screen keeps the state and interaction —what is being written, which card asks to save and what
+ * message is shown— and requests each call here. Secrets (the directory password and the Keycloak
+ * secret) **only travel to the backend**: they never come back.
  *
- * **La marca no está aquí**: leer el nombre, subir o restablecer el logo y previsualizar el color
- * los sirve `BrandService`, que es de quien es el recurso (`/api/settings/brand`). Aquí queda el
- * resto de la configuración de la instalación.
+ * **The brand is not here**: reading the name, uploading or resetting the logo and previewing the
+ * color are served by `BrandService`, which owns the resource (`/api/settings/brand`). The rest of the
+ * installation configuration is here.
  */
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly http = inject(HttpClient);
 
-  /** Lee la configuración entera de la instalación. */
-  async cargar(): Promise<Configuracion> {
-    return firstValueFrom(this.http.get<Configuracion>('/api/settings'));
+  /** Reads the whole installation configuration. */
+  async load(): Promise<Configuration> {
+    return firstValueFrom(this.http.get<Configuration>('/api/settings'));
   }
 
   /**
-   * Guarda la configuración: **es el mismo `PUT` para todas las tarjetas**.
+   * Saves the configuration: **it is the same `PUT` for every card**.
    *
-   * El documento viaja entero —no es un parche—, así que lo que cambia entre una tarjeta y otra es
-   * qué campos se han tocado antes de llamar aquí, y eso lo decide la pantalla, que es quien tiene lo
-   * que se está escribiendo.
+   * The document travels whole —it is not a patch— so what changes from one card to another is which
+   * fields were touched before calling here, and the screen decides that, since it owns what is being
+   * written.
    */
-  async guardar(configuracion: Configuracion): Promise<Configuracion> {
-    return firstValueFrom(this.http.put<Configuracion>('/api/settings', configuracion));
+  async save(configuration: Configuration): Promise<Configuration> {
+    return firstValueFrom(this.http.put<Configuration>('/api/settings', configuration));
   }
 
-  async borradoresDeIdioma(
+  async typesOfRequest(): Promise<{ types: readonly TypeOfRequest[] }> {
+    return firstValueFrom(
+      this.http.get<{ types: readonly TypeOfRequest[] }>('/api/tickets/types'),
+    );
+  }
+
+  async saveTypesOfRequest(
+    types: readonly TypeOfRequest[],
+  ): Promise<{ types: readonly TypeOfRequest[] }> {
+    return firstValueFrom(
+      this.http.put<{ types: readonly TypeOfRequest[] }>('/api/tickets/types', { types }),
+    );
+  }
+
+  async draftsOfLanguage(
     language: string,
     options: { manual?: boolean; confirmCommercialCost?: boolean } = {},
-  ): Promise<readonly BorradorDeIdioma[]> {
+  ): Promise<readonly DraftOfLanguage[]> {
     const response = await firstValueFrom(
-      this.http.post<{ drafts: readonly BorradorDeIdioma[] }>('/api/mail/language/drafts', {
+      this.http.post<{ drafts: readonly DraftOfLanguage[] }>('/api/mail/language/drafts', {
         language,
         ...options,
       }),
@@ -232,7 +260,7 @@ export class SettingsService {
     return response.drafts;
   }
 
-  async aplicarIdioma(
+  async applyLanguage(
     language: string,
     templates: readonly { key: string; subject: string; body: string }[],
   ): Promise<void> {
@@ -240,72 +268,72 @@ export class SettingsService {
   }
 
   /**
-   * Prueba la conexión con el directorio **con lo que hay en pantalla**, antes de guardarlo.
+   * Tests the connection to the directory **with what is on screen**, before saving it.
    *
-   * Es lo que evita guardar una configuración que no funciona y quedarse sin poder entrar: la prueba
-   * la contesta el módulo `auth`, que es el que sabe hablar con un directorio.
+   * This prevents saving a configuration that does not work and being locked out: the test is answered
+   * by the `auth` module, which knows how to talk to a directory.
    */
-  async probarDirectorio(directorio: DirectorioEscrito): Promise<void> {
-    await firstValueFrom(this.http.post('/api/settings/directory/test', directorio));
+  async testDirectory(directory: DirectoryWritten): Promise<void> {
+    await firstValueFrom(this.http.post('/api/settings/directory/test', directory));
   }
 
-  /** Lo mismo con Keycloak: se lee el reino y se comprueba que dice dónde está su pantalla. */
-  async probarKeycloak(keycloak: KeycloakEscrito): Promise<void> {
+  /** The same for Keycloak: the realm is read and checked to see where its screen is. */
+  async testKeycloak(keycloak: KeycloakWritten): Promise<void> {
     await firstValueFrom(this.http.post('/api/settings/keycloak/test', keycloak));
   }
 
-  async probarCorreo(correo: CorreoEscrito): Promise<ResultadoDeCorreo> {
-    return firstValueFrom(this.http.post<ResultadoDeCorreo>('/api/settings/mail/test', correo));
+  async testEmail(email: EmailWritten): Promise<ResultOfEmail> {
+    return firstValueFrom(this.http.post<ResultOfEmail>('/api/settings/mail/test', email));
   }
 
   /**
-   * Prueba el motor de IA **con lo que hay en pantalla**: se le pregunta a su comprobación de salud.
+   * Tests the AI engine **with what is on screen**: its health check is queried.
    *
-   * Si la dirección va vacía, el backend prueba **la guardada**, que es lo que permite comprobar el
-   * motor ya configurado sin volver a escribirlo.
+   * If the address is empty, the backend tests **the stored one**, which allows checking an already
+   * configured engine without writing it again.
    */
-  async probarMotor(url: string): Promise<void> {
+  async testEngine(url: string): Promise<void> {
     await firstValueFrom(this.http.post('/api/settings/ai/test', { url }));
   }
 
-  async probarYActivarIA(input: ConfiguracionDeIAEscrita): Promise<ConfiguracionDeIA> {
-    return firstValueFrom(this.http.post<ConfiguracionDeIA>('/api/settings/ai/activate', input));
+  async testYActivateIA(input: ConfigurationOfIAWritten): Promise<ConfigurationOfIA> {
+    return firstValueFrom(this.http.post<ConfigurationOfIA>('/api/settings/ai/activate', input));
   }
 
-  async modelosLocales(): Promise<CatalogoLocalDeIA> {
-    return firstValueFrom(this.http.get<CatalogoLocalDeIA>('/api/settings/ai/models'));
+  async modelsLocales(): Promise<LocalAICatalog> {
+    return firstValueFrom(this.http.get<LocalAICatalog>('/api/settings/ai/models'));
   }
-  async descargarModelo(id: string, acceptLicense: boolean): Promise<void> {
+  async downloadModel(id: string, acceptLicense: boolean): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/settings/ai/models/${encodeURIComponent(id)}/download`, {
         acceptLicense,
       }),
     );
   }
-  async activarModelo(id: string): Promise<void> {
+  async activateModel(id: string): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/settings/ai/models/${encodeURIComponent(id)}/activate`, {}),
     );
   }
-  async desactivarModelo(id: string): Promise<void> {
+  async deactivateModel(id: string): Promise<void> {
     await firstValueFrom(
       this.http.post(`/api/settings/ai/models/${encodeURIComponent(id)}/deactivate`, {}),
     );
   }
-  async eliminarModelo(id: string): Promise<void> {
+  async removeModel(id: string): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/settings/ai/models/${encodeURIComponent(id)}`));
   }
-  async cancelarDescarga(id: string): Promise<void> {
+  async cancelDownload(id: string): Promise<void> {
     await firstValueFrom(
       this.http.delete(`/api/settings/ai/models/${encodeURIComponent(id)}/download`),
     );
   }
-  async eliminarParcial(id: string): Promise<void> {
+  async removePartial(id: string): Promise<void> {
     await firstValueFrom(
       this.http.delete(`/api/settings/ai/models/${encodeURIComponent(id)}/partial`),
     );
   }
-  async probarModeloActivo(): Promise<SaludoDeIA> {
-    return firstValueFrom(this.http.post<SaludoDeIA>('/api/settings/ai/models/active/test', {}));
+  async testModelActive(): Promise<GreetingOfIA> {
+    return firstValueFrom(this.http.post<GreetingOfIA>('/api/settings/ai/models/active/test', {}));
   }
 }

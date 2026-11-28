@@ -5,33 +5,31 @@ import { TitleStrategy } from '@angular/router';
 import { BrandService } from './brand.service';
 
 /**
- * El título de la pestaña del navegador: **el nombre de la instalación**.
+ * The browser tab title: **the installation name**.
  *
- * Las rutas traían un título escrito a mano —«Catalina Support» en todas—, que es el nombre de
- * fábrica: una instalación que se llama de otra manera no puede llevar el nombre de otra empresa en
- * la pestaña. Aquí se sustituye por el nombre de verdad, que viene con la marca
- * (`docs/modules/settings.md`).
+ * Routes used to carry a hard-coded title —"Catalina Support" on all of them—, which is the factory
+ * name: an installation with another name cannot show another company's name in the tab. Here it is
+ * replaced with the real name, which comes with the brand (`docs/modules/settings.md`).
  *
- * **No se pierde nada por no usar el título de la ruta**: todas las rutas llevan el mismo, así que
- * el título nunca decía en qué pantalla estabas. Si algún día una pantalla quiere su propio título,
- * este es el sitio donde decidirlo.
+ * **Nothing is lost by not using the route title**: every route had the same one, so the title never
+ * said which screen you were on. If a screen ever wants its own title, this is where to decide it.
  *
- * El `effect` es lo que hace que la pestaña cambie **en cuanto se guarda el nombre nuevo** en
- * Configuración, sin recargar; y mientras la marca no ha llegado —o si la instalación no contesta—
- * el nombre es el de fábrica, así que la pestaña nunca se queda sin nada.
+ * The `effect` is what makes the tab change **as soon as the new name is saved** in Settings, without
+ * a reload; and while the brand has not arrived —or if the installation does not answer— the name is
+ * the factory one, so the tab never goes blank.
  */
 @Injectable({ providedIn: 'root' })
-export class TituloDeLaInstalacion extends TitleStrategy {
-  private readonly titulo = inject(Title);
-  private readonly marca = inject(BrandService);
+export class InstallationTitle extends TitleStrategy {
+  private readonly title = inject(Title);
+  private readonly brand = inject(BrandService);
 
   constructor() {
     super();
 
-    effect(() => this.titulo.setTitle(this.marca.nombre()));
+    effect(() => this.title.setTitle(this.brand.name()));
   }
 
   override updateTitle(): void {
-    this.titulo.setTitle(this.marca.nombre());
+    this.title.setTitle(this.brand.name());
   }
 }

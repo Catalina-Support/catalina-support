@@ -1,6 +1,6 @@
-// Package controllers es la capa HTTP del módulo auth: lee la petición, llama al servicio y
-// responde. Los permisos los pone el middleware sobre la ruta
-// (docs/usuarios-y-permisos.md, sección 10).
+// Package controllers is the HTTP layer of the auth module: it reads the request, calls the service
+// and responds. Permissions are set by the middleware on the route
+// (docs/usuarios-y-permisos.md, section 10).
 package controllers
 
 import (
@@ -19,24 +19,24 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// KeyInternal es lo que se responde cuando el fallo es nuestro: sin detalle, y con el detalle en el
-// log.
+// KeyInternal is what is returned when the failure is ours: without detail, and with the detail in
+// the log.
 const KeyInternal = "error interno"
 
-// AuthController atiende los endpoints de entrada y de contraseñas.
+// AuthController handles the login and password endpoints.
 type AuthController struct {
 	service *services.Service
 }
 
-// NewAuthController construye el controlador.
+// NewAuthController builds the controller.
 func NewAuthController(service *services.Service) *AuthController {
 	return &AuthController{service: service}
 }
 
-// Methods dice cómo se entra en esta instalación.
+// Methods says how this installation is entered.
 //
-// Es **público**: lo lee la pantalla de entrada antes de que nadie haya entrado, y no lleva ningún
-// dato de nadie, sólo el método que está puesto (docs/modules/auth.md, decisión 27).
+// It is **public**: the login screen reads it before anyone has signed in, and it carries no data
+// about anyone, only the method that is set (docs/modules/auth.md, decision 27).
 func (c *AuthController) Methods(w http.ResponseWriter, r *http.Request) {
 	caminos, err := c.service.Methods()
 	if err != nil {
@@ -52,50 +52,50 @@ func (c *AuthController) Methods(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Login entra con correo y contraseña.
+// Login signs in with email and password.
 func (c *AuthController) Login(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.LoginRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.LoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	sesion, err := c.service.Login(entrada.Email, entrada.Password)
+	session, err := c.service.Login(input.Email, input.Password)
 	if err != nil {
-		// El intento se registra —cuenta, resultado, IP y fecha— y **nunca la contraseña**, ni
-		// siquiera la equivocada (docs/modules/auth.md, decisión 14).
+		// The attempt is logged —account, result, IP and date— and **never the password**, not even
+		// the wrong one (docs/modules/auth.md, decision 14).
 		logs.LogWarning("intento de entrada fallido (" + describeForLog(err) + ") desde " + ClientIP(r))
 		c.fail(w, r, err)
 		return
 	}
 
-	logs.LogSuccess("entrada correcta " + labelOf(sesion))
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewLoginResponse(sesion.Token, sesion.ExpiresAt, identityOf(sesion)))
+	logs.LogSuccess("entrada correcta " + labelOf(session))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewLoginResponse(session.Token, session.ExpiresAt, identityOf(session)))
 }
 
-// Me dice quién soy, que es lo que el frontend pregunta al arrancar para saber si su sesión sigue
-// viva y con qué papel.
+// Me says who I am, which is what the frontend asks at startup to know whether its session is still
+// alive and with which role.
 func (c *AuthController) Me(w http.ResponseWriter, r *http.Request) {
 	identity := auth.MustFromContext(r.Context())
 	httpx.WriteJSON(w, http.StatusOK, dtos.MeResponse{User: dtos.NewUserResponse(identity)})
 }
 
-// Logout no invalida nada: no hay tabla de sesiones. El frontend borra su token y aquí queda
-// constancia en el log.
+// Logout invalidates nothing: there is no session table. The frontend deletes its token and a trace
+// is left in the log.
 func (c *AuthController) Logout(w http.ResponseWriter, r *http.Request) {
 	c.service.Logout(auth.MustFromContext(r.Context()))
 	httpx.WriteJSON(w, http.StatusOK, dtos.Ok())
 }
 
-// Forgot pide el enlace de recuperación. **Responde igual exista o no la cuenta.**
+// Forgot asks for the recovery link. **It responds the same whether the account exists or not.**
 func (c *AuthController) Forgot(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.ForgotRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.ForgotRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	if err := c.service.ForgotPassword(entrada.Email); err != nil {
+	if err := c.service.ForgotPassword(input.Email); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -103,15 +103,15 @@ func (c *AuthController) Forgot(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.Ok())
 }
 
-// Reset establece la contraseña con el token del enlace, sin saber la anterior.
+// Reset sets the password with the link token, without knowing the previous one.
 func (c *AuthController) Reset(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.ResetRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.ResetRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	if err := c.service.ResetPassword(entrada.Token, entrada.Password, ClientIP(r)); err != nil {
+	if err := c.service.ResetPassword(input.Token, input.Password, ClientIP(r)); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -119,16 +119,16 @@ func (c *AuthController) Reset(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.Ok())
 }
 
-// Change cambia la contraseña propia, con la actual.
+// Change changes one's own password, with the current one.
 func (c *AuthController) Change(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.ChangeRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.ChangeRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
 	identity := auth.MustFromContext(r.Context())
-	if err := c.service.ChangePassword(identity, entrada.CurrentPassword, entrada.Password, ClientIP(r)); err != nil {
+	if err := c.service.ChangePassword(identity, input.CurrentPassword, input.Password, ClientIP(r)); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -136,57 +136,57 @@ func (c *AuthController) Change(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.Ok())
 }
 
-// KeycloakStart manda al navegador a la pantalla de entrada de Keycloak.
+// KeycloakStart sends the browser to the Keycloak login screen.
 //
-// **Es una redirección y no una respuesta con datos**, a propósito: quien entra por Keycloak se
-// autentica en Keycloak, y lo que hace falta es que el navegador vaya allí
-// (docs/modules/auth.md, sección 5.3).
+// **It is a redirect and not a response with data**, on purpose: whoever signs in through Keycloak
+// authenticates in Keycloak, and what is needed is for the browser to go there
+// (docs/modules/auth.md, section 5.3).
 func (c *AuthController) KeycloakStart(w http.ResponseWriter, r *http.Request) {
-	direccion, err := c.service.StartKeycloak()
+	address, err := c.service.StartKeycloak()
 	if err != nil {
-		// Sin Keycloak configurado el camino no existe, y esto sólo se alcanza escribiendo la
-		// dirección a mano: se dice que no hay camino, no que algo haya fallado.
+		// Without Keycloak configured the path does not exist, and this is only reached by typing
+		// the address by hand: it says there is no path, not that something failed.
 		c.fail(w, r, err)
 		return
 	}
 
-	http.Redirect(w, r, direccion, http.StatusFound)
+	http.Redirect(w, r, address, http.StatusFound)
 }
 
-// KeycloakCallback recibe la vuelta de Keycloak y deja a la persona en la pantalla de entrada, con su
-// token o con lo que ha pasado en el fragmento de la dirección.
+// KeycloakCallback receives the Keycloak return and leaves the person on the login screen, with their
+// token or with what happened in the address fragment.
 //
-// **El fragmento no viaja al servidor**: no queda en los registros de nginx, y el frontend lo borra
-// en cuanto lo usa (docs/modules/auth.md, decisiones 13 y 30).
+// **The fragment does not travel to the server**: it does not stay in the nginx logs, and the
+// frontend deletes it as soon as it uses it (docs/modules/auth.md, decisions 13 and 30).
 func (c *AuthController) KeycloakCallback(w http.ResponseWriter, r *http.Request) {
 	parametros := r.URL.Query()
 
-	// Keycloak cuenta por aquí lo que ha pasado cuando no hay código: alguien que cancela, un cliente
-	// mal configurado… Se registra el motivo —que no es un dato de nadie— y se sigue: la pantalla de
-	// entrada dirá que la entrada no se ha completado.
-	if fallo := parametros.Get("error"); fallo != "" {
-		logs.LogWarning("Keycloak no ha devuelto código: " + fallo)
+	// Keycloak reports here what happened when there is no code: someone who cancels, a
+	// misconfigured client… The reason is logged —it is not anyone's data— and it continues: the
+	// login screen will say that the sign-in was not completed.
+	if failure := parametros.Get("error"); failure != "" {
+		logs.LogWarning("Keycloak no ha devuelto código: " + failure)
 	}
 
 	http.Redirect(w, r, c.service.KeycloakCallback(parametros.Get("state"), parametros.Get("code")), http.StatusFound)
 }
 
-// fail traduce el error del servicio a la clave y el código que le tocan
-// (docs/modules/auth.md, sección 10).
+// fail translates the service error into the key and the code that correspond to it
+// (docs/modules/auth.md, section 10).
 func (c *AuthController) fail(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
-	case errors.Is(err, services.ErrSinDireccionPublica):
-		// **Sin dirección pública no hay enlace que mandar** (decisión 14): es un dato que falta
-		// para poder hacerlo, así que 422 con su clave.
+	case errors.Is(err, services.ErrWithoutAddressPublic):
+		// **Without a public address there is no link to send** (decision 14): it is missing data
+		// needed to do it, so 422 with its key.
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "auth.publicUrl.missing")
 	case errors.Is(err, services.ErrOIDCNotConfigured):
 		httpx.WriteError(w, http.StatusNotFound, "auth.oidc.notConfigured")
 	case errors.Is(err, services.ErrOIDCUnavailable):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "auth.oidc.unavailable")
 	case errors.Is(err, services.ErrDirectoryUnavailable):
-		// El directorio no responde: es un fallo del servidor y no de quien escribe, y se dice así para
-		// que nadie se ponga a buscar una contraseña que no ha perdido
-		// (docs/modules/auth.md, sección 5.2).
+		// The directory does not respond: it is a server failure and not the writer's, and it is
+		// said that way so nobody starts looking for a password they have not lost
+		// (docs/modules/auth.md, section 5.2).
 		httpx.WriteError(w, http.StatusServiceUnavailable, "auth.directory.unavailable")
 	case errors.Is(err, services.ErrDirectoryRejected):
 		httpx.WriteError(w, http.StatusUnauthorized, "auth.directory.rejected")
@@ -207,25 +207,25 @@ func (c *AuthController) fail(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, services.ErrSharedAccountProtected):
 		httpx.WriteError(w, http.StatusForbidden, "auth.password.sharedAccount")
 	default:
-		// Ni un detalle de dentro: al log y 500.
+		// Not a single detail from inside: to the log and 500.
 		logs.LogError("error inesperado en auth: " + err.Error())
 		httpx.WriteError(w, http.StatusInternalServerError, KeyInternal)
 	}
 }
 
-// ClientIP es la dirección de quien llama.
+// ClientIP is the address of the caller.
 //
-// Detrás de nginx, `RemoteAddr` es la del proxy, así que se usa la cabecera que nginx pone con la
-// dirección real (docs/modules/auth.md, sección 7). Se coge la primera de `X-Forwarded-For` y no la
-// última: la pone el proxy de delante, que es el único en el que se confía.
+// Behind nginx, `RemoteAddr` is the proxy's, so the header nginx sets with the real address is used
+// (docs/modules/auth.md, section 7). The first one in `X-Forwarded-For` is taken and not the last:
+// it is set by the proxy in front, which is the only one trusted.
 func ClientIP(r *http.Request) string {
 	if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); real != "" {
 		return real
 	}
 
 	if reenviada := r.Header.Get("X-Forwarded-For"); reenviada != "" {
-		if primera, _, hay := strings.Cut(reenviada, ","); hay {
-			return strings.TrimSpace(primera)
+		if first, _, there_is := strings.Cut(reenviada, ","); there_is {
+			return strings.TrimSpace(first)
 		}
 		return strings.TrimSpace(reenviada)
 	}
@@ -237,23 +237,23 @@ func ClientIP(r *http.Request) string {
 	return r.RemoteAddr
 }
 
-// identityOf traduce la sesión a la identidad que se enseña.
-func identityOf(sesion services.Session) auth.Identity {
-	if sesion.Factory {
+// identityOf translates the session into the identity that is shown.
+func identityOf(session services.Session) auth.Identity {
+	if session.Factory {
 		return auth.FactoryIdentity()
 	}
-	return sesion.Account.Identity()
+	return session.Account.Identity()
 }
 
-// labelOf describe la cuenta para el log **sin datos personales**: ni el nombre ni el correo, sólo
-// el identificador.
-func labelOf(sesion services.Session) string {
-	if sesion.Factory {
+// labelOf describes the account for the log **without personal data**: neither the name nor the
+// email, only the identifier.
+func labelOf(session services.Session) string {
+	if session.Factory {
 		return "de la cuenta de fábrica"
 	}
-	return "de la cuenta #" + strconv.FormatInt(sesion.Account.ID, 10)
+	return "de la cuenta #" + strconv.FormatInt(session.Account.ID, 10)
 }
 
-// describeForLog da lo que se escribe en el log cuando falla una entrada: la clave del error, y el
-// detalle si lo hubiera. La contraseña no aparece por ningún lado, ni la correcta ni la equivocada.
+// describeForLog gives what is written in the log when a sign-in fails: the error key, and the
+// detail if there is one. The password does not appear anywhere, neither the right nor the wrong one.
 func describeForLog(err error) string { return err.Error() }

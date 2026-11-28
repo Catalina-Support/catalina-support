@@ -11,134 +11,134 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// TestRespuestaDelSolicitanteReactivaPrincipal verifica el comportamiento completo contra
-// PostgreSQL: comentario, estado e historial nacen juntos, y el actor del movimiento es quien
-// solicitó el ticket (docs/modules/tickets.md, sección 27.3).
-func TestRespuestaDelSolicitanteReactivaPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
-	numero, principalID, solicitante := crearPrincipalDeUsuario(t, tx)
-	servicio.SetAccounts(cuentasStub{solicitante.ID: solicitante})
-	prepararPrincipalEnEspera(t, tx, principalID)
-	historialAntes := contarTransicionesExactas(t, tx, principalID, repositories.StateEnEspera, repositories.StateEnProgreso)
+// TestRequesterResponseReactivatesMain verifies the full behavior against
+// PostgreSQL: comment, state, and history are born together, and the actor of the movement is whoever
+// requested the ticket (docs/modules/tickets.md, section 27.3).
+func TestRequesterResponseReactivatesMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
+	number, mainID, requester := createMainOfUser(t, tx)
+	servicio.SetAccounts(accountsStub{requester.ID: requester})
+	prepareMainWaiting(t, tx, mainID)
+	historyBefore := countTransicionesExactas(t, tx, mainID, repositories.StateWaiting, repositories.StateInProgreso)
 
-	actor := auth.Identity{ID: solicitante.ID, Role: solicitante.Role}
-	if _, err := servicio.Comment(numero, "Ya envié la información solicitada", actor); err != nil {
+	actor := auth.Identity{ID: requester.ID, Role: requester.Role}
+	if _, err := servicio.Comment(number, "Ya envié la información solicitada", actor); err != nil {
 		t.Fatalf("el comentario del solicitante falló: %v", err)
 	}
 
-	if estado := estadoDelPrincipal(t, tx, principalID); estado != repositories.StateEnProgreso {
-		t.Fatalf("el ticket quedó en %q; se esperaba %q", estado, repositories.StateEnProgreso)
+	if state := stateOfMain(t, tx, mainID); state != repositories.StateInProgreso {
+		t.Fatalf("el ticket quedó en %q; se esperaba %q", state, repositories.StateInProgreso)
 	}
-	if despues := contarTransicionesExactas(t, tx, principalID, repositories.StateEnEspera, repositories.StateEnProgreso); despues != historialAntes+1 {
-		t.Fatalf("se esperaba una transición nueva y hubo %d (antes %d)", despues, historialAntes)
+	if after := countTransicionesExactas(t, tx, mainID, repositories.StateWaiting, repositories.StateInProgreso); after != historyBefore+1 {
+		t.Fatalf("se esperaba una transición nueva y hubo %d (antes %d)", after, historyBefore)
 	}
 
 	var actorID int64
 	if err := tx.Raw(`SELECT actor_id FROM ticket_history
 		WHERE ticket_id = ? AND from_state = ? AND to_state = ?
-		ORDER BY id DESC LIMIT 1`, principalID, repositories.StateEnEspera, repositories.StateEnProgreso).
+		ORDER BY id DESC LIMIT 1`, mainID, repositories.StateWaiting, repositories.StateInProgreso).
 		Scan(&actorID).Error; err != nil {
 		t.Fatalf("no se pudo leer el actor del historial: %v", err)
 	}
-	if actorID != solicitante.ID {
-		t.Fatalf("el actor del movimiento es %d; se esperaba al solicitante %d", actorID, solicitante.ID)
+	if actorID != requester.ID {
+		t.Fatalf("el actor del movimiento es %d; se esperaba al solicitante %d", actorID, requester.ID)
 	}
 }
 
-// TestRespuestaVaciaDelSolicitanteReactivaPrincipal cubre el comentario que nace sin cuerpo para
-// recibir un adjunto después: sigue siendo una respuesta nueva y aplica la misma transición.
-func TestRespuestaVaciaDelSolicitanteReactivaPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
-	numero, principalID, solicitante := crearPrincipalDeUsuario(t, tx)
-	servicio.SetAccounts(cuentasStub{solicitante.ID: solicitante})
-	prepararPrincipalEnEspera(t, tx, principalID)
+// TestEmptyRequesterResponseReactivatesMain covers the comment that is born without a body to
+// receive an attachment later: it is still a new response and applies the same transition.
+func TestEmptyRequesterResponseReactivatesMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
+	number, mainID, requester := createMainOfUser(t, tx)
+	servicio.SetAccounts(accountsStub{requester.ID: requester})
+	prepareMainWaiting(t, tx, mainID)
 
-	if _, err := servicio.Comment(numero, "", auth.Identity{ID: solicitante.ID, Role: solicitante.Role}); err != nil {
+	if _, err := servicio.Comment(number, "", auth.Identity{ID: requester.ID, Role: requester.Role}); err != nil {
 		t.Fatalf("el comentario vacío del solicitante falló: %v", err)
 	}
-	if estado := estadoDelPrincipal(t, tx, principalID); estado != repositories.StateEnProgreso {
-		t.Fatalf("el comentario vacío dejó el ticket en %q", estado)
+	if state := stateOfMain(t, tx, mainID); state != repositories.StateInProgreso {
+		t.Fatalf("el comentario vacío dejó el ticket en %q", state)
 	}
 }
 
-// TestComentarioAjenoNoReactivaPrincipal deja fijada la identidad exacta: ni siquiera otra persona
-// autorizada a comentar en el principal sustituye al solicitante para esta automatización.
-func TestComentarioAjenoNoReactivaPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
-	numero, principalID, solicitante := crearPrincipalDeUsuario(t, tx)
-	prepararPrincipalEnEspera(t, tx, principalID)
-	soporte := crearCuentaParaComentario(t, tx, auth.RoleSoporte)
-	servicio.SetAccounts(cuentasStub{solicitante.ID: solicitante, soporte.ID: soporte})
+// TestOtherPersonsCommentDoesNotReactivateMain fixes the exact identity: not even another person
+// authorized to comment on the main ticket replaces the requester for this automation.
+func TestOtherPersonsCommentDoesNotReactivateMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
+	number, mainID, requester := createMainOfUser(t, tx)
+	prepareMainWaiting(t, tx, mainID)
+	support := createAccountToComment(t, tx, auth.RoleSupport)
+	servicio.SetAccounts(accountsStub{requester.ID: requester, support.ID: support})
 
-	if _, err := servicio.Comment(numero, "Seguimos pendientes de tu respuesta", auth.Identity{ID: soporte.ID, Role: soporte.Role}); err != nil {
+	if _, err := servicio.Comment(number, "Seguimos pendientes de tu respuesta", auth.Identity{ID: support.ID, Role: support.Role}); err != nil {
 		t.Fatalf("el comentario de Soporte falló: %v", err)
 	}
-	if estado := estadoDelPrincipal(t, tx, principalID); estado != repositories.StateEnEspera {
-		t.Fatalf("un comentario ajeno cambió el estado a %q", estado)
+	if state := stateOfMain(t, tx, mainID); state != repositories.StateWaiting {
+		t.Fatalf("un comentario ajeno cambió el estado a %q", state)
 	}
 }
 
-// TestRespuestaEnInternoNoReactivaPrincipal evita extender la regla al hilo interno: aunque quien
-// comenta coincida con el solicitante, ese hilo tiene un ciclo de vida independiente.
-func TestRespuestaEnInternoNoReactivaPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
-	interno, principal := unInterno(t, tx)
-	prepararPrincipalEnEspera(t, tx, principal.ID)
+// TestInternalResponseDoesNotReactivateMain avoids extending the rule to the internal thread: even if the person
+// commenting matches the requester, that thread has an independent lifecycle.
+func TestInternalResponseDoesNotReactivateMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
+	internal, main := aInternal(t, tx)
+	prepareMainWaiting(t, tx, main.ID)
 
-	// Para aislar la regla del tipo de hilo, la prueba hace coincidir temporalmente solicitante y un
-	// actor autorizado en el interno. Todo se deshace al terminar la transacción de prueba.
-	desarrollo := cuentaDeLaBase(t, tx, auth.RoleDesarrollo, true)
-	if err := tx.Exec(`UPDATE tickets SET requester_id = ? WHERE id = ?`, desarrollo.ID, principal.ID).Error; err != nil {
+	// To isolate the rule from the thread type, the test temporarily makes the requester and an
+	// actor authorized on the internal ticket match. Everything is undone when the test transaction ends.
+	development := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
+	if err := tx.Exec(`UPDATE tickets SET requester_id = ? WHERE id = ?`, development.ID, main.ID).Error; err != nil {
 		t.Fatalf("no se pudo preparar el solicitante: %v", err)
 	}
-	if err := tx.Exec(`UPDATE internal_tickets SET state = ? WHERE id = ?`, repositories.StateEnProgreso, interno.ID).Error; err != nil {
+	if err := tx.Exec(`UPDATE internal_tickets SET state = ? WHERE id = ?`, repositories.StateInProgreso, internal.ID).Error; err != nil {
 		t.Fatalf("no se pudo preparar el interno: %v", err)
 	}
 
-	if _, err := servicio.Comment(interno.Number, "Comentario en el hilo interno", auth.Identity{ID: desarrollo.ID, Role: desarrollo.Role}); err != nil {
+	if _, err := servicio.Comment(internal.Number, "Comentario en el hilo interno", auth.Identity{ID: development.ID, Role: development.Role}); err != nil {
 		t.Fatalf("el comentario del interno falló: %v", err)
 	}
-	if estado := estadoDelPrincipal(t, tx, principal.ID); estado != repositories.StateEnEspera {
-		t.Fatalf("un comentario interno cambió el principal a %q", estado)
+	if state := stateOfMain(t, tx, main.ID); state != repositories.StateWaiting {
+		t.Fatalf("un comentario interno cambió el principal a %q", state)
 	}
 }
 
-// TestEditarComentarioNoReactivaPrincipal demuestra que la automatización pertenece sólo al alta
-// del comentario. Editar después una respuesta anterior no cuenta como una respuesta nueva.
-func TestEditarComentarioNoReactivaPrincipal(t *testing.T) {
-	servicio, tx, _ := servicioDeObservadores(t)
-	numero, principalID, solicitante := crearPrincipalDeUsuario(t, tx)
-	servicio.SetAccounts(cuentasStub{solicitante.ID: solicitante})
-	actor := auth.Identity{ID: solicitante.ID, Role: solicitante.Role}
+// TestEditCommentDoesNotReactivateMain demonstrates that the automation belongs only to comment
+// creation. Editing an earlier response later does not count as a new response.
+func TestEditCommentDoesNotReactivateMain(t *testing.T) {
+	servicio, tx, _ := servicioOfObservers(t)
+	number, mainID, requester := createMainOfUser(t, tx)
+	servicio.SetAccounts(accountsStub{requester.ID: requester})
+	actor := auth.Identity{ID: requester.ID, Role: requester.Role}
 
-	if err := tx.Exec(`UPDATE tickets SET state = ? WHERE id = ?`, repositories.StateEnProgreso, principalID).Error; err != nil {
+	if err := tx.Exec(`UPDATE tickets SET state = ? WHERE id = ?`, repositories.StateInProgreso, mainID).Error; err != nil {
 		t.Fatalf("no se pudo preparar el principal: %v", err)
 	}
-	comentario, err := servicio.Comment(numero, "Respuesta anterior", actor)
+	comment, err := servicio.Comment(number, "Respuesta anterior", actor)
 	if err != nil {
 		t.Fatalf("no se pudo crear el comentario que se editará: %v", err)
 	}
-	prepararPrincipalEnEspera(t, tx, principalID)
+	prepareMainWaiting(t, tx, mainID)
 
-	if _, err := servicio.EditComment(numero, comentario.ID, "Respuesta anterior corregida", actor); err != nil {
+	if _, err := servicio.EditComment(number, comment.ID, "Respuesta anterior corregida", actor); err != nil {
 		t.Fatalf("no se pudo editar el comentario: %v", err)
 	}
-	if estado := estadoDelPrincipal(t, tx, principalID); estado != repositories.StateEnEspera {
-		t.Fatalf("editar el comentario cambió el estado a %q", estado)
+	if state := stateOfMain(t, tx, mainID); state != repositories.StateWaiting {
+		t.Fatalf("editar el comentario cambió el estado a %q", state)
 	}
 }
 
-// crearPrincipalDeUsuario construye todo el contrato que necesitan estas pruebas dentro de su
-// transacción. No lee tickets ni cuentas de seeders y el rollback del helper de servicio lo elimina.
-func crearPrincipalDeUsuario(t *testing.T, tx *gorm.DB) (string, int64, auth.Account) {
+// createMainOfUser builds the whole contract these tests need inside their
+// transaction. It reads no tickets or seeder accounts, and the service helper's rollback removes it.
+func createMainOfUser(t *testing.T, tx *gorm.DB) (string, int64, auth.Account) {
 	t.Helper()
 
-	solicitante := crearCuentaParaComentario(t, tx, auth.RoleUsuario)
-	var categoriaID int64
-	if err := tx.Raw(`SELECT id FROM ticket_categories WHERE normalized = 'general'`).Scan(&categoriaID).Error; err != nil {
+	requester := createAccountToComment(t, tx, auth.RoleUser)
+	var categoryID int64
+	if err := tx.Raw(`SELECT id FROM ticket_categories WHERE normalized = 'general'`).Scan(&categoryID).Error; err != nil {
 		t.Fatalf("no se pudo leer la categoría de fábrica: %v", err)
 	}
-	if categoriaID == 0 {
+	if categoryID == 0 {
 		t.Fatal("no existe la categoría de fábrica de la migración")
 	}
 
@@ -146,45 +146,45 @@ func crearPrincipalDeUsuario(t *testing.T, tx *gorm.DB) (string, int64, auth.Acc
 	if err := tx.Raw(`SELECT COALESCE(MAX(number_seq), 0) + 1 FROM tickets WHERE number_year = 2099`).Scan(&secuencia).Error; err != nil {
 		t.Fatalf("no se pudo reservar el número del ticket de prueba: %v", err)
 	}
-	numero := fmt.Sprintf("TEST-2099-%04d", secuencia)
-	var principalID int64
+	number := fmt.Sprintf("TEST-2099-%04d", secuencia)
+	var mainID int64
 	if err := tx.Raw(`INSERT INTO tickets
 		(number, number_year, number_seq, subject, description, state, priority, category_id, requester_id, created_by_id)
-		VALUES (?, 2099, ?, 'Respuesta del solicitante', 'Contrato aislado de prueba', 'nuevo', 'medium', ?, ?, ?)
-		RETURNING id`, numero, secuencia, categoriaID, solicitante.ID, solicitante.ID).Scan(&principalID).Error; err != nil {
+		VALUES (?, 2099, ?, 'Respuesta del solicitante', 'Contrato aislado de prueba', 'new', 'medium', ?, ?, ?)
+		RETURNING id`, number, secuencia, categoryID, requester.ID, requester.ID).Scan(&mainID).Error; err != nil {
 		t.Fatalf("no se pudo crear el ticket de prueba: %v", err)
 	}
 
-	return numero, principalID, solicitante
+	return number, mainID, requester
 }
 
-func crearCuentaParaComentario(t *testing.T, tx *gorm.DB, rol string) auth.Account {
+func createAccountToComment(t *testing.T, tx *gorm.DB, rol string) auth.Account {
 	t.Helper()
 	unico := time.Now().UnixNano()
-	cuenta := auth.Account{
+	account := auth.Account{
 		Name: "Prueba", LastName: "Comentarios", Role: rol, Origin: auth.OriginLocal, IsActive: true,
 		Email: fmt.Sprintf("comentarios-%s-%d@example.test", rol, unico),
 	}
 	if err := tx.Raw(`INSERT INTO users (name, last_name, email, role, origin, is_active)
-		VALUES (?, ?, ?, ?, ?, true) RETURNING id`, cuenta.Name, cuenta.LastName, cuenta.Email, cuenta.Role, cuenta.Origin).
-		Scan(&cuenta.ID).Error; err != nil {
+		VALUES (?, ?, ?, ?, ?, true) RETURNING id`, account.Name, account.LastName, account.Email, account.Role, account.Origin).
+		Scan(&account.ID).Error; err != nil {
 		t.Fatalf("no se pudo crear la cuenta %s de prueba: %v", rol, err)
 	}
-	return cuenta
+	return account
 }
 
-func prepararPrincipalEnEspera(t *testing.T, tx *gorm.DB, principalID int64) {
+func prepareMainWaiting(t *testing.T, tx *gorm.DB, mainID int64) {
 	t.Helper()
-	if err := tx.Exec(`UPDATE tickets SET state = ? WHERE id = ?`, repositories.StateEnEspera, principalID).Error; err != nil {
+	if err := tx.Exec(`UPDATE tickets SET state = ? WHERE id = ?`, repositories.StateWaiting, mainID).Error; err != nil {
 		t.Fatalf("no se pudo dejar el principal en espera: %v", err)
 	}
 }
 
-func contarTransicionesExactas(t *testing.T, tx *gorm.DB, principalID int64, desde, hasta string) int64 {
+func countTransicionesExactas(t *testing.T, tx *gorm.DB, mainID int64, from, to string) int64 {
 	t.Helper()
 	var total int64
 	if err := tx.Raw(`SELECT count(*) FROM ticket_history
-		WHERE ticket_id = ? AND from_state = ? AND to_state = ?`, principalID, desde, hasta).Scan(&total).Error; err != nil {
+		WHERE ticket_id = ? AND from_state = ? AND to_state = ?`, mainID, from, to).Scan(&total).Error; err != nil {
 		t.Fatalf("no se pudo contar el historial de estado: %v", err)
 	}
 	return total

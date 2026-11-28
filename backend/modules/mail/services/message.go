@@ -14,11 +14,11 @@ import (
 	"time"
 )
 
-// Build arma el mensaje completo tal como lo espera SMTP: cabeceras y cuerpo, con las dos versiones
-// del contenido.
+// Build builds the complete message as SMTP expects it: headers and body, with both versions
+// of the content.
 //
-// Se manda multipart/alternative —texto y HTML— porque un cliente que no pinte HTML enseñaría un
-// correo vacío. La versión de texto se saca del HTML (docs/modules/mail.md, sección 6).
+// It is sent as multipart/alternative —text and HTML— because a client that does not render HTML would show an
+// empty email. The text version is taken from the HTML (docs/modules/mail.md, section 6).
 func Build(fromName, fromEmail string, to []string, subject, htmlBody string) ([]byte, error) {
 	if _, err := mail.ParseAddress(fromEmail); err != nil {
 		return nil, fmt.Errorf("mail.from.invalid: %w", err)
@@ -40,7 +40,7 @@ func Build(fromName, fromEmail string, to []string, subject, htmlBody string) ([
 		fmt.Fprintf(&message, "%s: %s\r\n", name, value)
 	}
 
-	// El nombre y el asunto se codifican: llevan acentos, y una cabecera no admite UTF-8 crudo.
+	// The name and subject are encoded: they carry accents, and a header does not accept raw UTF-8.
 	writeHeader("From", fmt.Sprintf("%s <%s>", mime.QEncoding.Encode("utf-8", fromName), fromEmail))
 	writeHeader("To", strings.Join(to, ", "))
 	writeHeader("Subject", mime.QEncoding.Encode("utf-8", subject))
@@ -72,12 +72,12 @@ func Build(fromName, fromEmail string, to []string, subject, htmlBody string) ([
 	return message.Bytes(), nil
 }
 
-// HTMLToText saca una versión legible del HTML: es la parte de texto del correo.
+// HTMLToText produces a readable version of the HTML: it is the text part of the email.
 //
-// No es un conversor completo ni pretende serlo: quita etiquetas, respeta los saltos que el HTML
-// expresa con `</p>`, `</div>` y `</li>` y deshace las entidades. Para los correos que se escriben
-// aquí —párrafos, listas, enlaces— es suficiente; un conversor de verdad sería otra dependencia
-// para el mismo resultado.
+// It is not a complete converter and does not pretend to be: it strips tags, honors the breaks that HTML
+// expresses with `</p>`, `</div>` and `</li>` and decodes entities. For the emails written
+// here —paragraphs, lists, links— it is enough; a real converter would be another dependency
+// for the same result.
 func HTMLToText(body string) string {
 	replacements := []struct {
 		pattern     *regexp.Regexp
@@ -98,7 +98,7 @@ func HTMLToText(body string) string {
 
 	text = html.UnescapeString(text)
 
-	// Se normalizan los saltos: ni tres seguidos ni líneas con espacios de más.
+	// Line breaks are normalized: no three in a row, no lines with extra spaces.
 	lines := strings.Split(text, "\n")
 	cleaned := make([]string, 0, len(lines))
 	for _, line := range lines {

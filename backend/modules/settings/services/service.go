@@ -1,5 +1,5 @@
-// Package services contiene las reglas del módulo settings: qué es configurable, con qué límites, y
-// la marca de la instalación (el logo y el color institucional).
+// Package services contains the rules of the settings module: what is configurable, with what limits, and
+// the installation brand (the logo and the institutional color).
 package services
 
 import (
@@ -23,84 +23,84 @@ import (
 	"catalina-support/backend/shared/version"
 )
 
-// Las variantes del logo y los temas que las usan (docs/modules/settings.md, sección 5.1).
+// The logo variants and the themes that use them (docs/modules/settings.md, section 5.1).
 const (
-	VarianteClaro  = "claro"
-	VarianteOscuro = "oscuro"
+	VariantLight = "light"
+	VariantDark  = "dark"
 )
 
-// Las claves de error del módulo (docs/modules/settings.md, sección 7).
+// The module's error keys (docs/modules/settings.md, section 7).
 var (
 	ErrLanguageUnknown        = errors.New("settings.language.unknown")
 	ErrLanguageReviewRequired = errors.New("settings.language.reviewRequired")
 	ErrPrimaryColorInvalid    = errors.New("settings.primaryColor.invalid")
-	// ErrTimeZoneUnknown: la zona horaria que se ha escrito no es un nombre que exista. Se guarda el
-	// nombre IANA, no un desfase, y se comprueba con la base de datos de zonas del sistema
-	// (docs/modules/settings.md, decisión 15).
+	// ErrTimeZoneUnknown: the time zone written is not a name that exists. The IANA
+	// name is stored, not an offset, and it is checked against the system zone database
+	// (docs/modules/settings.md, decision 15).
 	ErrTimeZoneUnknown = errors.New("settings.timeZone.unknown")
-	// ErrPublicURLInvalid: la dirección pública no es una dirección http o https con su host.
+	// ErrPublicURLInvalid: the public address is not an http or https address with a host.
 	ErrPublicURLInvalid = errors.New("settings.publicUrl.invalid")
-	// ErrAIURLInvalid: la dirección del motor de IA no es una dirección http o https con su host.
-	// Vacía sí vale: es «esta instalación no tiene motor» (docs/modules/ai.md).
+	// ErrAIURLInvalid: the AI engine address is not an http or https address with a host.
+	// Empty is valid: it means "this installation has no engine" (docs/modules/ai.md).
 	ErrAIURLInvalid = errors.New("settings.aiUrl.invalid")
-	// ErrAIUnreachable: el motor de IA no ha contestado a la prueba de la conexión, o ha contestado
-	// mal. El detalle queda en el log; a la pantalla le llega que esa dirección no sirve.
+	// ErrAIUnreachable: the AI engine did not answer the connection test, or answered
+	// badly. The detail stays in the log; the screen is told that address is not usable.
 	ErrAIUnreachable                = errors.New("settings.ai.unreachable")
 	ErrNumberPrefixInvalid          = errors.New("settings.numberPrefix.invalid")
 	ErrAssignmentUnknown            = errors.New("settings.assignment.unknown")
 	ErrNotificationUnknown          = errors.New("settings.notification.unknown")
 	ErrNotificationWithoutAssigment = errors.New("settings.notification.withoutAssignment")
 	ErrLogoVariantUnknown           = errors.New("settings.logo.variantUnknown")
-	// ErrNameTooLong: el nombre de la instalación no cabe donde se enseña, que es el menú lateral y
-	// la tarjeta de la entrada (docs/modules/settings.md).
+	// ErrNameTooLong: the installation name does not fit where it is shown, which is the sidebar and
+	// the login card (docs/modules/settings.md).
 	ErrNameTooLong = errors.New("settings.name.tooLong")
-	// ErrMethodUnknown: el método de entrada no es `local`, `ad` ni `keycloak`.
+	// ErrMethodUnknown: the entry method is not `local`, `ad` or `keycloak`.
 	ErrMethodUnknown = errors.New("settings.method.unknown")
-	// ErrMethodNotConfigured: se elige un método que no está configurado, y eso dejaría la
-	// instalación sin puerta para todo el mundo menos la cuenta de fábrica.
+	// ErrMethodNotConfigured: a method that is not configured is chosen, and that would leave the
+	// installation with no door for everyone except the factory account.
 	ErrMethodNotConfigured = errors.New("settings.method.notConfigured")
-	// ErrDirectoryIncomplete: falta lo mínimo del directorio —el servidor o la base de búsqueda—.
+	// ErrDirectoryIncomplete: the minimum of the directory is missing —the server or the search base—.
 	ErrDirectoryIncomplete = errors.New("settings.directory.incomplete")
-	// ErrKeycloakIncomplete: falta lo mínimo de Keycloak —el emisor, el cliente o la vuelta—.
+	// ErrKeycloakIncomplete: the minimum of Keycloak is missing —the issuer, the client or the return—.
 	ErrKeycloakIncomplete = errors.New("settings.keycloak.incomplete")
-	// ErrDirectoryUnreachable: la prueba de la conexión con el directorio no ha funcionado —no
-	// contesta, o la cuenta de servicio no vale—. El detalle queda en el log; a la pantalla le llega
-	// que esa configuración, tal y como está escrita, no sirve.
+	// ErrDirectoryUnreachable: the connection test against the directory did not work —it does not
+	// answer, or the service account is not valid—. The detail stays in the log; the screen is told
+	// that configuration, as written, is not usable.
 	ErrDirectoryUnreachable = errors.New("settings.directory.unreachable")
-	// ErrKeycloakUnreachable: lo mismo con el reino: no contesta o no dice dónde está su pantalla de
-	// entrada.
+	// ErrKeycloakUnreachable: the same with the realm: it does not answer or does not say where its
+	// login screen is.
 	ErrKeycloakUnreachable = errors.New("settings.keycloak.unreachable")
 	ErrLogoNotFound        = errors.New("settings.logo.notFound")
 	ErrSettingsNotFound    = errors.New("settings.notFound")
 )
 
-// Los valores aceptados, en la lista cerrada del documento.
+// The accepted values, in the document's closed list.
 var (
 	languages     = []string{"es", "en"}
-	assignments   = []string{"ninguna", "por_turnos"}
-	notifications = []string{"a_nadie", "a_todo_el_equipo", "al_asignado"}
+	assignments   = []string{"none", "round_robin"}
+	notifications = []string{"nobody", "whole_team", "assignee"}
 )
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 var prefixPattern = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
 
-// La carpeta de la marca dentro de la carpeta de archivos, que ya existe para los adjuntos y entra
-// en la copia de seguridad (docs/ambientes.md).
-const carpetaMarca = "brand"
+// The brand folder inside the files folder, which already exists for attachments and is included
+// in the backup (docs/ambientes.md).
+const folderBrand = "brand"
 
-// Los tres métodos de entrada viven en `shared/auth`, que es donde los lee también el camino de
-// entrada: **son un valor cerrado que viaja**, no un texto de este módulo. Aquí sólo se validan.
+// The three entry methods live in `shared/auth`, which is also where the entry path reads them:
+// **they are a closed value that travels**, not a text of this module. Here they are only validated.
 
-// NombreDeFabrica es el nombre que trae la aplicación, y al que se vuelve si se deja el campo vacío:
-// así una instalación nunca se queda sin nombre, que es lo que la base tampoco admite.
-const NombreDeFabrica = "Catalina Support"
+// NameOfFabrica is the name the application ships with, and the one it returns to if the field is
+// left empty: that way an installation never ends up without a name, which the database does not allow either.
+const NameOfFabrica = "Catalina Support"
 
-// MaxNameLength es lo que puede medir el nombre. Se cuenta en **caracteres y no en bytes**, que es lo
-// que ve quien lo escribe: «Ayuntamiento de Ávila» son 20, con acentos y todo.
+// MaxNameLength is how long the name may be. It counts **characters and not bytes**, which is
+// what the person writing it sees: "Ayuntamiento de Ávila" is 20, accents and all.
 const MaxNameLength = 60
 
-// Repositorio es lo que este módulo necesita de la base de datos. Lo declara aquí quien lo usa y lo
-// cumple `repositories.SettingsRepository`: así el módulo se puede probar con un doble, sin base.
+// Repositorio is what this module needs from the database. The user declares it here and
+// `repositories.SettingsRepository` implements it: that way the module can be tested with a double, without a database.
 type Repositorio interface {
 	Installation() (repositories.InstallationSettings, error)
 	Tickets() (repositories.TicketSettings, error)
@@ -112,33 +112,33 @@ type Repositorio interface {
 	UpdateTickets(cambios map[string]any, updatedByID *int64) error
 }
 
-// Service es el módulo.
+// Service is the module.
 type Service struct {
 	repo      Repositorio
 	filesPath string
 	prober    Prober
 	now       func() time.Time
-	// ia dice si el motor de IA responde, para poder contarlo en la instalación.
-	ia ProberDeIA
-	// correo prueba el correo saliente mediante el mensaje técnico al destinatario efímero.
-	correo ProberDeCorreo
-	// correoInicial sólo rellena un asistente sin sellar y sin correo guardado. No participa en el
-	// envío: el módulo mail sigue leyendo la configuración persistida.
-	correoInicial     MailInput
+	// ia says whether the AI engine responds, so it can be reported in the installation.
+	ia ProberOfIA
+	// email tests outgoing mail through the technical message to the ephemeral recipient.
+	email ProberOfEmail
+	// emailInicial only fills an unsealed wizard with no saved mail. It does not take part in
+	// sending: the mail module still reads the persisted configuration.
+	emailInicial      MailInput
 	aiCredentialKey   []byte
 	aiManagerURL      string
 	aiManagerToken    string
 	publicEnvironment PublicEnvironment
 }
 
-// PublicEnvironment contiene únicamente datos seguros para mostrar antes de iniciar sesión.
+// PublicEnvironment contains only data that is safe to show before signing in.
 type PublicEnvironment struct {
 	Shared bool
 	Notice string
 	Reset  string
 }
 
-// NewService construye el servicio.
+// NewService builds the service.
 func NewService(repo Repositorio, filesPath string) *Service {
 	return &Service{repo: repo, filesPath: filesPath, now: time.Now}
 }
@@ -147,17 +147,17 @@ func (s *Service) SetPublicEnvironment(environment PublicEnvironment) {
 	s.publicEnvironment = environment
 }
 
-// SetCorreoInicial fija las sugerencias editables del paso de correo en una instalación vacía.
-func (s *Service) SetCorreoInicial(correo MailInput) { s.correoInicial = correo }
+// SetEmailInicial sets the editable suggestions for the mail step in an empty installation.
+func (s *Service) SetEmailInicial(email MailInput) { s.emailInicial = email }
 
-// UpdateInput es lo que llega para guardar la configuración. Va todo: es un `PUT`, y quien guarda
-// manda la configuración entera, no un trozo.
+// UpdateInput is what arrives to save the configuration. Everything is included: it is a `PUT`, and
+// whoever saves sends the whole configuration, not a piece.
 type UpdateInput struct {
 	Name string
-	// EntryMethod es el método de entrada que se elige: `local`, `ad` o `keycloak`.
+	// EntryMethod is the entry method chosen: `local`, `ad` or `keycloak`.
 	EntryMethod string
-	// Directory y Keycloak son las dos configuraciones de los caminos de directorio. Van **siempre**,
-	// esté puesto el método que esté: así se puede dejar configurado lo que no se usa todavía.
+	// Directory and Keycloak are the two directory-path configurations. They are **always** sent,
+	// whichever method is set: that way what is not used yet can be left configured.
 	Directory                  DirectoryInput
 	Keycloak                   KeycloakInput
 	Language                   string
@@ -171,21 +171,29 @@ type UpdateInput struct {
 	ReportOverdueHighHours     int
 	ReportOverdueMediumHours   int
 	ReportOverdueLowHours      int
-	// TimeZone es la zona horaria que se elige (nombre IANA) y PublicAppURL la dirección pública.
+	SLANotice1CriticalHours    int
+	SLANotice1HighHours        int
+	SLANotice1MediumHours      int
+	SLANotice1LowHours         int
+	SLANotice2CriticalHours    int
+	SLANotice2HighHours        int
+	SLANotice2MediumHours      int
+	SLANotice2LowHours         int
+	// TimeZone is the chosen time zone (IANA name) and PublicAppURL the public address.
 	TimeZone     string
 	PublicAppURL string
-	// AIURL y AIModel son **el motor de IA**: su dirección y el modelo con el que redacta. Vacíos
-	// quieren decir «esta instalación no tiene motor», que es lo normal y no es un error
-	// (docs/modules/ai.md, decisión 2).
+	// AIURL and AIModel are **the AI engine**: its address and the model it writes with. Empty
+	// means "this installation has no engine", which is normal and not an error
+	// (docs/modules/ai.md, decision 2).
 	AIURL   string
 	AIModel string
 }
 
-// DirectoryInput es la configuración del directorio tal y como llega de la pantalla.
+// DirectoryInput is the directory configuration as it arrives from the screen.
 //
-// `BindPassword` vacío quiere decir **«no la cambies»**: la contraseña guardada no se devuelve nunca,
-// así que la pantalla no puede mandarla de vuelta, y vacío es lo único que puede mandar cuando no la
-// toca.
+// An empty `BindPassword` means **"do not change it"**: the saved password is never returned,
+// so the screen cannot send it back, and empty is the only thing it can send when it does not
+// touch it.
 type DirectoryInput struct {
 	Host         string
 	Port         string
@@ -201,8 +209,8 @@ type DirectoryInput struct {
 	AttrID       string
 }
 
-// KeycloakInput es la configuración de Keycloak tal y como llega de la pantalla. El secreto vacío
-// quiere decir «no lo cambies», igual que la contraseña del directorio.
+// KeycloakInput is the Keycloak configuration as it arrives from the screen. An empty secret
+// means "do not change it", just like the directory password.
 type KeycloakInput struct {
 	InternalIssuer string
 	Issuer         string
@@ -211,28 +219,28 @@ type KeycloakInput struct {
 	RedirectURI    string
 }
 
-// DirectoryView es la configuración del directorio **sin su contraseña**, que es lo único que sale
-// por la API: en su lugar se dice si hay una puesta.
+// DirectoryView is the directory configuration **without its password**, which is the only thing
+// that leaves through the API: instead it says whether one is set.
 type DirectoryView struct {
 	DirectoryInput
-	// PasswordSet dice si hay contraseña guardada. La contraseña, nunca.
+	// PasswordSet says whether there is a saved password. The password itself, never.
 	PasswordSet bool
 }
 
-// KeycloakView es la configuración de Keycloak **sin su secreto**.
+// KeycloakView is the Keycloak configuration **without its secret**.
 type KeycloakView struct {
 	KeycloakInput
-	// SecretSet dice si hay secreto guardado. El secreto, nunca.
+	// SecretSet says whether there is a saved secret. The secret itself, never.
 	SecretSet bool
 }
 
-// Config es la configuración tal y como la ve un Administrador.
+// Config is the configuration as an Administrator sees it.
 type Config struct {
-	// Name es el nombre de la instalación, ya resuelto: el que hay guardado, o el de fábrica.
+	// Name is the installation name, already resolved: the saved one, or the factory one.
 	Name string
-	// EntryMethod es el método de entrada que está puesto.
+	// EntryMethod is the entry method currently set.
 	EntryMethod string
-	// Directory y Keycloak son las dos configuraciones, sin sus secretos.
+	// Directory and Keycloak are the two configurations, without their secrets.
 	Directory                  DirectoryView
 	Keycloak                   KeycloakView
 	Mail                       MailView
@@ -247,11 +255,19 @@ type Config struct {
 	ReportOverdueHighHours     int
 	ReportOverdueMediumHours   int
 	ReportOverdueLowHours      int
+	SLANotice1CriticalHours    int
+	SLANotice1HighHours        int
+	SLANotice1MediumHours      int
+	SLANotice1LowHours         int
+	SLANotice2CriticalHours    int
+	SLANotice2HighHours        int
+	SLANotice2MediumHours      int
+	SLANotice2LowHours         int
 	UpdatedAt                  time.Time
-	// TimeZone es la zona horaria de la instalación, y PublicAppURL su dirección pública.
+	// TimeZone is the installation time zone, and PublicAppURL its public address.
 	TimeZone     string
 	PublicAppURL string
-	// AIURL y AIModel son **el motor de IA** de la instalación. `AIURL` vacía es «no integrado»
+	// AIURL and AIModel are **the installation's AI engine**. An empty `AIURL` means "not integrated"
 	// (docs/modules/ai.md).
 	AIURL   string
 	AIModel string
@@ -264,15 +280,15 @@ type MailView struct {
 	InsecureAccepted, PasswordSet                       bool
 }
 
-// Brand es el estado de la marca.
+// Brand is the state of the brand.
 type Brand struct {
-	// Light y Dark dicen si hay logo propio en cada hueco, y con qué datos.
+	// Light and Dark say whether there is a custom logo in each slot, and with what data.
 	Light    LogoInfo
 	Dark     LogoInfo
 	SiteIcon LogoInfo
 }
 
-// LogoInfo es un hueco del logo.
+// LogoInfo is a logo slot.
 type LogoInfo struct {
 	Filled    bool
 	FileName  string
@@ -282,11 +298,11 @@ type LogoInfo struct {
 	Height    int
 }
 
-// Colors es el color institucional ya resuelto para los dos temas de fábrica.
+// Colors is the institutional color already resolved for the two factory themes.
 //
-// El administrador elige **un** color; de ahí salen los cuatro valores que la aplicación necesita:
-// el del tema claro, el del oscuro —aclarado si hace falta que se lea sobre fondo oscuro—, y el
-// texto que va encima del botón en cada uno.
+// The administrator chooses **one** color; from it come the four values the application needs:
+// the one for the light theme, the one for the dark theme —lightened if needed so it reads on a dark
+// background—, and the text that goes on the button in each one.
 type Colors struct {
 	Light     string
 	Dark      string
@@ -295,62 +311,62 @@ type Colors struct {
 	IsDefault bool
 }
 
-// Access devuelve el método de entrada y las dos configuraciones, con sus secretos, porque son para
-// hablar con el directorio y no para enseñarlas.
+// Access returns the entry method and both configurations, with their secrets, because they are for
+// talking to the directory and not for showing them.
 //
-// **Es lo que lee el camino de entrada en cada intento**, así que se lee de la base y no se recuerda:
-// cambiar el método o el directorio tiene que valer en el intento siguiente, sin reiniciar nada.
+// **It is what the entry path reads on every attempt**, so it is read from the database and not remembered:
+// changing the method or the directory has to take effect on the next attempt, without restarting anything.
 //
-// Devuelve el tipo de `shared` y no uno de este módulo a propósito: quien lo consume es `auth`, que no
-// puede importar `settings`, y ese tipo es el contrato entre los dos
-// (docs/modules/settings.md, sección 5.8).
+// It returns the `shared` type and not one from this module on purpose: its consumer is `auth`, which cannot
+// import `settings`, and that type is the contract between the two
+// (docs/modules/settings.md, section 5.8).
 func (s *Service) Access() (config.Access, error) {
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return config.Access{}, traducir(err)
+		return config.Access{}, translate(err)
 	}
 	directorio, err := s.repo.Directory()
 	if err != nil {
-		return config.Access{}, traducir(err)
+		return config.Access{}, translate(err)
 	}
 	keycloak, err := s.repo.Keycloak()
 	if err != nil {
-		return config.Access{}, traducir(err)
+		return config.Access{}, translate(err)
 	}
 
 	return config.Access{
-		Method:    instalacion.EntryMethod,
-		Directory: directorioDe(directorio),
-		OIDC:      keycloakDe(keycloak),
-		TimeZone:  zonaHorariaDe(instalacion.TimeZone),
+		Method:    installation.EntryMethod,
+		Directory: directorioOf(directorio),
+		OIDC:      keycloakOf(keycloak),
+		TimeZone:  timeZoneOf(installation.TimeZone),
 	}, nil
 }
 
-// Prober es lo que este módulo necesita para **probar** una configuración antes de guardarla.
+// Prober is what this module needs to **test** a configuration before saving it.
 //
-// Se declara aquí, en quien lo usa, y lo cumple el módulo `auth`, que es el que sabe hablar con un
-// directorio y con Keycloak: probar una conexión es hablar el protocolo, y eso no se duplica
-// (docs/arquitectura.md, sección 4).
+// It is declared here, in the consumer, and the `auth` module implements it, which is the one that knows how
+// to talk to a directory and to Keycloak: testing a connection means speaking the protocol, and that is not duplicated
+// (docs/arquitectura.md, section 4).
 type Prober interface {
-	// ProbeDirectory abre la conexión y valida la cuenta de servicio.
+	// ProbeDirectory opens the connection and validates the service account.
 	ProbeDirectory(config.Directory) error
-	// ProbeKeycloak lee el documento de descubrimiento del reino.
+	// ProbeKeycloak reads the realm discovery document.
 	ProbeKeycloak(config.OIDC) error
 }
 
-// SetProber conecta quien sabe probar las dos configuraciones. Se llama una vez, al arrancar.
+// SetProber connects whoever knows how to test both configurations. It is called once, at startup.
 func (s *Service) SetProber(prober Prober) { s.prober = prober }
 
-// TestDirectory prueba una configuración de directorio **sin guardarla**.
+// TestDirectory tests a directory configuration **without saving it**.
 //
-// La contraseña vacía quiere decir «usa la que hay guardada», que es lo que permite probar después de
-// cambiar el servidor sin volver a escribirla.
+// An empty password means "use the saved one", which is what allows testing after
+// changing the server without writing it again.
 func (s *Service) TestDirectory(input DirectoryInput) error {
 	if s.prober == nil {
 		return errors.New("no hay quien pruebe el directorio")
 	}
 
-	cfg, err := s.directoryDeInput(input, true)
+	cfg, err := s.directoryOfInput(input, true)
 	if err != nil {
 		return err
 	}
@@ -359,9 +375,9 @@ func (s *Service) TestDirectory(input DirectoryInput) error {
 	}
 
 	if err := s.prober.ProbeDirectory(cfg); err != nil {
-		// El motivo —no contesta, el bind no vale— va al log, que es donde lo ve quien administra. A la
-		// pantalla le llega una clave suya y no la del camino de entrada: la prueba es de este módulo y
-		// quien la lee está en Configuración, no entrando.
+		// The reason —no answer, the bind is not valid— goes to the log, which is where the administrator sees it. The
+		// screen receives a key of its own and not the entry path's: the test belongs to this module and
+		// whoever reads it is in Settings, not signing in.
 		logs.LogWarning("la prueba del directorio ha fallado: " + err.Error())
 		return ErrDirectoryUnreachable
 	}
@@ -369,13 +385,13 @@ func (s *Service) TestDirectory(input DirectoryInput) error {
 	return nil
 }
 
-// TestKeycloak prueba una configuración de Keycloak **sin guardarla**.
+// TestKeycloak tests a Keycloak configuration **without saving it**.
 func (s *Service) TestKeycloak(input KeycloakInput) error {
 	if s.prober == nil {
 		return errors.New("no hay quien pruebe Keycloak")
 	}
 
-	cfg, err := s.keycloakDeInput(input, true)
+	cfg, err := s.keycloakOfInput(input, true)
 	if err != nil {
 		return err
 	}
@@ -391,21 +407,21 @@ func (s *Service) TestKeycloak(input KeycloakInput) error {
 	return nil
 }
 
-// TestAI prueba el motor de IA **sin guardarlo**.
+// TestAI tests the AI engine **without saving it**.
 //
-// Se prueba **la dirección que llega** —lo que hay en pantalla— y **nunca la guardada**: al abrir la
-// pantalla el campo viene relleno con lo que hay en la base, así que vaciarlo es borrarlo a
-// propósito, y decir que no hay nada que probar es más útil que probar una dirección que la persona
-// acaba de quitar. No toca la base.
+// **The address that arrives** is tested —what is on the screen— and **never the saved one**: when the
+// screen opens the field is filled with what is in the database, so emptying it is deleting it on
+// purpose, and saying there is nothing to test is more useful than testing an address the person
+// has just removed. It does not touch the database.
 func (s *Service) TestAI(url string) error {
-	direccion := direccionPublicaDe(url)
+	address := addressPublicOf(url)
 
-	// La misma comprobación que la dirección pública, con la clave de este módulo. Vacía tampoco vale
-	// aquí: no hay nada que probar.
-	if direccion == "" {
+	// The same check as the public address, with this module's key. Empty is not valid here
+	// either: there is nothing to test.
+	if address == "" {
 		return ErrAIURLInvalid
 	}
-	if err := validarDireccionPublica(direccion); err != nil {
+	if err := validateAddressPublic(address); err != nil {
 		return ErrAIURLInvalid
 	}
 
@@ -413,9 +429,9 @@ func (s *Service) TestAI(url string) error {
 		return errors.New("no hay quien pruebe el motor de IA")
 	}
 
-	if err := s.ia.Probar(direccion); err != nil {
-		// El motivo —no contesta, o contesta mal— va al log. A la pantalla le llega que esa dirección
-		// no sirve, que es lo que tiene que hacer quien la está configurando.
+	if err := s.ia.Probar(address); err != nil {
+		// The reason —no answer, or a bad answer— goes to the log. The screen is told that address
+		// is not usable, which is what whoever is configuring it has to act on.
 		logs.LogWarning("la prueba del motor de IA ha fallado: " + err.Error())
 		return ErrAIUnreachable
 	}
@@ -423,52 +439,52 @@ func (s *Service) TestAI(url string) error {
 	return nil
 }
 
-// Language es el idioma de la instalación.
+// Language is the installation language.
 //
-// Lo lee el alta de cuentas para saber en qué idioma escribirle los correos a quien no se le ha
-// elegido uno: es el único ajuste de la instalación que necesita otro módulo en su día a día.
+// Account creation reads it to know in which language to write emails to those for whom none
+// has been chosen: it is the only installation setting that another module needs in its daily work.
 func (s *Service) Language() (string, error) {
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return "", traducir(err)
+		return "", translate(err)
 	}
 
-	return instalacion.Language, nil
+	return installation.Language, nil
 }
 
-// Config lee la configuración entera, para la pantalla de administración.
+// Config reads the whole configuration, for the administration screen.
 func (s *Service) Config() (Config, error) {
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
 	tickets, err := s.repo.Tickets()
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
 
 	directorio, err := s.repo.Directory()
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
 	keycloak, err := s.repo.Keycloak()
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
 
 	config := Config{
-		Name:         nombreDeLaInstalacion(instalacion.InstallationName),
-		EntryMethod:  instalacion.EntryMethod,
-		TimeZone:     zonaHorariaDe(instalacion.TimeZone),
-		PublicAppURL: direccionPublicaDe(instalacion.PublicAppURL),
-		Directory:    vistaDeDirectorio(directorio),
-		Keycloak:     vistaDeKeycloak(keycloak),
-		Mail: MailView{Host: instalacion.SMTPHost, Port: instalacion.SMTPPort,
-			SecurityMode: instalacion.SMTPSecurityMode, InsecureAccepted: instalacion.SMTPInsecureAck,
-			User: instalacion.SMTPUser, FromName: instalacion.SMTPFromName,
-			FromEmail: instalacion.SMTPFromEmail, PasswordSet: instalacion.SMTPPassword != ""},
-		Language:                   instalacion.Language,
-		PrimaryColor:               instalacion.PrimaryColor,
+		Name:         nameOfTheInstallation(installation.InstallationName),
+		EntryMethod:  installation.EntryMethod,
+		TimeZone:     timeZoneOf(installation.TimeZone),
+		PublicAppURL: addressPublicOf(installation.PublicAppURL),
+		Directory:    viewOfDirectorio(directorio),
+		Keycloak:     viewOfKeycloak(keycloak),
+		Mail: MailView{Host: installation.SMTPHost, Port: installation.SMTPPort,
+			SecurityMode: installation.SMTPSecurityMode, InsecureAccepted: installation.SMTPInsecureAck,
+			User: installation.SMTPUser, FromName: installation.SMTPFromName,
+			FromEmail: installation.SMTPFromEmail, PasswordSet: installation.SMTPPassword != ""},
+		Language:                   installation.Language,
+		PrimaryColor:               installation.PrimaryColor,
 		NumberPrefix:               tickets.NumberPrefix,
 		MainAssignment:             tickets.MainAssignment,
 		MainNotification:           tickets.MainNotification,
@@ -478,13 +494,21 @@ func (s *Service) Config() (Config, error) {
 		ReportOverdueHighHours:     tickets.ReportOverdueHighHours,
 		ReportOverdueMediumHours:   tickets.ReportOverdueMediumHours,
 		ReportOverdueLowHours:      tickets.ReportOverdueLowHours,
-		UpdatedAt:                  instalacion.UpdatedAt,
-		AIURL:                      direccionPublicaDe(instalacion.AIURL),
-		AIModel:                    strings.TrimSpace(instalacion.AIModel),
+		SLANotice1CriticalHours:    tickets.SLANotice1CriticalHours,
+		SLANotice1HighHours:        tickets.SLANotice1HighHours,
+		SLANotice1MediumHours:      tickets.SLANotice1MediumHours,
+		SLANotice1LowHours:         tickets.SLANotice1LowHours,
+		SLANotice2CriticalHours:    tickets.SLANotice2CriticalHours,
+		SLANotice2HighHours:        tickets.SLANotice2HighHours,
+		SLANotice2MediumHours:      tickets.SLANotice2MediumHours,
+		SLANotice2LowHours:         tickets.SLANotice2LowHours,
+		UpdatedAt:                  installation.UpdatedAt,
+		AIURL:                      addressPublicOf(installation.AIURL),
+		AIModel:                    strings.TrimSpace(installation.AIModel),
 		Brand: Brand{
-			Light:    s.logoInfo(VarianteClaro, instalacion.LogoLight),
-			Dark:     s.logoInfo(VarianteOscuro, instalacion.LogoDark),
-			SiteIcon: s.logoInfo("icono", instalacion.SiteIcon),
+			Light:    s.logoInfo(VariantLight, installation.LogoLight),
+			Dark:     s.logoInfo(VariantDark, installation.LogoDark),
+			SiteIcon: s.logoInfo("icon", installation.SiteIcon),
 		},
 	}
 	if _, ok := s.repo.(aiRepository); ok {
@@ -496,85 +520,85 @@ func (s *Service) Config() (Config, error) {
 	return config, nil
 }
 
-// Update valida y guarda la configuración.
-// ZonaHoraria es el nombre IANA de la zona de la instalación, y **nunca vacío**: quien la use
-// formatea una fecha sin tener que preguntarse si hay zona. Es lo que necesitan los correos
-// para escribir `{{cuando}}` en la hora de la instalación (docs/modules/settings.md, 15).
-func (s *Service) ZonaHoraria() string {
-	instalacion, err := s.repo.Installation()
+// Update validates and saves the configuration.
+// TimeZone is the IANA name of the installation zone, and **never empty**: whoever uses it
+// formats a date without having to wonder whether there is a zone. It is what the emails need
+// to write `{{when}}` in the installation time (docs/modules/settings.md, 15).
+func (s *Service) TimeZone() string {
+	installation, err := s.repo.Installation()
 	if err != nil {
 		return "UTC"
 	}
 
-	return zonaHorariaDe(instalacion.TimeZone)
+	return timeZoneOf(installation.TimeZone)
 }
 
-// DireccionPublica es **la base de los enlaces** de esta instalación: la que sale en los correos y
-// la vuelta de Keycloak. La lee el módulo de autenticación a través de la interfaz que él declara,
-// así que aquí no se sabe quién la usa (docs/modules/settings.md, decisión 14).
+// AddressPublic is **the base of the links** of this installation: the one that appears in emails and
+// the Keycloak return. The authentication module reads it through the interface it declares,
+// so here it is not known who uses it (docs/modules/settings.md, decision 14).
 //
-// Si la fila no la tiene puesta, devuelve vacío y **quien la use decide qué hacer**: la variable de
-// entorno queda como respaldo en el cableado, no aquí.
-func (s *Service) DireccionPublica() string {
-	instalacion, err := s.repo.Installation()
+// If the row does not have it set, it returns empty and **whoever uses it decides what to do**: the environment
+// variable remains as a fallback in the wiring, not here.
+func (s *Service) AddressPublic() string {
+	installation, err := s.repo.Installation()
 	if err != nil {
 		return ""
 	}
 
-	return direccionPublicaDe(instalacion.PublicAppURL)
+	return addressPublicOf(installation.PublicAppURL)
 }
 
-// AIDatos es el motor de IA resuelto: su dirección, su modelo y **si hay alguno puesto**.
-type AIDatos struct {
-	// URL es la dirección del motor, sin la barra del final.
+// AIData is the resolved AI engine: its address, its model and **whether any is set**.
+type AIData struct {
+	// URL is the engine address, without the trailing slash.
 	URL string
-	// Modelo es el modelo con el que redacta. Puede venir vacío y quien lo use decide su valor de
-	// fábrica.
+	// Model is the model it writes with. It may be empty, and whoever uses it decides its factory
+	// value.
 	Modelo string
-	// Hay en falso quiere decir «esta instalación no tiene motor»: el módulo de IA usa entonces el
-	// respaldo del entorno (docs/modules/ai.md, decisión 2).
-	Hay                                                        bool
+	// There_is false means "this installation has no engine": the AI module then uses the
+	// environment fallback (docs/modules/ai.md, decision 2).
+	There_is                                                   bool
 	Mode, Provider, AuthType, AuthHeader, Credential, Language string
 }
 
-// AI devuelve **el motor de IA ya resuelto**, para el módulo de IA: lo de la configuración y, si no
-// hay nada, el respaldo del entorno, que lo pone el cableado. Tiene la misma forma que `SMTP()`
+// AI returns **the AI engine already resolved**, for the AI module: the configuration and, if there is
+// nothing, the environment fallback, which is set by the wiring. It has the same shape as `SMTP()`
 // (docs/modules/ai.md).
 //
-// Se lee de la base en cada petición, no se recuerda: cambiar la dirección o el modelo desde
-// Configuración tiene que valer sin reiniciar nada.
-func (s *Service) AI() (AIDatos, error) {
-	instalacion, err := s.repo.Installation()
+// It is read from the database on every request, not remembered: changing the address or the model from
+// Settings has to take effect without restarting anything.
+func (s *Service) AI() (AIData, error) {
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return AIDatos{}, traducir(err)
+		return AIData{}, translate(err)
 	}
 	repo, ok := s.repo.(aiRepository)
 	if !ok {
-		return AIDatos{}, nil
+		return AIData{}, nil
 	}
 	row, err := repo.AI()
 	if err != nil {
-		return AIDatos{}, traducir(err)
+		return AIData{}, translate(err)
 	}
 	if row.TestedAt == nil || strings.TrimSpace(row.Mode) == "" {
-		return AIDatos{Language: instalacion.Language}, nil
+		return AIData{Language: installation.Language}, nil
 	}
 	credential := ""
 	if len(row.CredentialCiphertext) > 0 {
 		credential, err = s.decryptAICredential(row)
 		if err != nil {
-			return AIDatos{}, ErrAICredentialInvalid
+			return AIData{}, ErrAICredentialInvalid
 		}
 	}
-	return AIDatos{
-		URL: row.BaseURL, Modelo: row.Model, Hay: true, Mode: row.Mode, Provider: row.Provider,
+	return AIData{
+		URL: row.BaseURL, Modelo: row.Model, There_is: true, Mode: row.Mode, Provider: row.Provider,
 		AuthType: row.AuthType, AuthHeader: row.AuthHeader, Credential: credential,
-		Language: instalacion.Language,
+		Language: installation.Language,
 	}, nil
 }
 func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error) {
 	language := strings.TrimSpace(input.Language)
-	if !contiene(languages, language) {
+	if !contains(languages, language) {
 		return Config{}, ErrLanguageUnknown
 	}
 
@@ -588,112 +612,123 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		return Config{}, ErrNumberPrefixInvalid
 	}
 
-	if !contiene(assignments, input.MainAssignment) || !contiene(assignments, input.InternalAssignment) {
+	if !contains(assignments, input.MainAssignment) || !contains(assignments, input.InternalAssignment) {
 		return Config{}, ErrAssignmentUnknown
 	}
-	if !contiene(notifications, input.MainNotification) || !contiene(notifications, input.InternalNotification) {
+	if !contains(notifications, input.MainNotification) || !contains(notifications, input.InternalNotification) {
 		return Config{}, ErrNotificationUnknown
 	}
 	if input.ReportOverdueCriticalHours == 0 && input.ReportOverdueHighHours == 0 && input.ReportOverdueMediumHours == 0 && input.ReportOverdueLowHours == 0 {
-		input.ReportOverdueCriticalHours, input.ReportOverdueHighHours, input.ReportOverdueMediumHours, input.ReportOverdueLowHours = 4, 24, 72, 120
+		input.ReportOverdueCriticalHours, input.ReportOverdueHighHours, input.ReportOverdueMediumHours, input.ReportOverdueLowHours = 4, 24, 72, 168
+	}
+	if input.SLANotice1CriticalHours == 0 && input.SLANotice1HighHours == 0 && input.SLANotice1MediumHours == 0 && input.SLANotice1LowHours == 0 &&
+		input.SLANotice2CriticalHours == 0 && input.SLANotice2HighHours == 0 && input.SLANotice2MediumHours == 0 && input.SLANotice2LowHours == 0 {
+		input.SLANotice1CriticalHours, input.SLANotice1HighHours, input.SLANotice1MediumHours, input.SLANotice1LowHours = 2, 8, 36, 72
+		input.SLANotice2CriticalHours, input.SLANotice2HighHours, input.SLANotice2MediumHours, input.SLANotice2LowHours = 1, 2, 18, 24
 	}
 	if input.ReportOverdueCriticalHours < 1 || input.ReportOverdueHighHours < 1 || input.ReportOverdueMediumHours < 1 || input.ReportOverdueLowHours < 1 {
 		return Config{}, errors.New("settings.reporting.threshold.invalid")
 	}
+	if !slaValid(input.ReportOverdueCriticalHours, input.SLANotice1CriticalHours, input.SLANotice2CriticalHours) ||
+		!slaValid(input.ReportOverdueHighHours, input.SLANotice1HighHours, input.SLANotice2HighHours) ||
+		!slaValid(input.ReportOverdueMediumHours, input.SLANotice1MediumHours, input.SLANotice2MediumHours) ||
+		!slaValid(input.ReportOverdueLowHours, input.SLANotice1LowHours, input.SLANotice2LowHours) {
+		return Config{}, errors.New("settings.reporting.notice.invalid")
+	}
 
-	// Avisar «al asignado» sin repartir no tiene sentido: no hay a quién avisar. Lo comprueba también
-	// la base, pero se avisa aquí para poder decirlo con su clave.
-	if soloAvisaAlAsignado(input.MainAssignment, input.MainNotification) ||
-		soloAvisaAlAsignado(input.InternalAssignment, input.InternalNotification) {
+	// Notifying "the assignee" without assigning makes no sense: there is no one to notify. The database
+	// also checks it, but it is reported here so it can be said with its key.
+	if onlyAvisaToAssignee(input.MainAssignment, input.MainNotification) ||
+		onlyAvisaToAssignee(input.InternalAssignment, input.InternalNotification) {
 		return Config{}, ErrNotificationWithoutAssigment
 	}
 
 	updatedByID := actorID(actor)
 
-	// El nombre se limpia y, si se queda vacío, vuelve el de fábrica: **una instalación sin nombre no
-	// se puede ni nombrar**, y la base tampoco lo admite.
-	nombre := strings.TrimSpace(input.Name)
-	if nombre == "" {
-		nombre = NombreDeFabrica
+	// The name is trimmed and, if it is left empty, the factory one returns: **an installation without a name
+	// cannot even be named**, and the database does not allow it either.
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		name = NameOfFabrica
 	}
-	if len([]rune(nombre)) > MaxNameLength {
+	if len([]rune(name)) > MaxNameLength {
 		return Config{}, ErrNameTooLong
 	}
 
-	// El método de entrada: uno de los tres, y **tiene que estar configurado**. Elegir un método sin
-	// configurarlo dejaría la instalación sin puerta para todo el mundo menos la cuenta de fábrica, y
-	// eso se avisa aquí y no el día que alguien no puede entrar.
-	metodo := strings.TrimSpace(input.EntryMethod)
-	if !metodoValido(metodo) {
+	// The entry method: one of the three, and **it has to be configured**. Choosing a method without
+	// configuring it would leave the installation with no door for everyone except the factory account, and
+	// that is reported here and not on the day someone cannot sign in.
+	method := strings.TrimSpace(input.EntryMethod)
+	if !methodValid(method) {
 		return Config{}, ErrMethodUnknown
 	}
 
-	directorio, err := s.directoryDeInput(input.Directory, false)
+	directorio, err := s.directoryOfInput(input.Directory, false)
 	if err != nil {
 		return Config{}, err
 	}
-	keycloak, err := s.keycloakDeInput(input.Keycloak, false)
+	keycloak, err := s.keycloakOfInput(input.Keycloak, false)
 	if err != nil {
 		return Config{}, err
 	}
-	if err := s.metodoEstaConfigurado(metodo, directorio, keycloak); err != nil {
+	if err := s.methodConfigured(method, directorio, keycloak); err != nil {
 		return Config{}, err
 	}
 
-	// **La zona horaria y la dirección pública** (decisiones 14 y 15): la zona tiene que ser un
-	// nombre que exista —se comprueba contra la base de zonas, que va incrustada en el binario— y la
-	// dirección tiene que ser http o https con su host. Ni una cosa ni la otra se puede dar por
-	// buena: la primera decide qué hora lee todo el mundo, y la segunda a dónde apuntan los enlaces
-	// que salen en los correos.
-	zona := strings.TrimSpace(input.TimeZone)
-	if _, err := time.LoadLocation(zona); err != nil || zona == "" {
+	// **The time zone and the public address** (decisions 14 and 15): the zone must be a
+	// name that exists —it is checked against the zone database, which is embedded in the binary— and the
+	// address must be http or https with its host. Neither can be taken as
+	// valid: the first decides what time everyone reads, and the second where the links
+	// that appear in emails point.
+	zone := strings.TrimSpace(input.TimeZone)
+	if _, err := time.LoadLocation(zone); err != nil || zone == "" {
 		return Config{}, ErrTimeZoneUnknown
 	}
 
-	direccion := direccionPublicaDe(input.PublicAppURL)
-	if err := validarDireccionPublica(direccion); err != nil {
+	address := addressPublicOf(input.PublicAppURL)
+	if err := validateAddressPublic(address); err != nil {
 		return Config{}, err
 	}
 
-	// **El motor de IA** (docs/modules/ai.md): la dirección, vacía o http/https con su host. Vacía es
-	// «no integrado» y se acepta; con algo escrito, se le exige lo mismo que a la dirección pública
-	// —se reutiliza su comprobación, que es la misma regla— pero con su propia clave, porque quien la
-	// lee está en la tarjeta del motor.
-	motor := direccionPublicaDe(input.AIURL)
-	if err := validarDireccionPublica(motor); err != nil {
+	// **The AI engine** (docs/modules/ai.md): the address, empty or http/https with its host. Empty is
+	// "not integrated" and is accepted; with something written, it must meet the same conditions as the public address
+	// —its check is reused, which is the same rule— but with its own key, because whoever reads it
+	// is in the engine card.
+	engine := addressPublicOf(input.AIURL)
+	if err := validateAddressPublic(engine); err != nil {
 		return Config{}, ErrAIURLInvalid
 	}
-	actual, err := s.repo.Installation()
+	current, err := s.repo.Installation()
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
-	if language != actual.Language {
+	if language != current.Language {
 		return Config{}, ErrLanguageReviewRequired
 	}
 
-	cambiosInstalacion := map[string]any{
-		"installation_name": nombre,
-		"entry_method":      metodo,
+	cambiosInstallation := map[string]any{
+		"installation_name": name,
+		"entry_method":      method,
 		"language":          language,
 		"primary_color":     color,
-		"time_zone":         zona,
-		"public_app_url":    direccion,
-		"ai_url":            motor,
+		"time_zone":         zone,
+		"public_app_url":    address,
+		"ai_url":            engine,
 		"ai_model":          strings.TrimSpace(input.AIModel),
 	}
-	if language != actual.Language {
-		cambiosInstalacion["settings_version"] = actual.SettingsVersion + 1
+	if language != current.Language {
+		cambiosInstallation["settings_version"] = current.SettingsVersion + 1
 	}
-	err = s.repo.UpdateInstallation(cambiosInstalacion, updatedByID)
+	err = s.repo.UpdateInstallation(cambiosInstallation, updatedByID)
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
 
-	if err := s.repo.UpdateDirectory(s.cambiosDeDirectorio(directorio), updatedByID); err != nil {
-		return Config{}, traducir(err)
+	if err := s.repo.UpdateDirectory(s.cambiosOfDirectorio(directorio), updatedByID); err != nil {
+		return Config{}, translate(err)
 	}
-	if err := s.repo.UpdateKeycloak(s.cambiosDeKeycloak(keycloak), updatedByID); err != nil {
-		return Config{}, traducir(err)
+	if err := s.repo.UpdateKeycloak(s.cambiosOfKeycloak(keycloak), updatedByID); err != nil {
+		return Config{}, translate(err)
 	}
 
 	err = s.repo.UpdateTickets(map[string]any{
@@ -706,23 +741,31 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		"report_overdue_high_hours":     input.ReportOverdueHighHours,
 		"report_overdue_medium_hours":   input.ReportOverdueMediumHours,
 		"report_overdue_low_hours":      input.ReportOverdueLowHours,
+		"sla_notice1_critical_hours":    input.SLANotice1CriticalHours,
+		"sla_notice1_high_hours":        input.SLANotice1HighHours,
+		"sla_notice1_medium_hours":      input.SLANotice1MediumHours,
+		"sla_notice1_low_hours":         input.SLANotice1LowHours,
+		"sla_notice2_critical_hours":    input.SLANotice2CriticalHours,
+		"sla_notice2_high_hours":        input.SLANotice2HighHours,
+		"sla_notice2_medium_hours":      input.SLANotice2MediumHours,
+		"sla_notice2_low_hours":         input.SLANotice2LowHours,
 	}, updatedByID)
 	if err != nil {
-		return Config{}, traducir(err)
+		return Config{}, translate(err)
 	}
 
 	return s.Config()
 }
 
-// Public es lo que necesita la aplicación **antes de que nadie haya entrado**: el color
-// institucional y si hay logo propio, con su versión para no enseñar el viejo.
+// Public is what the application needs **before anyone has signed in**: the institutional
+// color and whether there is a custom logo, with its version so the old one is not shown.
 type Public struct {
-	// Name es el nombre de la instalación: la pantalla de entrada y el menú lateral lo enseñan **antes
-	// de que nadie haya entrado**, así que viaja con la marca.
+	// Name is the installation name: the login screen and the sidebar show it **before
+	// anyone has signed in**, so it travels with the brand.
 	Name string
-	// Version es la versión del software, **sin la `v`**: la pone la interfaz al enseñarla. No es
-	// configuración de la instalación —es un dato del software— y por eso es una constante del código
-	// y no una columna (docs/modules/settings.md, sección 5.9).
+	// Version is the software version, **without the `v`**: the interface adds it when showing it. It is not
+	// installation configuration —it is software data— and that is why it is a code constant
+	// and not a column (docs/modules/settings.md, section 5.9).
 	Version         string
 	License         string
 	SourceURL       string
@@ -730,233 +773,233 @@ type Public struct {
 	Language        string
 	SettingsVersion int64
 	Colors          Colors
-	// LogoVersion cambia cada vez que se reemplaza un logo; vacío si no hay ninguno propio.
+	// LogoVersion changes every time a logo is replaced; empty if there is no custom one.
 	LogoVersion string
-	// HasLight y HasDark dicen qué huecos están puestos, para que el frontend sepa si pedir el logo.
+	// HasLight and HasDark say which slots are filled, so the frontend knows whether to request the logo.
 	HasLight    bool
 	HasDark     bool
 	HasSiteIcon bool
-	// **TimeZone es la zona horaria de la instalacion** (nombre IANA): con ella se leen todas las
-	// fechas de la interfaz. Viaja en la marca porque la entrada se pinta antes de entrar y porque
-	// cualquier pantalla necesita formatear una fecha (docs/modules/settings.md, decision 15).
+	// **TimeZone is the installation time zone** (IANA name): all interface
+	// dates are read with it. It travels in the brand because the login screen is painted before signing in and because
+	// any screen needs to format a date (docs/modules/settings.md, decision 15).
 	TimeZone          string
 	SharedEnvironment bool
 	SharedNotice      string
 	SharedReset       string
 }
 
-// ResolveColors resuelve un color **sin guardarlo**, para la vista previa de la pantalla.
+// ResolveColors resolves a color **without saving it**, for the screen preview.
 //
-// Se hace aquí y no en el frontend a propósito: la regla de qué se lee y qué no es una sola, y tener
-// una copia en el navegador es la forma segura de que un día digan cosas distintas.
+// It is done here and not in the frontend on purpose: the rule of what reads and what does not is a single one, and having
+// a copy in the browser is the safe way for them to one day say different things.
 func (s *Service) ResolveColors(color string) Colors {
 	return colorsFrom(color)
 }
 
-// PublicBrand lee la marca para el arranque de la aplicación.
+// PublicBrand reads the brand for the application startup.
 func (s *Service) PublicBrand() (Public, error) {
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return Public{}, traducir(err)
+		return Public{}, translate(err)
 	}
 
-	publico := Public{
-		Name:              nombreDeLaInstalacion(instalacion.InstallationName),
+	public := Public{
+		Name:              nameOfTheInstallation(installation.InstallationName),
 		Version:           version.Version,
 		License:           version.License,
 		SourceURL:         version.SourceURL,
 		Development:       version.Development,
-		Language:          instalacion.Language,
-		SettingsVersion:   instalacion.SettingsVersion,
-		Colors:            colorsFrom(instalacion.PrimaryColor),
-		HasLight:          instalacion.LogoLight != nil,
-		HasDark:           instalacion.LogoDark != nil,
-		HasSiteIcon:       instalacion.SiteIcon != nil,
-		LogoVersion:       s.versionDe(instalacion),
+		Language:          installation.Language,
+		SettingsVersion:   installation.SettingsVersion,
+		Colors:            colorsFrom(installation.PrimaryColor),
+		HasLight:          installation.LogoLight != nil,
+		HasDark:           installation.LogoDark != nil,
+		HasSiteIcon:       installation.SiteIcon != nil,
+		LogoVersion:       s.versionOf(installation),
 		SharedEnvironment: s.publicEnvironment.Shared,
 		SharedNotice:      s.publicEnvironment.Notice,
 		SharedReset:       s.publicEnvironment.Reset,
-		TimeZone:          zonaHorariaDe(instalacion.TimeZone),
+		TimeZone:          timeZoneOf(installation.TimeZone),
 	}
 
-	return publico, nil
+	return public, nil
 }
 
-// SaveLogo guarda el logo de una variante.
+// SaveLogo saves the logo of a variant.
 //
-// **El nuevo se escribe antes de borrar el viejo** (docs/modules/settings.md, sección 5.3): si algo
-// falla a mitad, se queda el logo anterior y no una instalación sin logo.
-func (s *Service) SaveLogo(variant string, entrada io.Reader, actor auth.Identity) (LogoInfo, error) {
-	if variant != VarianteClaro && variant != VarianteOscuro {
+// **The new one is written before deleting the old one** (docs/modules/settings.md, section 5.3): if something
+// fails halfway, the previous logo remains and not an installation without a logo.
+func (s *Service) SaveLogo(variant string, input io.Reader, actor auth.Identity) (LogoInfo, error) {
+	if variant != VariantLight && variant != VariantDark {
 		return LogoInfo{}, ErrLogoVariantUnknown
 	}
 
-	logo, err := InspectLogo(entrada)
+	logo, err := InspectLogo(input)
 	if err != nil {
 		return LogoInfo{}, err
 	}
 
-	if err := os.MkdirAll(s.carpeta(), 0o755); err != nil {
+	if err := os.MkdirAll(s.folder(), 0o755); err != nil {
 		return LogoInfo{}, fmt.Errorf("no se pudo preparar la carpeta de la marca: %w", err)
 	}
 
-	nombre := NombreDeLogo(variant, s.now().Format("20060102T150405"), logo.Extension)
-	if err := os.WriteFile(filepath.Join(s.carpeta(), nombre), logo.Bytes, 0o644); err != nil {
+	name := NameOfLogo(variant, s.now().Format("20060102T150405"), logo.Extension)
+	if err := os.WriteFile(filepath.Join(s.folder(), name), logo.Bytes, 0o644); err != nil {
 		return LogoInfo{}, fmt.Errorf("no se pudo guardar el logo: %w", err)
 	}
 
-	anterior, err := s.repo.Installation()
+	previous, err := s.repo.Installation()
 	if err != nil {
-		s.borrarArchivo(&nombre)
-		return LogoInfo{}, traducir(err)
+		s.deleteFile(&name)
+		return LogoInfo{}, translate(err)
 	}
 
 	columna := "logo_light"
-	if variant == VarianteOscuro {
+	if variant == VariantDark {
 		columna = "logo_dark"
 	}
 
-	if err := s.repo.UpdateInstallation(map[string]any{columna: nombre}, actorID(actor)); err != nil {
-		// La base no aceptó el cambio: se quita el archivo que se acababa de escribir para no dejar
-		// basura, y se queda el logo que había.
-		s.borrarArchivo(&nombre)
-		return LogoInfo{}, traducir(err)
+	if err := s.repo.UpdateInstallation(map[string]any{columna: name}, actorID(actor)); err != nil {
+		// The database did not accept the change: the file that had just been written is removed so as not to leave
+		// garbage, and the logo that was there remains.
+		s.deleteFile(&name)
+		return LogoInfo{}, translate(err)
 	}
 
-	// Ya está guardado el nuevo: ahora sí se borra el viejo.
-	s.borrarArchivo(apuntado(anterior.LogoLight, anterior.LogoDark, variant))
+	// The new one is already saved: now the old one is deleted.
+	s.deleteFile(apuntado(previous.LogoLight, previous.LogoDark, variant))
 
 	logs.LogSuccess("logo de la instalación reemplazado (" + variant + ")")
 
-	return s.logoInfo(variant, &nombre), nil
+	return s.logoInfo(variant, &name), nil
 }
 
-// RemoveLogo quita el logo propio de una variante y devuelve ese hueco al de fábrica.
+// RemoveLogo removes the custom logo of a variant and returns that slot to the factory one.
 func (s *Service) RemoveLogo(variant string, actor auth.Identity) error {
-	if variant != VarianteClaro && variant != VarianteOscuro {
+	if variant != VariantLight && variant != VariantDark {
 		return ErrLogoVariantUnknown
 	}
 
-	actual, err := s.repo.Installation()
+	current, err := s.repo.Installation()
 	if err != nil {
-		return traducir(err)
+		return translate(err)
 	}
 
 	columna := "logo_light"
-	if variant == VarianteOscuro {
+	if variant == VariantDark {
 		columna = "logo_dark"
 	}
 
 	if err := s.repo.UpdateInstallation(map[string]any{columna: nil}, actorID(actor)); err != nil {
-		return traducir(err)
+		return translate(err)
 	}
 
-	s.borrarArchivo(apuntado(actual.LogoLight, actual.LogoDark, variant))
+	s.deleteFile(apuntado(current.LogoLight, current.LogoDark, variant))
 
 	return nil
 }
 
-// SaveSiteIcon guarda el favicon propio sin mezclarlo con las dos variantes del logo.
-func (s *Service) SaveSiteIcon(entrada io.Reader, actor auth.Identity) (LogoInfo, error) {
-	icono, err := InspectSiteIcon(entrada)
+// SaveSiteIcon saves the custom favicon without mixing it with the two logo variants.
+func (s *Service) SaveSiteIcon(input io.Reader, actor auth.Identity) (LogoInfo, error) {
+	icon, err := InspectSiteIcon(input)
 	if err != nil {
 		return LogoInfo{}, err
 	}
-	if err := os.MkdirAll(s.carpeta(), 0o755); err != nil {
+	if err := os.MkdirAll(s.folder(), 0o755); err != nil {
 		return LogoInfo{}, fmt.Errorf("no se pudo preparar la carpeta de la marca: %w", err)
 	}
-	nombre := NombreDeLogo("icono", s.now().Format("20060102T150405"), icono.Extension)
-	if err := os.WriteFile(filepath.Join(s.carpeta(), nombre), icono.Bytes, 0o644); err != nil {
+	name := NameOfLogo("icon", s.now().Format("20060102T150405"), icon.Extension)
+	if err := os.WriteFile(filepath.Join(s.folder(), name), icon.Bytes, 0o644); err != nil {
 		return LogoInfo{}, fmt.Errorf("no se pudo guardar el icono: %w", err)
 	}
-	anterior, err := s.repo.Installation()
+	previous, err := s.repo.Installation()
 	if err != nil {
-		s.borrarArchivo(&nombre)
-		return LogoInfo{}, traducir(err)
+		s.deleteFile(&name)
+		return LogoInfo{}, translate(err)
 	}
-	if err := s.repo.UpdateInstallation(map[string]any{"site_icon": nombre}, actorID(actor)); err != nil {
-		s.borrarArchivo(&nombre)
-		return LogoInfo{}, traducir(err)
+	if err := s.repo.UpdateInstallation(map[string]any{"site_icon": name}, actorID(actor)); err != nil {
+		s.deleteFile(&name)
+		return LogoInfo{}, translate(err)
 	}
-	s.borrarArchivo(anterior.SiteIcon)
-	return s.logoInfo("icono", &nombre), nil
+	s.deleteFile(previous.SiteIcon)
+	return s.logoInfo("icon", &name), nil
 }
 
-// RemoveSiteIcon restaura la cascada al logo claro personalizado o de fábrica.
+// RemoveSiteIcon restores the cascade to the custom light logo or the factory one.
 func (s *Service) RemoveSiteIcon(actor auth.Identity) error {
-	actual, err := s.repo.Installation()
+	current, err := s.repo.Installation()
 	if err != nil {
-		return traducir(err)
+		return translate(err)
 	}
 	if err := s.repo.UpdateInstallation(map[string]any{"site_icon": nil}, actorID(actor)); err != nil {
-		return traducir(err)
+		return translate(err)
 	}
-	s.borrarArchivo(actual.SiteIcon)
+	s.deleteFile(current.SiteIcon)
 	return nil
 }
 
-// SiteIconFor devuelve el icono propio o, si falta, el logo claro personalizado.
+// SiteIconFor returns the custom icon or, if missing, the custom light logo.
 func (s *Service) SiteIconFor() (LogoFile, error) {
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return LogoFile{}, traducir(err)
+		return LogoFile{}, translate(err)
 	}
-	for _, nombre := range []*string{instalacion.SiteIcon, instalacion.LogoLight} {
-		if nombre == nil || *nombre == "" {
+	for _, name := range []*string{installation.SiteIcon, installation.LogoLight} {
+		if name == nil || *name == "" {
 			continue
 		}
-		ruta := filepath.Join(s.carpeta(), *nombre)
-		info, err := os.Stat(ruta)
+		path := filepath.Join(s.folder(), *name)
+		info, err := os.Stat(path)
 		if err == nil && !info.IsDir() {
-			return LogoFile{Path: ruta, ContentType: TipoDeLogo(*nombre), Version: s.versionDe(instalacion)}, nil
+			return LogoFile{Path: path, ContentType: KindOfLogo(*name), Version: s.versionOf(installation)}, nil
 		}
 	}
 	return LogoFile{}, ErrLogoNotFound
 }
 
-// LogoFile es el archivo que hay que servir para un tema.
+// LogoFile is the file to serve for a theme.
 type LogoFile struct {
 	Path        string
 	ContentType string
 	Version     string
 }
 
-// LogoFor devuelve el logo que toca a ese tema, con la caída al otro hueco y, si no hay ninguno, el
-// aviso de que no hay logo propio (docs/modules/settings.md, sección 5.1).
+// LogoFor returns the logo for that theme, with the fallback to the other slot and, if there is none, the
+// notice that there is no custom logo (docs/modules/settings.md, section 5.1).
 func (s *Service) LogoFor(theme string) (LogoFile, error) {
-	if theme != VarianteClaro && theme != VarianteOscuro {
-		theme = VarianteClaro
+	if theme != VariantLight && theme != VariantDark {
+		theme = VariantLight
 	}
 
-	instalacion, err := s.repo.Installation()
+	installation, err := s.repo.Installation()
 	if err != nil {
-		return LogoFile{}, traducir(err)
+		return LogoFile{}, translate(err)
 	}
 
-	// El del tema que toca; si está vacío, el del otro hueco; si tampoco, no hay logo propio.
-	candidatos := []*string{apuntado(instalacion.LogoLight, instalacion.LogoDark, theme)}
-	if theme == VarianteClaro {
-		candidatos = append(candidatos, instalacion.LogoDark)
+	// The one for the theme in question; if empty, the one for the other slot; if neither, there is no custom logo.
+	candidates := []*string{apuntado(installation.LogoLight, installation.LogoDark, theme)}
+	if theme == VariantLight {
+		candidates = append(candidates, installation.LogoDark)
 	} else {
-		candidatos = append(candidatos, instalacion.LogoLight)
+		candidates = append(candidates, installation.LogoLight)
 	}
 
-	for _, nombre := range candidatos {
-		if nombre == nil || *nombre == "" {
+	for _, name := range candidates {
+		if name == nil || *name == "" {
 			continue
 		}
 
-		ruta := filepath.Join(s.carpeta(), *nombre)
-		info, err := os.Stat(ruta)
+		path := filepath.Join(s.folder(), *name)
+		info, err := os.Stat(path)
 		if err != nil || info.IsDir() {
-			// El archivo ya no está —alguien lo borró a mano—: se comporta como si el hueco estuviera
-			// vacío. La marca no es una función crítica.
+			// The file is no longer there —someone deleted it by hand—: it behaves as if the slot were
+			// empty. Branding is not a critical function.
 			continue
 		}
 
 		return LogoFile{
-			Path:        ruta,
-			ContentType: TipoDeLogo(*nombre),
+			Path:        path,
+			ContentType: KindOfLogo(*name),
 			Version:     info.ModTime().UTC().Format("20060102T150405"),
 		}, nil
 	}
@@ -964,53 +1007,53 @@ func (s *Service) LogoFor(theme string) (LogoFile, error) {
 	return LogoFile{}, ErrLogoNotFound
 }
 
-// colorsFrom resuelve el color institucional para los dos temas de fábrica.
+// colorsFrom resolves the institutional color for the two factory themes.
 //
-// El administrador elige uno; aquí se decide con cuál se lee bien en cada uno y de qué color va el
-// texto encima. Es la única forma de que el color de la casa no rompa el contraste al cambiarlo.
+// The administrator chooses one; here it is decided which one reads well in each and what color the
+// text on top is. It is the only way the house color does not break contrast when changed.
 func colorsFrom(elegido string) Colors {
 	color := strings.ToLower(strings.TrimSpace(elegido))
 	if !colorPattern.MatchString(color) {
-		return colorsFrom(colorInstitucionalDeFabrica)
+		return colorsFrom(colorInstitucionalOfFabrica)
 	}
 
-	// Sobre el fondo claro tiene que leerse; si no llega, se oscurece hasta que llegue.
-	claro := ajustarHasta(color, "#ffffff", 4.5, false)
-	// Y sobre el fondo oscuro: si no llega, se aclara.
-	oscuro := ajustarHasta(color, "#14181d", 4.5, true)
+	// It has to read on the light background; if not, it is darkened until it does.
+	claro := ajustarTo(color, "#ffffff", 4.5, false)
+	// And on the dark background: if not, it is lightened.
+	oscuro := ajustarTo(color, "#14181d", 4.5, true)
 
 	return Colors{
 		Light:     claro,
 		Dark:      oscuro,
-		OnLight:   textoEncima(claro),
-		OnDark:    textoEncima(oscuro),
-		IsDefault: color == colorInstitucionalDeFabrica,
+		OnLight:   textEncima(claro),
+		OnDark:    textEncima(oscuro),
+		IsDefault: color == colorInstitucionalOfFabrica,
 	}
 }
 
-// colorInstitucionalDeFabrica es el azul que trae la aplicación, y el mismo que está en la
-// migración: la fuente de verdad es la base, y esto es sólo la red por si llega algo raro.
-const colorInstitucionalDeFabrica = "#1d4ed8"
+// colorInstitucionalOfFabrica is the blue the application ships with, and the same one in the
+// migration: the source of truth is the database, and this is only the net in case something strange arrives.
+const colorInstitucionalOfFabrica = "#1d4ed8"
 
-// textoEncima elige el color del texto que va sobre ese color: blanco o casi negro, el que más
-// contraste dé.
-func textoEncima(color string) string {
+// textEncima chooses the color of the text on top of that color: white or almost black, whichever gives more
+// contrast.
+func textEncima(color string) string {
 	if contraste(color, "#ffffff") >= contraste(color, "#0d0f12") {
 		return "#ffffff"
 	}
 	return "#0d0f12"
 }
 
-// ajustarHasta mueve la claridad del color hasta que se lea sobre ese fondo, sin cambiarle el tono.
+// ajustarTo moves the color's lightness until it reads on that background, without changing its hue.
 //
-// Se mueve poco a poco y se para en el primer valor que cumple: así el color del administrador se
-// parece lo más posible a lo que eligió.
-func ajustarHasta(color, fondo string, minimo float64, aclarar bool) string {
-	if contraste(color, fondo) >= minimo {
+// It moves little by little and stops at the first value that passes: that way the administrator's color
+// resembles what they chose as much as possible.
+func ajustarTo(color, fondo string, min float64, aclarar bool) string {
+	if contraste(color, fondo) >= min {
 		return color
 	}
 
-	r, g, b := aRGB(color)
+	r, g, b := toRGB(color)
 	for paso := 1; paso <= 100; paso++ {
 		factor := float64(paso) / 100
 
@@ -1019,33 +1062,33 @@ func ajustarHasta(color, fondo string, minimo float64, aclarar bool) string {
 			candidato = mezclar(r, g, b, "#000000", factor)
 		}
 
-		if contraste(candidato, fondo) >= minimo {
+		if contraste(candidato, fondo) >= min {
 			return candidato
 		}
 	}
 
-	// Ni con el extremo se llega: se devuelve blanco o negro, que es lo más legible que hay.
+	// Not even the extreme reaches it: white or black is returned, which is the most legible there is.
 	if aclarar {
 		return "#ffffff"
 	}
 	return "#000000"
 }
 
-// mezclar acerca un color a otro en la proporción indicada (0 = el primero, 1 = el segundo).
-func mezclar(desdeR, desdeG, desdeB int, hacia string, proporcion float64) string {
-	hr, hg, hb := aRGB(hacia)
+// mezclar brings one color closer to another in the given proportion (0 = the first, 1 = the second).
+func mezclar(fromR, fromG, fromB int, towards string, proporcion float64) string {
+	hr, hg, hb := toRGB(towards)
 
-	r := int(math.Round(float64(desdeR) + (float64(hr)-float64(desdeR))*proporcion))
-	g := int(math.Round(float64(desdeG) + (float64(hg)-float64(desdeG))*proporcion))
-	b := int(math.Round(float64(desdeB) + (float64(hb)-float64(desdeB))*proporcion))
+	r := int(math.Round(float64(fromR) + (float64(hr)-float64(fromR))*proporcion))
+	g := int(math.Round(float64(fromG) + (float64(hg)-float64(fromG))*proporcion))
+	b := int(math.Round(float64(fromB) + (float64(hb)-float64(fromB))*proporcion))
 
-	return aHex(r, g, b)
+	return toHex(r, g, b)
 }
 
-// contraste calcula la razón de contraste entre dos colores, como la define la norma (WCAG 2.1).
-func contraste(uno, otro string) float64 {
+// contraste calculates the contrast ratio between two colors, as the standard defines it (WCAG 2.1).
+func contraste(uno, other string) float64 {
 	a := luminancia(uno)
-	b := luminancia(otro)
+	b := luminancia(other)
 
 	if a < b {
 		a, b = b, a
@@ -1055,10 +1098,10 @@ func contraste(uno, otro string) float64 {
 }
 
 func luminancia(color string) float64 {
-	r, g, b := aRGB(color)
+	r, g, b := toRGB(color)
 
-	canal := func(valor int) float64 {
-		v := float64(valor) / 255
+	canal := func(value int) float64 {
+		v := float64(value) / 255
 		if v <= 0.03928 {
 			return v / 12.92
 		}
@@ -1068,8 +1111,8 @@ func luminancia(color string) float64 {
 	return 0.2126*canal(r) + 0.7152*canal(g) + 0.0722*canal(b)
 }
 
-// aRGB convierte un color hexadecimal en sus tres números.
-func aRGB(color string) (int, int, int) {
+// toRGB converts a hexadecimal color into its three numbers.
+func toRGB(color string) (int, int, int) {
 	color = strings.TrimPrefix(strings.TrimSpace(color), "#")
 
 	var r, g, b int
@@ -1078,39 +1121,39 @@ func aRGB(color string) (int, int, int) {
 	return r, g, b
 }
 
-// aHex vuelve a armar el color hexadecimal.
-func aHex(r, g, b int) string {
+// toHex rebuilds the hexadecimal color.
+func toHex(r, g, b int) string {
 	return fmt.Sprintf("#%02x%02x%02x", limitar(r), limitar(g), limitar(b))
 }
 
-func limitar(valor int) int {
-	if valor < 0 {
+func limitar(value int) int {
+	if value < 0 {
 		return 0
 	}
-	if valor > 255 {
+	if value > 255 {
 		return 255
 	}
-	return valor
+	return value
 }
 
-// carpeta es la carpeta de la marca, dentro de la carpeta de archivos.
-func (s *Service) carpeta() string {
-	return filepath.Join(s.filesPath, carpetaMarca)
+// folder is the brand folder, inside the files folder.
+func (s *Service) folder() string {
+	return filepath.Join(s.filesPath, folderBrand)
 }
 
-// logoInfo describe un hueco del logo, con los datos de su archivo si lo tiene.
-func (s *Service) logoInfo(variant string, nombre *string) LogoInfo {
-	if nombre == nil || *nombre == "" {
+// logoInfo describes a logo slot, with its file data if it has one.
+func (s *Service) logoInfo(variant string, name *string) LogoInfo {
+	if name == nil || *name == "" {
 		return LogoInfo{}
 	}
 
-	info := LogoInfo{Filled: true, FileName: *nombre}
+	info := LogoInfo{Filled: true, FileName: *name}
 
-	if datos, err := os.Stat(filepath.Join(s.carpeta(), *nombre)); err == nil {
-		info.Size = datos.Size()
-		info.UpdatedAt = datos.ModTime().UTC()
+	if data, err := os.Stat(filepath.Join(s.folder(), *name)); err == nil {
+		info.Size = data.Size()
+		info.UpdatedAt = data.ModTime().UTC()
 
-		if ancho, alto := medidasDeArchivo(filepath.Join(s.carpeta(), *nombre)); ancho > 0 {
+		if ancho, alto := medidasOfFile(filepath.Join(s.folder(), *name)); ancho > 0 {
 			info.Width, info.Height = ancho, alto
 		}
 	}
@@ -1118,16 +1161,16 @@ func (s *Service) logoInfo(variant string, nombre *string) LogoInfo {
 	return info
 }
 
-// medidasDeArchivo lee el tamaño de la imagen guardada, para poder enseñarlo en la pantalla.
-func medidasDeArchivo(ruta string) (int, int) {
-	archivo, err := os.Open(ruta)
+// medidasOfFile reads the size of the saved image, so it can be shown on the screen.
+func medidasOfFile(path string) (int, int) {
+	file, err := os.Open(path)
 	if err != nil {
 		return 0, 0
 	}
-	defer archivo.Close()
+	defer file.Close()
 
 	cabeza := make([]byte, MaxLogoBytes)
-	leidos, err := archivo.Read(cabeza)
+	leidos, err := file.Read(cabeza)
 	if err != nil && leidos == 0 {
 		return 0, 0
 	}
@@ -1140,63 +1183,63 @@ func medidasDeArchivo(ruta string) (int, int) {
 	return logo.Width, logo.Height
 }
 
-// versionDe es el sello de la marca: la fecha del logo más reciente. Es lo que se le pone a la
-// dirección del logo para que un navegador con el viejo en su caché lo vuelva a pedir.
-func (s *Service) versionDe(instalacion repositories.InstallationSettings) string {
-	var ultima time.Time
+// versionOf is the brand stamp: the date of the most recent logo. It is what is appended to the
+// logo address so a browser with the old one in its cache requests it again.
+func (s *Service) versionOf(installation repositories.InstallationSettings) string {
+	var last time.Time
 
-	for _, nombre := range []*string{instalacion.LogoLight, instalacion.LogoDark, instalacion.SiteIcon} {
-		if nombre == nil || *nombre == "" {
+	for _, name := range []*string{installation.LogoLight, installation.LogoDark, installation.SiteIcon} {
+		if name == nil || *name == "" {
 			continue
 		}
 
-		if info, err := os.Stat(filepath.Join(s.carpeta(), *nombre)); err == nil && info.ModTime().After(ultima) {
-			ultima = info.ModTime()
+		if info, err := os.Stat(filepath.Join(s.folder(), *name)); err == nil && info.ModTime().After(last) {
+			last = info.ModTime()
 		}
 	}
 
-	if ultima.IsZero() {
+	if last.IsZero() {
 		return ""
 	}
 
-	return ultima.UTC().Format("20060102T150405")
+	return last.UTC().Format("20060102T150405")
 }
 
-// borrarArchivo quita un archivo de la marca, y no se queja si ya no estaba.
-func (s *Service) borrarArchivo(nombre *string) {
-	if nombre == nil || *nombre == "" {
+// deleteFile removes a brand file, and does not complain if it was already gone.
+func (s *Service) deleteFile(name *string) {
+	if name == nil || *name == "" {
 		return
 	}
 
-	if err := os.Remove(filepath.Join(s.carpeta(), *nombre)); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(filepath.Join(s.folder(), *name)); err != nil && !os.IsNotExist(err) {
 		logs.LogWarning("no se pudo borrar un logo antiguo: " + err.Error())
 	}
 }
 
-// apuntado devuelve el nombre del archivo de esa variante.
+// apuntado returns the file name of that variant.
 func apuntado(claro, oscuro *string, variant string) *string {
-	if variant == VarianteOscuro {
+	if variant == VariantDark {
 		return oscuro
 	}
 	return claro
 }
 
-// soloAvisaAlAsignado dice si esa combinación es la que no tiene sentido.
-func soloAvisaAlAsignado(asignacion, aviso string) bool {
-	return asignacion == "ninguna" && aviso == "al_asignado"
+// onlyAvisaToAssignee says whether that combination is the one that makes no sense.
+func onlyAvisaToAssignee(asignacion, notice string) bool {
+	return asignacion == "none" && notice == "assignee"
 }
 
-func contiene(valores []string, valor string) bool {
-	for _, candidato := range valores {
-		if candidato == valor {
+func contains(values []string, value string) bool {
+	for _, candidato := range values {
+		if candidato == value {
 			return true
 		}
 	}
 	return false
 }
 
-// actorID es quién cambia la configuración, o nada si es la cuenta de fábrica, que no está en la
-// tabla de cuentas.
+// actorID is who changes the configuration, or nothing if it is the factory account, which is not in the
+// accounts table.
 func actorID(actor auth.Identity) *int64 {
 	if actor.Factory || actor.ID == 0 {
 		return nil
@@ -1204,40 +1247,40 @@ func actorID(actor auth.Identity) *int64 {
 	return &actor.ID
 }
 
-// traducir convierte el error del repositorio en el del módulo.
-func traducir(err error) error {
+// translate converts the repository error into the module's.
+func translate(err error) error {
 	if errors.Is(err, repositories.ErrSettingsNotFound) {
 		return ErrSettingsNotFound
 	}
 	return err
 }
 
-// nombreDeLaInstalacion devuelve el nombre guardado, o el de fábrica si no hay ninguno.
+// nameOfTheInstallation returns the saved name, or the factory one if there is none.
 //
-// La columna no admite vacío, así que esto es la red que evita que una instalación se quede sin
-// nombre si algún día se escribe en la base por otra vía.
-// zonaHorariaDe devuelve la zona horaria guardada, o UTC si la fila no la trae. Nunca
-// devuelve vacio: la marca publica no puede llevar una zona que la interfaz no sepa usar.
-func zonaHorariaDe(guardada string) string {
-	zona := strings.TrimSpace(guardada)
-	if zona == "" {
+// The column does not allow empty, so this is the net that prevents an installation from ending up without a
+// name if one day the database is written by another path.
+// timeZoneOf returns the saved time zone, or UTC if the row does not carry one. It never
+// returns empty: the public brand cannot carry a zone the interface does not know how to use.
+func timeZoneOf(guardada string) string {
+	zone := strings.TrimSpace(guardada)
+	if zone == "" {
 		return "UTC"
 	}
 
-	return zona
+	return zone
 }
 
-// direccionPublicaDe deja la direccion publica como se guarda y como se usa en un enlace: sin
-// espacios y sin la barra del final, que es lo que se le pega a /set-password/...
-// validarDireccionPublica comprueba que una dirección sirva para un enlace: http o https, con su
-// host. Vacía es válida: es «no configurada». La usan la pantalla de Configuración y el paso de la
-// dirección del asistente, para que las dos digan lo mismo (docs/primer-arranque.md, sección 3).
-func validarDireccionPublica(direccion string) error {
-	if direccion == "" {
+// addressPublicOf leaves the public address as it is saved and as it is used in a link: without
+// spaces and without the trailing slash, which is what gets appended to /set-password/...
+// validateAddressPublic checks that an address serves for a link: http or https, with its
+// host. Empty is valid: it is "not configured". It is used by the Settings screen and the wizard's
+// address step, so both say the same (docs/primer-arranque.md, section 3).
+func validateAddressPublic(address string) error {
+	if address == "" {
 		return nil
 	}
 
-	u, err := url.Parse(direccion)
+	u, err := url.Parse(address)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return ErrPublicURLInvalid
 	}
@@ -1245,27 +1288,27 @@ func validarDireccionPublica(direccion string) error {
 	return nil
 }
 
-func direccionPublicaDe(guardada string) string {
+func addressPublicOf(guardada string) string {
 	return strings.TrimRight(strings.TrimSpace(guardada), "/")
 }
-func nombreDeLaInstalacion(nombre string) string {
-	limpio := strings.TrimSpace(nombre)
+func nameOfTheInstallation(name string) string {
+	limpio := strings.TrimSpace(name)
 	if limpio == "" {
-		return NombreDeFabrica
+		return NameOfFabrica
 	}
 
 	return limpio
 }
 
-// metodoValido dice si el método es uno de los tres.
-func metodoValido(metodo string) bool { return auth.MethodIsValid(metodo) }
+// metodoValid says whether the method is one of the three.
+func methodValid(method string) bool { return auth.MethodIsValid(method) }
 
-// metodoEstaConfigurado comprueba que el método elegido tiene con qué funcionar.
+// metodoThisConfigurado checks that the chosen method has what it needs to work.
 //
-// **No se elige un método a medias**: si se guardara `ad` sin directorio, la pantalla de entrada no
-// tendría por dónde dejar entrar a nadie, y la única puerta sería la cuenta de fábrica.
-func (s *Service) metodoEstaConfigurado(metodo string, directorio config.Directory, keycloak config.OIDC) error {
-	switch metodo {
+// **A method is not chosen halfway**: if `ad` were saved without a directory, the login screen would have
+// nowhere to let anyone in, and the only door would be the factory account.
+func (s *Service) methodConfigured(method string, directorio config.Directory, keycloak config.OIDC) error {
+	switch method {
 	case auth.MethodAD:
 		if !directorio.Configured() {
 			return ErrMethodNotConfigured
@@ -1279,12 +1322,12 @@ func (s *Service) metodoEstaConfigurado(metodo string, directorio config.Directo
 	return nil
 }
 
-// directoryDeInput arma la configuración del directorio a partir de lo que llega de la pantalla.
+// directoryOfInput builds the directory configuration from what arrives from the screen.
 //
-// Con `usarLaGuardada`, la contraseña vacía se rellena con la que hay en la base: es lo que permite
-// **probar** una configuración sin volver a escribir el secreto. Al guardar, en cambio, vacío quiere
-// decir «no la cambies» y se resuelve en `cambiosDeDirectorio`.
-func (s *Service) directoryDeInput(input DirectoryInput, usarLaGuardada bool) (config.Directory, error) {
+// With `usarTheGuardada`, an empty password is filled with the one in the database: that is what allows
+// **testing** a configuration without writing the secret again. When saving, on the other hand, empty means
+// "do not change it" and is resolved in `cambiosOfDirectorio`.
+func (s *Service) directoryOfInput(input DirectoryInput, usarTheGuardada bool) (config.Directory, error) {
 	directorio := config.Directory{
 		Host:         strings.TrimSpace(input.Host),
 		Port:         strings.TrimSpace(input.Port),
@@ -1300,7 +1343,7 @@ func (s *Service) directoryDeInput(input DirectoryInput, usarLaGuardada bool) (c
 		AttrID:       strings.TrimSpace(input.AttrID),
 	}
 
-	// Los valores de fábrica, para no obligar a escribir siete cosas para empezar.
+	// The factory values, so no one has to write seven things to start.
 	if directorio.Port == "" {
 		directorio.Port = "389"
 	}
@@ -1326,15 +1369,15 @@ func (s *Service) directoryDeInput(input DirectoryInput, usarLaGuardada bool) (c
 		directorio.AttrID = "objectGUID"
 	}
 
-	if usarLaGuardada && directorio.BindPass == "" {
+	if usarTheGuardada && directorio.BindPass == "" {
 		guardada, err := s.repo.Directory()
 		if err != nil {
-			return config.Directory{}, traducir(err)
+			return config.Directory{}, translate(err)
 		}
 		directorio.BindPass = guardada.BindPassword
 	}
 
-	// Un directorio configurado a medias se rechaza: sin base de búsqueda no se busca a nadie.
+	// A directory configured halfway is rejected: without a search base no one is found.
 	if directorio.Host != "" && directorio.SearchBase == "" {
 		return config.Directory{}, ErrDirectoryIncomplete
 	}
@@ -1342,9 +1385,9 @@ func (s *Service) directoryDeInput(input DirectoryInput, usarLaGuardada bool) (c
 	return directorio, nil
 }
 
-// keycloakDeInput arma la configuración de Keycloak a partir de lo que llega de la pantalla, con la
-// misma regla para el secreto que el directorio.
-func (s *Service) keycloakDeInput(input KeycloakInput, usarLaGuardada bool) (config.OIDC, error) {
+// keycloakOfInput builds the Keycloak configuration from what arrives from the screen, with the
+// same rule for the secret as the directory.
+func (s *Service) keycloakOfInput(input KeycloakInput, usarTheGuardada bool) (config.OIDC, error) {
 	keycloak := config.OIDC{
 		Issuer:         strings.TrimRight(strings.TrimSpace(input.Issuer), "/"),
 		InternalIssuer: strings.TrimRight(strings.TrimSpace(input.InternalIssuer), "/"),
@@ -1353,23 +1396,23 @@ func (s *Service) keycloakDeInput(input KeycloakInput, usarLaGuardada bool) (con
 		RedirectURI:    strings.TrimSpace(input.RedirectURI),
 	}
 
-	if usarLaGuardada && keycloak.ClientSecret == "" {
+	if usarTheGuardada && keycloak.ClientSecret == "" {
 		guardada, err := s.repo.Keycloak()
 		if err != nil {
-			return config.OIDC{}, traducir(err)
+			return config.OIDC{}, translate(err)
 		}
 		keycloak.ClientSecret = guardada.ClientSecret
 	}
 
-	for _, direccion := range []string{keycloak.Issuer, keycloak.InternalIssuer} {
-		if direccion != "" && !config.ValidIssuerURL(direccion) {
+	for _, address := range []string{keycloak.Issuer, keycloak.InternalIssuer} {
+		if address != "" && !config.ValidIssuerURL(address) {
 			return config.OIDC{}, ErrKeycloakIncomplete
 		}
 	}
 	if keycloak.InternalIssuer != "" && keycloak.Issuer == "" {
 		return config.OIDC{}, ErrKeycloakIncomplete
 	}
-	// Un Keycloak configurado a medias tampoco vale: sin vuelta no se puede volver.
+	// A Keycloak configured halfway is not valid either: without a return there is no return.
 	if keycloak.Issuer != "" && (keycloak.ClientID == "" || keycloak.RedirectURI == "") {
 		return config.OIDC{}, ErrKeycloakIncomplete
 	}
@@ -1377,8 +1420,8 @@ func (s *Service) keycloakDeInput(input KeycloakInput, usarLaGuardada bool) (con
 	return keycloak, nil
 }
 
-// cambiosDeDirectorio arma lo que se escribe en la base: **la contraseña sólo si viene**.
-func (s *Service) cambiosDeDirectorio(directorio config.Directory) map[string]any {
+// cambiosOfDirectorio builds what is written to the database: **the password only if it comes**.
+func (s *Service) cambiosOfDirectorio(directorio config.Directory) map[string]any {
 	cambios := map[string]any{
 		"host":           directorio.Host,
 		"port":           directorio.Port,
@@ -1399,8 +1442,8 @@ func (s *Service) cambiosDeDirectorio(directorio config.Directory) map[string]an
 	return cambios
 }
 
-// cambiosDeKeycloak arma lo que se escribe en la base: el secreto sólo si viene.
-func (s *Service) cambiosDeKeycloak(keycloak config.OIDC) map[string]any {
+// cambiosOfKeycloak builds what is written to the database: the secret only if it comes.
+func (s *Service) cambiosOfKeycloak(keycloak config.OIDC) map[string]any {
 	cambios := map[string]any{
 		"issuer":          keycloak.Issuer,
 		"internal_issuer": keycloak.InternalIssuer,
@@ -1414,8 +1457,8 @@ func (s *Service) cambiosDeKeycloak(keycloak config.OIDC) map[string]any {
 	return cambios
 }
 
-// directorioDe traduce la fila a la configuración que usa el camino de AD.
-func directorioDe(fila repositories.DirectorySettings) config.Directory {
+// directorioOf translates the row into the configuration used by the AD path.
+func directorioOf(fila repositories.DirectorySettings) config.Directory {
 	return config.Directory{
 		Host:         fila.Host,
 		Port:         fila.Port,
@@ -1432,8 +1475,8 @@ func directorioDe(fila repositories.DirectorySettings) config.Directory {
 	}
 }
 
-// keycloakDe traduce la fila a la configuración que usa el camino de Keycloak.
-func keycloakDe(fila repositories.KeycloakSettings) config.OIDC {
+// keycloakOf translates the row into the configuration used by the Keycloak path.
+func keycloakOf(fila repositories.KeycloakSettings) config.OIDC {
 	return config.OIDC{
 		Issuer:         fila.Issuer,
 		InternalIssuer: fila.InternalIssuer,
@@ -1443,8 +1486,8 @@ func keycloakDe(fila repositories.KeycloakSettings) config.OIDC {
 	}
 }
 
-// vistaDeDirectorio es lo que se enseña: la configuración **sin la contraseña**, y si hay una puesta.
-func vistaDeDirectorio(fila repositories.DirectorySettings) DirectoryView {
+// viewOfDirectorio is what is shown: the configuration **without the password**, and whether one is set.
+func viewOfDirectorio(fila repositories.DirectorySettings) DirectoryView {
 	return DirectoryView{
 		DirectoryInput: DirectoryInput{
 			Host:         fila.Host,
@@ -1463,8 +1506,8 @@ func vistaDeDirectorio(fila repositories.DirectorySettings) DirectoryView {
 	}
 }
 
-// vistaDeKeycloak es lo que se enseña: la configuración sin el secreto.
-func vistaDeKeycloak(fila repositories.KeycloakSettings) KeycloakView {
+// viewOfKeycloak is what is shown: the configuration without the secret.
+func viewOfKeycloak(fila repositories.KeycloakSettings) KeycloakView {
 	return KeycloakView{
 		KeycloakInput: KeycloakInput{
 			Issuer:         fila.Issuer,
@@ -1474,4 +1517,8 @@ func vistaDeKeycloak(fila repositories.KeycloakSettings) KeycloakView {
 		},
 		SecretSet: fila.ClientSecret != "",
 	}
+}
+
+func slaValid(total, notice1, notice2 int) bool {
+	return notice2 > 0 && notice1 > notice2 && total > notice1
 }

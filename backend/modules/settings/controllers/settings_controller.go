@@ -1,5 +1,5 @@
-// Package controllers es la capa HTTP del módulo settings. Los permisos los pone el middleware sobre
-// la ruta (docs/modules/settings.md, sección 6).
+// Package controllers is the HTTP layer of the settings module. Permissions are set by the middleware on
+// the route (docs/modules/settings.md, section 6).
 package controllers
 
 import (
@@ -17,20 +17,20 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// KeyInternal es lo que se responde cuando el fallo es nuestro.
+// KeyInternal is what is returned when the failure is ours.
 const KeyInternal = "error interno"
 
-// SettingsController atiende la configuración y la marca.
+// SettingsController handles the configuration and the brand.
 type SettingsController struct {
 	service *services.Service
 }
 
-// NewSettingsController construye el controlador.
+// NewSettingsController builds the controller.
 func NewSettingsController(service *services.Service) *SettingsController {
 	return &SettingsController{service: service}
 }
 
-// Show devuelve la configuración entera, para la pantalla de administración.
+// Show returns the whole configuration, for the administration screen.
 func (c *SettingsController) Show(w http.ResponseWriter, r *http.Request) {
 	config, err := c.service.Config()
 	if err != nil {
@@ -108,34 +108,42 @@ func (c *SettingsController) TestActiveAIModel(w http.ResponseWriter, r *http.Re
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-// Update guarda la configuración.
+// Update saves the configuration.
 func (c *SettingsController) Update(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.UpdateSettingsRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.UpdateSettingsRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
 	config, err := c.service.Update(services.UpdateInput{
-		Name:                       entrada.Name,
-		EntryMethod:                entrada.EntryMethod,
-		Directory:                  dtos.NewDirectoryInput(entrada.Directory),
-		Keycloak:                   dtos.NewKeycloakInput(entrada.Keycloak),
-		Language:                   entrada.Language,
-		PrimaryColor:               entrada.PrimaryColor,
-		NumberPrefix:               entrada.NumberPrefix,
-		MainAssignment:             entrada.MainAssignment,
-		MainNotification:           entrada.MainNotification,
-		InternalAssignment:         entrada.InternalAssignment,
-		InternalNotification:       entrada.InternalNotification,
-		ReportOverdueCriticalHours: entrada.ReportOverdueCriticalHours,
-		ReportOverdueHighHours:     entrada.ReportOverdueHighHours,
-		ReportOverdueMediumHours:   entrada.ReportOverdueMediumHours,
-		ReportOverdueLowHours:      entrada.ReportOverdueLowHours,
-		TimeZone:                   entrada.TimeZone,
-		PublicAppURL:               entrada.PublicAppURL,
-		AIURL:                      entrada.AIURL,
-		AIModel:                    entrada.AIModel,
+		Name:                       input.Name,
+		EntryMethod:                input.EntryMethod,
+		Directory:                  dtos.NewDirectoryInput(input.Directory),
+		Keycloak:                   dtos.NewKeycloakInput(input.Keycloak),
+		Language:                   input.Language,
+		PrimaryColor:               input.PrimaryColor,
+		NumberPrefix:               input.NumberPrefix,
+		MainAssignment:             input.MainAssignment,
+		MainNotification:           input.MainNotification,
+		InternalAssignment:         input.InternalAssignment,
+		InternalNotification:       input.InternalNotification,
+		ReportOverdueCriticalHours: input.ReportOverdueCriticalHours,
+		ReportOverdueHighHours:     input.ReportOverdueHighHours,
+		ReportOverdueMediumHours:   input.ReportOverdueMediumHours,
+		ReportOverdueLowHours:      input.ReportOverdueLowHours,
+		SLANotice1CriticalHours:    input.SLANotice1CriticalHours,
+		SLANotice1HighHours:        input.SLANotice1HighHours,
+		SLANotice1MediumHours:      input.SLANotice1MediumHours,
+		SLANotice1LowHours:         input.SLANotice1LowHours,
+		SLANotice2CriticalHours:    input.SLANotice2CriticalHours,
+		SLANotice2HighHours:        input.SLANotice2HighHours,
+		SLANotice2MediumHours:      input.SLANotice2MediumHours,
+		SLANotice2LowHours:         input.SLANotice2LowHours,
+		TimeZone:                   input.TimeZone,
+		PublicAppURL:               input.PublicAppURL,
+		AIURL:                      input.AIURL,
+		AIModel:                    input.AIModel,
 	}, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, r, err)
@@ -145,47 +153,47 @@ func (c *SettingsController) Update(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewSettingsResponse(config))
 }
 
-// Brand es lo que la aplicación necesita **antes de que nadie haya entrado**: el color institucional
-// y si hay logo propio. Es público a propósito: la pantalla de entrada se pinta antes de entrar.
+// Brand is what the application needs **before anyone has signed in**: the institutional color
+// and whether there is a custom logo. It is public on purpose: the login screen is painted before signing in.
 func (c *SettingsController) Brand(w http.ResponseWriter, r *http.Request) {
-	publico, err := c.service.PublicBrand()
+	public, err := c.service.PublicBrand()
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
 
-	// Con un color, es una **vista previa**: se devuelven los colores resueltos para ese color y no se
-	// guarda nada. Es lo que permite ver cómo queda antes de cambiar el color de la casa.
+	// With a color, it is a **preview**: the colors resolved for that color are returned and nothing
+	// is saved. It is what allows seeing how it looks before changing the house color.
 	if color := r.URL.Query().Get("color"); color != "" {
-		publico.Colors = c.service.ResolveColors(color)
+		public.Colors = c.service.ResolveColors(color)
 	}
 
-	httpx.WriteJSON(w, http.StatusOK, dtos.NewBrandResponse(publico))
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewBrandResponse(public))
 }
 
-// UploadLogo recibe el archivo del logo y lo guarda en el hueco que se le pide.
+// UploadLogo receives the logo file and saves it in the requested slot.
 func (c *SettingsController) UploadLogo(w http.ResponseWriter, r *http.Request) {
 	variant := r.URL.Query().Get("variant")
 
-	// Se corta el cuerpo antes de leerlo entero: un archivo que pasa del límite se rechaza sin
-	// gastar memoria en él.
+	// The body is cut off before reading it whole: a file over the limit is rejected without
+	// spending memory on it.
 	r.Body = http.MaxBytesReader(w, r.Body, services.MaxLogoBytes+1024)
 
-	archivo, _, err := r.FormFile("logo")
+	file, _, err := r.FormFile("logo")
 	if err != nil {
-		// Si el cuerpo se pasó del límite, `FormFile` falla con ese motivo: se distingue para poder
-		// decir que el archivo es grande y no que está mal formado.
-		var demasiado *http.MaxBytesError
-		if errors.As(err, &demasiado) {
+		// If the body exceeded the limit, `FormFile` fails with that reason: it is distinguished so it can
+		// say the file is too big and not that it is malformed.
+		var too *http.MaxBytesError
+		if errors.As(err, &too) {
 			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "settings.logo.tooBig")
 			return
 		}
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.logo.invalid")
 		return
 	}
-	defer archivo.Close()
+	defer file.Close()
 
-	info, err := c.service.SaveLogo(variant, archivo, auth.MustFromContext(r.Context()))
+	info, err := c.service.SaveLogo(variant, file, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, r, err)
 		return
@@ -201,7 +209,7 @@ func (c *SettingsController) UploadLogo(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewSettingsResponse(config))
 }
 
-// DeleteLogo quita el logo propio de un hueco y lo devuelve al de fábrica.
+// DeleteLogo removes the custom logo from a slot and returns it to the factory one.
 func (c *SettingsController) DeleteLogo(w http.ResponseWriter, r *http.Request) {
 	variant := r.URL.Query().Get("variant")
 
@@ -219,21 +227,21 @@ func (c *SettingsController) DeleteLogo(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewSettingsResponse(config))
 }
 
-// UploadSiteIcon guarda el icono propio de la pestaña.
+// UploadSiteIcon saves the custom tab icon.
 func (c *SettingsController) UploadSiteIcon(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, services.MaxLogoBytes+1024)
-	archivo, _, err := r.FormFile("icon")
+	file, _, err := r.FormFile("icon")
 	if err != nil {
-		var demasiado *http.MaxBytesError
-		if errors.As(err, &demasiado) {
+		var too *http.MaxBytesError
+		if errors.As(err, &too) {
 			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "settings.logo.tooBig")
 			return
 		}
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.logo.invalid")
 		return
 	}
-	defer archivo.Close()
-	if _, err = c.service.SaveSiteIcon(archivo, auth.MustFromContext(r.Context())); err != nil {
+	defer file.Close()
+	if _, err = c.service.SaveSiteIcon(file, auth.MustFromContext(r.Context())); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -259,40 +267,40 @@ func (c *SettingsController) DeleteSiteIcon(w http.ResponseWriter, r *http.Reque
 }
 
 func (c *SettingsController) SiteIconFile(w http.ResponseWriter, r *http.Request) {
-	icono, err := c.service.SiteIconFor()
+	icon, err := c.service.SiteIconFor()
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
-	if icono.ContentType == "image/svg+xml" {
+	if icon.ContentType == "image/svg+xml" {
 		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
-	w.Header().Set("Content-Type", icono.ContentType)
+	w.Header().Set("Content-Type", icon.ContentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	if r.URL.Query().Get("v") == icono.Version {
+	if r.URL.Query().Get("v") == icon.Version {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
-	archivo, err := os.Open(icono.Path)
+	file, err := os.Open(icon.Path)
 	if err != nil {
 		httpx.WriteError(w, http.StatusNotFound, "settings.logo.notFound")
 		return
 	}
-	defer archivo.Close()
-	_, _ = io.Copy(w, archivo)
+	defer file.Close()
+	_, _ = io.Copy(w, file)
 }
 
-// LogoFile sirve el archivo del logo que toca a ese tema.
+// LogoFile serves the logo file for that theme.
 //
-// **Es público**: la pantalla de entrada lo enseña antes de que nadie haya entrado. Sólo devuelve la
-// marca de la institución, y nada más.
+// **It is public**: the login screen shows it before anyone has signed in. It only returns the
+// institution's brand, and nothing else.
 func (c *SettingsController) LogoFile(w http.ResponseWriter, r *http.Request) {
 	logo, err := c.service.LogoFor(r.URL.Query().Get("theme"))
 	if err != nil {
 		if errors.Is(err, services.ErrLogoNotFound) {
-			// No hay logo propio: es lo normal en una instalación nueva. El frontend enseña el de
-			// fábrica, que viene con la aplicación.
+			// There is no custom logo: it is normal in a new installation. The frontend shows the
+			// factory one, which comes with the application.
 			httpx.WriteError(w, http.StatusNotFound, "settings.logo.notFound")
 			return
 		}
@@ -300,8 +308,8 @@ func (c *SettingsController) LogoFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// El SVG se sirve **aislado**: si alguien abre su dirección directamente, no puede ejecutar nada.
-	// Dentro de la aplicación se usa como imagen, donde un SVG no puede hacer nada de todos modos.
+	// The SVG is served **isolated**: if someone opens its address directly, it cannot execute anything.
+	// Inside the application it is used as an image, where an SVG cannot do anything anyway.
 	if logo.ContentType == "image/svg+xml" {
 		w.Header().Set("Content-Security-Policy", "sandbox")
 	}
@@ -309,38 +317,38 @@ func (c *SettingsController) LogoFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", logo.ContentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
-	// El sello de la versión: si la dirección lo trae y coincide, el navegador puede guardarlo para
-	// siempre; si no lo trae, se le dice que pregunte, para no enseñar un logo viejo.
+	// The version stamp: if the address carries it and it matches, the browser can cache it
+	// forever; if it does not, it is told to ask, so as not to show an old logo.
 	if r.URL.Query().Get("v") == logo.Version {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "no-cache")
 	}
 
-	archivo, err := os.Open(logo.Path)
+	file, err := os.Open(logo.Path)
 	if err != nil {
-		// Estaba en la base pero ya no en el disco: para quien pregunta, no hay logo.
+		// It was in the database but no longer on disk: for whoever asks, there is no logo.
 		logs.LogWarning("el logo de la instalación no está en el disco: " + err.Error())
 		httpx.WriteError(w, http.StatusNotFound, "settings.logo.notFound")
 		return
 	}
-	defer archivo.Close()
+	defer file.Close()
 
-	_, _ = io.Copy(w, archivo)
+	_, _ = io.Copy(w, file)
 }
 
-// TestDirectory prueba una configuración de directorio **sin guardarla**.
+// TestDirectory tests a directory configuration **without saving it**.
 //
-// Es lo que hace el botón «Probar la conexión»: conecta y valida la cuenta de servicio. **No valida la
-// contraseña de nadie** —eso sólo se sabe cuando alguien entra— y no toca la base.
+// It is what the "Test connection" button does: it connects and validates the service account. **It does not validate
+// anyone's password** —that is only known when someone signs in— and it does not touch the database.
 func (c *SettingsController) TestDirectory(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.DirectoryDto
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.DirectoryDto
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	if err := c.service.TestDirectory(dtos.NewDirectoryInput(entrada)); err != nil {
+	if err := c.service.TestDirectory(dtos.NewDirectoryInput(input)); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -348,15 +356,15 @@ func (c *SettingsController) TestDirectory(w http.ResponseWriter, r *http.Reques
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// TestKeycloak prueba una configuración de Keycloak sin guardarla: lee su documento de reino.
+// TestKeycloak tests a Keycloak configuration without saving it: it reads its realm document.
 func (c *SettingsController) TestKeycloak(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.KeycloakDto
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.KeycloakDto
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	if err := c.service.TestKeycloak(dtos.NewKeycloakInput(entrada)); err != nil {
+	if err := c.service.TestKeycloak(dtos.NewKeycloakInput(input)); err != nil {
 		c.fail(w, r, err)
 		return
 	}
@@ -364,43 +372,43 @@ func (c *SettingsController) TestKeycloak(w http.ResponseWriter, r *http.Request
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// TestMail envía un mensaje real con los valores escritos y sin guardar ninguno de ellos.
+// TestMail sends a real message with the written values, without saving any of them.
 func (c *SettingsController) TestMail(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.MailDto
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.MailDto
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
-	destinatario, err := c.service.ProbarCorreoDeConfiguracion(dtos.NewMailInput(entrada), ipDe(r))
+	recipient, err := c.service.ProbarEmailOfSettings(dtos.NewMailInput(input), ipOf(r))
 	if err != nil {
 		c.fail(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "recipient": destinatario})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "recipient": recipient})
 }
 
-// TestAI prueba el motor de IA **sin guardarlo**: pregunta a su comprobación de salud.
+// TestAI tests the AI engine **without saving it**: it asks its health check.
 //
-// Prueba **la dirección que llega en el cuerpo** —lo que hay en pantalla—, y nunca la guardada: si
-// llega vacía se dice que no hay nada que probar (docs/modules/ai.md).
+// It tests **the address that arrives in the body** —what is on the screen—, and never the saved one: if
+// it arrives empty it is reported that there is nothing to test (docs/modules/ai.md).
 func (c *SettingsController) TestAI(w http.ResponseWriter, r *http.Request) {
-	var entrada dtos.AITestRequest
-	if err := json.NewDecoder(r.Body).Decode(&entrada); err != nil {
+	var input dtos.AITestRequest
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
 
-	if err := c.service.TestAI(entrada.URL); err != nil {
+	if err := c.service.TestAI(input.URL); err != nil {
 		c.fail(w, r, err)
 		return
 	}
 
-	// **La misma forma que las pruebas del directorio y de Keycloak**: las tres contestan lo mismo,
-	// para que la pantalla no tenga que saber cuál está probando.
+	// **The same shape as the directory and Keycloak tests**: all three answer the same,
+	// so the screen does not have to know which one it is testing.
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// AIConfiguration devuelve la integración activa sin revelar su credencial.
+// AIConfiguration returns the active integration without revealing its credential.
 func (c *SettingsController) AIConfiguration(w http.ResponseWriter, r *http.Request) {
 	view, err := c.service.AIConfiguration()
 	if err != nil {
@@ -410,7 +418,7 @@ func (c *SettingsController) AIConfiguration(w http.ResponseWriter, r *http.Requ
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewAIConfigurationResponse(view))
 }
 
-// ActivateAI prueba con una generación real y sólo entonces reemplaza la configuración activa.
+// ActivateAI tests with a real generation and only then replaces the active configuration.
 func (c *SettingsController) ActivateAI(w http.ResponseWriter, r *http.Request) {
 	var input dtos.AIConfigurationRequest
 	if json.NewDecoder(r.Body).Decode(&input) != nil {
@@ -426,8 +434,8 @@ func (c *SettingsController) ActivateAI(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewAIConfigurationResponse(view))
 }
 
-// fail traduce el error del servicio a la clave y el código que le tocan
-// (docs/modules/settings.md, sección 7).
+// fail translates the service error into the key and status code it belongs to
+// (docs/modules/settings.md, section 7).
 func (c *SettingsController) fail(w http.ResponseWriter, r *http.Request, err error) {
 	var memory *services.AIInsufficientMemoryError
 	switch {
@@ -449,11 +457,11 @@ func (c *SettingsController) fail(w http.ResponseWriter, r *http.Request, err er
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.directory.unreachable")
 	case errors.Is(err, services.ErrKeycloakUnreachable):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.keycloak.unreachable")
-	case errors.Is(err, services.ErrCorreoIncompleto):
+	case errors.Is(err, services.ErrEmailIncompleto):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.mail.incomplete")
-	case errors.Is(err, services.ErrCorreoDestinoInvalido):
+	case errors.Is(err, services.ErrEmailDestinationInvalid):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.mail.recipientInvalid")
-	case errors.Is(err, services.ErrCorreoInalcanzable):
+	case errors.Is(err, services.ErrEmailInalcanzable):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "setup.mail.unreachable")
 	case errors.Is(err, services.ErrAIURLInvalid):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.aiUrl.invalid")

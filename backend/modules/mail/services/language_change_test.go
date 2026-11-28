@@ -10,8 +10,8 @@ type translatorFake struct {
 	alter      bool
 }
 
-func (f translatorFake) EsProveedorComercial() bool { return f.commercial }
-func (f translatorFake) Traducir(text, language string) (string, error) {
+func (f translatorFake) IsProveedorComercial() bool { return f.commercial }
+func (f translatorFake) Translate(text, language string) (string, error) {
 	if f.alter {
 		return strings.Replace(text, "[[CS_000]]", "", 1), nil
 	}
@@ -19,12 +19,12 @@ func (f translatorFake) Traducir(text, language string) (string, error) {
 }
 
 func TestTranslateProtectedRestoresHTMLAndMarkers(t *testing.T) {
-	in := `<p>Hello {{nombre}}</p>`
+	in := `<p>Hello {{name}}</p>`
 	out, err := translateProtected(in, "es", translatorFake{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "<p>") || !strings.Contains(out, "{{nombre}}") {
+	if !strings.Contains(out, "<p>") || !strings.Contains(out, "{{name}}") {
 		t.Fatalf("protected pieces were not restored: %s", out)
 	}
 }

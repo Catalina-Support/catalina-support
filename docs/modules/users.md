@@ -1,525 +1,523 @@
-# Usuarios: el módulo
+# Users: the module
 
-> **Estado:** as-built
-> **Última actualización:** 2026-10-30
->
-> **Propuesta del 2026-10-30, aprobada, implementada y verificada.** La sección 18 crea una cuenta de solicitante desde el alta de un
-> ticket cuando Soporte escribe un correo que no tiene cuenta. La cuenta local nace sin contraseña
-> y sin correo de alta; con AD se crea desde el directorio y, si la persona no está allí, el ticket
-> se rechaza. No cambian los permisos administrativos ni las reglas de entrada.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 16 reserva todo el
-> módulo y la búsqueda administrativa de AD a la capacidad Administrador. Soporte sin Admin deja de
-> administrar cuentas; los buscadores de personas propios de tickets quedan fuera de este módulo.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** Enmienda la decisión anterior que
-> impedía dar de alta cuentas de directorio desde `/users`. Con AD como método vigente, Soporte y
-> Administrador podrán buscar por usuario o correo, seleccionar una persona y crear una cuenta
-> activa con los datos del directorio. Keycloak conserva el alta automática en el primer acceso
-> mientras no exista una cuenta de servicio capaz de consultar usuarios. El responsable cerró
-> 1A–15A, con 6B.
->
-> **Implementado el 2026-10-18.** El módulo guarda un papel operativo y una capacidad administrativa
-> independiente, con auditoría y aviso persistente a la cuenta afectada.
->
-> **Hallazgo corregido y verificado del tercer recorrido público, 2026-10-13.** La creación automática desde AD y
-> Keycloak funcionó, pero las comprobaciones por correo y por identidad externa registraron la
-> ausencia normal como error de GORM. La sección 12 propone conservar el mismo alta o vínculo sin
-> ese falso error. El responsable eligió y aprobó el alcance general 1A–4A; las pruebas pasaron
-> contra PostgreSQL real.
->
-> **Enmendado el 2026-10-07**, conforme a la propuesta aprobada del 2026-10-06: `users.language`
-> desaparece de la migración, el modelo, las API y las pantallas. El perfil conserva nombre y
-> apellidos; los correos usan el idioma global. Backend y frontend quedaron verificados.
->
-> **Pasa a as-built el 2026-09-26**: el módulo **está entero** —backend, las tres pantallas y las tres
-> acciones que preguntan al directorio, con las cinco enmiendas de abajo—, así que este documento
-> describe lo que el código hace. La cabecera se quedó en `aprobado` por un descuido de forma, no
-> porque faltara nada.
->
-> **Enmendado el 2026-09-25**: las tres acciones que dependían del directorio —las que
-> el responsable decidió ese mismo día y quedaron sin hacer— **están hechas**, con el alcance que él
-> fijó: **reactivar una cuenta de AD pregunta al directorio** si sigue conociendo a esa persona, y
-> **la de Keycloak no se reactiva a mano** (se cuenta que vuelve sola al entrar, porque preguntarlo
-> pediría una cuenta de servicio en el reino); y **el alta y el cambio de origen hacia el directorio
-> no se hacen a mano**, con un mensaje que dice eso en vez de hablar del directorio. Con esto, **este
-> documento no tiene nada pendiente**.
->
-> Aprobado por el responsable el 2026-09-23, tras repasarlo en forma de preguntas. Fija
-> el módulo `users`: la tabla de cuentas, los endpoints, las reglas del alta, el cambio de
-> papel, la desactivación y el perfil propio.
->
-> Se implementa junto con el otro: no se puede tener cuentas sin poder entrar, ni entrar sin cuentas.
->
-> **Enmendado el 2026-09-25**, al terminar el camino de AD de `auth`: el punto 4 de la sección 5 decía
-> que sus tres rechazos se quitarían «en el mismo cambio que traiga la comprobación», y **la
-> comprobación ya está**. El responsable decidió las tres el 2026-09-25: **reactivar una cuenta de
-> directorio pregunta al directorio** (si lo encuentra, se reactiva), y **el alta a mano y el cambio
-> de origen hacia `ad` no se hacen**, con un mensaje que diga eso en vez de hablar del directorio.
-> Las tres quedan **decididas y sin hacer**, para implementarlas juntas en cuanto se retome el módulo
-> (decisión del responsable: primero se cierra Keycloak). Con esto **queda cerrada la duda** de la
-> sección 7 sobre si el aviso `users.directoryMayReturn` se podía ejercitar: se ejercita, y hay prueba
-> de interfaz en `docs/ambientes.md`, sección 9.3.
->
-> **Enmendado el 2026-09-24**, al terminar el módulo: la sección 9 estrena **`users.selfDeactivation`**
-> (nadie se desactiva a sí mismo), la sección 8 fija que **la cuenta de fábrica no tiene perfil** y
-> responde 404, y la sección 5 recoge que **todo lo que exige preguntarle al directorio** —el alta de
-> cuentas de directorio, su reactivación y el cambio de origen hacia `ad` o `keycloak`— se rechaza
-> mientras ese camino no exista. Las tres decisiones son del responsable, del 2026-09-24.
->
-> **Enmendado el 2026-09-24**, al construir las pantallas, con cinco decisiones del
-> responsable que salen de un hallazgo: **Soporte puede cambiar el nombre y los apellidos de otra
-> cuenta, pero no ve la ficha de nadie** —decisión 2 de este documento—, así que ese permiso no tenía
-> dónde ejercerse. Queda así: **Soporte los edita en línea, desde la propia lista** (decisión 15);
-> **el alta es un diálogo** sobre la lista (16); **el origen se ofrece con sus tres valores, y `ad` y
-> `keycloak` desactivados** con su nota (17); **la lista es tabla en PC y tarjetas en móvil, con chips
-> de filtro** (18); y **la ficha y el perfil son dos rutas**, `/users/{id}` y `/profile` (19). Las
-> cinco están escritas donde les toca, en `docs/interfaz-y-experiencia.md`, sección 3.6: **este
-> documento cuenta el módulo, no cómo se ve**. Lo que sí se sostiene aquí es que **la decisión 2 no
-> cambia** —Soporte sigue sin ver la ficha de nadie— y que su límite de edición pasa a ejercerse en la
-> lista.
->
-> **Estado de la implementación (2026-09-24): el módulo está entero**, backend y frontend. El alta, el
-> reenvío del enlace, **la lista** con filtros y paginación, **la ficha**, **los cambios** (con el
-> límite de Soporte), **el perfil propio**, **desactivar**, **reactivar** y **el cambio de origen**,
-> probados de extremo a extremo, más **sus tres pantallas** —la lista, la ficha y el perfil—, que fija
-> `docs/interfaz-y-experiencia.md`, sección 3.6. Lo que depende del directorio se rechaza mientras ese
-> camino no exista (sección 5, punto 4). **Ese camino ya existe y ese punto está hecho** (quinta
-> enmienda, más arriba).
->
-> **Enmendado el 2026-09-23**, al implementar el camino local de `auth`: la tabla de errores no tenía
-> **código HTTP** —igual que le pasaba a `mail.md`— ni ninguna clave para un origen o un idioma
-> inventados. Se añadieron `users.origin.unknown` y la hoy retirada `users.language.unknown`, con sus códigos, aprobados
-> por el responsable: 404 lo que no existe, 409 el correo repetido, 422 lo que no vale y **403
-> `users.role.notAllowed`**, que es un permiso y no una errata.
+## 1. Scope of this document
 
-## 1. Alcance de este documento
+It tells **how the `users` module is built**: the accounts table, the endpoints with their request and
+response shapes, the creation rules, the role change, deactivation and the own profile.
 
-Cuenta **cómo se construye el módulo `users`**: la tabla de cuentas, los endpoints con sus formas de
-petición y respuesta, las reglas del alta, el cambio de papel, la desactivación y el perfil propio.
+**It does not repeat** what is already decided elsewhere:
 
-**No repite** lo que ya está decidido en otro sitio:
-
-| Qué | Dónde está |
+| What | Where it is |
 | --- | --- |
-| Qué puede hacer cada papel | `docs/usuarios-y-permisos.md` (la matriz) |
-| Cómo se entra, sesión y contraseñas | `docs/usuarios-y-permisos.md` y, con detalle, `docs/modules/auth.md` |
-| Las pantallas del módulo | `docs/interfaz-y-experiencia.md` |
-| La lista de endpoints, en resumen | `docs/modules/tickets.md`, sección 5 |
+| What each role can do | `docs/usuarios-y-permisos.md` (the matrix) |
+| How entry works, session and passwords | `docs/usuarios-y-permisos.md` and, in detail, `docs/modules/auth.md` |
+| The module's screens | `docs/interfaz-y-experiencia.md` |
+| The endpoint list, in summary | `docs/modules/tickets.md`, section 5 |
 
-Está **aprobado**, así que habilita escribir código (Regla 0). La sección 11
-recoge lo que he propuesto yo.
+It is **approved**, so it enables writing code (Rule 0). Section 11
+collects what I proposed.
 
-## 2. La tabla de cuentas
+## 2. The accounts table
 
-Una sola tabla, `users`, con nombres de columna en inglés y **valores en español**, que es el mismo
-criterio que ya siguen los estados de los tickets.
+A single table, `users`, with column names in English and **values in Spanish**, which is the same
+criterion the ticket states already follow.
 
-| Columna | Tipo | Notas |
+| Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `name` | `text` | Nombre de pila. Obligatorio |
-| `last_name` | `text` | Apellidos, en un solo campo. Obligatorio |
-| `email` | `text` | Obligatorio y **único sin distinguir mayúsculas** |
-| `password_hash` | `text` | **Nulo** en las cuentas de directorio: ahí la contraseña no es nuestra |
-| `role` | `text` | `usuario`, `soporte`, `desarrollo` o `administrador` |
-| `origin` | `text` | `local`, `ad` o `keycloak` |
-| `external_id` | `text` | El identificador del directorio (`sub` de Keycloak o GUID/cuenta de AD). Nulo en las locales |
-| `language` | `text` | `es` o `en`. Es lo que decide **en qué idioma se le escriben los correos** |
-| `is_active` | `boolean` | Verdadero al nacer |
-| `last_login_at` | `timestamptz` | Cuándo entró por última vez |
+| `name` | `text` | First name. Required |
+| `last_name` | `text` | Last names, in a single field. Required |
+| `email` | `text` | Required and **unique case-insensitively** |
+| `password_hash` | `text` | **Null** in directory accounts: there the password is not ours |
+| `role` | `text` | `usuario`, `soporte`, `desarrollo` or `administrador` |
+| `origin` | `text` | `local`, `ad` or `keycloak` |
+| `external_id` | `text` | The directory identifier (Keycloak `sub` or AD GUID/account). Null in local ones |
+| `language` | `text` | `es` or `en`. It is what decides **in which language emails are written to them** |
+| `is_active` | `boolean` | True at birth |
+| `last_login_at` | `timestamptz` | When they last entered |
 | `created_at`, `updated_at` | `timestamptz` | |
 
-**Restricciones** (en la base, no sólo en el código):
+**Constraints** (in the database, not only in the code):
 
-- `email` **único sobre `lower(email)`**: `Ana@…` y `ana@…` son la misma persona.
-- `role` y `origin` sólo admiten sus valores; una errata en un papel no puede llegar a la base.
-- **`password_hash` va y viene con el origen**: obligatorio si el origen es `local`, y **nulo** si es
-  `ad` o `keycloak`. Así la regla «si el origen es de directorio, no hay contraseña local» no depende
-  de que el código se acuerde.
-- **`external_id` único por origen** cuando no es nulo: dos cuentas no pueden apuntar al mismo
-  usuario del directorio.
+- `email` **unique over `lower(email)`**: `Ana@…` and `ana@…` are the same person.
+- `role` and `origin` only admit their values; a typo in a role cannot reach the database.
+- **`password_hash` comes and goes with the origin**: required if the origin is `local`, and **null** if it is
+  `ad` or `keycloak`. Thus the rule "if the origin is directory, there is no local password" does not depend
+  on the code remembering it.
+- **`external_id` unique per origin** when it is not null: two accounts cannot point to the same
+  directory user.
 
-**No hay `deleted_at`**: la baja no existe (`docs/usuarios-y-permisos.md`, sección 9). Una cuenta se
-desactiva y sigue siendo legible por los tickets que tenga.
+**There is no `deleted_at`**: deletion does not exist (`docs/usuarios-y-permisos.md`, section 9). An account
+is deactivated and remains readable by the tickets it has.
 
-**El administrador de fábrica no está aquí.** Es la única cuenta que no tiene fila: vive en la
-configuración (`docs/usuarios-y-permisos.md`, sección 8). Por eso esta tabla **no necesita una
-columna de usuario**: todo el mundo entra con su correo.
+**The factory administrator is not here.** It is the only account that has no row: it lives in the
+configuration (`docs/usuarios-y-permisos.md`, section 8). That is why this table **does not need a
+username column**: everyone enters with their email.
 
-## 3. Cómo se identifica a alguien
+## 3. How someone is identified
 
-- El **correo** es el identificador de las personas, y es también con lo que se casa una cuenta local
-  con la del directorio.
-- El **administrador de fábrica** se identifica con `admin`, y no es una fila de esta tabla.
-- Nadie más tiene usuario ni alias: si dos personas comparten correo, no son dos personas.
+- The **email** is the identifier of people, and it is also what matches a local account
+  with the directory one.
+- The **factory administrator** is identified with `admin`, and is not a row of this table.
+- Nobody else has a username or alias: if two people share an email, they are not two people.
 
-## 4. Los endpoints
+## 4. The endpoints
 
-Estos son los del módulo, y son los únicos: la lista de `auth` vive en `docs/modules/auth.md`, y
-`docs/modules/tickets.md` se queda con los de tickets.
+These are the module's, and they are the only ones: the `auth` list lives in `docs/modules/auth.md`, and
+`docs/modules/tickets.md` keeps the ticket ones.
 
-| Método y ruta | Qué hace | Quién |
+| Method and route | What it does | Who |
 | --- | --- | --- |
-| `GET /api/users` | Lista paginada, con filtros por papel, origen y estado, y búsqueda por nombre o correo | Soporte y Administrador |
-| `POST /api/users` | Da de alta una cuenta | Soporte (sólo `usuario`) y Administrador |
-| `GET /api/users/{id}` | El detalle de una cuenta | Administrador |
-| `PATCH /api/users/{id}` | Cambia nombre, apellidos, papel, correo, idioma o estado | Administrador; Soporte sólo el nombre y los apellidos |
-| `PATCH /api/users/me` | Cambia **tu** nombre, tus apellidos y tu idioma | Cualquier cuenta autenticada |
-| `POST /api/users/{id}/deactivate` | Desactiva | Soporte y Administrador |
-| `POST /api/users/{id}/activate` | Reactiva. En una cuenta de AD, sólo si el directorio la sigue conociendo; en una de Keycloak, no se hace desde aquí | Soporte y Administrador |
-| `POST /api/users/{id}/origin` | Cambia el origen de la cuenta | Administrador |
-| `POST /api/users/{id}/reset-password` | Lanza un reseteo: el usuario recibe el correo | Soporte y Administrador |
+| `GET /api/users` | Paginated list, with filters by role, origin and state, and search by name or email | Support and Administrator |
+| `POST /api/users` | Creates an account | Support (only `usuario`) and Administrator |
+| `GET /api/users/{id}` | The detail of an account | Administrator |
+| `PATCH /api/users/{id}` | Changes name, last names, role, email, language or state | Administrator; Support only the name and last names |
+| `PATCH /api/users/me` | Changes **your** name, your last names and your language | Any authenticated account |
+| `POST /api/users/{id}/deactivate` | Deactivates | Support and Administrator |
+| `POST /api/users/{id}/activate` | Reactivates. In an AD account, only if the directory still knows it; in a Keycloak one, it is not done from here | Support and Administrator |
+| `POST /api/users/{id}/origin` | Changes the origin of the account | Administrator |
+| `POST /api/users/{id}/reset-password` | Launches a reset: the user receives the email | Support and Administrator |
 
-- **Las acciones que cambian de estado tienen su propia ruta** (`/deactivate`, `/activate`) en vez de
-  ser un `PATCH` con un campo: así no se puede desactivar a alguien por accidente al editar su
-  nombre, y queda claro en el registro de peticiones qué pasó. Por eso el `PATCH` **no** cambia el
-  estado: si le llega, responde `users.stateHasItsOwnAction` y no toca nada. La tabla de arriba nombra
-  el estado entre lo que cambia el `PATCH`; manda el motivo, y el estado va por sus acciones.
-- **`/origin` y `/reset-password` no existirían si no fueran peligrosas**: son las dos únicas
-  acciones que pueden dejar a alguien sin poder entrar, y por eso tienen su ruta y su permiso.
-- El **detalle** de una cuenta sólo lo ve un Administrador: Soporte necesita la lista para buscar a
-  quien reporta, no la ficha de nadie.
+- **State-changing actions have their own route** (`/deactivate`, `/activate`) instead of
+  being a `PATCH` with a field: that way nobody can be deactivated by accident while editing their
+  name, and the request log makes clear what happened. That is why the `PATCH` **does not** change the
+  state: if it receives it, it responds `users.stateHasItsOwnAction` and touches nothing. The table above names
+  state among what the `PATCH` changes; the reason prevails, and state goes through its actions.
+- **`/origin` and `/reset-password` would not exist if they were not dangerous**: they are the only two
+  actions that can leave someone unable to enter, and that is why they have their own route and their own permission.
+- The **detail** of an account is only seen by an Administrator: Support needs the list to search for
+  whoever reports, not anyone's record.
 
-## 5. Las reglas del alta
+## 5. The creation rules
 
-1. **Obligatorios**: nombre, apellidos, correo, papel y origen. Los dos primeros porque son personas
-   y quien da de alta las conoce; el correo, porque es con lo que entra.
-2. **El correo se valida** en forma y en unicidad, sin distinguir mayúsculas. Si ya existe, el error
-   lo dice con claridad: es un alta, no un misterio.
-3. **Según el origen**:
-   - `local`: se genera el enlace de alta y se le manda por correo. La cuenta **no puede entrar hasta
-     que establece la contraseña**, porque no tiene ninguna.
-   - `ad`: cuando es el método vigente, se busca y selecciona a la persona en AD; el servidor vuelve
-     a consultarla y crea o vincula la cuenta sin contraseña local. El alta genérica continúa
-     rechazando datos de directorio escritos a mano.
-   - `keycloak`: no se da de alta a mano porque no existe una cuenta de servicio para buscar personas;
-     la cuenta nace o se actualiza al entrar.
-4. **Lo que le preguntamos al directorio**, y por qué no se le pregunta lo mismo en los dos
-   caminos:
+1. **Required**: name, last names, email, role and origin. The first two because they are people
+   and whoever creates the account knows them; the email, because it is what they enter with.
+2. **The email is validated** in form and in uniqueness, case-insensitively. If it already exists, the error
+   says so clearly: it is a creation, not a mystery.
+3. **According to the origin**:
+   - `local`: the creation link is generated and sent by email. The account **cannot enter until
+     it sets the password**, because it does not have any.
+   - `ad`: when it is the current method, the person is searched and selected in AD; the server
+     queries them again and creates or links the account without a local password. Generic creation continues
+     rejecting directory data written by hand.
+   - `keycloak`: it is not created by hand because there is no service account to search for people;
+     the account is born or updated on entry.
+4. **What we ask the directory**, and why the same thing is not asked in the two
+   paths:
 
-   | Acción | Qué se hace |
+   | Action | What is done |
    | --- | --- |
-   | **Reactivar** una cuenta de **AD** | **Pregunta al directorio** si sigue conociendo a esa persona, con la misma búsqueda con la que se entra. Si lo encuentra, se reactiva; si no aparece, `users.directory.notFound`. **Devolverle el acceso a quien ya no está allí sería devolverle un acceso que no puede usar**, porque su contraseña es de allí |
-   | **Reactivar** una cuenta de **Keycloak** | **No se reactiva a mano**, y se dice por qué con `users.directory.activatesItself`: su camino **entra solo y al entrar se reactiva**. Preguntarle a Keycloak si esa persona sigue allí pediría una **cuenta de servicio con permiso de lectura dentro del reino**, y eso no se le pide a quien lo administra por un botón que se arregla solo (decisión del responsable, 2026-09-25) |
-   | **Dar de alta** una cuenta `ad` o `keycloak` | **No se hace a mano** (`users.origin.byDirectory`): quien está en el directorio entra solo y su cuenta nace, se vincula o se pone al día en ese acceso |
-   | **Cambiar el origen** de una cuenta a `ad` o `keycloak` | **No se hace a mano** (`users.origin.byDirectory`), por lo mismo: el origen de una cuenta de directorio lo pone el directorio, al entrar esa persona por su camino |
+   | **Reactivate** an **AD** account | **Asks the directory** whether it still knows that person, with the same search used to enter. If it finds them, the account is reactivated; if they do not appear, `users.directory.notFound`. **Giving access back to someone who is no longer there would be giving back an access they cannot use**, because their password is from there |
+   | **Reactivate** a **Keycloak** account | **It is not reactivated by hand**, and the reason is given with `users.directory.activatesItself`: its path **enters on its own and on entry it is reactivated**. Asking Keycloak whether that person is still there would require a **service account with read permission inside the realm**, and that is not asked of whoever administers it for a button that fixes itself (owner's decision, 2026-09-25) |
+   | **Create** an `ad` or `keycloak` account | **It is not done by hand** (`users.origin.byDirectory`): whoever is in the directory enters alone and their account is born, linked or brought up to date on that access |
+   | **Change the origin** of an account to `ad` or `keycloak` | **It is not done by hand** (`users.origin.byDirectory`), for the same reason: the origin of a directory account is set by the directory, when that person enters through its path |
 
-   El **cambio de origen hacia `local`** sí funciona: quita el vínculo con el directorio y, si la
-   cuenta se queda sin contraseña, manda el enlace de alta.
+   The **change of origin toward `local`** does work: it removes the link with the directory and, if the
+   account is left without a password, sends the creation link.
 
-   **Si no se puede comprobar** —el directorio no responde, o esta instalación no tiene ninguno
-   **configurado**—, se contesta `users.directory.unavailable` (503) y el motivo queda en el log: el
-   fallo no es de quien pide la reactivación.
+   **If it cannot be checked** —the directory does not respond, or this installation has none
+   **configured**—, `users.directory.unavailable` (503) is answered and the reason remains in the log: the
+   failure is not that of whoever requests the reactivation.
 
-   **Quién pregunta al directorio es `auth`** (enmienda del 2026-09-25): este módulo declara la
-   pregunta que necesita —«¿el directorio sigue conociendo a esta persona?»— y la contesta `auth`, que
-   es el módulo que habla el protocolo y **el que tiene la configuración guardada**. Así la
-   comprobación se hace con la misma cuenta de servicio y el mismo filtro con los que se entra, y no
-   hay dos copias de la configuración del directorio. La conexión se hace en `main.go`
-   (`docs/modules/settings.md`, sección 5.8).
+   **Whoever asks the directory is `auth`** (amendment of 2026-09-25): this module declares the
+   question it needs —"does the directory still know this person?"— and `auth` answers it, which
+   is the module that speaks the protocol and **the one that has the configuration stored**. Thus the
+   check is done with the same service account and the same filter used to enter, and there
+   are no two copies of the directory configuration. The connection is made in `main.go`
+   (`docs/modules/settings.md`, section 5.8).
 
-5. **A una cuenta desactivada no se le reenvía el enlace** (`users.accountInactive`): establecería
-   una contraseña para seguir sin poder entrar. Primero se reactiva.
-6. **Quién puede dar de alta qué**: Soporte sólo crea cuentas con papel `usuario`; repartir `soporte`,
-   `desarrollo` o `administrador` es cosa de un Administrador
-   (`docs/usuarios-y-permisos.md`, sección 3).
-7. **El alta y el correo los hacen dos módulos.** `users` crea la cuenta; el enlace y el correo los
-   emite `auth`, que es quien sabe de contraseñas y de tokens. `users` no toca las tablas de `auth`:
-   se lo pide a su servicio.
-8. **Si el correo de alta no sale**, la cuenta existe y se puede lanzar otro:
-   `POST /api/users/{id}/reset-password` manda el mismo enlace. Es la salida para quien no recibió el
-   primero, y no hace falta borrar y volver a crear nada.
+5. **A deactivated account is not resent the link** (`users.accountInactive`): it would set
+   a password to continue without being able to enter. It is reactivated first.
+6. **Who can create what**: Support only creates accounts with role `usuario`; handing out `soporte`,
+   `desarrollo` or `administrador` is an Administrator's business
+   (`docs/usuarios-y-permisos.md`, section 3).
+7. **Creation and email are done by two modules.** `users` creates the account; the link and the email are
+   issued by `auth`, which is the one that knows about passwords and tokens. `users` does not touch `auth`'s tables:
+   it asks its service.
+8. **If the creation email does not go out**, the account exists and another can be launched:
+   `POST /api/users/{id}/reset-password` sends the same link. It is the way out for whoever did not receive the
+   first one, and there is no need to delete and create anything again.
 
-## 6. Cambiar el papel
+## 6. Changing the role
 
-- Lo hace un **Administrador**, y es una acción explícita con su propio registro.
-- **Cambia al instante**: el papel no viaja dentro del token, se lee de la cuenta en cada petición.
-- Los cuatro papeles siguen siendo los mismos: lo que cambia es cuál tiene una persona. No se crean
-  papeles nuevos ni se editan permisos desde la aplicación.
+- An **Administrator** does it, and it is an explicit action with its own record.
+- **It changes instantly**: the role does not travel inside the token, it is read from the account on every request.
+- The four roles remain the same: what changes is which one a person has. No new
+  roles are created nor are permissions edited from the application.
 
-## 7. Desactivar y reactivar
+## 7. Deactivating and reactivating
 
-- Lo hacen **Soporte y Administrador**. Desactivar no borra nada: la cuenta deja de poder entrar y
-  los tickets que tenga siguen contando su historia con su nombre.
-- **A una cuenta de directorio no se le quita el acceso desde aquí** (regla 6 de
-  `docs/usuarios-y-permisos.md`): si sigue activa en AD o Keycloak, vuelve a entrar y se reactiva
-  sola. La interfaz lo dice al desactivar, para que nadie se quede con la sensación de haberlo hecho.
-- **Reactivar una cuenta de AD comprueba antes con el directorio**: si ya no está allí, no se
-  reactiva, porque su contraseña es de allí y no podría entrar. **La de Keycloak no se reactiva a
-  mano**: su camino la reactiva sola al entrar, y la pantalla lo cuenta en vez de ofrecer el botón
-  (punto 4 de la sección 5).
-- **Nadie se desactiva a sí mismo** (`users.selfDeactivation`): desactivarse es quedarse fuera al
-  instante y quien lo hace no puede volver, porque hace falta que otro le reactive. La pantalla
-  tampoco ofrece ese botón sobre uno mismo (decisión del responsable, 2026-09-24).
-- **Desactivar bloquea al instante**: la siguiente petición de esa cuenta ya no vale, aunque su
-  token siga siendo válido hasta caducar. Lo que no hace es borrar el token del navegador de esa
-  persona: quien intente algo recibirá un aviso y saldrá a la pantalla de entrada.
+- **Support and Administrator** do it. Deactivating deletes nothing: the account stops being able to enter and
+  the tickets it has keep telling its history with its name.
+- **A directory account is not deprived of access from here** (rule 6 of
+  `docs/usuarios-y-permisos.md`): if it is still active in AD or Keycloak, it enters again and is reactivated
+  on its own. The interface says so when deactivating, so that nobody is left with the feeling of having done it.
+- **Reactivating an AD account checks with the directory first**: if it is no longer there, it is not
+  reactivated, because its password is from there and it could not enter. **The Keycloak one is not reactivated by
+  hand**: its path reactivates it on its own on entry, and the screen explains it instead of offering the button
+  (point 4 of section 5).
+- **Nobody deactivates themselves** (`users.selfDeactivation`): deactivating yourself is staying out at
+  that instant and whoever does it cannot return, because another person is needed to reactivate them. The screen
+  does not offer that button on oneself either (owner's decision, 2026-09-24).
+- **Deactivating blocks instantly**: the next request from that account is no longer valid, even if its
+  token is still valid until it expires. What it does not do is erase the token from that
+  person's browser: whoever tries something will receive a notice and will go to the entry screen.
 
-## 8. El perfil propio
+## 8. The own profile
 
-- Cualquiera puede cambiar **su nombre, sus apellidos y su idioma** desde `PATCH /api/users/me`. Nada
-  más: ni su correo, ni su papel, ni su origen, que son decisiones de otro.
-- **El límite de Soporte es para editar a otros**: Soporte sólo cambia el nombre y los apellidos de
-  otra cuenta, pero **de la suya cambia lo mismo que cualquiera**, su idioma incluido. Aplicarle ese
-  límite a su propio perfil le dejaría sin poder cambiar el idioma de sus correos.
-- **Cambiar el idioma cambia el de los correos que recibe**: es el único ajuste personal que el
-  servidor necesita saber, y por eso vive en la cuenta y no en el navegador. El tema, en cambio, se
-  queda en el navegador, porque al servidor le da igual.
-- El perfil se abre desde el menú lateral, con los demás controles
-  (`docs/interfaz-y-experiencia.md`, sección 3.1).
-- **La cuenta de fábrica no tiene perfil**: no está en la tabla de cuentas, así que no hay fila que
-  cambiar y se responde **404 `users.notFound`** (decisión del responsable, 2026-09-24). Su nombre y
-  su contraseña viven en la configuración de la instalación, y la pantalla del perfil no se le
-  enseña.
+- Anyone can change **their name, their last names and their language** from `PATCH /api/users/me`. Nothing
+  more: neither their email, nor their role, nor their origin, which are someone else's decisions.
+- **Support's limit is for editing others**: Support only changes the name and last names of
+  another account, but **of their own they change the same as anyone**, their language included. Applying that
+  limit to their own profile would leave them unable to change the language of their emails.
+- **Changing the language changes the language of the emails they receive**: it is the only personal setting that the
+  server needs to know, and that is why it lives in the account and not in the browser. The theme, on the other hand, stays
+  in the browser, because the server does not care.
+- The profile is opened from the sidebar, with the other controls
+  (`docs/interfaz-y-experiencia.md`, section 3.1).
+- **The factory account has no profile**: it is not in the accounts table, so there is no row to
+  change and **404 `users.notFound`** is answered (owner's decision, 2026-09-24). Its name and
+  its password live in the installation configuration, and the profile screen is not shown
+  to it.
 
-## 9. Los errores del módulo
+## 9. The module's errors
 
-Con claves, que el frontend traduce (`docs/interfaz-y-experiencia.md`, sección 8):
+With keys, which the frontend translates (`docs/interfaz-y-experiencia.md`, section 8):
 
-| Clave | Cuándo | Código |
+| Key | When | Code |
 | --- | --- | --- |
-| `users.notFound` | La cuenta no existe | **404** |
-| `users.email.duplicated` | El correo ya está en uso | **409** |
-| `users.accountInactive` | Se reenvía el enlace de una cuenta desactivada: primero hay que reactivarla | **409** |
-| `users.selfDeactivation` | Alguien intenta desactivar **su propia** cuenta | **403** |
-| `users.stateHasItsOwnAction` | Se intenta cambiar el estado por el `PATCH` general, en vez de con `/deactivate` o `/activate` | **422** |
-| `users.email.invalid` | El correo no tiene forma de correo | **422** |
-| `users.name.required` | Falta el nombre o los apellidos | **422** |
-| `users.origin.unknown` | El origen no es `local`, `ad` ni `keycloak` | **422** |
-| `users.directory.notFound` | El directorio **ya no conoce** a esa persona, así que no se le devuelve el acceso | **422** |
-| `users.origin.byDirectory` | Se intenta dar de alta una cuenta de directorio, o cambiarle el origen a `ad` o `keycloak`, **a mano** | **422** |
-| `users.directory.activatesItself` | Se intenta reactivar a mano una cuenta de **Keycloak**, que se reactiva sola al entrar por su camino | **422** |
-| `users.directory.unavailable` | No se pudo comprobar con el directorio, o esta instalación no tiene ninguno conectado | **503** |
-| `users.origin.inUse` | No se puede cambiar el origen de una cuenta de directorio activa | **422** |
-| `users.role.notAllowed` | Soporte intenta crear un papel que no le toca; **el papel no es ninguno de los cuatro**; o alguien intenta cambiar un dato que no le toca (el correo o el papel de otro, o los suyos propios) | **403** |
+| `users.notFound` | The account does not exist | **404** |
+| `users.email.duplicated` | The email is already in use | **409** |
+| `users.accountInactive` | The link is resent to a deactivated account: it must be reactivated first | **409** |
+| `users.selfDeactivation` | Someone tries to deactivate **their own** account | **403** |
+| `users.stateHasItsOwnAction` | The state is changed through the general `PATCH`, instead of with `/deactivate` or `/activate` | **422** |
+| `users.email.invalid` | The email does not have an email shape | **422** |
+| `users.name.required` | The name or the last names are missing | **422** |
+| `users.origin.unknown` | The origin is not `local`, `ad` or `keycloak` | **422** |
+| `users.directory.notFound` | The directory **no longer knows** that person, so access is not given back | **422** |
+| `users.origin.byDirectory` | An attempt is made to create a directory account, or to change its origin to `ad` or `keycloak`, **by hand** | **422** |
+| `users.directory.activatesItself` | An attempt is made to reactivate a **Keycloak** account by hand, which reactivates itself on entering through its path | **422** |
+| `users.directory.unavailable` | It could not be checked with the directory, or this installation has none connected | **503** |
+| `users.origin.inUse` | The origin of an active directory account cannot be changed | **422** |
+| `users.role.notAllowed` | Support tries to create a role that is not theirs; **the role is none of the four**; or someone tries to change a datum that is not theirs (another's email or role, or their own) | **403** |
 
-- **`users.role.notAllowed` es un 403 y no un 422** porque es un permiso: quien lo recibe ha pedido
-  algo que no le corresponde, y no ha escrito mal nada.
-- **Un papel inventado usa la misma clave que un papel que no toca**: en los dos casos el papel no se
-  puede poner, y separarlos añadiría una clave que no cambia lo que hace ninguna pantalla.
+- **`users.role.notAllowed` is a 403 and not a 422** because it is a permission: whoever receives it has asked for
+  something that does not correspond to them, and has not written anything wrong.
+- **An invented role uses the same key as a role that is not theirs**: in both cases the role cannot be
+  set, and separating them would add a key that changes what no screen does.
 
-## 10. Los correos del módulo
+## 10. The module's emails
 
-`users` **no manda correos**: se los pide a `auth`, que emite el enlace, y `auth` se los pide a
-`mail`, que tiene el texto y envía. Los dos que puede provocar son el del alta y el reseteo, y los
-dos llevan el mismo enlace. El texto va en el idioma global de la instalación (`docs/modules/mail.md`).
+`users` **does not send emails**: it asks `auth`, which issues the link, and `auth` asks
+`mail`, which has the text and sends. The two it can trigger are the creation and the reset, and both
+carry the same link. The text goes in the installation's global language (`docs/modules/mail.md`).
 
-## 11. Lo que se decidió al repasar este documento
+## 11. What was decided when reviewing this document
 
-| # | Decisión | Quedó así |
+| # | Decision | It remained like this |
 | --- | --- | --- |
-| 1 | **`last_login_at`** | Sí: saber cuándo entró alguien por última vez es lo que permite decidir con criterio a quién desactivar |
-| 2 | **El detalle de una cuenta** | Sólo Administrador. Soporte ve la lista, que es lo que necesita para buscar a quien reporta |
-| 3 | **Un correo, una cuenta** | Sí, y la comparación **ignora las mayúsculas** |
-| 4 | **Las claves que faltaban** | `users.origin.unknown`, y un papel inventado usa `users.role.notAllowed`. La antigua clave de idioma desapareció con la preferencia personal |
-| 5 | **El código de cada clave** | 404, 409, 422 y 403, cada uno donde toca |
-| 11 | **El perfil de la cuenta de fábrica** | Responde **404 `users.notFound`** y no se le enseña la pantalla: no está en la tabla de cuentas |
-| 12 | **Nadie se desactiva a sí mismo** | **403 `users.selfDeactivation`**: desactivarse es quedarse fuera sin poder volver |
-| 14 | **El estado no se cambia por el `PATCH`** | El documento se contradecía: la tabla del `PATCH` incluye el estado, pero el mismo documento explica que desactivar tiene su propia ruta para que no pase por accidente. Manda el motivo: el `PATCH` responde `users.stateHasItsOwnAction` |
-| 13 | **Cambiar el origen, hoy** | Se comprueba lo que se puede (no a una cuenta de directorio activa) y **pasar a `ad` o `keycloak` se rechaza** mientras no exista la consulta al directorio; pasar a `local` sí funciona |
-| 6 | **Reenviar el enlace a una cuenta desactivada** | No: 409 `users.accountInactive`, porque sería prometer una entrada que no va a ocurrir |
-| 7 | **El alta de cuentas de directorio** | Desde el 2026-10-20, AD se consulta desde `/users` cuando es el método vigente; Keycloak conserva el alta al entrar. La API genérica no acepta datos de directorio escritos a mano |
-| 20 | **Reactivar una cuenta de directorio** | **Pregunta al directorio** si lo sigue conociendo: si lo encuentra, se reactiva; si no, `users.directory.notFound`. Decidido el 2026-09-25 y **hecho ese mismo día**, con un alcance que se fijó al implementarlo: **en Keycloak no se pregunta** —pediría una cuenta de servicio en el reino— y su reactivación a mano se rechaza diciendo que vuelve sola al entrar |
-| 21 | **El mensaje del alta a mano y del cambio de origen** | `users.origin.byDirectory` sigue protegiendo la API genérica y el cambio de origen. La preparación desde AD usa endpoints propios y datos vueltos a consultar en el servidor |
-| 8 | **La dirección de correo en el log** | Sí, por decisión del responsable: es lo que permite investigar un «no me ha llegado». Nunca contraseñas, tokens ni el contenido del correo |
-| 15 | **Dónde edita Soporte** | **En línea, desde la lista**, porque no ve la ficha de nadie (decisión 2). El hallazgo: sin ficha, su permiso de cambiar nombre y apellidos no tenía dónde ejercerse |
-| 16 | **El alta** | **Un diálogo sobre la lista**, no una pantalla: son seis campos, y al guardar se vuelve a donde se estaba |
-| 17 | **El origen en la pantalla** | Los tres, con `ad` y `keycloak` **desactivados y con su nota**: se ve que están previstos y no se ofrece algo que hoy va a fallar |
-| 18 | **La lista** | **Tabla en PC y tarjetas en móvil**, con chips de filtro (papel, origen, estado y búsqueda) y paginación. Orden fijo, por apellidos y nombre |
-| 19 | **La ficha y el perfil** | **Dos rutas**: `/users/{id}`, que sólo abre un Administrador, y `/profile`, que se abre desde tu nombre en el menú. La cuenta de fábrica no tiene perfil |
+| 1 | **`last_login_at`** | Yes: knowing when someone last entered is what allows deciding with judgment whom to deactivate |
+| 2 | **The detail of an account** | Only Administrator. Support sees the list, which is what it needs to search for whoever reports |
+| 3 | **One email, one account** | Yes, and the comparison **ignores case** |
+| 4 | **The keys that were missing** | `users.origin.unknown`, and an invented role uses `users.role.notAllowed`. The old language key disappeared with the personal preference |
+| 5 | **The code of each key** | 404, 409, 422 and 403, each one where it belongs |
+| 11 | **The profile of the factory account** | It responds **404 `users.notFound`** and the screen is not shown to it: it is not in the accounts table |
+| 12 | **Nobody deactivates themselves** | **403 `users.selfDeactivation`**: deactivating yourself is staying out without being able to return |
+| 14 | **State is not changed by the `PATCH`** | The document contradicted itself: the `PATCH` table includes the state, but the same document explains that deactivation has its own route so it does not happen by accident. The reason prevails: the `PATCH` responds `users.stateHasItsOwnAction` |
+| 13 | **Changing the origin, today** | What can be checked is checked (not to an active directory account) and **switching to `ad` or `keycloak` is rejected** while the directory query does not exist; switching to `local` does work |
+| 6 | **Resending the link to a deactivated account** | No: 409 `users.accountInactive`, because it would be promising an entry that is not going to happen |
+| 7 | **The creation of directory accounts** | Since 2026-10-20, AD is queried from `/users` when it is the current method; Keycloak keeps the creation on entry. The generic API does not accept directory data written by hand |
+| 20 | **Reactivating a directory account** | **Asks the directory** whether it still knows it: if it finds it, it is reactivated; if not, `users.directory.notFound`. Decided on 2026-09-25 and **done that same day**, with a scope fixed when implementing it: **in Keycloak it is not asked** —it would require a service account in the realm— and its manual reactivation is rejected saying it comes back on its own on entry |
+| 21 | **The message of manual creation and of the change of origin** | `users.origin.byDirectory` still protects the generic API and the change of origin. The preparation from AD uses its own endpoints and data queried again on the server |
+| 8 | **The email address in the log** | Yes, by owner's decision: it is what allows investigating a "it did not arrive". Never passwords, tokens or the email content |
+| 15 | **Where Support edits** | **Inline, from the list**, because it does not see anyone's record (decision 2). The finding: without a record, its permission to change name and last names had nowhere to be exercised |
+| 16 | **The creation** | **A dialog over the list**, not a screen: it is six fields, and on saving you return to where you were |
+| 17 | **The origin on the screen** | The three, with `ad` and `keycloak` **disabled and with their note**: it is visible that they are planned and something that is going to fail today is not offered |
+| 18 | **The list** | **Table on PC and cards on mobile**, with filter chips (role, origin, state and search) and pagination. Fixed order, by last names and name |
+| 19 | **The record and the profile** | **Two routes**: `/users/{id}`, which only an Administrator opens, and `/profile`, which opens from your name in the menu. The factory account has no profile |
 
-## 12. Qué habilita este documento
+## 12. What this document enables
 
-Con `docs/modules/users.md` aprobado, el siguiente es **`docs/modules/auth.md`**, que ya tiene tomadas
-sus decisiones (token sin estado de 10 horas, AD por búsqueda con cuenta de servicio, enlaces con
-huella y un solo uso, contenedores de pruebas para el directorio). Después, `users` y `auth` se
-implementan juntos: no se puede tener cuentas sin poder entrar, ni entrar sin cuentas.
+With `docs/modules/users.md` approved, the next one is **`docs/modules/auth.md`**, which already has its
+decisions made (stateless token of 10 hours, AD by search with a service account, links with
+fingerprint and single use, test containers for the directory). After that, `users` and `auth` are
+implemented together: you cannot have accounts without being able to enter, or enter without accounts.
 
-## 13. Idioma global, sin preferencia personal
+## 13. Global language, without personal preference
 
-La migración elimina `users.language`. Las DTO de alta, lista, detalle, sesión y perfil no
-aceptarlo y devolverlo; desaparece `users.language.unknown`. AD y Keycloak ya no asignan el idioma de
-la instalación al crear una cuenta. `PATCH /api/users/me` cambia sólo nombre y apellidos, y
-`PATCH /api/users/{id}` tampoco admite idioma.
+The migration removes `users.language`. The creation, list, detail, session and profile DTOs do not
+accept it or return it; `users.language.unknown` disappears. AD and Keycloak no longer assign the installation
+language when creating an account. `PATCH /api/users/me` changes only name and last names, and
+`PATCH /api/users/{id}` does not admit language either.
 
-Las pantallas de lista, alta, ficha y perfil retiran campos, etiquetas y filtros de idioma. Fechas y
-textos se formatean con el idioma global entregado por `settings`. Los correos de alta y cambio de
-contraseña usan también ese valor global, sin leer la cuenta.
+The list, creation, record and profile screens remove language fields, labels and filters. Dates and
+texts are formatted with the global language delivered by `settings`. The creation and password change
+emails also use that global value, without reading the account.
 
-No cambian papeles, orígenes, permisos, directorios, desactivación ni contraseñas. El responsable
-confirmó el alcance el 2026-10-06. El repaso no añadió excepciones personales ni migración de
-valores. Se implementó y verificó el 2026-10-07.
-## 12. Implementación: búsquedas previas a la creación automática
+Roles, origins, permissions, directories, deactivation and passwords do not change. The owner
+confirmed the scope on 2026-10-06. The review added no personal exceptions or migration of
+values. It was implemented and verified on 2026-10-07.
+## 12. Implementation: searches prior to automatic creation
 
-El primer acceso por AD o Keycloak busca primero una cuenta por correo y por la pareja
-origen/identificador externo. Que ambas búsquedas estén vacías es el caso normal que conduce a crear
-la cuenta; no se registrará como error. Los métodos conservarán sus resultados actuales de
-encontrado, ausente y error real, y el servicio conservará las reglas vigentes para crear, vincular
-o actualizar.
+The first access via AD or Keycloak first searches for an account by email and by the
+origin/external identifier pair. That both searches are empty is the normal case that leads to creating
+the account; it will not be logged as an error. The methods will keep their current results of
+found, absent and real error, and the service will keep the current rules to create, link
+or update.
 
-Las pruebas ejercen una identidad nueva, una ya vinculada y un error real de base, y capturan el
-logger para confirmar que sólo la primera ausencia queda silenciosa. No cambian el inicio de sesión,
-los datos sincronizados, los papeles ni los permisos.
+The tests exercise a new identity, an already linked one and a real database error, and capture the
+logger to confirm that only the first absence remains silent. They do not change login,
+the synchronized data, the roles or the permissions.
 
-`FindByEmail` y `FindByExternalID` distinguen ahora cero filas con `RowsAffected`; `FindByID` aplica
-la misma regla al contrato de cuenta ausente. La prueba de integración confirmó las dos búsquedas
-vacías sin eventos de error y una consulta SQL inválida todavía visible. La suite backend completa y
-`go vet` pasaron el 2026-10-13.
+`FindByEmail` and `FindByExternalID` now distinguish zero rows with `RowsAffected`; `FindByID` applies
+the same rule to the absent-account contract. The integration test confirmed the two
+empty searches without error events and an invalid SQL query still visible. The full backend suite and
+`go vet` passed on 2026-10-13.
 
-## 14. Capacidad administrativa de una cuenta operativa
+## 14. Administrative capability of an operational account
 
-`users.role` admite únicamente `usuario`, `soporte` y `desarrollo`. Se añade `is_admin boolean not
-null default false`, restringido a Soporte o Desarrollo. Las filas existentes con
-`role = administrador` se migran a `role = soporte, is_admin = true`.
+`users.role` admits only `usuario`, `soporte` and `desarrollo`. `is_admin boolean not
+null default false` is added, restricted to Support or Development. The existing rows with
+`role = administrador` are migrated to `role = soporte, is_admin = true`.
 
-Una tabla propia registra en inglés técnico la cuenta afectada, el actor —incluida la identidad de
-fábrica—, la acción `granted` o `revoked`, el instante y el momento en que la persona afectada cerró
-el aviso. Cerrar el aviso no borra el historial.
+A table of its own records in technical English the affected account, the actor —including the factory
+identity—, the action `granted` or `revoked`, the instant and the moment when the affected person closed
+the notice. Closing the notice does not erase the history.
 
-Lista, ficha, perfil propio y `auth/me` exponen `isAdmin`. Alta y edición presentan por separado el
-papel operativo y la capacidad. Conceder o retirar exige un Administrador distinto de la cuenta
-afectada, sólo admite Soporte o Desarrollo, conserva la capacidad al cambiar entre esos papeles y
-registra el evento. Soporte sin administración conserva su alcance actual.
+List, record, own profile and `auth/me` expose `isAdmin`. Creation and editing present separately the
+operational role and the capability. Granting or revoking requires an Administrator other than the affected
+account, only admits Support or Development, keeps the capability when switching between those roles and
+records the event. Support without administration keeps its current scope.
 
-Desactivar o retirar la capacidad al último Administrador ordinario está permitido porque permanece
-la cuenta de fábrica. La API aporta la señal necesaria para que la interfaz advierta y confirme antes
-de ejecutar. La cuenta afectada consulta y cierra sólo sus avisos; el historial completo sigue en la
-ficha administrativa.
+Deactivating or revoking the capability from the last ordinary Administrator is allowed because the
+factory account remains. The API provides the signal needed for the interface to warn and confirm before
+executing. The affected account queries and closes only its notices; the full history remains in the
+administrative record.
 
-AD y Keycloak siguen creando como Usuario y nunca derivan ni borran `is_admin`. La cuenta de fábrica
-sigue fuera de `users`, es Administrador puro y no tiene ficha, perfil ni papel operativo.
+AD and Keycloak keep creating as User and never derive or erase `is_admin`. The factory account
+remains outside `users`, is a pure Administrator and has no record, profile or operational role.
 
-Migración, filtros, contratos, seeder y pruebas dejaron de interpretar Admin como papel operativo.
-La base de desarrollo confirmó la columna y la tabla de eventos; las pruebas del módulo pasaron el
+Migration, filters, contracts, seeder and tests stopped interpreting Admin as an operational role.
+The development database confirmed the column and the events table; the module's tests passed on
 2026-10-18.
 
-## 15. Alta desde Active Directory en `/users`
+## 15. Creation from Active Directory in `/users`
 
-La decisión anterior «las cuentas de directorio no se crean a mano» queda enmendada. Se conserva el
-alta automática en el primer acceso, pero cuando **AD sea el método de entrada vigente** también se
-podrá preparar una cuenta desde `/users`:
+The previous decision "directory accounts are not created by hand" is amended. Automatic
+creation on first access is kept, but when **AD is the current entry method** an account may also
+be prepared from `/users`:
 
-1. Soporte o Administrador busca por nombre de usuario o correo. La búsqueda empieza con tres
-   caracteres, admite coincidencia parcial y devuelve como máximo veinte personas.
-2. Cada resultado muestra nombre completo, nombre de usuario y correo. Sólo aparecen personas que
-   cumplen el filtro base de la instalación; una cuenta deshabilitada en AD no aparece.
-3. Se selecciona una persona y se asigna el papel. Soporte sólo puede elegir Usuario; Administrador
-   conserva el modelo vigente de papel operativo y capacidad administrativa.
-4. El servidor vuelve a consultar el identificador seleccionado antes de crear. Los datos enviados
-   por el navegador no sustituyen nombre, apellidos, correo ni GUID del directorio.
-5. La cuenta nace activa, con origen `ad`, sin contraseña local y sin correo de alta. Puede entrar
-   inmediatamente mientras AD sea el método vigente.
+1. Support or Administrator searches by user name or email. The search starts with three
+   characters, admits partial matching and returns at most twenty people.
+2. Each result shows full name, user name and email. Only people who
+   meet the installation's base filter appear; a disabled account in AD does not appear.
+3. A person is selected and the role is assigned. Support can only choose User; Administrator
+   keeps the current model of operational role and administrative capability.
+4. The server queries the selected identifier again before creating. The data sent
+   by the browser does not replace name, last names, email or GUID from the directory.
+5. The account is born active, with origin `ad`, without a local password and without a creation email. It can enter
+   immediately while AD is the current method.
 
-`GET /api/users/directory?q=...` ofrece la búsqueda autenticada y
-`POST /api/users/directory` crea o vincula la selección. Ambos conservan los permisos de
-`POST /api/users`. La consulta LDAP la ejecuta `auth` detrás de una interfaz declarada por `users`;
-`users` no lee configuración ni importa código interno de `auth`.
+`GET /api/users/directory?q=...` offers the authenticated search and
+`POST /api/users/directory` creates or links the selection. Both keep the permissions of
+`POST /api/users`. The LDAP query is executed by `auth` behind an interface declared by `users`;
+`users` does not read configuration or import internal code from `auth`.
 
-Si ya existe la pareja `ad/external_id`, no se duplica: se devuelve el conflicto identificable. Si
-el correo pertenece a una cuenta local, la API exige `confirmLink: true`; la primera respuesta
-explica que la contraseña local dejará de funcionar. Al confirmar, se conserva el identificador de
-la cuenta, se retira su contraseña local, se actualizan sus datos desde AD y se registra el cambio
-en la auditoría administrativa. Una colisión con otro origen de directorio no se convierte
-automáticamente.
+If the pair `ad/external_id` already exists, it is not duplicated: the identifiable conflict is returned. If
+the email belongs to a local account, the API requires `confirmLink: true`; the first response
+explains that the local password will stop working. On confirming, the account identifier is kept, its local password is removed, its data is updated from AD and the change is recorded
+in the administrative audit. A collision with another directory origin is not converted
+automatically.
 
-Keycloak se mantiene fuera de estos endpoints: sin una cuenta de servicio con permiso de consulta
-no hay una forma correcta de buscar personas. Sus cuentas continúan creándose, vinculándose o
-actualizándose al primer acceso. La interfaz lo explica y no simula una consulta que no existe.
+Keycloak remains outside these endpoints: without a service account with query permission
+there is no correct way to search for people. Its accounts continue to be created, linked or
+updated on first access. The interface explains it and does not simulate a query that does not exist.
 
-La verificación automatizada cubre el contrato de búsqueda/alta, las opciones por método y la
-composición escapada del filtro. La verificación real confirmó la entrada con usuario y con correo;
-la migración confirmó la tabla de auditoría. El backend vuelve a consultar la selección y conserva
-las validaciones de permisos, duplicado, confirmación de vínculo y ausencia de correo de alta.
+The automated verification covers the search/creation contract, the options by method and the
+escaped composition of the filter. The real verification confirmed entry with user name and with email;
+the migration confirmed the audit table. The backend queries the selection again and keeps
+the validations of permissions, duplicate, link confirmation and absence of a creation email.
 
-## 16. Administración exclusiva por capacidad Admin
+## 16. Exclusive administration by Admin capability
 
-Lista, ficha, alta local, búsqueda y alta desde AD, edición, capacidad administrativa, reenvío de
-enlace, activación, desactivación y cambio de origen requieren `is_admin`. La cuenta de fábrica y
-cualquier cuenta combinada con capacidad Admin conservan todas las funciones. El rol Soporte por sí
-solo deja de autorizar cualquier endpoint de `/api/users/**` administrativo y cualquier pantalla de
-`/users`.
+List, record, local creation, search and creation from AD, editing, administrative capability, resending the
+link, activation, deactivation and change of origin require `is_admin`. The factory account and
+any account combined with Admin capability keep all the functions. The Support role by itself
+stops authorizing any administrative `/api/users/**` endpoint and any `/users` screen.
 
-Esta restricción no elimina los buscadores de personas que otros módulos necesitan para asignar,
-observar o mencionar dentro de tickets. Esos contratos siguen perteneciendo a su flujo operativo,
-devuelven sólo los datos mínimos y no permiten administrar cuentas ni consultar AD.
+This restriction does not remove the people search boxes that other modules need to assign,
+watch or mention within tickets. Those contracts still belong to their operational flow,
+return only the minimum data and do not allow administering accounts or querying AD.
 
-Frontend, rutas y controladores aplican la misma regla. Las pruebas de navegación verifican el
-acceso de Administrador puro y de Soporte/Desarrollo + Admin, y la ausencia de entradas
-administrativas para un rol no autorizado; el middleware Admin protege la API.
+Frontend, routes and controllers apply the same rule. The navigation tests verify the
+access of a pure Administrator and of Support/Development + Admin, and the absence of administrative
+entries for an unauthorized role; the Admin middleware protects the API.
 
-## 17. Un solo control accesible para crear cuentas
+## 17. A single accessible control to create accounts
 
-> **Propuesta del 2026-10-23.** La lista renderiza simultáneamente dos controles con el nombre
-> accesible «Nueva cuenta» para sus variantes responsivas. El responsable eligió incluir la
-> corrección mediante 4A y cerró su verificación con 5A. No quedan decisiones abiertas; falta la
-> aprobación explícita.
+> **Proposal of 2026-10-23.** The list renders simultaneously two controls with the accessible name "New account" for its responsive variants. The owner chose to include the
+> fix via 4A and closed its verification with 5A. No open decisions remain; explicit approval
+> is missing.
 
-La adaptación entre tabla y tarjetas puede mantener presentaciones distintas, pero en cada ancho
-debe existir un único botón expuesto con el nombre **Nueva cuenta**. La variante oculta no recibe
-foco ni permanece en el árbol de accesibilidad. Se conservan posición visual, acción, permisos,
-diálogo y comportamiento responsive.
+The adaptation between table and cards may keep different presentations, but at each width
+there must be a single button exposed with the name **New account**. The hidden variant receives no
+focus and does not remain in the accessibility tree. Visual position, action, permissions,
+dialog and responsive behavior are kept.
 
-La prueba usa consultas por papel y nombre accesible, sin `.first()`, y confirma un solo botón en PC
-y móvil.
+The test uses queries by role and accessible name, without `.first()`, and confirms a single button on PC
+and mobile.
 
-## 18. Cuenta de solicitante desde el alta de un ticket
+## 18. Requester account from ticket creation
 
-> **Aprobada, implementada y verificada el 2026-10-30.** Cuando Soporte abre un ticket para alguien que no tiene cuenta, el
-> alta del ticket necesita una cuenta `usuario` que lo identifique. Esta sección fija cómo la crea
-> `users` sin dar acceso y sin abrir un camino administrativo nuevo.
+> **Approved, implemented and verified on 2026-10-30.** When Support opens a ticket for someone who has no account, the
+> ticket creation needs a `usuario` account that identifies them. This section fixes how `users` creates it
+> without granting access and without opening a new administrative path.
 
-### 18.1 Contrato
+### 18.1 Contract
 
-- **Quién la pide**: sólo el módulo `tickets`, cuando Soporte crea un ticket con
-  `requesterEmail` y no hay cuenta. El contrato se declara en `tickets` y lo implementa `users`,
-  como el resto de las cuentas que aparecen en un ticket; `main.go` los conecta. Devuelve la cuenta
-  y si se **creó ahora** o se reutilizó.
-- **La cuenta es normal**: papel `usuario`, origen `local`, activa, sin contraseña y **sin correo de
-  alta**. No tiene capacidad administrativa y no puede entrar hasta que alguien le dé acceso desde
-  Usuarios o hasta que entre por AD o Keycloak con el mismo correo.
-- **No se reutiliza `Create`**: el alta normal manda el enlace para establecer contraseña, y aquí
-  precisamente no se quiere dar acceso. Se reutilizan las validaciones de nombre, apellidos y
-  correo, pero el camino es propio y no envía correo.
-- **Si la cuenta ya existe activa**, se devuelve y no se toca. Si existe desactivada, se rechaza; no
-  se reactiva desde el alta de un ticket.
-- **Con AD como método vigente**: se busca a la persona en el directorio por su correo exacto y se
-  crea o vincula con `CreateFromDirectory` (papel `usuario`, sin admin, datos del directorio). Si no
-  está en el directorio, se rechaza y no se crea nada. No se cae a una cuenta local: con AD, una
-  cuenta local de solicitante no podría entrar y la persona ya debería estar en el directorio. Si la
-  cuenta se **crea** (no si sólo se vincula una existente), el flujo del ticket envía el correo
-  `auth.accountCreated`.
-- **Con Keycloak**: no hay búsqueda de personas en el reino, así que no se crea ni se vincula nada.
-  Se rechaza con una clave que dice que la cuenta tiene que existir en Keycloak o entrar una vez.
-- **Con el método local**: se crea la cuenta sin acceso. Si más adelante la instalación pasa a AD o
-  Keycloak, esa cuenta se vincula por correo en la primera entrada, como cualquier cuenta local.
-- **Duplicados**: la base sigue siendo la que garantiza el correo único. Si dos peticiones intentan
-  crear la misma cuenta, una gana y la otra relee la cuenta creada; no se devuelve un error de
-  duplicado al ticket.
-- **Auditoría**: se registra en el log el identificador de la cuenta creada y que vino del alta de un
-  ticket. No se registran nombres, correo ni el contenido del ticket.
-- **Permisos**: no cambia quién administra Usuarios. La cuenta creada aparece en la lista y desde
-  allí se le puede reenviar el enlace, desactivar o cambiar de papel según las reglas actuales.
-- **Versión y migración**: el correo nuevo exige la plantilla 14, que entra en `v1.0.1.sql`; la
-  versión de la aplicación y del esquema pasa a **1.0.1**. No se reescribe `v1.0.0.sql`, que ya está
-  aplicada.
+- **Who requests it**: only the `tickets` module, when Support creates a ticket with
+  `requesterEmail` and there is no account. The contract is declared in `tickets` and implemented by `users`,
+  like the rest of the accounts that appear in a ticket; `main.go` connects them. It returns the account
+  and whether it was **created now** or reused.
+- **The account is normal**: role `usuario`, origin `local`, active, without a password and **without a creation
+  email**. It has no administrative capability and cannot enter until someone gives it access from
+  Users or until it enters via AD or Keycloak with the same email.
+- **`Create` is not reused**: the normal creation sends the link to set a password, and here
+  precisely access is not wanted. The validations of name, last names and
+  email are reused, but the path is its own and sends no email.
+- **If the account already exists active**, it is returned and not touched. If it exists deactivated, it is rejected; it is not
+  reactivated from the creation of a ticket.
+- **With AD as the current method**: the person is searched in the directory by their exact email and
+  created or linked with `CreateFromDirectory` (role `usuario`, no admin, directory data). If they are not
+  in the directory, it is rejected and nothing is created. It does not fall back to a local account: with AD, a local
+  requester account could not enter and the person should already be in the directory. If the
+  account is **created** (not if an existing one is only linked), the ticket flow sends the
+  `auth.accountCreated` email.
+- **With Keycloak**: there is no people search in the realm, so nothing is created or linked.
+  It is rejected with a key that says the account has to exist in Keycloak or enter once.
+- **With the local method**: the account is created without access. If later the installation switches to AD or
+  Keycloak, that account is linked by email on the first entry, like any local account.
+- **Duplicates**: the database is still the one that guarantees the unique email. If two requests try to
+  create the same account, one wins and the other re-reads the created account; a duplicate error is not returned
+  to the ticket.
+- **Auditing**: the identifier of the created account and the fact that it came from the creation of a
+  ticket are recorded in the log. Names, email and the ticket content are not recorded.
+- **Permissions**: it does not change who administers Users. The created account appears in the list and from
+  there the link can be resent, it can be deactivated or its role changed according to the current rules.
+- **Version and migration**: the new email requires template 14, which enters in `v1.0.sql`; the
+  application and schema version becomes **1.0.1**. `v1.0.sql` is not rewritten, since it is already
+  applied.
 
-### 18.2 Por qué no se crea un ticket sin cuenta
+### 18.2 Why a ticket without an account is not created
 
-El ticket guarda `requester_id` como clave ajena obligatoria y toda la lectura, los avisos y los
-permisos del solicitante dependen de esa cuenta. Añadir un solicitante sin cuenta obligaría a
-cambiar el modelo, las listas, los correos y la matriz de permisos. La cuenta mínima sin acceso
-resuelve el caso sin tocar nada de eso.
+The ticket stores `requester_id` as a mandatory foreign key and all the reading, the notices and the
+requester's permissions depend on that account. Adding a requester without an account would force
+changing the model, the lists, the emails and the permission matrix. The minimum account without access
+solves the case without touching any of that.
 
-### 18.3 Verificación
+### 18.3 Verification
 
-- Servicio: crear la cuenta local desde el alta de un ticket deja `origin=local`, `role=usuario`,
-  `is_active=true` y `password_hash` nulo; no se envía correo de alta.
-- Servicio: una cuenta existente activa se reutiliza; una inactiva se rechaza; una creación local
-  sin nombre o apellidos se rechaza.
-- Servicio: con AD, una persona del directorio se crea o vincula con sus datos y sin contraseña
-  local; una persona que no está en AD rechaza el ticket.
-- Servicio: con Keycloak no se crea nada y se devuelve la clave de cuenta requerida.
-- La base garantiza el correo único; si la creación choca con otra petición, el servicio relee la
-  cuenta creada y el ticket la reutiliza.
-- Interfaz: el ticket muestra la cuenta creada como solicitante y Soporte como creador.
+- Service: creating the local account from the creation of a ticket leaves `origin=local`, `role=usuario`,
+  `is_active=true` and `password_hash` null; no creation email is sent.
+- Service: an existing active account is reused; an inactive one is rejected; a local creation
+  without a name or last names is rejected.
+- Service: with AD, a person from the directory is created or linked with their data and without a local
+  password; a person who is not in AD rejects the ticket.
+- Service: with Keycloak nothing is created and the required-account key is returned.
+- The database guarantees the unique email; if the creation collides with another request, the service re-reads the
+  created account and the ticket reuses it.
+- Interface: the ticket shows the created account as requester and Support as creator.
+
+## Document control
+
+> **State:** as-built
+> **Last updated:** 2026-10-30
+>
+> **Proposal of 2026-10-30, approved, implemented and verified.** Section 18 creates a requester account from the creation of a
+> ticket when Support types an email that has no account. The local account is born without a password
+> and without a creation email; with AD it is created from the directory and, if the person is not there, the ticket
+> is rejected. Administrative permissions and entry rules do not change.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** Section 16 reserves the entire
+> module and the administrative AD search to the Administrator capability. Support without Admin stops
+> administering accounts; the ticket-specific people search boxes remain outside this module.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** It amends the previous decision that
+> prevented creating directory accounts from `/users`. With AD as the current method, Support and
+> Administrator may search by user or email, select a person and create an active account with the
+> directory data. Keycloak keeps automatic creation on first access
+> as long as there is no service account able to query users. The owner closed
+> 1A–15A, with 6B.
+>
+> **Implemented on 2026-10-18.** The module stores an operational role and an independent administrative
+> capability, with auditing and a persistent notice to the affected account.
+>
+> **Finding fixed and verified from the third public pass, 2026-10-13.** Automatic creation from AD and
+> Keycloak worked, but the checks by email and by external identity logged the
+> normal absence as a GORM error. Section 12 proposes keeping the same creation or link without
+> that false error. The owner chose and approved the general scope 1A–4A; the tests passed
+> against real PostgreSQL.
+>
+> **Amended on 2026-10-07**, in accordance with the approved proposal of 2026-10-06: `users.language`
+> disappears from the migration, the model, the APIs and the screens. The profile keeps first name and
+> last names; emails use the global language. Backend and frontend were verified.
+>
+> **Becomes as-built on 2026-09-26**: the module **is complete** —backend, the three screens and the three
+> actions that ask the directory, with the five amendments below—, so this document
+> describes what the code does. The header stayed at `aprobado` because of a slip of form, not
+> because anything was missing.
+>
+> **Amended on 2026-09-25**: the three actions that depended on the directory —the ones
+> the owner decided that same day and were left undone— **are done**, with the scope he
+> set: **reactivating an AD account asks the directory** whether it still knows that person, and
+> **the Keycloak one is not reactivated by hand** (it is explained that it comes back on its own on entry, because asking
+> would require a service account in the realm); and **creation and the change of origin toward the directory
+> are not done by hand**, with a message that says that instead of talking about the directory. With this, **this
+> document has nothing pending**.
+>
+> Approved by the owner on 2026-09-23, after reviewing it in the form of questions. It fixes
+> the `users` module: the accounts table, the endpoints, the creation rules, the role
+> change, deactivation and the own profile.
+>
+> It is implemented together with the other one: you cannot have accounts without being able to enter, or enter without accounts.
+>
+> **Amended on 2026-09-25**, when finishing the AD path of `auth`: point 4 of section 5 said
+> that its three rejections would be removed "in the same change that brings the check", and **the
+> check is already here**. The owner decided the three on 2026-09-25: **reactivating a directory
+> account asks the directory** (if it finds it, it is reactivated), and **manual creation and the change
+> of origin toward `ad` are not done**, with a message that says that instead of talking about the directory.
+> The three remain **decided and not done**, to implement them together as soon as the module is resumed
+> (owner's decision: Keycloak is closed first). With this **the doubt is closed** in
+> section 7 about whether the `users.directoryMayReturn` notice could be exercised: it is exercised, and there is an interface test
+> in `docs/ambientes.md`, section 9.3.
+>
+> **Amended on 2026-09-24**, when finishing the module: section 9 debuts **`users.selfDeactivation`**
+> (nobody deactivates themselves), section 8 fixes that **the factory account has no profile** and
+> responds 404, and section 5 records that **everything that requires asking the directory** —the creation of
+> directory accounts, their reactivation and the change of origin toward `ad` or `keycloak`— is rejected
+> while that path does not exist. The three decisions are the owner's, of 2026-09-24.
+>
+> **Amended on 2026-09-24**, when building the screens, with five decisions of the
+> owner that come from a finding: **Support can change the name and last names of another
+> account, but does not see anyone's record** —decision 2 of this document—, so that permission had no
+> place to be exercised. It remains like this: **Support edits them inline, from the list itself** (decision 15);
+> **creation is a dialog** over the list (16); **origin is offered with its three values, and `ad` and
+> `keycloak` disabled** with their note (17); **the list is a table on PC and cards on mobile, with filter
+> chips** (18); and **the record and the profile are two routes**, `/users/{id}` and `/profile` (19). The
+> five are written where they belong, in `docs/interfaz-y-experiencia.md`, section 3.6: **this
+> document tells the module, not how it looks**. What does hold here is that **decision 2 does not
+> change** —Support still does not see anyone's record— and that its editing limit is now exercised in the
+> list.
+>
+> **Implementation status (2026-09-24): the module is complete**, backend and frontend. Creation, the
+> resending of the link, **the list** with filters and pagination, **the record**, **the changes** (with
+> Support's limit), **the own profile**, **deactivate**, **reactivate** and **the change of origin**,
+> tested end to end, plus **its three screens** —the list, the record and the profile—, which
+> `docs/interfaz-y-experiencia.md`, section 3.6, fixes. What depends on the directory is rejected while that
+> path does not exist (section 5, point 4). **That path already exists and that point is done** (fifth
+> amendment, above).
+>
+> **Amended on 2026-09-23**, when implementing the local path of `auth`: the error table had no
+> **HTTP code** —just as happened to `mail.md`— nor any key for an invented origin or language. `users.origin.unknown` and the now-retired `users.language.unknown` were added, with their codes, approved
+> by the owner: 404 what does not exist, 409 the repeated email, 422 what is not valid and **403
+> `users.role.notAllowed`**, which is a permission and not a typo.

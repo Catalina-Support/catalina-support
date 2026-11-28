@@ -1,4 +1,4 @@
-// Package repositories es el acceso a datos del módulo users: la tabla de cuentas.
+// Package repositories is the data access for the users module: the accounts table.
 package repositories
 
 import (
@@ -11,14 +11,14 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// ErrUserNotFound se devuelve cuando la cuenta pedida no existe.
+// ErrUserNotFound is returned when the requested account does not exist.
 var ErrUserNotFound = errors.New("users.notFound")
 
-// User es una cuenta de la tabla `users`.
+// User is an account from the `users` table.
 //
-// Los valores nulos de la base se leen como cadenas vacías o punteros nulos, y el modelo los
-// conserva tal cual: quien decide qué significa cada uno es el servicio, no el acceso a datos
-// (docs/modules/users.md, sección 2).
+// Null values from the database are read as empty strings or nil pointers, and the model keeps them
+// as they are: whoever decides what each one means is the service, not the data access
+// (docs/modules/users.md, section 2).
 type User struct {
 	ID           int64      `gorm:"primaryKey"`
 	Name         string     `gorm:"column:name"`
@@ -58,13 +58,13 @@ type DirectoryEvent struct {
 
 func (DirectoryEvent) TableName() string { return "user_directory_events" }
 
-// TableName fija el nombre de la tabla, que no se deduce del tipo.
+// TableName fixes the table name, which is not inferred from the type.
 func (User) TableName() string { return "users" }
 
-// Account traduce la fila a lo que el resto del sistema entiende por cuenta.
+// Account translates the row into what the rest of the system understands as an account.
 //
-// Es la frontera del módulo: fuera no se ve `*string` ni el nombre de una columna
-// (docs/arquitectura.md, sección 4).
+// It is the module boundary: outside, neither `*string` nor a column name is visible
+// (docs/arquitectura.md, section 4).
 func (u User) Account() auth.Account {
 	account := auth.Account{
 		ID:          u.ID,
@@ -88,25 +88,25 @@ func (u User) Account() auth.Account {
 	return account
 }
 
-// textOrNil convierte una cadena vacía en un nulo, que es como la base guarda «no hay».
-func textOrNil(valor string) *string {
-	if strings.TrimSpace(valor) == "" {
+// textOrNil turns an empty string into a null, which is how the database stores "there is none".
+func textOrNil(value string) *string {
+	if strings.TrimSpace(value) == "" {
 		return nil
 	}
-	return &valor
+	return &value
 }
 
-// UserRepository lee y escribe las cuentas.
+// UserRepository reads and writes the accounts.
 type UserRepository struct {
 	db *gorm.DB
 }
 
-// NewUserRepository construye el repositorio.
+// NewUserRepository builds the repository.
 func NewUserRepository(db *gorm.DB) *UserRepository {
 	return &UserRepository{db: db}
 }
 
-// FindByID devuelve una cuenta por su identificador.
+// FindByID returns an account by its identifier.
 func (r *UserRepository) FindByID(id int64) (User, error) {
 	var user User
 
@@ -121,10 +121,11 @@ func (r *UserRepository) FindByID(id int64) (User, error) {
 	return user, nil
 }
 
-// FindByEmail busca por correo **sin distinguir mayúsculas**: `Ana@…` y `ana@…` son la misma persona.
+// FindByEmail looks up by email **without distinguishing case**: `Ana@…` and `ana@…` are the same
+// person.
 //
-// Se compara con `lower()` y no con `ILIKE` porque el índice único está sobre `lower(email)` y así
-// la búsqueda lo usa.
+// It is compared with `lower()` and not with `ILIKE` because the unique index is on `lower(email)` and
+// that way the search uses it.
 func (r *UserRepository) FindByEmail(email string) (User, error) {
 	var user User
 
@@ -139,7 +140,7 @@ func (r *UserRepository) FindByEmail(email string) (User, error) {
 	return user, nil
 }
 
-// FindByExternalID busca una cuenta de directorio por su identificador allí.
+// FindByExternalID looks up a directory account by its identifier there.
 func (r *UserRepository) FindByExternalID(origin, externalID string) (User, error) {
 	var user User
 
@@ -154,18 +155,18 @@ func (r *UserRepository) FindByExternalID(origin, externalID string) (User, erro
 	return user, nil
 }
 
-// RecordDirectoryEvent conserva quién preparó una cuenta de AD o confirmó el enlace de una cuenta
-// local preexistente. No se reutilizan los avisos de capacidad administrativa porque este registro
-// es auditoría y no una notificación pendiente para la persona afectada.
+// RecordDirectoryEvent keeps who prepared an AD account or confirmed the link of a pre-existing local
+// account. The administrative-capability notices are not reused because this record is audit and not
+// a pending notification for the affected person.
 func (r *UserRepository) RecordDirectoryEvent(userID int64, actorUserID *int64, actorLabel, action string) error {
 	return r.db.Create(&DirectoryEvent{
 		UserID: userID, ActorUserID: actorUserID, ActorLabel: actorLabel, Action: action,
 	}).Error
 }
 
-// EmailExists dice si ese correo ya lo usa **otra** cuenta.
+// EmailExists says whether that email is already used by **another** account.
 //
-// `exceptID` es la cuenta que se está editando, que no cuenta como duplicado de sí misma.
+// `exceptID` is the account being edited, which does not count as a duplicate of itself.
 func (r *UserRepository) EmailExists(email string, exceptID int64) (bool, error) {
 	var total int64
 
@@ -181,20 +182,20 @@ func (r *UserRepository) EmailExists(email string, exceptID int64) (bool, error)
 	return total > 0, nil
 }
 
-// Filtros de la lista de cuentas (docs/modules/users.md, sección 4).
-type Filtros struct {
-	// Role, Origin e IsActive vacíos o nulos quieren decir «sin filtrar por eso».
+// Filters of the account list (docs/modules/users.md, section 4).
+type Filters struct {
+	// Role, Origin and IsActive empty or nil mean "do not filter by that".
 	Role     string
 	Origin   string
 	IsActive *bool
-	// Query busca en el nombre, los apellidos y el correo, sin distinguir mayúsculas.
+	// Query searches the name, the last names and the email, without distinguishing case.
 	Query string
 }
 
-// FindByIDs devuelve las cuentas de esos identificadores, sin importar el orden.
+// FindByIDs returns the accounts for those identifiers, regardless of order.
 //
-// Es lo que evita preguntar una a una cuando una pantalla enseña veinticinco tickets con su
-// solicitante y su responsable.
+// It is what avoids asking one by one when a screen shows twenty-five tickets with their requester and
+// their assignee.
 func (r *UserRepository) FindByIDs(ids []int64) ([]User, error) {
 	if len(ids) == 0 {
 		return []User{}, nil
@@ -208,10 +209,10 @@ func (r *UserRepository) FindByIDs(ids []int64) ([]User, error) {
 	return users, nil
 }
 
-// FindActiveByRole devuelve las cuentas activas con ese papel, por apellidos y nombre.
+// FindActiveByRole returns the active accounts with that role, by last names and name.
 //
-// Lo usan dos cosas que no son de este módulo: el reparto por turnos de `tickets`, que necesita saber
-// quién está de servicio, y su lista de responsables posibles.
+// Two things that are not from this module use it: the `tickets` shift assignment, which needs to know
+// who is on duty, and its list of possible assignees.
 func (r *UserRepository) FindActiveByRole(role string) ([]User, error) {
 	var users []User
 
@@ -226,27 +227,27 @@ func (r *UserRepository) FindActiveByRole(role string) ([]User, error) {
 	return users, nil
 }
 
-// List devuelve una página de cuentas, ordenadas por apellidos y nombre.
+// List returns a page of accounts, ordered by last names and name.
 //
-// El orden es el de una lista de personas, no el de inserción: buscar a alguien en una lista que
-// cambia de orden cada vez que se da de alta a otro es lo que hace que nadie la use.
-func (r *UserRepository) List(filtros Filtros, pagina, porPagina int) ([]User, error) {
-	var usuarios []User
+// The order is that of a list of people, not insertion order: looking someone up in a list that
+// changes order every time another person is created is what makes nobody use it.
+func (r *UserRepository) List(filters Filters, page, byPage int) ([]User, error) {
+	var users []User
 
-	consulta := r.conFiltros(r.db.Model(&User{}), filtros).
+	consulta := r.withFilters(r.db.Model(&User{}), filters).
 		Order("last_name, name").
-		Limit(porPagina).
-		Offset((pagina - 1) * porPagina)
+		Limit(byPage).
+		Offset((page - 1) * byPage)
 
-	err := consulta.Find(&usuarios).Error
-	return usuarios, err
+	err := consulta.Find(&users).Error
+	return users, err
 }
 
-// Count dice cuántas cuentas hay con esos filtros, que es lo que necesita la paginación.
-func (r *UserRepository) Count(filtros Filtros) (int64, error) {
+// Count says how many accounts there are with those filters, which is what pagination needs.
+func (r *UserRepository) Count(filters Filters) (int64, error) {
 	var total int64
 
-	err := r.conFiltros(r.db.Model(&User{}), filtros).Count(&total).Error
+	err := r.withFilters(r.db.Model(&User{}), filters).Count(&total).Error
 	return total, err
 }
 
@@ -256,21 +257,21 @@ func (r *UserRepository) CountActiveAdmins() (int64, error) {
 	return total, err
 }
 
-// conFiltros aplica los filtros que se hayan pedido.
-func (r *UserRepository) conFiltros(consulta *gorm.DB, filtros Filtros) *gorm.DB {
-	if filtros.Role != "" {
-		consulta = consulta.Where("role = ?", filtros.Role)
+// It applies the filters that have been requested.
+func (r *UserRepository) withFilters(consulta *gorm.DB, filters Filters) *gorm.DB {
+	if filters.Role != "" {
+		consulta = consulta.Where("role = ?", filters.Role)
 	}
-	if filtros.Origin != "" {
-		consulta = consulta.Where("origin = ?", filtros.Origin)
+	if filters.Origin != "" {
+		consulta = consulta.Where("origin = ?", filters.Origin)
 	}
-	if filtros.IsActive != nil {
-		consulta = consulta.Where("is_active = ?", *filtros.IsActive)
+	if filters.IsActive != nil {
+		consulta = consulta.Where("is_active = ?", *filters.IsActive)
 	}
-	if texto := strings.TrimSpace(filtros.Query); texto != "" {
-		// Se busca en los tres sitios a la vez: quien busca «ana» espera encontrarla escriba el
-		// nombre o el correo.
-		patron := "%" + strings.ToLower(texto) + "%"
+	if text := strings.TrimSpace(filters.Query); text != "" {
+		// All three places are searched at once: whoever searches "ana" expects to find her whether
+		// they type the name or the email.
+		patron := "%" + strings.ToLower(text) + "%"
 		consulta = consulta.Where(
 			"lower(name) LIKE ? OR lower(last_name) LIKE ? OR lower(email) LIKE ?",
 			patron, patron, patron,
@@ -280,12 +281,12 @@ func (r *UserRepository) conFiltros(consulta *gorm.DB, filtros Filtros) *gorm.DB
 	return consulta
 }
 
-// Create guarda una cuenta nueva y devuelve su identificador.
+// Create stores a new account and returns its identifier.
 func (r *UserRepository) Create(user *User) error {
 	return r.db.Create(user).Error
 }
 
-// UpdatePasswordHash deja la cuenta con esa contraseña, o sin ninguna si llega vacío.
+// UpdatePasswordHash leaves the account with that password, or with none if it arrives empty.
 func (r *UserRepository) UpdatePasswordHash(id int64, hash string) error {
 	result := r.db.Model(&User{}).
 		Where("id = ?", id).
@@ -297,16 +298,16 @@ func (r *UserRepository) UpdatePasswordHash(id int64, hash string) error {
 	return r.afterWrite(result)
 }
 
-// TouchLastLogin apunta cuándo entró por última vez.
+// TouchLastLogin records when they last signed in.
 //
-// Se hace al entrar y no en cada petición: es información para la ficha de la cuenta, no para
-// vigilar a nadie (docs/modules/users.md, sección 2).
-func (r *UserRepository) TouchLastLogin(id int64, cuando time.Time) error {
-	return r.afterWrite(r.db.Model(&User{}).Where("id = ?", id).Update("last_login_at", cuando))
+// It is done on sign-in and not on every request: it is information for the account profile, not for
+// watching anyone (docs/modules/users.md, section 2).
+func (r *UserRepository) TouchLastLogin(id int64, when time.Time) error {
+	return r.afterWrite(r.db.Model(&User{}).Where("id = ?", id).Update("last_login_at", when))
 }
 
-// UpdateFields cambia las columnas indicadas de una cuenta. El mapa lo arma el servicio, que es
-// quien decide qué se puede cambiar (docs/modules/users.md, sección 6).
+// UpdateFields changes the indicated columns of an account. The map is built by the service, which is
+// the one that decides what can be changed (docs/modules/users.md, section 6).
 func (r *UserRepository) UpdateFields(id int64, cambios map[string]any) error {
 	cambios["updated_at"] = time.Now()
 	return r.afterWrite(r.db.Model(&User{}).Where("id = ?", id).Updates(cambios))
@@ -349,8 +350,8 @@ func (r *UserRepository) AcknowledgeAdminEvent(userID, eventID int64) error {
 	return nil
 }
 
-// afterWrite convierte «no se ha tocado ninguna fila» en «la cuenta no existe», que es lo que quiere
-// saber quien pregunta: una escritura sobre algo que no está tiene que fallar, no pasar en silencio.
+// afterWrite turns "no row has been touched" into "the account does not exist", which is what whoever
+// asks wants to know: a write on something that is not there has to fail, not pass silently.
 func (r *UserRepository) afterWrite(result *gorm.DB) error {
 	if result.Error != nil {
 		return result.Error

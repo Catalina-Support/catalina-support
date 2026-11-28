@@ -11,29 +11,34 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// CreateInput es lo que llega para dar de alta un ticket.
+// CreateInput is what arrives to create a ticket.
 type CreateInput struct {
+	RequestType string
+	SystemID    *int64
 	Subject     string
 	Description string
 	Priority    string
-	// **Todo ticket nace con una categoría** (docs/modules/tickets.md, decisión 65): es obligatoria, y
-	// el alta la exige antes de nada. Las etiquetas son opcionales y vienen como se escriben: el
-	// servicio las normaliza al guardarlas.
+	// **Every ticket is born with a category** (docs/modules/tickets.md, decision 65): it is mandatory, and
+	// creation requires it before anything else. Tags are optional and arrive as they are written: the
+	// service normalizes them when storing.
 	CategoryID int64
-	Tags       []string
-	// RequesterID y RequesterEmail sólo los usa Soporte, para crear un ticket en nombre de otra
-	// persona. El correo es lo que tiene a mano cuando alguien llama, y es el identificador de las
-	// personas en este producto.
+	// SubcategoryID is optional: nil when the category has no subcategories. When it has them,
+	// it is mandatory.
+	SubcategoryID *int64
+	Tags          []string
+	// RequesterID and RequesterEmail are only used by Support, to create a ticket on behalf of another
+	// person. The email is what they have at hand when someone calls, and it is the identifier of
+	// people in this product.
 	RequesterID    *int64
 	RequesterEmail string
-	// RequesterName y RequesterLastName sólo se usan cuando la cuenta no existe y hay que crearla
-	// localmente (docs/modules/tickets.md, sección 35).
+	// RequesterName and RequesterLastName are only used when the account does not exist and must be created
+	// locally (docs/modules/tickets.md, section 35).
 	RequesterName     string
 	RequesterLastName string
 }
 
-// CreateResult es lo que devuelve el alta: el ticket, el aviso de prioridad y lo que pasó con la
-// cuenta del solicitante.
+// CreateResult is what creation returns: the ticket, the priority notice, and what happened with the
+// requester's account.
 type CreateResult struct {
 	Ticket            Ticket
 	Warning           string
@@ -42,64 +47,87 @@ type CreateResult struct {
 	RequesterOrigin   string
 }
 
-// Create da de alta un ticket principal: le pone número, lo reparte y avisa.
+// Create creates a main ticket: assigns it a number, distributes it, and notifies.
 //
-// El número y el ticket nacen **en la misma transacción**: un ticket sin número no puede existir, y
-// dos tickets creados a la vez no pueden llevarse el mismo (docs/modules/tickets.md, sección 2.2).
-func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult, error) {
-	// El Administrador mira los tickets, no los crea (docs/usuarios-y-permisos.md, sección 3).
-	if actor.Role == auth.RoleAdministrador {
+// The number and the ticket are born **in the same transaction**: a ticket without a number cannot exist, and
+// two tickets created at once cannot take the same one (docs/modules/tickets.md, section 2.2).
+func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, error) {
+	// The Administrator watches tickets, does not create them (docs/usuarios-y-permisos.md, section 3).
+	if actor.Role == auth.RoleAdministrator {
 		return CreateResult{}, ErrForbidden
 	}
 
-	asunto := strings.TrimSpace(entrada.Subject)
-	if asunto == "" {
+	subject := strings.TrimSpace(input.Subject)
+	if subject == "" {
 		return CreateResult{}, ErrSubjectRequired
 	}
-	prioridad, err := normalizarPrioridad(entrada.Priority)
+	priority, err := normalizePriority(input.Priority)
 	if err != nil {
 		return CreateResult{}, err
 	}
 
-	// La descripción es **texto con formato** (docs/modules/tickets.md, sección 2.3): si trae HTML que
-	// no está en la lista blanca, no se guarda nada. El asunto, en cambio, sigue siendo texto plano.
-	descripcion := strings.TrimSpace(entrada.Description)
-	if descripcion == "" {
+	// The description is **formatted text** (docs/modules/tickets.md, section 2.3): if it brings HTML that
+	// is not in the allowlist, nothing is stored. The subject, on the other hand, remains plain text.
+	description := strings.TrimSpace(input.Description)
+	if description == "" {
 		return CreateResult{}, ErrBodyRequired
 	}
 
-	descripcion, err = SanearCuerpo(descripcion)
+	description, err = SanitizeBody(description)
 	if err != nil {
 		return CreateResult{}, err
 	}
 
-	// **La mención vale en cualquier cuerpo del ticket** (docs/modules/tickets.md, decisión 58): la
-	// descripción del alta se trata igual que un comentario, porque el backend no puede fiarse de que
-	// el editor sólo ofrezca etiquetar en los comentarios —un pegado o una llamada directa a la API
-	// meten la mención donde sea—. Se comprueban una a una y, si alguna no vale, no se guarda nada.
-	menciones := MencionesDelCuerpo(descripcion)
-	if err := s.validarMenciones(menciones, nil, actor); err != nil {
+	// **The mention is valid in any ticket body** (docs/modules/tickets.md, decision 58): the
+	// description at creation is treated like a comment, because the backend cannot trust that
+	// the editor only offers tagging in comments —a paste or a direct API call
+	// puts the mention anywhere—. They are checked one by one, and if any is invalid, nothing is stored.
+	menciones := MencionesOfBody(description)
+	if err := s.validateMenciones(menciones, nil, actor); err != nil {
 		return CreateResult{}, err
 	}
 
-	// **La categoría se comprueba antes de abrir la transacción y antes de repartir**: un ticket sin
-	// categoría no puede existir, así que no se numera ni se avisa a nadie por él. Y las etiquetas se
-	// normalizan aquí, para que un texto que no vale no llegue a la base.
-	categoria, err := s.categoriaParaTicket(entrada.CategoryID)
+	kind, err := s.resolveKindOfCreation(input.RequestType, actor)
 	if err != nil {
 		return CreateResult{}, err
 	}
 
-	etiquetas, err := NormalizarEtiquetas(entrada.Tags)
+	var (
+		category    repositories.TicketCategory
+		subcategory *repositories.TicketSubcategory
+		system      *repositories.System
+	)
+	if kind.Code == "development" {
+		// Development does not use a category: it requires an active system.
+		if input.SystemID == nil {
+			return CreateResult{}, ErrSystemRequired
+		}
+		elegido, err := s.systemActive(*input.SystemID)
+		if err != nil {
+			return CreateResult{}, err
+		}
+		system = &elegido
+	} else {
+		category, err = s.categoryToTicket(input.CategoryID)
+		if err != nil {
+			return CreateResult{}, err
+		}
+		subcategory, err = s.subcategoryToTicket(category, input.SubcategoryID)
+		if err != nil {
+			return CreateResult{}, err
+		}
+	}
+
+	tags, err := NormalizeTags(input.Tags)
 	if err != nil {
 		return CreateResult{}, err
 	}
 
-	solicitante, creadaAhora, err := s.solicitante(
-		entrada.RequesterID,
-		entrada.RequesterEmail,
-		entrada.RequesterName,
-		entrada.RequesterLastName,
+	requester, createdNow, err := s.requester(
+		input.RequesterID,
+		input.RequesterEmail,
+		input.RequesterName,
+		input.RequesterLastName,
 		actor,
 	)
 	if err != nil {
@@ -111,75 +139,87 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 		return CreateResult{}, err
 	}
 
-	// El turno se decide **antes** de abrir la transacción: preguntar a `users` con una transacción
-	// abierta es dejar una conexión esperando a otra.
-	responsable, err := s.repartir(config.MainAssignment, auth.RoleSoporte, false)
+	// The shift is decided **before** opening the transaction: asking `users` with a transaction
+	// open is leaving one connection waiting on another.
+	asignacion := config.MainAssignment
+	role := auth.RoleSupport
+	internals := false
+	if kind.Code == "development" {
+		// Development enters directly: it always tries to distribute among the Development team.
+		asignacion = AssignmentRoundRobin
+		role = auth.RoleDevelopment
+		internals = true
+	}
+	responsable, err := s.repartir(asignacion, role, internals)
 	if err != nil {
 		return CreateResult{}, err
 	}
 
 	var (
 		ticket        repositories.Ticket
-		numero        string
+		number        string
 		avisarCritico bool
 	)
 
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
 		year := s.now().Year()
 
-		secuencia, compuesto, err := s.tickets.SiguienteNumero(tx, year, config.NumberPrefix)
+		secuencia, compuesto, err := s.tickets.NextNumber(tx, kind.Code, year, kind.Prefix)
 		if err != nil {
 			return err
 		}
-		numero = compuesto
+		number = compuesto
 
 		ticket, err = s.tickets.CreateTicket(tx, repositories.CreateTicketInput{
-			Number:      compuesto,
-			NumberYear:  year,
-			NumberSeq:   secuencia,
-			Subject:     asunto,
-			Description: descripcion,
-			State:       repositories.StateNuevo,
-			Priority:    prioridad,
-			CategoryID:  categoria.ID,
-			RequesterID: solicitante.ID,
-			CreatedByID: actor.ID,
-			AssigneeID:  idDe(responsable),
+			Number:        compuesto,
+			RequestType:   kind.Code,
+			NumberYear:    year,
+			NumberSeq:     secuencia,
+			Subject:       subject,
+			Description:   description,
+			State:         repositories.StateNew,
+			Priority:      priority,
+			CategoryID:    idOfCategoryPtr(category, kind.Code == "incident"),
+			SystemID:      idOfSystem(system),
+			SubcategoryID: idOfSubcategory(subcategory),
+			RequesterID:   requester.ID,
+			CreatedByID:   actor.ID,
+			AssigneeID:    idOf(responsable),
 		})
 		if err != nil {
 			return err
 		}
-		if prioridad == repositories.PriorityCritical {
-			ahora := s.now()
-			ticket.CriticalNotifiedAt = &ahora
+		if priority == repositories.PriorityCritical {
+			now := s.now()
+			ticket.CriticalNotifiedAt = &now
 			if err := s.tickets.UpdateTicket(tx, ticket); err != nil {
 				return err
 			}
 			avisarCritico = true
 		}
 
-		// **Las etiquetas se guardan con el ticket**, en la misma transacción: un ticket con una
-		// etiqueta y sin su fila sería dos verdades.
-		if err := s.categories.ReplaceTags(tx, ticket.ID, etiquetas, actor.ID); err != nil {
+		// **Tags are stored with the ticket**, in the same transaction: a ticket with a
+		// tag but without its row would be two truths.
+		if err := s.categories.ReplaceTags(tx, ticket.ID, tags, actor.ID); err != nil {
 			return err
 		}
 
 		if err := s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinoDePrincipal(ticket.ID),
+			repositories.DestinationOfMain(ticket.ID),
 			&actor.ID,
-			"creado",
+			"created",
 			"",
-			repositories.StateNuevo,
+			repositories.StateNew,
 			"",
 		)); err != nil {
 			return err
 		}
 
-		// Los etiquetados en la descripción **nacen observadores del ticket**, en la misma transacción
-		// que el ticket: un ticket creado con una mención y sin su observador sería dos verdades.
-		return s.sincronizarObservadores(
+		// Those tagged in the description **are born as observers of the ticket**, in the same transaction
+		// as the ticket: a ticket created with a mention but without its observer would be two truths.
+		return s.synchronizeObservers(
 			tx,
-			repositories.DestinoDePrincipal(ticket.ID),
+			repositories.DestinationOfMain(ticket.ID),
 			ticket.Description,
 			nil,
 			menciones,
@@ -190,114 +230,120 @@ func (s *Service) Create(entrada CreateInput, actor auth.Identity) (CreateResult
 		return CreateResult{}, err
 	}
 
-	// El aviso sale **después** de que el ticket exista: el correo es un aviso, no la acción
-	// (docs/flujos.md, sección 2).
-	s.avisarCreacion(config, numero, asunto, solicitante, responsable, ticket.ID)
-	aviso := ""
+	// The notice goes out **after** the ticket exists: email is a notice, not the action.
+	if kind.Code == "development" {
+		s.avisarCreacionDevelopment(number, subject, requester, responsable, ticket.ID)
+	} else {
+		s.avisarCreacion(config, number, subject, requester, responsable, ticket.ID)
+	}
+	notice := ""
 	if avisarCritico {
-		if err := s.avisarPrioridadCritica(ticket, solicitante); err != nil {
-			aviso = "tickets.priority.notificationFailed"
+		if err := s.notifyCriticalPriority(ticket, requester); err != nil {
+			notice = "tickets.priority.notificationFailed"
 		}
 	}
-	s.avisarEtiquetado(numero, asunto, menciones)
+	s.notifyTagged(number, subject, menciones)
 
-	// Si la cuenta se creó desde AD, la persona ya puede entrar con su cuenta de la organización: se
-	// le dice con la plantilla 14. La cuenta local del solicitante no recibe este correo porque no
-	// tiene acceso (docs/modules/tickets.md, sección 35).
+	// If the account was created from AD, the person can already log in with their organization account: they are
+	// told with template 14. The requester's local account does not receive this email because it does not
+	// have access (docs/modules/tickets.md, section 35).
 	notificada := false
-	if creadaAhora && solicitante.Origin == auth.OriginAD && solicitante.Email != "" && s.mailer != nil && s.language != nil {
-		if idioma, err := s.language.Language(); err != nil {
-			logs.LogWarning("no se pudo leer el idioma para avisar de la cuenta creada del ticket " + numero)
+	if createdNow && requester.Origin == auth.OriginAD && requester.Email != "" && s.mailer != nil && s.language != nil {
+		if language, err := s.language.Language(); err != nil {
+			logs.LogWarning("no se pudo leer el idioma para avisar de la cuenta creada del ticket " + number)
 		} else {
 			s.mailer.SendAsync(
 				"auth.accountCreated",
-				idioma,
-				[]string{solicitante.Email},
+				language,
+				[]string{requester.Email},
 				map[string]string{
-					"nombre": solicitante.Name,
-					"enlace": s.mailer.Link(""),
+					"name": requester.Name,
+					"link": s.mailer.Link(""),
 				},
 			)
 			notificada = true
 		}
 	}
 
-	// Y el motor de IA empieza a redactar **sin que nadie espere**: quien abre un ticket no puede
-	// quedarse mirando un contenedor (docs/modules/ai.md, decisión 2). Los dos campos nacen aquí.
-	s.pedirAlMotor(numero, TipoSummary, TipoUltimaAccion)
+	// And the AI engine starts writing **without anyone waiting**: whoever opens a ticket cannot
+	// stay staring at a container (docs/modules/ai.md, decision 2). The two fields are born here.
+	s.requestToEngine(number, KindSummary, KindLastAction)
 
 	return CreateResult{
 		Ticket: Ticket{
 			ID:          ticket.ID,
 			Number:      ticket.Number,
+			RequestType: kind.Code,
 			Subject:     ticket.Subject,
 			Description: ticket.Description,
 			State:       ticket.State,
 			Priority:    ticket.Priority,
-			Category:    aCategoria(categoria),
-			Tags:        etiquetas,
-			Requester:   &solicitante,
-			CreatedBy:   cuentaDe(actor),
+			Category:    toCategory(category),
+			System:      toSystem(system),
+			Subcategory: toSubcategoryOf(subcategory),
+			Tags:        tags,
+			Requester:   &requester,
+			CreatedBy:   accountOf(actor),
 			Assignee:    responsable,
 			CreatedAt:   ticket.CreatedAt,
 			UpdatedAt:   ticket.UpdatedAt,
 		},
-		Warning:           aviso,
-		RequesterCreated:  creadaAhora,
+		Warning:           notice,
+		RequesterCreated:  createdNow,
 		RequesterNotified: notificada,
 		RequesterOrigin: func() string {
-			if creadaAhora {
-				return solicitante.Origin
+			if createdNow {
+				return requester.Origin
 			}
 			return ""
 		}(),
 	}, nil
 }
 
-// solicitante decide de quién es el ticket: de quien lo crea, o de quien diga Soporte.
+// requester decides whose ticket it is: whoever creates it, or whoever Support says.
 //
-// **Crear en nombre de otro es de Soporte** (docs/usuarios-y-permisos.md, sección 3), y el
-// Administrador no crea tickets, así que sólo le queda al usuario y a Desarrollo crear los suyos.
-func (s *Service) solicitante(pedido *int64, correo, nombre, apellidos string, actor auth.Identity) (auth.Account, bool, error) {
-	// Sin nada, o con uno mismo: el ticket es de quien lo crea.
-	sinPedido := (pedido == nil || *pedido == actor.ID) && strings.TrimSpace(correo) == ""
+// **Creating on behalf of someone else is Support's job** (docs/usuarios-y-permisos.md, section 3), and the
+// Administrator does not create tickets, so only the user and Development are left to create their own.
+func (s *Service) requester(pedido *int64, email, name, last_names string, actor auth.Identity) (auth.Account, bool, error) {
+	// With nothing, or with oneself: the ticket belongs to whoever creates it.
+	withoutPedido := (pedido == nil || *pedido == actor.ID) && strings.TrimSpace(email) == ""
 
-	if sinPedido {
-		cuenta, err := s.accounts.ByID(actor.ID)
+	if withoutPedido {
+		account, err := s.accounts.ByID(actor.ID)
 		if err != nil {
 			return auth.Account{}, false, ErrRequesterUnknown
 		}
 
-		return cuenta, false, nil
+		return account, false, nil
 	}
 
-	// Crear en nombre de otro es de Soporte (docs/usuarios-y-permisos.md, sección 3).
-	if actor.Role != auth.RoleSoporte {
+	// Creating on behalf of someone else is Support's job (docs/usuarios-y-permisos.md, section 3).
+	if actor.Role != auth.RoleSupport {
 		return auth.Account{}, false, ErrRequesterNotYours
 	}
 
 	if pedido != nil {
-		cuenta, err := s.accounts.ByID(*pedido)
-		if err != nil || !cuenta.IsActive {
+		account, err := s.accounts.ByID(*pedido)
+		if err != nil || !account.IsActive {
 			return auth.Account{}, false, ErrRequesterUnknown
 		}
 
-		return cuenta, false, nil
+		return account, false, nil
 	}
 
-	cuenta, creada, err := s.accounts.EnsureRequester(strings.TrimSpace(correo), nombre, apellidos, actor)
+	account, created, err := s.accounts.EnsureRequester(strings.TrimSpace(email), name, last_names, actor)
 	if err != nil {
-		return auth.Account{}, false, traducirErrorDelSolicitante(err)
+		return auth.Account{}, false, translateErrorOfRequester(err)
 	}
-	if !cuenta.IsActive {
+	if !account.IsActive {
 		return auth.Account{}, false, ErrRequesterInactive
 	}
 
-	return cuenta, creada, nil
+	return account, created, nil
 }
 
-// traducirErrorDelSolicitante convierte lo que devuelve `users` en la clave que viaja al frontend.
-func traducirErrorDelSolicitante(err error) error {
+// translateErrorOfRequester converts what `users` returns into the key that travels to the frontend.
+func translateErrorOfRequester(err error) error {
 	switch {
 	case errors.Is(err, auth.ErrRequesterEmailInvalid):
 		return ErrRequesterEmailInvalid
@@ -318,73 +364,73 @@ func traducirErrorDelSolicitante(err error) error {
 	}
 }
 
-// Assignees son las personas que pueden ser responsables de cada tipo de ticket.
+// Assignees are the people who can be responsible for each ticket type.
 //
-// Vive aquí, y no en `users`, porque **la pantalla del frontend sólo puede hablar con su propia API**
-// (docs/arquitectura.md, sección 4): el módulo ya le pide a `users` los técnicos activos para el
-// turno, y esto es la misma pregunta.
+// It lives here, and not in `users`, because **the frontend screen can only talk to its own API**
+// (docs/arquitectura.md, section 4): the module already asks `users` for active technicians for the
+// shift, and this is the same question.
 func (s *Service) Assignees(actor auth.Identity) (map[string][]auth.Account, error) {
-	if actor.Role == auth.RoleUsuario {
+	if actor.Role == auth.RoleUser {
 		return nil, ErrForbidden
 	}
 
-	soporte, err := s.accounts.ActiveByRole(auth.RoleSoporte)
+	support, err := s.accounts.ActiveByRole(auth.RoleSupport)
 	if err != nil {
 		return nil, err
 	}
 
-	desarrollo, err := s.accounts.ActiveByRole(auth.RoleDesarrollo)
+	development, err := s.accounts.ActiveByRole(auth.RoleDevelopment)
 	if err != nil {
 		return nil, err
 	}
 
 	return map[string][]auth.Account{
-		"principal": soporte,
-		"interno":   desarrollo,
+		"principal": support,
+		"interno":   development,
 	}, nil
 }
 
-// repartir elige a quién le toca, o nada si el reparto está apagado o no hay a quién repartir.
+// repartir chooses who is next, or nothing if distribution is off or there is no one to distribute to.
 //
-// El turno es **quien hace más tiempo que no recibe uno de ese tipo**, y quien no ha recibido ninguno
-// va delante: así no hay puntero de turno que guardar ni que desincronizarse
-// (docs/modules/tickets.md, sección 3.3).
-func (s *Service) repartir(asignacion, papel string, internos bool) (*auth.Account, error) {
+// The shift is **whoever has gone the longest without receiving one of that type**, and whoever has received none
+// goes first: thus there is no shift pointer to store or to desynchronize
+// (docs/modules/tickets.md, section 3.3).
+func (s *Service) repartir(asignacion, role string, internals bool) (*auth.Account, error) {
 	if asignacion != AssignmentRoundRobin {
 		return nil, nil
 	}
 
-	candidatos, err := s.accounts.ActiveByRole(papel)
+	candidates, err := s.accounts.ActiveByRole(role)
 	if err != nil {
 		return nil, err
 	}
-	if len(candidatos) == 0 {
-		// No hay a quién: el ticket queda sin responsable y en la bandeja, para que alguien lo coja.
+	if len(candidates) == 0 {
+		// There is no one: the ticket is left without an assignee and in the inbox, so someone can take it.
 		logs.LogWarning("no hay ninguna cuenta activa a la que repartir el ticket: se queda sin responsable")
 		return nil, nil
 	}
 
-	ultimas, err := s.tickets.UltimaAsignacion(internos)
+	lasts, err := s.tickets.LastAsignacion(internals)
 	if err != nil {
 		return nil, err
 	}
 
-	// El primero de la lista es el que va por delante mientras nadie demuestre lo contrario, y la
-	// lista viene ordenada por apellidos y nombre: dos técnicos que nunca han recibido uno no
-	// dependen del azar de cómo los devuelva la base.
-	mejor := candidatos[0]
-	mejorFecha, haRecibido := ultimas[mejor.ID]
+	// The first in the list is the one ahead while no one proves otherwise, and the
+	// list comes ordered by last name and name: two technicians who have never received one do not
+	// depend on the chance of how the database returns them.
+	mejor := candidates[0]
+	mejorDate, haRecibido := lasts[mejor.ID]
 
-	for _, candidato := range candidatos[1:] {
-		fecha, haRecibidoEste := ultimas[candidato.ID]
+	for _, candidato := range candidates[1:] {
+		date, haRecibidoThis := lasts[candidato.ID]
 
 		switch {
-		case !haRecibidoEste && haRecibido:
-			// Quien nunca ha recibido uno va delante de quien sí.
-			mejor, mejorFecha, haRecibido = candidato, fecha, false
-		case haRecibidoEste == haRecibido && haRecibido && fecha.Before(mejorFecha):
-			// Y entre los que sí han recibido, el que hace más tiempo.
-			mejor, mejorFecha = candidato, fecha
+		case !haRecibidoThis && haRecibido:
+			// Whoever has never received one goes ahead of whoever has.
+			mejor, mejorDate, haRecibido = candidato, date, false
+		case haRecibidoThis == haRecibido && haRecibido && date.Before(mejorDate):
+			// And among those who have received one, the one who has gone the longest.
+			mejor, mejorDate = candidato, date
 		}
 	}
 
@@ -392,9 +438,9 @@ func (s *Service) repartir(asignacion, papel string, internos bool) (*auth.Accou
 	return &elegido, nil
 }
 
-// cuentaDe arma la cuenta de quien está haciendo algo, para el historial y la ficha.
-func cuentaDe(actor auth.Identity) *auth.Account {
-	cuenta := auth.Account{
+// accountOf builds the account of whoever is doing something, for the history and the ticket view.
+func accountOf(actor auth.Identity) *auth.Account {
+	account := auth.Account{
 		ID:       actor.ID,
 		Name:     actor.Name,
 		LastName: actor.LastName,
@@ -404,14 +450,14 @@ func cuentaDe(actor auth.Identity) *auth.Account {
 		IsActive: actor.IsActive,
 	}
 
-	return &cuenta
+	return &account
 }
 
-// idDe devuelve el identificador de una cuenta, o nada: es el `assignee_id` de la base.
-func idDe(cuenta *auth.Account) *int64 {
-	if cuenta == nil {
+// idOf returns an account's identifier, or nothing: it is the database's `assignee_id`.
+func idOf(account *auth.Account) *int64 {
+	if account == nil {
 		return nil
 	}
 
-	return &cuenta.ID
+	return &account.ID
 }

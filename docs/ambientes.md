@@ -1,347 +1,34 @@
-# Ambientes: despliegue y pruebas
+# Environments: deployment and testing
 
-> **Estado:** as-built
-> **Última actualización:** 2026-11-05
->
-> **Soporte WSL2 verificado, 2026-11-05.** La variante NVIDIA se probó en Windows 11 con Docker Desktop
-> usando el backend WSL2, una RTX A2000 12 GB y el driver 596.51. Docker ve la GPU con `--gpus all`,
-> el administrador la detecta, activa el modelo y los resúmenes reales se generan. Requiere Docker
-> Desktop con WSL2 y la GPU visible; no se soportan contenedores Windows nativos.
->
-> **Corrección del 2026-11-04: el correo de producción no va en `prod.env`.** Vive en
-> `installation_settings.smtp_*` y se configura desde el paso 4 de `/setup` o desde Configuración →
-> Correo con la cuenta de fábrica. La sección 4.5 conservaba la instrucción antigua de editar
-> `prod.env` y reiniciar el backend; ya está corregida.
->
-> **Corrección del 2026-11-04.** El seeder configura la IA local de ejemplo cuando la instalación no
-> está sellada. Antes la dejaba sellada con `aiRequired` y `ai_settings` vacío, y los usuarios no
-> podían pasar de «Sin permiso» hasta que un administrador la configurara.
->
-> **Corrección de QA, 2026-11-03.** El seeder de desarrollo borra todas las cuentas antes de crear
-> las once de ejemplo. Antes dejaba vivas las cuentas de solicitante creadas por pruebas anteriores
-> (`solicitante-*`, `ad-alta-*`) y la lista de Usuarios quedaba sucia.
->
-> **Enmienda propuesta el 2026-10-21:** la sección 28 ofrece seeders explícitos por idioma y fija
-> el inglés para el reinicio de la demo pública.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20: actualización autosuficiente y
-> migraciones versionadas.** La sección 27 sustituye la migración manual en producción y la ausencia
-> de historial. El responsable cerró y aprobó las decisiones 1A–25A. El ejecutor pasó pruebas
-> unitarias, adopción de una base existente, base nueva, segundo arranque, rollback y compilación de
-> producción; no se desplegó producción.
->
-> **Aprobado, implementado y verificado el 2026-10-18.** Se añadió `ai-nvidia.yml` para Linux con
-> NVIDIA Container Toolkit sin alterar el despliegue CPU portable. **Ampliado y verificado el
-> 2026-11-05** para Windows con Docker Desktop WSL2.
->
-> **Enmienda implementada y verificada el 2026-10-17: guía pública y demo alojada.** La sección 25
-> delimita cómo el README resume desarrollo y producción y presenta `demo.catalina-support.com`.
-> Se verificaron los Compose de desarrollo y de IA; producción conserva deliberadamente su
-> requisito de `config/env/prod.env` no versionado. No se desplegó ni modificó ningún entorno
-> público.
->
-> **Aclaración aprobada y verificada el 2026-10-15.** La sección 24
-> registra que desarrollo ya usa `ng serve` con volumen, recarga en vivo y respuestas `no-cache`.
-> Los logs confirmaron detección, reconstrucción y aviso a clientes; el responsable eligió 4A y 5A:
-> no duplicar opciones predeterminadas ni añadir polling. La recarga forzada queda como recuperación
-> de una pestaña desconectada. No se modificó la configuración del entorno.
->
-> **Enmienda implementada para 1.0.0, 2026-10-14.** La sección 23 incorpora a las tres capas de prueba
-> la prioridad, su orden estable y el aviso crítico no bloqueante. Producción permanece fuera. No se
-> modifica producción. El responsable la aprobó explícitamente.
->
-> **Cuarta pasada pública completada, 2026-10-13.** La sección 22 registra que los cuatro entornos
-> documentados se levantaron desde el `main` público, completaron el recorrido aprobado y fueron
-> eliminados con sus volúmenes. No quedaron falsos errores ni recursos de auditoría; producción no
-> se inició ni se modificó.
->
-> **Tercera reanudación aprobada del bloque 8, 2026-10-13.** El recorrido público completó todos
-> los hitos funcionales, pero el examen final de logs encontró falsos errores de GORM en ausencias
-> normales. La sección 21 registra la evidencia, la limpieza y la repetición completa elegida por el
-> responsable en 4A. La corrección pasó contra PostgreSQL real y la cuarta pasada queda pendiente
-> de que llegue a `main`.
->
-> **Hallazgo corregido y verificado el 2026-10-13: disponibilidad TCP y migración manual.** La segunda pasada pública del bloque 8 encontró una carrera entre el healthcheck por socket y la conexión TCP de `migrate`. La sección 20 conserva migración automática en desarrollo y pruebas, añade el comando manual de producción y publica su SQL. El responsable cerró 1B, 2A, 3A, 4A, 5B, 6B, 7A–9A, la corrección 10A–13A, el repaso 14A–18A y aprobó explícitamente la propuesta. La corrección pasó en instancias desechables; queda repetir el recorrido público completo.
->
->
-> **Hallazgo limpiado y reanudación propuesta, 2026-10-13.** El bloque 8 se detuvo por una respuesta
-> de IA en otro idioma y retiró todos sus recursos temporales. La sección 19 exige una nueva pasada
-> completa desde `main` después de integrar la corrección aprobada explícitamente el 2026-10-13.
-> Producción quedó intacta.
->
-> **Propuesta del bloque 8, 2026-10-12: entorno público limpio.** La sección 18 delimita la
-> eliminación aprobada de los datos de desarrollo, el clon temporal de `main`, la evidencia y la
-> limpieza final del recorrido definido en `docs/prueba-local.md`, sección 16. El responsable cerró
-> 1A–15B y aprobó explícitamente la propuesta el 2026-10-12; producción queda fuera.
->
-> **Enmienda implementada y verificada el 2026-10-08 (bloque 6).** La sección 17 define el entorno y la matriz de
-> verificación del repaso integral de formato. Lo existente continúa as-built y producción permanece
-> aparcada. El responsable aprobó explícitamente esta enmienda el 2026-10-08.
->
-> **Hallazgo corregido y verificado el 2026-10-08.** La instancia real quedó detenida conservando sólo
-> sus volúmenes aislados después de reproducir el rechazo 1.5B→3B. La sección 16 define las pruebas
-> de la corrección 15A–22A y la reanudación con los GGUF ya verificados. No se toca desarrollo ni
-> producción; la corrección fue aprobada explícitamente el 2026-10-08.
->
-> **Hallazgo y enmienda propuesta el 2026-10-07 (bloque 5).** Las pruebas aisladas cubren el motor
-> con procesos y GGUF falsos, pero falta validar el catálogo real sin alterar desarrollo. La sección
-> 15 define un proyecto Compose desechable, mediciones reproducibles y limpieza completa. Las
-> decisiones 1A–14A quedaron cerradas por el responsable. La propuesta fue aprobada explícitamente
-> el 2026-10-08; lo existente continúa as-built mientras se ejecuta la validación.
->
-> **Hallazgo y enmienda propuesta el 2026-10-07.** El bloque 4 necesita completar las pruebas
-> aisladas prometidas para adaptadores, redirecciones, límites del contenedor y supervisión del
-> motor local. Lo existente continúa as-built. La sección 14 recoge la corrección elegida por el
-> responsable (4A). El repaso terminó con 5A, 6A, 7A y 8A, sin decisiones abiertas. El responsable
-> aprobó explícitamente la enmienda, que se implementó y verificó el 2026-10-07.
->
-> **Implementado y verificado el 2026-10-07.** Los proveedores y el administrador se probaron con
-> servidores, procesos, archivos y límites falsos, sin proveedores comerciales ni GGUF reales. La
-> pasada canónica terminó con 180 casos E2E aprobados y 38 omisiones previstas, en PC y móvil; la
-> instancia se eliminó con sus volúmenes al cerrar.
->
-> **Enmienda propuesta el 2026-10-06.** Lo existente continúa as-built. La sección 13 incorpora la
-> IA como requisito de instalación, separa su motor local por entorno y añade las variables de
-> cifrado y administración. El repaso quedó cerrado, la propuesta fue aprobada y la implementación
-> fue verificada.
->
-> **Enmendado el 2026-10-06**, aprobado explícitamente por el responsable, implementado y verificado:
-> la suite aislada ejecuta su backend con `go run .`, conserva `./backend:/app:ro` y retira el montaje
-> anidado `backend_tmp:/app/tmp`. El recorrido canónico terminó con salida 0 y la limpieza eliminó
-> todos los recursos de la instancia.
->
-> **Enmendado el 2026-10-04**, conforme a la sección 12 aprobada de `docs/prueba-local.md`:
-> `dev.yml` ejecuta la migración automáticamente y `backend` espera a que termine correctamente.
-> Una instalación local nueva queda lista con un solo `up -d --build`, sin datos de ejemplo; el
-> seeder continúa separado y opcional. El paso de correo recibe las sugerencias editables de Mailpit.
->
-> **Enmendado el 2026-10-03**, conforme a `docs/prueba-local.md` aprobado: El recorrido vigente es
-> instalación vacía con `docker compose -f dev.yml up -d --build` y `docker compose -f dev.yml run
-> --rm migrate`, asistente y admin/admin. El seeder es opcional: conserva las cinco tablas de
-> ajustes de una instalación sellada; una instalación sin sellar recibe la demo local y queda
-> sellada. Las pruebas usan exclusivamente `tests.yml`; los comandos anteriores sobre el entorno de
-> desarrollo quedan sustituidos por el procedimiento de abajo.
->
-> **Enmendado el 2026-10-02**: el README prioriza la instalación vacía, por corrección del
-> responsable, con los ejemplos opcionales. Sólo el esquema no sella una base nueva: primero se
-> completa `/setup` y después se entra con `admin`/`admin` en local; en producción la contraseña es
-> `ADMIN_PASSWORD`. Los ejemplos restauran la dirección pública del dominio de desarrollo, que
-> debe ajustarse para usar los enlaces en localhost. Se reporta el contexto de construcción del
-> script de producción como bloqueo para reproducirlo desde cero; no se cambia código ni se despliega.
-> Comprobado en una copia aislada de Linux: esquema sobre base nueva (0 cuentas y 0 tickets),
-> los cinco pasos del asistente en navegador, prueba SMTP e IA, entrada con `admin`/`admin`,
-> bloqueo 409 tras sellar, alta de cuenta y apertura del enlace del buzón. Después, el seeder dejó
-> 11 cuentas de ejemplo, 25 tickets y 5 adjuntos; las entradas en navegador de fábrica, Usuario,
-> Soporte y Desarrollo funcionaron. No se han ejecutado estas comprobaciones en
-> Windows o macOS. Para el navegador del contenedor se usó la IP interna del frontend: el host
-> `frontend` es rechazado por Angular. La suite predeterminada sigue usando el dominio de desarrollo.
->
-> **Enmendado el 2026-10-01 (séptima vez)**: **los datos de ejemplo se siembran con un contenedor de
-> un solo uso**, `docker compose -f dev.yml run --rm seed-en|seed-es`, **igual en Linux, macOS y Windows** —es lo
-> que deja fuera el guion de bash, que no se puede ejecutar en Windows, y con él la copia de los
-> adjuntos—. El servicio vive en `dev.yml` **con perfil propio**, así que **`up -d` no lo arranca**:
-> se pide a propósito, y **los ejemplos son opcionales** (el esquema sigue siendo obligatorio). El
-> contenedor corre **el guion de siempre, `scripts/dev-seed-en.sh` o `scripts/dev-seed-es.sh`** —una sola verdad, y el guion sigue
-> valiendo en Linux y macOS fuera del contenedor—: el guion distingue con la marca `SEED_EN_CONTENEDOR`
-> si habla con la base por la red del entorno con el `psql` de la imagen o entrando al contenedor con
-> `docker compose exec`. Quedan al día las secciones 3.1, 3.3, 5 y 9.3. Comprobado el 2026-10-01 con
-> **dos pasadas seguidas** del comando («Listo: 11 cuentas, 25 tickets y 5 adjuntos» las dos veces),
-> con las once cuentas y los 25 tickets en la base, **los 5 adjuntos en `_files/`** y `up -d` sin
-> arrancar el servicio.
->
-> **Enmendado el 2026-10-01 (sexta vez)**: **el servidor de desarrollo de Angular reenvía `/api` al
-> backend** (`frontend/proxy.conf.json`, declarado en `serve.options.proxyConfig` de
-> `frontend/angular.json`), con destino **`http://backend:11002`** —el nombre de servicio del backend
-> dentro de la red del entorno— y **sin reescribir la ruta**. Es una opción de `serve`: **el `build` de
-> producción no cambia** y **en producción sigue reenviando nginx**. La sección 3.1 lo dice: **con el
-> entorno levantado y el esquema aplicado se entra en `http://127.0.0.1:11001` con `admin`/`admin`**,
-> sin nginx delante. Comprobado el 2026-10-01 por la 11001 (`GET /api/auth/methods` y `GET /api/health`
-> → **200 JSON**; `POST /api/auth/login` con `admin`/`admin` → **200** con token) y con Playwright
-> contra `http://127.0.0.1:11001`: **el recorrido de entrar y salir, 14 casos en verde**.
->
-> **Enmendado el 2026-10-01 (quinta vez)**: **el esquema y los ejemplos se pueden aplicar sin `bash`**,
-> con comandos de Docker que funcionan **igual en PowerShell, CMD y bash**: se copia el archivo al
-> contenedor con `docker compose -f dev.yml cp` y se le da a `psql` con `-f` y `-v ON_ERROR_STOP=1`
-> (sección 3.2, que era el único sitio que solo enseñaba la redirección `<`, de intérprete). El guion
-> `./scripts/dev-seed-en.sh` o `./scripts/dev-seed-es.sh` **queda dicho como lo que es: de Linux y macOS**, y quien no tenga `bash`
-> aplica sus dos archivos con esos dos comandos (secciones 3.1, 3.3 y 5). Los pasos del arranque en
-> local, con el porqué de cada uno, viven en el `README.md`. Comprobado el 2026-10-01: en una base
-> nueva (`catalina_support_prueba`) los dos comandos de la sección 3.2 dejan **18 tablas** y la
-> aplicación responde (`GET /api/auth/methods` y `POST /api/auth/login` con `admin`/`admin`, **200**);
-> el mismo archivo aplicado **dos veces seguidas** da `ERROR lines: 0` y termina en `COMMIT`, y la
-> base de desarrollo, tras reaplicarlo, sigue con `12 usuarios, 25 tickets y 22 plantillas`.
->
-> **Enmendado el 2026-10-01 (cuarta vez)**: queda dicho **qué aplica el esquema en desarrollo y
-> cuándo**. La sección 3.3 dice ya lo que el guion siempre hizo y la documentación no contaba: **en
-> una base nueva `./scripts/dev-seed-en.sh` o `./scripts/dev-seed-es.sh` es lo que crea el esquema** —su paso 1, `Aplicando el
-> esquema…`, aplica `v1.0.0.sql`—, **no sólo los datos de ejemplo**, y se pasa **después de levantar
-> el entorno y antes de abrir la aplicación**: la aplicación **no crea tablas al arrancar** y las
-> migraciones no se aplican solas, así que abrirla antes deja `relación "installation_settings" does
-> not exist` y `relación "ai_insights" does not exist`. La 3.1 lo apunta en una línea, la 5 añade el
-> momento en su tabla y nombra el síntoma, y **los pasos del arranque en local no se repiten aquí**:
-> viven en el `README.md`, «Probar en local: instalación vacía». Comprobado en la base de desarrollo: el
-> seeder termina con `Listo: 11 cuentas, 25 tickets y 5 adjuntos` sobre una base que ya tiene el
-> esquema, y `v1.0.0.sql` aplicado **dos veces seguidas** no da ningún error (`ERROR lines: 0` en las
-> dos pasadas).
->
-> **Enmendado el 2026-10-01 (tercera vez)**: el directorio de pruebas y Keycloak **dejan `dev.yml`** y
-> pasan a **`active-directory.yml`** y **`keycloak.yml`**, cada uno con **su propio comando**, y **el
-> perfil `auth` desaparece**. Los dos entran en la red **`catalina-support-dev`**, que **posee
-> `dev.yml`** (nombre fijo, sin `external`), y por eso **primero se levanta el entorno** y después el
-> servicio. Quedan al día la sección 3.3 (los dos servicios ya no viven en `dev.yml`), la 9.3 (los
-> tres comandos y el comando nuevo de la suite, en dos pasos) y la tabla de casos (necesitan su
-> servicio levantado, no un perfil).
->
-> **Enmendado el 2026-10-01 (segunda vez)**: la sección 3.3 **deja de enumerar las once cuentas de
-> ejemplo** —y de repetir su contraseña— y **apunta a la tabla del `README.md`**, que es donde se
-> detallan con su **nombre, su correo, su rol y su contraseña** («Probar en local: instalación vacía»):
-> el mismo dato en dos documentos se separa solo con el tiempo, así que vive en uno y el otro lo
-> referencia en vez de copiarlo.
->
-> **Enmendado el 2026-10-01**: los **tres elementos opcionales** se levantan cada uno con su propio
-> comando y así queda dicho (sección 9.3): el motor de IA (`docker compose -f ai.yml up -d`, sección
-> 3.4), el directorio de pruebas (`docker compose -f dev.yml up -d ldap`) y Keycloak
-> (`docker compose -f dev.yml up -d keycloak`). El directorio y Keycloak **comparten el perfil `auth`**
-> pero **pueden levantarse por separado** nombrando el servicio, **sin activar el perfil** —comprobado
-> levantando sólo uno y viendo en `docker compose -f dev.yml ps` que el otro no aparece—; el comando de
-> siempre `docker compose -f dev.yml --profile auth up -d` **sigue levantando los dos a la vez** y es el
-> que usan la suite con el método en AD o Keycloak y las pruebas de interfaz. Los tres son opcionales.
->
-> **Enmendado el 2026-09-30 (sexta vez)**: **el despliegue a producción queda aparcado** hasta que el
-> producto esté terminado, así que **este runbook no se reescribe ahora**: la sección 4 lleva una **nota**
-> diciendo que su flujo **cambió el 2026-09-30** —las rutas de `prod.yml` pasan a ser relativas al propio
-> archivo, `scripts/prod-build.sh` publica el compose y `config/` en la carpeta de despliegue y ejecuta el
-> compose desde ahí, y los puertos dejan de ir atados a `127.0.0.1`— y que **se pondrá al día cuando se
-> retome el despliegue**. Lo que hay en la sección describe el despliegue **ya hecho** el 2026-09-25.
->
-> **Enmendado el 2026-09-30 (quinta vez, y corregida el mismo día)**: **la red compartida con el motor
-> de IA la crea el entorno**, y el motor **entra en ella**. Los contenedores de `dev.yml`, `prod.yml` y
-> `ai.yml` entran en la red `catalina-support-ai`. Al principio estaba declarada **externa en los tres**
-> —«alguien tiene que crearla»— y eso **rompía el arranque en una máquina nueva**: `docker compose -f
-> dev.yml up -d` fallaba con «network catalina-support-ai declares as external, but could not be found»,
-> y el README no lo decía. Se arregló con un guion, y **el responsable lo corrigió**: un `.sh` deja fuera
-> a Windows.
->
-> **Ahora no hay guion**: **`dev.yml` y `prod.yml` poseen la red** —con su nombre fijo y sin `external`—
-> y **`ai.yml` la declara externa**, porque el motor se levanta **después**, con el entorno en marcha, y
-> **no puede intentar recrearla** (si los tres se creyeran dueños, arrancar el motor con el entorno
-> levantado falla: se probó y falló). Así `docker compose -f dev.yml up -d` **a secas funciona en una
-> máquina nueva** —verificado bajando todo y levantando sólo el de desarrollo: la crea— y el motor se
-> puede añadir después —verificado con el entorno en marcha: arranca sano y el backend lo ve—. Vale
-> igual en Linux, macOS y Windows.
-> **Enmendado el 2026-09-30 (cuarta vez)**: la migración **`v1.0.0.sql`** trae además **el sello de
-> instalación** (`installation_settings.installed_at`) y **el correo saliente** (`smtp_*`), que pasa a
-> vivir en la base **y deja de estar en el entorno**: las variables `SMTP_*` se retiran del entorno y de los
-> archivos de ejemplo (corrección del responsable, 2026-09-30). **Una instalación que las tuviera puestas
-> pone el correo una vez** en la vista de instalación o en Configuración. **El sello se rellena solo en las
-> instalaciones que ya existían** —y sólo la primera vez que la columna nace—, así que una instalación
-> en marcha **no ve el asistente** por actualizar, y una base recién creada **nace sin sellar**, que es
-> «sin instalar»: al abrirla aparece `/setup` (`docs/primer-arranque.md`). En desarrollo **el archivo de
-> ejemplos sella la instalación**, para que el asistente no salga en cada arranque ni en las pruebas.
->
-> **Enmendado el 2026-09-29 (tercera vez)**: **`PUBLIC_APP_URL` deja de ser obligatoria**: la dirección
-> pública de la instalación pasa a **Configuración** (`docs/modules/settings.md`, decisión 14) y la
-> variable queda **como respaldo** para una instalación que ya la tuviera puesta. Una instalación nueva
-> ya no necesita esa variable para arrancar; sin dirección configurada, **los correos con enlace fallan
-> con su clave** en vez de mandar un enlace roto. Los dos campos —**la zona horaria** y **la dirección pública**— van **en la propia `v1.0.0.sql`**: la
-> versión sigue abierta en la **1.0.0** y no se crea un archivo nuevo por esto.
->
-> **Enmendado el 2026-09-28 (segunda vez)** — **decisión del responsable** al ver el entorno lleno de
-> datos de prueba: **después de cada pasada de la capa de interfaz se ejecuta `./scripts/dev-seed-en.sh` o `./scripts/dev-seed-es.sh`**,
-> para que desarrollo quede con las once cuentas y los 25 tickets de ejemplo y **nadie se encuentre
-> tickets de prueba en las listas**. Los tickets que crea la suite **no se pueden borrar desde ella** —un
-> ticket no se borra, y el contenedor de las pruebas no habla con la base—, así que el reinicio lo hace
-> el seeder. **Se avisa antes de cada pasada**: el seeder **borra también lo que haya a mano en
-> desarrollo**, y eso el responsable lo ha aceptado con el coste dicho.
->
-> **Enmendado el 2026-09-28**: la capa de interfaz **apaga sus cuentas al terminar**
-> (`tests/e2e/limpiar.ts`, el cierre de `playwright.config.ts`, sección 9.3). Cada caso da de alta las
-> cuentas que necesita, y **se quedaban encendidas en desarrollo**: el responsable se encontró
-> **seiscientas personas activas de soporte y desarrollo, todas llamadas «Prueba Automática»**, en el
-> desplegable de «Asignar a» y en el buscador de a quién etiquetar. Ahora se apagan —**no se borran**,
-> que es la regla de las cuentas— pidiendo **por la API**, que es lo que usa la aplicación: el
-> contenedor de las pruebas no habla con la base. Los **tickets** que deja la pasada no se tocan —un
-> ticket no se borra—: el entorno se deja como nuevo con `./scripts/dev-seed-en.sh` o `./scripts/dev-seed-es.sh`.
->
-> **Enmendado el 2026-09-27 (segunda vez)**: la capa de interfaz **devuelve la instalación a cuentas
-> locales antes de empezar** (`tests/e2e/preparar.ts`, la preparación previa de `playwright.config.ts`),
-> para que una pasada cortada a medias con el método en AD o en Keycloak no haga fallar la siguiente por
-> «credenciales incorrectas» (sección 9.3). Lo hace la **cuenta de fábrica**, que entra siempre.
->
-> **Enmendado el 2026-09-27**, al entrar **el motor de IA** (`docs/modules/ai.md`): un contenedor nuevo,
-> **en su propio compose (`ai.yml`)** y **compartido por desarrollo y producción**, con la red
-> `catalina-support-ai` a la que entran los dos backends (sección 3.4). **No es obligatorio**: sin él,
-> los dos campos que redacta se quedan sin texto y todo lo demás funciona igual. Y el archivo de datos
-> de ejemplo **borra también los resúmenes**, que van por número de ticket y se pegarían a los tickets
-> nuevos (sección 3.3).
->
-> **Enmendado el 2026-09-26**, al comprobar la puesta al día de la migración con los
-> adjuntos dentro del texto: la condición que la protege **no era la que hacía falta**. Decía «no
-> empieza por `<`», y desde que el editor escribe un cuerpo **que empieza por su texto y lleva
-> etiquetas dentro**, volver a aplicar el archivo **escapaba las referencias a los adjuntos y las
-> dejaba como texto literal** (sección 5). Corregida a **«no tiene ni `<` ni `&`»**, que es lo que
-> sólo cumple el texto plano de antes, y **comprobado aplicando el archivo entero dos veces** sobre
-> desarrollo: `UPDATE 0` en las dos conversiones.
->
-> **Enmendado el 2026-09-26**, al cambiar el responsable **el dominio de las direcciones de
-> ejemplo**: las cuentas del seeder, las personas del directorio de pruebas y las del reino pasan de
-> `@ejemplo.com` a **`@demo.com`** (sección 3.3). **Es un cambio de desarrollo y de nada más**: el
-> seeder no se aplica en producción, las personas del directorio y del reino son de los servicios de
-> pruebas, y **el remitente del correo no cambia** (en producción tiene que ser un dominio de la casa,
-> con su SPF y su DKIM, o el correo no llega). Las direcciones que rellenan las pruebas de unidad no se
-> tocan: ahí el dominio da igual.
->
-> **Enmendado el 2026-09-25**, al hacer **el primer despliegue de producción**:
-> `scripts/prod-build.sh` **está escrito** y es el que construye y publica (sección 4.2), los
-> **contenedores de producción están levantados y verificados por dentro** —salud, marca, esquema
-> aplicado **una sola vez** y la cuenta de fábrica entrando con la contraseña de `config/env/prod.env`—,
-> y **el dominio sigue respondiendo 503** hasta que se abra (sección 4.5). **El correo saliente queda
-> pendiente**, y con él el alta de cuentas: es lo que más falta. Además, la copia de la base de
-> **producción** entra en el `cron` (sección 6) y se corrige **un fallo del guion de copias**: su rama
-> de producción buscaba el `prod.yml` y el entorno entre los artefactos, y viven en el repositorio.
->
-> **Pasa a as-built el 2026-09-25**, y **enmendado el mismo día**: el **directorio de la organización
-> y Keycloak dejan de ser variables de entorno** y se configuran desde la pantalla —viven en la base
-> y sus secretos van dentro de la copia de la base, sección 3.2—, y **los datos de ejemplo dejan
-> puestos los dos caminos con el método en `local`** (sección 3.3). El despliegue a producción sigue
-> siendo lo que falta de este documento.
->
-> Aprobado por el responsable el 2026-09-22, tras repasarlo en forma de preguntas mientras se
-> escribía. Fija el despliegue (un script con la misma forma que el de Calibyou), las migraciones
-> —un archivo por versión, con tres dígitos—, las copias de seguridad y las tres capas de pruebas.
->
-> Con este documento, **la cadena de documentación queda completa**: no hay más documentos
-> previstos, y lo que falte se decide en el documento del área que corresponda.
+## 1. Scope of this document
 
-## 1. Alcance de este documento
+It tells **how it is deployed and how it is tested**: the production runbook, the migrations, the backups
+and the three test layers.
 
-Cuenta **cómo se despliega y cómo se prueba**: el runbook de producción, las migraciones, las copias
-de seguridad y las tres capas de pruebas.
+**It does not describe the architecture or the containers**: that is in `docs/arquitectura.md` (sections
+2, 10 and 11, with the ports, the images and the vhosts). It is not repeated here, and when something
+changes in one place it is changed there.
 
-**No describe la arquitectura ni los contenedores**: eso está en `docs/arquitectura.md` (secciones
-2, 10 y 11, con los puertos, las imágenes y los vhosts). Aquí no se repite, y cuando algo cambie en
-un sitio se cambia allí.
+It is **approved**, so it enables writing code (Rule 0). Section 10
+collects what I proposed.
 
-Está **aprobado**, así que habilita escribir código (Regla 0). La sección 10
-recoge lo que he propuesto yo.
+## 2. The two environments at a glance
 
-## 2. Los dos entornos de un vistazo
-
-| | Desarrollo | Producción |
+| | Development | Production |
 | --- | --- | --- |
-| **Dominio** | `dev.catalina-support.example.com` | `support.example.com` |
-| **Puertos** | frontend 11001, backend 11002, base 11003 | frontend 21001, backend 21002, base 21003 |
-| **Código** | Montado como volumen: se edita y el contenedor recarga | **Artefactos construidos** en `/srv/catalina-support` |
-| **Recarga** | Angular y `air` recargan al guardar | Hay que desplegar |
-| **Base de datos** | Volumen de Compose, se puede vaciar sin pensar | Datos reales: **la migración se aplica una sola vez**, al cerrar la 1.0.0 |
-| **Estado hoy** | **En pie y verificado** | **Aplazado** hasta cerrar la 1.0.0 (ver `docs/arquitectura.md`, sección 13) |
+| **Domain** | `dev.catalina-support.com` | `support.example.com` |
+| **Ports** | frontend 11001, backend 11002, database 11003 | frontend 31001, backend 31002, database 31003 |
+| **Code** | Mounted as a volume: it is edited and the container reloads | **Built artifacts** in `/srv/catalina-support` |
+| **Reload** | Angular and `air` reload on save | It has to be deployed |
+| **Database** | Compose volume, it can be wiped without thinking | Real data: **the migration is applied only once**, when 1.0.0 closes |
+| **Status today** | **Up and verified** | **Postponed** until 1.0.0 closes (see `docs/arquitectura.md`, section 13) |
 
-Mientras el despliegue esté aplazado, el dominio de producción responde 503 con un aviso de que está
-en desarrollo. No es un fallo: es lo decidido.
+While the deployment is postponed, the production domain responds 503 with a notice that it is
+under development. It is not a failure: it is what was decided.
 
-## 3. Desarrollo
+## 3. Development
 
-### 3.1 Levantar, mirar y parar
+### 3.1 Bring up, look and stop
 
 ```bash
 docker compose -f dev.yml up -d
@@ -350,43 +37,42 @@ docker compose -f dev.yml logs -f backend
 docker compose -f dev.yml down          # los volúmenes se conservan
 ```
 
-Se entra por `https://dev.catalina-support.example.com`. **Y también, sin nginx, por
-`http://127.0.0.1:11001`**: el servidor de desarrollo reenvía `/api` al backend
-(`frontend/proxy.conf.json` → `http://backend:11002`), así que con el entorno levantado **se abre la
-11001**. `migrate` espera a PostgreSQL, aplica el esquema y `backend` espera su terminación correcta.
-En una base nueva aparece `/setup`; después de completar el
-asistente se entra con **`admin`/`admin`**. Los ejemplos son opcionales y sellan la instalación
-(`README.md`, «Probar en local: instalación vacía»).
-Los puertos 11001 y 11002 siguen publicados para depurar sin pasar por nginx.
+Login is at `https://dev.catalina-support.com`. **And also, without nginx, at
+`http://127.0.0.1:11001`**: the development server forwards `/api` to the backend
+(`frontend/proxy.conf.json` → `http://backend:11002`), so with the environment up **port 11001 opens**. `migrate` waits for PostgreSQL, applies the schema and `backend` waits for it to finish correctly.
+On a new database `/setup` appears; after completing the
+wizard you log in with **`admin`/`admin`**. The examples are optional and seal the installation
+(`README.md`, «Try it locally: empty installation»).
+Ports 11001 and 11002 remain published to debug without going through nginx.
 
-**Levantar el entorno deja la base lista**: la aplicación no crea tablas por su cuenta; el servicio
-de un solo uso `migrate` las aplica antes de que Compose permita iniciar `backend`. Si el SQL falla,
-el backend queda detenido y el diagnóstico vive en `docker compose -f dev.yml logs migrate`. Los
-datos de ejemplo también aplican el esquema en su primer paso, pero siguen siendo opcionales.
+**Bringing the environment up leaves the database ready**: the application does not create tables on its own; the
+single-use `migrate` service applies them before Compose allows `backend` to start. If the SQL fails,
+the backend is left stopped and the diagnosis lives in `docker compose -f dev.yml logs migrate`. The
+example data also applies the schema in its first step, but it is still optional.
 
-### 3.2 La base de datos
+### 3.2 The database
 
-- El esquema se aplica **repetidas veces** sin miedo: `v1.0.0.sql` es transaccional e idempotente
-  (`docs/arquitectura.md`, sección 7). **El archivo existe, está aplicado y crea 18 tablas.**
-- `docker compose -f dev.yml up -d --build` ejecuta el servicio de un solo uso automáticamente:
-  espera la salud de PostgreSQL, usa su cliente en Docker y termina con error si falla el SQL.
-  `backend` depende de su finalización correcta.
-- También se puede repetir manualmente; no borra datos, no carga ejemplos y no reabre el asistente:
+- The schema is applied **repeatedly** without fear: `v1.0.sql` is transactional and idempotent
+  (`docs/arquitectura.md`, section 7). **The file exists, is applied and creates 18 tables.**
+- `docker compose -f dev.yml up -d --build` runs the single-use service automatically:
+  it waits for PostgreSQL's health, uses its client in Docker and ends with an error if the SQL fails.
+  `backend` depends on it finishing correctly.
+- It can also be repeated manually; it does not delete data, does not load examples and does not reopen the wizard:
 
 ```bash
 docker compose -f dev.yml run --rm migrate
 ```
 
-- En Linux y macOS, además, se puede hacer sin copiar, con la redirección del intérprete —que **no
-  existe en PowerShell** y por eso no es la forma de arriba—:
+- On Linux and macOS, moreover, it can be done without copying, with the shell redirection —which **does not
+  exist in PowerShell** and that is why it is not the form above—:
 
 ```bash
 docker compose -f dev.yml exec -T database \
   psql -v ON_ERROR_STOP=1 -U catalina_support -d catalina_support -p 11003 \
-  < backend/migrations/v1.0.0.sql
+  < backend/migrations/v1.0.sql
 ```
 
-- **Vaciar la base de desarrollo** es tan simple como borrar el volumen:
+- **Emptying the development database** is as simple as deleting the volume:
 
 ```bash
 docker compose -f dev.yml down
@@ -394,107 +80,107 @@ docker volume rm catalina_support_dev_database
 docker compose -f dev.yml up -d
 ```
 
-El siguiente `up -d` vuelve a aplicar la migración automáticamente. Esto borra los datos y la
-configuración local: hacerlo sólo si se quiere empezar otra instalación.
+The next `up -d` applies the migration automatically again. This deletes the data and the local
+configuration: do it only if you want to start another installation.
 
-### 3.3 Los datos de ejemplo
+### 3.3 The example data
 
-**Los datos de ejemplo se aplican a propósito**, después de levantar el entorno. **No son un
-requisito para entrar** —`up` ya deja el esquema listo, se completa el asistente y después se entra
-con `admin`—, pero sí son lo que deja el entorno con contenido. La aplicación no crea las tablas: el
-servicio `migrate` de
-Compose lo hace y termina antes de que arranque el backend (sección 3.2). Los pasos del arranque en
-local están en el `README.md`, «Probar en local: instalación vacía».
+**The example data is applied on purpose**, after bringing the environment up. **It is not a
+requirement to log in** —`up` already leaves the schema ready, the wizard is completed and then you log in
+with `admin`—, but it is what leaves the environment with content. The application does not create the tables: the
+`migrate` service of
+Compose does it and finishes before the backend starts (section 3.2). The local startup steps
+are in the `README.md`, «Try it locally: empty installation».
 
-**La forma de los tres sistemas —Linux, macOS y Windows— es un comando de Docker**: un contenedor de
-un solo uso que arranca, siembra y se va.
+**The form on the three systems —Linux, macOS and Windows— is one Docker command**: a container
+that starts, seeds and leaves.
 
 ```bash
 docker compose -f dev.yml run --rm seed-en|seed-es
 ```
 
-**No se levanta con `up -d`**, porque el servicio `seed` de `dev.yml` tiene **perfil propio**: se pide
-a propósito, y **quien quiera el proyecto vacío —sólo con el esquema— no ejecuta este comando**.
-**Los ejemplos son una elección; el esquema es obligatorio.**
+**It does not start with `up -d`**, because the `seed` service of `dev.yml` has **its own profile**: it is requested
+on purpose, and **whoever wants the empty project —only with the schema— does not run this command**.
+**The examples are a choice; the schema is mandatory.**
 
-El contenedor corre **el guion de siempre, `scripts/dev-seed-en.sh` o `scripts/dev-seed-es.sh`** —una sola verdad sobre cómo se
-siembra—: aplica el esquema, aplica `v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql` y **copia los archivos de los adjuntos** a
-`_files/`, que es el paso que un seeder SQL no puede hacer. Sus montajes son de **sólo lectura** salvo
-`_files/`, que es lo único que el guion escribe en la máquina.
+The container runs **the usual script, `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`** —a single truth about how it is
+seeded—: it applies the schema, applies `v1.0_dev_en.sql` or `v1.0_dev_es.sql` and **copies the attachment files** to
+`_files/`, which is the step an SQL seeder cannot do. Its mounts are **read-only** except
+`_files/`, which is the only thing the script writes on the machine.
 
-**En Linux y macOS el mismo guion sigue existiendo fuera del contenedor**, y hace lo mismo:
+**On Linux and macOS the same script still exists outside the container**, and it does the same:
 
 ```bash
 ./scripts/dev-seed-en.sh  # o ./scripts/dev-seed-es.sh
 ```
 
-El guion habla con la base **entrando al contenedor con `docker compose exec`** cuando corre en la
-máquina, y **con el `psql` de la imagen por la red del entorno** cuando corre dentro del contenedor:
-lo distingue su marca `SEED_EN_CONTENEDOR`, y por eso no hay dos formas de sembrar que puedan
-separarse.
+The script talks to the database **by entering the container with `docker compose exec`** when it runs on
+the machine, and **with the image's `psql` over the environment network** when it runs inside the container:
+its `SEED_EN_CONTENEDOR` flag distinguishes it, and that is why there are not two ways of seeding that could
+drift apart.
 
-Deja **once cuentas, 25 tickets y 5 adjuntos** —probado el 2026-10-01 con **dos pasadas seguidas** del
-comando de Docker («Listo: 11 cuentas, 25 tickets y 5 adjuntos» las dos veces), comprobando además en
-la base las once cuentas y los 25 tickets y en `_files/` los cinco archivos—. El servicio `migrate` de
-la sección 3.2 aplica el esquema, pero **no copian los adjuntos**: para eso está el
-contenedor, que es el paso 3 del guion.
+It leaves **eleven accounts, 25 tickets and 5 attachments** —tested on 2026-10-01 with **two passes in a row** of the
+Docker command («Listo: 11 cuentas, 25 tickets y 5 adjuntos» both times), also checking in
+the database the eleven accounts and the 25 tickets and in `_files/` the five files—. The `migrate` service of
+section 3.2 applies the schema, but **they do not copy the attachments**: that is what the
+container is for, which is step 3 of the script.
 
-Su **paso 1** (`Aplicando el esquema…`) aplica `backend/migrations/v1.0.0.sql` —transaccional e
-idempotente, así que sobre una base que ya lo tiene se puede volver a pasar sin daño—, el **paso 2**
-aplica `v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql` y el **paso 3** **copia los archivos de los adjuntos** desde `config/seed/` a
-`_files/`, en la carpeta de su ticket: un seeder SQL no puede crear archivos, y un adjunto sin su
-archivo no se puede abrir.
+Its **step 1** (`Aplicando el esquema…`) applies `backend/migrations/v1.0.sql` —transactional and
+idempotent, so on a database that already has it it can be run again without harm—, **step 2**
+applies `v1.0_dev_en.sql` or `v1.0_dev_es.sql` and **step 3** **copies the attachment files** from `config/seed/` to
+`_files/`, in the folder of its ticket: an SQL seeder cannot create files, and an attachment without its
+file cannot be opened.
 
-Deja **once cuentas** —**la tabla con su nombre, su correo, su rol y su contraseña está en el
-`README.md`**, en «Probar en local: instalación vacía», y **aquí no se repite**— y **25 tickets**
-repartidos por todos los estados, con asignaciones, reasignaciones, comentarios de los tres papeles,
-**siete con ticket interno** (uno esperando a Desarrollo, otro devuelto a Soporte, otros resueltos o
-cerrados), adjuntos de verdad y **las fechas repartidas en los últimos tres meses**, para que la
-bandeja no salga toda del mismo día.
+It leaves **eleven accounts** —**the table with their name, email, role and password is in
+`demo-accounts.md`**, and **it is not repeated here**— and **29 tickets**
+spread across all states, with assignments, reassignments, comments from the three roles,
+**seven with an internal ticket** (one waiting for Development, another returned to Support, others resolved or
+closed), real attachments and **the dates spread over the last three months**, so that the
+inbox does not come out all from the same day.
 
-**Las direcciones son `@demo.com`** (decisión del responsable, 2026-09-26), igual que las de las
-personas del directorio de pruebas y del reino: en desarrollo todo es de mentira, y un dominio solo
-—el mismo en los tres sitios— es lo que hace que no haya que pensar cuál toca.
+**The addresses are `@demo.com`** (owner's decision, 2026-09-26), like those of the
+people in the test directory and the realm: in development everything is fake, and a single domain
+—the same in all three places— is what means you do not have to think about which one applies.
 
-**Las once entran con la misma contraseña**, la que dice la tabla del `README.md` (decisión del
-responsable, 2026-09-25): en desarrollo se entra y se sale muchas veces al día, y una contraseña que
-se escribe con una mano es lo que hace que probar no dé pereza.
+**The eleven log in with the same password**, the one in the `demo-accounts.md` table (owner's decision,
+2026-09-25): in development you log in and out many times a day, and a password that
+is typed with one hand is what keeps testing from becoming a chore.
 
-- **Cumple la política del producto**, que pide **8 caracteres** como mínimo —bajados de 12 el
-  2026-09-25—, así que el seeder **no se salta ninguna regla**: escribe el `bcrypt` ya hecho porque un
-  archivo SQL no puede llamar a la aplicación, y el resultado es el mismo que si la contraseña se
-  hubiera establecido desde la pantalla.
-- **Las pruebas de interfaz no usan estas cuentas**: crean las suyas con la contraseña que fija
-  `tests/e2e/ayudas.ts`. Cambiar la de las once no toca ninguna prueba.
+- **It complies with the product policy**, which asks for **8 characters** minimum —lowered from 12 on
+  2026-09-25—, so the seeder **does not skip any rule**: it writes the `bcrypt` already made because an
+  SQL file cannot call the application, and the result is the same as if the password had
+  been set from the screen.
+- **The interface tests do not use these accounts**: they create their own with the password set by
+  `tests/e2e/ayudas.ts`. Changing the one for the eleven does not touch any test.
 
-**Borra para dejar un estado conocido**: los tickets que hubiera —también los creados a mano
-probando—, **todas las cuentas** salvo las once de ejemplo y los adjuntos que no sean la marca. Es un
-seeder de desarrollo, no una migración, y por eso se aplica cuando se quiere y no al arrancar.
+**It deletes to leave a known state**: any tickets there might be —including those created by hand
+while testing—, **all the accounts** except the eleven examples and the attachments that are not the brand. It is a
+development seeder, not a migration, and that is why it is applied when wanted and not at startup.
 
-**La demo nace con la IA local configurada** (`mode=local`, URL del motor de `ai.yml` y modelo
-`qwen2.5-1.5b-instruct`) cuando la instalación aún no está sellada. Sin eso, el seed dejaba
-`aiRequired` activo con `ai_settings` vacío y los usuarios sólo veían «Sin permiso» hasta que un
-administrador configurara la IA. El motor puede no estar levantado: en ese caso los resúmenes dicen
-«Sin motor», pero el resto de la aplicación se usa con normalidad. Una instalación ya sellada
-conserva su configuración.
+**The demo is born with the local AI configured** (`mode=local`, engine URL from `ai.yml` and model
+`qwen2.5-1.5b-instruct`) when the installation is not sealed yet. Without that, the seed left
+`aiRequired` active with an empty `ai_settings` and users only saw «No permission» until an
+administrator configured the AI. The engine may not be running: in that case the summaries say
+«No engine», but the rest of the application is used normally. An already sealed installation
+keeps its configuration.
 
-**Sólo cuando la instalación no está sellada**, deja configurados los dos caminos de directorio
-y activa el método `local` (enmienda aprobada del 2026-10-03): escribe la configuración del directorio apuntando al `ldap` que levanta
-`active-directory.yml` y la de Keycloak apuntando al reino de pruebas, **dejando el método local**. Una instalación sellada conserva sus ajustes. Así
-el entorno arranca entrando con las once cuentas de ejemplo y **cambiar de método es un clic en
-Configuración**, que es justo lo que hay que poder probar a mano. Los dos servicios de pruebas viven
-cada uno en su archivo (`active-directory.yml` y `keycloak.yml`): con ellos levantados, «Probar la
-conexión» contesta que sí; sin ellos, contesta que no, que es la verdad.
+**Only when the installation is not sealed**, it leaves the two directory paths configured
+and activates the `local` method (approved amendment of 2026-10-03): it writes the directory configuration pointing to the `ldap` brought up by
+`active-directory.yml` and the Keycloak one pointing to the test realm, **leaving the local method**. A sealed installation keeps its settings. Thus
+the environment starts by logging in with the eleven example accounts and **changing method is one click in
+Settings**, which is exactly what has to be testable by hand. The two test services live
+each in its own file (`active-directory.yml` and `keycloak.yml`): with them up, «Test
+connection» answers yes; without them, it answers no, which is the truth.
 
-- **La limpieza borra todas las cuentas** antes de crear las once de ejemplo: así no sobreviven las
-  `solicitante-…` o `ad-alta-…` de pruebas anteriores, que ensuciaban la lista y el buscador. La
-  instalación sellada conserva su configuración; las cuentas son sólo datos de desarrollo.
+- **The cleanup deletes all accounts** before creating the eleven examples: that way the
+  `solicitante-…` or `ad-alta-…` from previous tests do not survive, which dirtied the list and the search. The
+  sealed installation keeps its configuration; the accounts are only development data.
 
-### 3.4 El motor local de IA: su propio compose y recursos por entorno
+### 3.4 The local AI engine: its own compose and resources per environment
 
-El motor que redacta el **motivo** y la **última acción** de los tickets (`docs/modules/ai.md`) **no
-vive en `dev.yml` ni en `prod.yml`**, sino en **`ai.yml`**. Sólo se levanta cuando se elige la
-modalidad local:
+The engine that writes the **reason** and the **last action** of tickets (`docs/modules/ai.md`) **does not
+live in `dev.yml` or in `prod.yml`**, but in **`ai.yml`**. It is only brought up when the local
+mode is chosen:
 
 ```bash
 docker compose -f ai.yml up -d --build
@@ -503,85 +189,84 @@ docker compose -f ai.yml logs -f ai
 docker compose -f ai.yml down       # el volumen del modelo se queda
 ```
 
-**Por qué aparte**: el administrador descarga, activa y supervisa `llama-server` sin acceder al
-socket de Docker. `dev.yml` crea `catalina-support-ai-dev` y `prod.yml` crea
-`catalina-support-ai-prod`; `ai.yml` entra en la red correspondiente mediante `AI_NETWORK_NAME`.
-Sus proyectos y volúmenes también llevan nombre por entorno (`AI_PROJECT_NAME` y
-`AI_MODELS_VOLUME`), por lo que desarrollo y producción no comparten modelos ni secretos. El
-backend lo alcanza por el nombre de servicio y el administrador no publica puertos hacia la
-máquina.
+**Why separate**: the administrator downloads, activates and supervises `llama-server` without accessing the Docker
+socket. `dev.yml` creates `catalina-support-ai-dev` and `prod.yml` creates
+`catalina-support-ai-prod`; `ai.yml` joins the corresponding network through `AI_NETWORK_NAME`.
+Its projects and volumes also carry a name per environment (`AI_PROJECT_NAME` and
+`AI_MODELS_VOLUME`), so development and production do not share models or secrets. The
+backend reaches it by service name and the administrator does not publish ports to the
+machine.
 
-- **El modelo se descarga desde `/setup` o `/settings`** al volumen del entorno; la descarga se puede
-  reanudar y sólo `down -v` borra el volumen. La interfaz ofrece los modelos 1.5B, 3B y 7B con sus
-  estimaciones de disco y RAM.
-- **La IA es obligatoria para instalar**, pero la modalidad local no lo es: también se puede elegir
-  un servidor propio o un proveedor externo. Si el motor configurado cae después, los resúmenes
-  quedan pendientes y la mesa de ayuda continúa funcionando.
-- **La red la crea el entorno**, así que **el motor se puede levantar después, con el entorno en
-  marcha**: `docker compose -f dev.yml up -d` funciona en una máquina nueva sin crear nada a mano.
-- La operación de producción sigue aparcada hasta el cierre de la versión 1.0.0. Cuando se retome,
-  Compose se ejecutará con los nombres y secretos de producción documentados en la sección 13.
+- **The model is downloaded from `/setup` or `/settings`** to the environment volume; the download can be
+  resumed and only `down -v` deletes the volume. The interface offers the 1.5B, 3B and 7B models with their
+  disk and RAM estimates.
+- **AI is mandatory to install**, but the local mode is not: a self-hosted server or an external provider can also be chosen. If the configured engine falls afterwards, the summaries
+  remain pending and the help desk keeps working.
+- **The network is created by the environment**, so **the engine can be brought up later, with the environment
+  running**: `docker compose -f dev.yml up -d` works on a new machine without creating anything by hand.
+- Production operation remains parked until the 1.0.0 version closes. When it is resumed,
+  Compose will run with the production names and secrets documented in section 13.
 
-### 3.5 Dónde queda lo que no es código
+### 3.5 Where what is not code lives
 
-| Carpeta | Qué guarda | ¿En git? |
+| Folder | What it stores | In git? |
 | --- | --- | --- |
-| `_logs` | Los archivos de `go-logs`, un archivo por día | La carpeta sí, los `.log` no |
-| `_files` | Los adjuntos de los tickets | La carpeta sí, los archivos no |
+| `_logs` | The `go-logs` files, one file per day | The folder yes, the `.log` files no |
+| `_files` | The ticket attachments | The folder yes, the files no |
 
-Las dos son volúmenes montados en el backend: sobreviven a `down` y se copian desde la máquina sin
-entrar al contenedor.
+Both are volumes mounted in the backend: they survive `down` and are copied from the machine without
+entering the container.
 
-## 4. Producción
+## 4. Production
 
-> **Nota (2026-09-30):** este flujo **cambió** —las rutas de los volúmenes de `prod.yml` pasaron a ser
-> relativas al propio archivo, `scripts/prod-build.sh` publica el compose y `config/` en la carpeta de
-> despliegue y el despliegue se ejecuta desde ahí, y los puertos ya no van atados a `127.0.0.1`—, pero
-> **la sección no se pone al día todavía**: el despliegue a producción **queda aparcado** hasta que el
-> producto esté terminado. Lo que se lee debajo describe el despliegue **ya hecho** el 2026-09-25, no el
-> estado de hoy. Se pondrá al día cuando se retome el despliegue.
+> **Note (2026-09-30):** this flow **changed** —the volume paths in `prod.yml` became
+> relative to the file itself, `scripts/prod-build.sh` publishes the compose and `config/` into the
+> deployment folder and the deployment is run from there, and the ports are no longer bound to `127.0.0.1`—, but
+> **the section is not brought up to date yet**: the production deployment **remains parked** until the
+> product is finished. What is read below describes the deployment **already done** on 2026-09-25, not the
+> state of today. It will be brought up to date when the deployment is resumed.
 
-### 4.1 Cómo está montada
+### 4.1 How it is put together
 
-Contenedores «finos»: el runtime vive en imágenes base y **el código son artefactos construidos** en
-`/srv/catalina-support` (frontend, backend, `_logs`, `_files`). Los `builder_*` de `prod.yml`
-existen para construir y publicar, y **no se levantan con `up`**: están bajo el perfil `build`.
+«Thin» containers: the runtime lives in base images and **the code is built artifacts** in
+`/srv/catalina-support` (frontend, backend, `_logs`, `_files`). The `builder_*` of `prod.yml`
+exist to build and publish, and **they are not brought up with `up`**: they are under the `build` profile.
 
-### 4.2 El despliegue, paso a paso
+### 4.2 The deployment, step by step
 
-> **Hallazgo del 2026-10-02:** los pasos siguientes conservan el registro del despliegue histórico;
-> no son hoy un recorrido reproducible desde cero. `prod-build.sh` usa el compose publicado en la
-> carpeta de artefactos para construir, pero allí no copia las fuentes que piden los Dockerfiles.
-> La ruta de salida sigue fija en `/srv/catalina-support`. La corrección de comportamiento
-> requiere una propuesta aprobada y producción sigue aparcada.
+> **Finding of 2026-10-02:** the following steps keep the record of the historical deployment;
+> they are not today a reproducible walkthrough from scratch. `prod-build.sh` uses the compose published in the
+> artifacts folder to build, but it does not copy there the sources the Dockerfiles ask for.
+> The output path remains fixed at `/srv/catalina-support`. The behavior fix
+> requires an approved proposal and production remains parked.
 
 
-Un script, `scripts/prod-build.sh`, con el mismo guion que el de Calibyou. **Está escrito y probado**
-(el 2026-09-25 se construyeron y publicaron los dos artefactos con él). Lo que hace:
+A script, `scripts/prod-build.sh`, with the same script as Calibyou's. **It is written and tested**
+(on 2026-09-25 the two artifacts were built and published with it). What it does:
 
-1. **Avisa si el árbol de trabajo tiene cambios sin commitear**: un artefacto construido desde un
-   árbol sucio no corresponde a ningún commit, y eso hay que saberlo antes y no después.
-2. **Rota el artefacto anterior** de cada componente a `<nombre>_prev`, **por copia y no por
-   movimiento**, porque el directorio está montado en los contenedores: renombrarlo los dejaría
-   apuntando al inodo viejo.
-3. **Construye la imagen del constructor y publica** con
-   `docker compose -f prod.yml --profile build build builder_<nombre>` y después
-   `… --profile build run --rm builder_<nombre>`.
-   - **Los dos pasos son obligatorios, y el primero es el que se olvida**: `run` sólo construye la
-     imagen si **no existe**, así que a partir del segundo despliegue reutilizaría la de la vez
-     anterior y **publicaría el artefacto viejo sin decir nada**. Se descubrió el 2026-09-26, al
-     reemplazar los logos de fábrica: el artefacto publicado seguía trayendo los de antes, y el
-     dominio cerrado (503) fue lo que evitó que se notara en producción.
-4. **Verifica que el artefacto existe** antes de seguir: `frontend/index.html` y
-   `backend/catalina-support` ejecutable. Si falta, corta sin desplegar.
-5. **Copia los avisos de terceros**: `THIRD_PARTY_NOTICES.md` y `third_party_licenses/` quedan
-   dentro de cada artefacto construido. Esta copia está implementada y su comprobación real queda
-   para el repaso final de producción, que continúa aparcado.
-6. **Escribe `BUILD_INFO`** en `/srv/catalina-support` con el commit, la rama, si el árbol
-   estaba sucio, la fecha y qué artefactos se construyeron. Es la respuesta a «¿qué hay desplegado
-   ahora mismo?» sin adivinar.
-7. **Despliega**: `docker compose -f prod.yml up -d` y **reinicia el backend**. El frontend no se
-   reinicia: el contenedor de nginx lee los estáticos del disco en cada petición.
+1. **Warns if the working tree has uncommitted changes**: an artifact built from a dirty
+   tree does not correspond to any commit, and that has to be known before and not after.
+2. **Rotates the previous artifact** of each component to `<name>_prev`, **by copy and not by
+   move**, because the directory is mounted in the containers: renaming it would leave them
+   pointing to the old inode.
+3. **Builds the builder image and publishes** with
+   `docker compose -f prod.yml --profile build build builder_<name>` and then
+   `… --profile build run --rm builder_<name>`.
+   - **Both steps are mandatory, and the first is the one that gets forgotten**: `run` only builds the
+     image if it **does not exist**, so from the second deployment on it would reuse the one from the previous
+     time and **would publish the old artifact without saying anything**. It was discovered on 2026-09-26, when
+     replacing the factory logos: the published artifact still brought the old ones, and the
+     closed domain (503) was what prevented it from being noticed in production.
+4. **Verifies that the artifact exists** before continuing: `frontend/index.html` and
+   `backend/catalina-support` executable. If missing, it stops without deploying.
+5. **Copies the third-party notices**: `THIRD_PARTY_NOTICES.md` and `third_party_licenses/` are left
+   inside each built artifact. This copy is implemented and its real check remains
+   for the final production review, which is still parked.
+6. **Writes `BUILD_INFO`** in `/srv/catalina-support` with the commit, the branch, whether the tree
+   was dirty, the date and which artifacts were built. It is the answer to "what is deployed
+   right now?" without guessing.
+7. **Deploys**: `docker compose -f prod.yml up -d` and **restarts the backend**. The frontend is not
+   restarted: the nginx container reads the static files from disk on every request.
 
 ```bash
 ./scripts/prod-build.sh                 # construye, publica y despliega
@@ -589,18 +274,18 @@ Un script, `scripts/prod-build.sh`, con el mismo guion que el de Calibyou. **Est
 ./scripts/prod-build.sh --only backend  # un solo componente
 ```
 
-- **Un artefacto construido desde un árbol sucio no corresponde a ningún commit**, y por eso el
-  script lo avisa **y lo escribe en `BUILD_INFO`**: el primer despliegue se hizo así, con el árbol
-  sin commitear, y eso está dicho ahí para que nadie lo confunda con la versión publicada.
-- **El `prod.yml` y el entorno de producción viven en el repositorio**, y lo que está en
-  `/srv/catalina-support` es el código construido. Es lo que monta `prod.yml`, y es lo que
-  tiene que saber cualquier guion que hable con producción (se corrigió así en
-  `scripts/backup-db.sh`, sección 6).
+- **An artifact built from a dirty tree does not correspond to any commit**, and that is why the
+  script warns **and writes it in `BUILD_INFO`**: the first deployment was done that way, with the tree
+  uncommitted, and that is stated there so that nobody confuses it with the published version.
+- **The `prod.yml` and the production environment live in the repository**, and what is in
+  `/srv/catalina-support` is the built code. That is what `prod.yml` mounts, and it is what
+  any script that talks to production has to know (it was fixed that way in
+  `scripts/backup-db.sh`, section 6).
 
-### 4.3 Después de desplegar
+### 4.3 After deploying
 
-1. **Aplicar las migraciones** que toquen (sección 5).
-2. **Comprobar que arrancó**, en este orden y sin saltarse ninguno:
+1. **Apply the migrations** that apply (section 5).
+2. **Check that it started**, in this order and without skipping any:
 
 ```bash
 docker compose -f prod.yml ps                                  # los tres arriba y la base sana
@@ -608,194 +293,200 @@ curl -s https://support.example.com/api/health       # {"database":"ok","status"
 curl -sI https://support.example.com/ | head -1      # 200 y la CSP de producción
 ```
 
-3. **Mirar los logs** del backend, que es donde `go-logs` cuenta lo que ha pasado:
+3. **Look at the logs** of the backend, which is where `go-logs` tells what has happened:
 
 ```bash
 docker compose -f prod.yml logs --tail=50 backend
 tail -f /srv/catalina-support/_logs/catalina-support_prod_$(date +%Y%m%d).log
 ```
 
-### 4.4 Volver atrás
+### 4.4 Rolling back
 
-Si el despliegue sale mal, **el artefacto anterior sigue ahí**: se copia `<nombre>_prev` sobre
-`<nombre>`, se reinicia el backend y se vuelve a la versión de antes. Está automatizado en la
-sección 4.2 (la rotación) y a mano en el peor caso:
+If the deployment goes wrong, **the previous artifact is still there**: `<name>_prev` is copied over
+`<name>`, the backend is restarted and you go back to the previous version. It is automated in
+section 4.2 (the rotation) and manually in the worst case:
 
 ```bash
 cp -a /srv/catalina-support/backend_prev/. /srv/catalina-support/backend/
 docker compose -f prod.yml restart backend
 ```
 
-**Lo que no se puede deshacer con esto es una migración**: una vez aplicada, volver atrás exige
-escribir otra que lo revierta. Por eso la migración se aplica **después** de comprobar que el código
-nuevo arranca, y no antes.
+**What cannot be undone with this is a migration**: once applied, going back requires
+writing another one that reverts it. That is why the migration is applied **after** checking that the new
+code starts, and not before.
 
-### 4.5 La primera vez: hecho el 2026-09-25, y lo que falta
+### 4.5 The first time: done on 2026-09-25, and what is missing
 
-Es un despliegue normal, con tres cosas que sólo pasan una vez. **Dos están hechas y verificadas**:
+It is a normal deployment, with three things that only happen once. **Two are done and verified**:
 
-| Paso | Estado |
+| Step | Status |
 | --- | --- |
-| **1. La migración `v1.0.0.sql`, una sola vez** | **Hecho**: 13 tablas, las 20 plantillas de correo y la fila de configuración con el método de entrada en `local`, y **cero cuentas** —en producción no se siembra ninguna—. En desarrollo se ha aplicado muchas veces; en producción, esa y ninguna más |
-| **2. La cuenta `admin` entra** con la contraseña de `config/env/prod.env` | **Hecho y comprobado**: entra con papel `administrador`, y con la contraseña equivocada contesta `auth.invalidCredentials`. La contraseña vive **sólo** en ese archivo, que no se versiona (`docs/usuarios-y-permisos.md`, sección 8) |
-| **3. Dar de alta a Soporte y a Desarrollo** desde la aplicación | **Pendiente, y depende del correo**: el alta manda un enlace por correo, y **el correo de producción está sin configurar**. Mientras siga así, **nadie puede establecer su contraseña** y la única cuenta que entra es la de fábrica |
+| **1. The migration `v1.0.sql`, only once** | **Done**: 13 tables, the 20 mail templates and the settings row with the sign-in method in `local`, and **zero accounts** —in production none are seeded—. In development it has been applied many times; in production, that one and no more |
+| **2. The `admin` account logs in** with the password from `config/env/prod.env` | **Done and checked**: it logs in with the `administrador` role, and with the wrong password it answers `auth.invalidCredentials`. The password lives **only** in that file, which is not versioned (`docs/usuarios-y-permisos.md`, section 8) |
+| **3. Create Support and Development accounts** from the application | **Pending, and it depends on mail**: account creation sends a link by email, and **production mail is unconfigured**. While it stays that way, **nobody can set their password** and the only account that logs in is the factory one |
 
-**El correo saliente se configura desde la aplicación**, no en `config/env/prod.env`: en el paso 4
-de `/setup` si la instalación aún no está sellada, o en **Configuración → Correo** con la cuenta de
-fábrica si ya lo está. Se prueban los datos con «Enviar correo de prueba» y se guardan en
-`installation_settings.smtp_*`; no hace falta reiniciar el backend. `prod.env` sigue conteniendo
-`ADMIN_PASSWORD`, la clave de la IA y los datos de PostgreSQL, pero **ninguna variable `SMTP_*`**.
-En cuanto haya correo, el paso 3 se hace desde la aplicación en un minuto.
+**Outgoing mail is configured from the application**, not in `config/env/prod.env`: in step 4
+of `/setup` if the installation is not sealed yet, or in **Settings → Mail** with the factory
+account if it already is. The data is tested with «Send test email» and saved in
+`installation_settings.smtp_*`; there is no need to restart the backend. `prod.env` still contains
+`ADMIN_PASSWORD`, the AI key and the PostgreSQL data, but **no `SMTP_*` variable**.
+As soon as there is mail, step 3 is done from the application in a minute.
 
-**El vhost y el certificado ya están puestos** desde el 2026-09-22, y **el dominio sigue respondiendo
-503** a propósito: la 1.0.0 todavía no está cerrada y el responsable puede cambiar cosas antes de
-cerrarla. **Abrirlo es un cambio de dos líneas** en `config/nginx/catalina-support-prod.conf` —se
-sustituye el bloque del aviso por el `proxy_pass` al frontend, que está comentado justo debajo—,
-copiarlo a `/etc/nginx/conf.d/` y recargar. Lo que se gana y lo que se pierde está claro: el dominio
-pasa a enseñar la aplicación de verdad, con el correo todavía pendiente.
+**The vhost and the certificate are already in place** since 2026-09-22, and **the domain still responds
+503** on purpose: 1.0.0 is not closed yet and the owner may change things before
+closing it. **Opening it is a two-line change** in `config/nginx/catalina-support-prod.conf` —the
+notice block is replaced by the `proxy_pass` to the frontend, which is commented right below—,
+copy it to `/etc/nginx/conf.d/` and reload. What is gained and what is lost is clear: the domain
+starts showing the real application, with mail still pending.
 
-## 5. Las migraciones
+## 5. The migrations
 
-**Un archivo por versión**, y el nombre es la versión que se publica: **tres dígitos**,
-`v1.0.0.sql`, `v1.1.0.sql`, `v1.2.0.sql`… El archivo y la etiqueta de git que marca esa versión
-llevan el mismo número, así que mirando el tag se sabe qué migración le toca.
+**One file per version**, and the name is the version that is published: **FEATURE.PATCH**,
+`v1.0.sql`. A new `vFEATURE.PATCH.sql` is created only when the responsible authorizes a version change
+carry the same number, so by looking at the tag you know which migration applies.
 
-**Y un archivo de datos de ejemplo por versión, con `_dev` detrás del nombre** (`v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql`):
-dónde van las cuentas y los tickets con los que se trabaja en desarrollo. **Ese archivo no se aplica
-nunca en producción**, y por eso lleva el sufijo bien visible.
+The first number identifies a new feature and the second a patch. The single base `v1.0.sql` contains
+the whole current schema; older intermediate files are not kept.
 
-| Momento | Qué se aplica |
+**And an example data file per version, with `_dev` behind the name** (`v1.0_dev_en.sql` or `v1.0_dev_es.sql`):
+that is where the accounts and tickets you work with in development go. **That file is never applied
+in production**, and that is why it carries the suffix clearly visible.
+
+| Moment | What is applied |
 | --- | --- |
-| **En desarrollo, al empezar** | `docker compose -f dev.yml up -d --build` aplica `v1.0.0.sql` automáticamente antes del backend. `run --rm migrate` permite repetirlo. Los ejemplos son **aparte** (sección 3.3) |
-| **Hasta la 1.0.0** | `backend/migrations/v1.0.0.sql`, todas las veces que haga falta en desarrollo |
-| **Al cerrar la 1.0.0** | El mismo archivo, **una sola vez** en producción |
-| **Después de la 1.0.0** | Un archivo por versión, aplicados **en orden**, sin saltarse ninguno |
+| **In development, at the start** | `docker compose -f dev.yml up -d --build` applies `v1.0.sql` automatically before the backend. `run --rm migrate` allows repeating it. The examples are **separate** (section 3.3) |
+| **Base 1.0** | `backend/migrations/v1.0.sql`, the only schema file |
+| **When closing 1.0** | The same file, **only once** in production |
+| **After 1.0** | One file per FEATURE.PATCH version, applied **in order**, without skipping any |
 
-**Un archivo por versión y no uno por cambio**: el archivo cuenta la historia completa de esa
-versión, se revisa de una vez y se aplica de una vez. Un archivo por cada cambio menudea el
-despliegue y llena `migrations/` de retales.
+**One file per version and not one per change**: the file tells the complete history of that
+version, is reviewed at once and applied at once. One file per change makes the
+deployment piecemeal and fills `migrations/` with scraps.
 
-**Cada versión trae su archivo de esquema y, si hace falta, su archivo de ejemplos**, y cada uno dice para qué es:
+**Each version brings its schema file and, if needed, its examples file**, and each one says what it is for:
 
-| Archivo | Qué lleva | Dónde se aplica |
+| File | What it carries | Where it is applied |
 | --- | --- | --- |
-| `v1.0.0.sql` | Las tablas, los índices y sus restricciones **y lo que la aplicación necesita para funcionar**: las dos filas de configuración —la de la instalación y la de los tickets— y las veinte plantillas de correo. Sin la fila de configuración no se puede leer ni el idioma ni el nombre; sin plantilla no sale ningún correo | **Desarrollo y producción** |
-| `v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql` | Los **datos de ejemplo**: once cuentas (cinco que piden, tres de Soporte y tres de Desarrollo), 25 tickets con su historia —asignaciones, reasignaciones, comentarios, escalados con su interno, adjuntos— y el contador de la numeración | **Sólo desarrollo**, con `docker compose -f dev.yml run --rm seed-en|seed-es` (`scripts/dev-seed-en.sh` o `scripts/dev-seed-es.sh` en Linux y macOS) |
+| `v1.0.sql` | The complete consolidated schema, including the SLA settings, notification log and mail templates: tables, indexes, constraints, settings, mail templates, subcategories, comment visibility, shared internal close, request types, systems and reclassification | **Development and production** |
+| `v1.0_dev_en.sql` or `v1.0_dev_es.sql` | The **example data**: eleven accounts (five requesters, three Support and three Development), 29 tickets with their history —assignments, reassignments, comments, escalations with their internal ticket, attachments—, **six subcategories** (General and Printers have none), the numbering counter and **the demo summaries** of all of them | **Only development**, with `docker compose -f dev.yml run --rm seed-en|seed-es` (`scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh` on Linux and macOS) |
 
-**El guion borra también los resúmenes del motor de IA** (`ai_insights`): la tabla se lleva **por número
-de ticket**, y los datos de ejemplo **vuelven a emitir los mismos números**, así que una fila vieja se
-pegaría a un ticket nuevo y enseñaría el motivo de otro (`docs/modules/ai.md`, sección 4).
+**The script deletes and recreates the AI engine summaries** (`ai_insights`): the table is kept **by
+ticket number**, and the example data **re-issues the same numbers**, so an old row would stick to a
+new ticket and show the reason of another (`docs/modules/ai.md`, section 4). That is why they are
+deleted at the start and inserted at the end of the example file, already written and in the seeder
+language. **They are not a real generation**: they are marked as `demo`, and the engine still writes
+the summaries of new tickets.
 
-**La separación no es de forma**: lo que hay en el `_dev` **borra y vuelve a crear** el contenido de
-trabajo —tickets incluidos—, así que no puede ser algo que se aplique solo por desplegar. En
-desarrollo se aplica cuando se quiere volver a un entorno conocido.
+**The separation is not for form**: what is in `_dev` **deletes and recreates** the working
+content —tickets included—, so it cannot be something applied just by deploying. In
+development it is applied when you want to return to a known environment.
 
-**Una migración también puede cambiar datos, y esta los cambia**: el 2026-09-26 el texto de los
-tickets y de los comentarios **pasó de texto plano a HTML** (`docs/modules/tickets.md`, sección 2.3),
-así que `v1.0.0.sql` **convierte lo que ya existe** en su sección de puesta al día: escapa los
-caracteres que el HTML se come (`&`, `<`, `>`), cambia los saltos de línea por `<br>` y **envuelve el
-resultado en un párrafo** (`<p>…</p>`).
-   - **La condición es «no tiene ni `<` ni `&`», y no «no empieza por `<`»** (corregido el
-     2026-09-26, en el mismo trabajo que metió los adjuntos dentro del texto). Con la condición
-     vieja —«este texto no es HTML todavía», preguntado por su primera letra—, un cuerpo escrito por
-     el editor **empezaba por su texto y llevaba etiquetas dentro** («Mira lo que me
-     sale.<img data-adjunto="captura.png">»), así que volvía a entrar, se escapaba entero y las
-     referencias a los adjuntos quedaban como texto literal: **aplicar el archivo dos veces rompía
-     lo que el editor escribe**, que es lo contrario de lo que esta sección promete. Ahora sólo se
-     convierte lo que puede ser texto plano de antes, porque un texto del editor **siempre lleva `&`
-     o `<`** —escapa el `&` y el `<` al guardarlos, y mete etiquetas en cuanto hay formato o un
-     adjunto— y un texto ya convertido empieza por `<p>`.
-     - Lo que la condición deja fuera, y se dice: un texto antiguo que **llevara un `<` o un `&` a
-       mano** no se toca y se lee sin formato. **El `<p>` sigue puesto** —es cómo se lee un texto como
-       un párrafo—, pero ya no es lo que sostiene la idempotencia.
-     - **Comprobado aplicando el archivo entero dos veces** sobre desarrollo: la segunda pasada deja
-       las dos conversiones en **`UPDATE 0`**, y un cuerpo con una imagen dentro —el que escribe el
-       editor— **no se toca**. Es la comprobación que hay que repetir si esta sección se vuelve a
-       tocar.
-   Es una
-conversión **de una sola dirección** —el texto se lee igual que antes, ahora con formato—, se aplica
-sola al aplicar el archivo y **en producción no toca nada**, porque allí no hay todavía ningún ticket.
-Lo que hay que tener presente es que **las copias anteriores a ese día tienen el texto plano**: una
-restauración vieja se vería igual, sin formato, y hay que volver a aplicar la migración para ponerla al
-día.
+**A migration can also change data, and this one does**: on 2026-09-26 the text of
+tickets and comments **went from plain text to HTML** (`docs/modules/tickets.md`, section 2.3),
+so `v1.0.sql` **converts what already exists** in its update section: it escapes the
+characters HTML eats (`&`, `<`, `>`), changes line breaks for `<br>` and **wraps the
+result in a paragraph** (`<p>…</p>`).
+   - **The condition is "has neither `<` nor `&`", and not "does not start with `<`"** (corrected on
+     2026-09-26, in the same work that put the attachments inside the text). With the old condition
+     —"this text is not HTML yet", asked by its first letter—, a body written by
+     the editor **started with its text and carried tags inside** («Mira lo que me
+     sale.<img data-adjunto="captura.png">»), so it came back in, was escaped whole and the
+     attachment references were left as literal text: **applying the file twice broke
+     what the editor writes**, which is the opposite of what this section promises. Now only
+     what can be plain text from before is converted, because an editor text **always carries `&`
+     or `<`** —it escapes `&` and `<` when saving them, and inserts tags as soon as there is formatting or an
+     attachment— and an already converted text starts with `<p>`.
+     - What the condition leaves out, and it is said: an old text that **carried a `<` or an `&` by
+       hand** is not touched and is read without formatting. **The `<p>` is still there** —it is how a text is read as
+       a paragraph—, but it is no longer what sustains idempotence.
+     - **Checked by applying the whole file twice** on development: the second pass leaves
+       both conversions at **`UPDATE 0`**, and a body with an image inside —the one the
+       editor writes— **is not touched**. It is the check that has to be repeated if this section is touched
+       again.
+   It is a
+one-way conversion —the text is read the same as before, now with formatting—, it is applied
+on its own when applying the file and **in production it touches nothing**, because there is no ticket there yet.
+What has to be kept in mind is that **backups before that day have the plain text**: an old
+restore would look the same, without formatting, and the migration has to be applied again to bring it
+up to date.
 
-**Con tabla de control**: `schema_migrations` registra versión, archivo, SHA-256 y fecha. Los archivos
-siguen siendo idempotentes, pero sólo se aplican los pendientes; el checksum impide cambiar una
-versión publicada. La excepción es la versión actual mientras `Development=true`, que puede
-reaplicarse durante su construcción.
+**With a control table**: `schema_migrations` records version, file, SHA-256 and date. The files
+are still idempotent, but only the pending ones are applied; the checksum prevents changing a
+published version. The exception is the current version while `Development=true`, which can be
+reapplied while it is being built.
 
-Y para saber qué versión está publicada no hay que adivinar: lo dicen **la etiqueta de git y el
-`BUILD_INFO`** del despliegue (sección 4.2). Aplicar de más es inofensivo; aplicar de menos se ve
-enseguida, porque la aplicación pedirá una tabla que no existe —`installation_settings`, `ai_insights`…—
-y la base responderá `relación "…" does not exist` (sección 3.3).
+And to know which version is published there is no need to guess: **the git tag and the
+`BUILD_INFO`** of the deployment say it (section 4.2). Applying too much is harmless; applying too little is seen
+right away, because the application will ask for a table that does not exist —`installation_settings`, `ai_insights`…—
+and the database will answer `relación "…" does not exist` (section 3.3).
 
-Nunca `AutoMigrate`, nunca un `ALTER` a mano, nunca un paso que no esté en un archivo del
-repositorio.
+Never `AutoMigrate`, never a manual `ALTER`, never a step that is not in a file in the
+repository.
 
-## 6. Las copias de seguridad
+## 6. The backups
 
-**Lo que no se puede reconstruir es la base de datos**, así que es lo que se copia solo: un volcado
-al día, con **catorce días de retención**, en el `cron` del servidor.
+**What cannot be rebuilt is the database**, so that is what is backed up on its own: one dump
+a day, with **fourteen days of retention**, in the server's `cron`.
 
 ```bash
 ./scripts/backup-db.sh            # el entorno de desarrollo
 ./scripts/backup-db.sh prod       # producción
 ```
 
-Lo que hace, en este orden (y si algo falla, **no deja una copia a medias**: borra lo que haya
-escrito y sale con error):
+What it does, in this order (and if anything fails, **it does not leave a half-made backup**: it deletes what it has
+written and exits with an error):
 
-1. **Comprueba que la base está levantada.** Sin ella no hay nada que copiar.
-2. **Vuelca la base** con `pg_dump -Fc` **dentro del contenedor** —el formato comprimido de
-   PostgreSQL, que se restaura con `pg_restore`— y lo deja en la carpeta de copias con la fecha en el
-   nombre: `/srv/catalina-support/backups/catalina_support_20260925_033000.dump`.
-3. **Comprueba que el volcado se puede leer** (`pg_restore --list`). Una copia que no se puede
-   restaurar no es una copia, y eso hay que saberlo hoy y no el día que haga falta.
-4. **Borra las copias de más de catorce días** y dice cuántas quedan.
+1. **Checks that the database is up.** Without it there is nothing to copy.
+2. **Dumps the database** with `pg_dump -Fc` **inside the container** —PostgreSQL's compressed
+   format, which is restored with `pg_restore`— and leaves it in the backups folder with the date in the
+   name: `/srv/catalina-support/backups/catalina_support_20260925_033000.dump`.
+3. **Checks that the dump can be read** (`pg_restore --list`). A backup that cannot be
+   restored is not a backup, and that has to be known today and not the day it is needed.
+4. **Deletes backups older than fourteen days** and says how many remain.
 
-**No copia `_files`**, y es a propósito (corrección del responsable, 2026-09-25): **los adjuntos de
-los tickets y los documentos que sube la gente no se borran nunca**, y copiarlos es cosa de soporte
-manual cuando haga falta. El script se ocupa de la base y de nada más. Cuando haya que llevarse los
-archivos —a otro servidor, a un disco, a una revisión—, se copian desde la máquina como cualquier
-carpeta, respetando lo que hay dentro:
+**It does not copy `_files`**, and it is on purpose (correction of the owner, 2026-09-25): **the attachments of
+the tickets and the documents people upload are never deleted**, and copying them is a matter of manual
+support when needed. The script takes care of the database and nothing else. When the files have to be taken
+away —to another server, to a disk, to a review—, they are copied from the machine like any other
+folder, respecting what is inside:
 
 ```bash
 cp -a /srv/catalina-support/source/_files/. /srv/catalina-support/backups/_files/
 ```
 
-**Y un aviso que conviene tener delante el día de una restauración de verdad**: en la base van las
-**filas** de los adjuntos, y los archivos van aparte. Restaurar sólo la base deja una instalación con
-adjuntos que **no se pueden abrir**, porque su archivo no está. Cuando haya que volver atrás de
-verdad, se restauran las dos cosas: la base **y** `_files`.
+**And a warning that is worth having in front of you on the day of a real restore**: in the database go the
+**rows** of the attachments, and the files go separately. Restoring only the database leaves an installation with
+attachments that **cannot be opened**, because their file is not there. When a real rollback is needed,
+both things are restored: the database **and** `_files`.
 
-**Y el segundo aviso, confirmado por el responsable el 2026-09-25**: desde que el directorio de la
-organización y Keycloak se configuran desde la pantalla, **sus secretos —la contraseña de la cuenta de
-servicio y el secreto del cliente— viven en la base**, así que **una copia de la base es un secreto
-más**: quien la tenga puede hablar con el directorio y con el reino. Es el precio de poder cambiarlos
-sin entrar por SSH, y por eso las copias viven donde viven, con los permisos de la máquina y sin salir
-de ella.
+**And the second warning, confirmed by the owner on 2026-09-25**: since the organization
+directory and Keycloak are configured from the screen, **their secrets —the service account
+password and the client secret— live in the database**, so **a database backup is one more
+secret**: whoever has it can talk to the directory and to the realm. It is the price of being able to change them
+without going in through SSH, and that is why the backups live where they live, with the machine's permissions and without leaving
+it.
 
-**Dónde viven las copias**: `/srv/catalina-support/backups/`, fuera del repositorio y con las
-copias de los otros proyectos de la máquina. El script escribe lo que hace por la salida estándar, y
-el `cron` lo recoge en `copias.log`, ahí mismo:
+**Where the backups live**: `/srv/catalina-support/backups/`, outside the repository and with the
+backups of the other projects on the machine. The script writes what it does to standard output, and
+the `cron` collects it in `copias.log`, right there:
 
 ```cron
 30 3 * * * /srv/catalina-support/source/scripts/backup-db.sh dev  >> /srv/catalina-support/backups/copias.log 2>&1
 45 3 * * * /srv/catalina-support/source/scripts/backup-db.sh prod >> /srv/catalina-support/backups/copias.log 2>&1
 ```
 
-**Las dos bases se copian**, y a horas distintas para que no compitan: la de desarrollo a las 3:30 y
-la de **producción a las 3:45**. La de producción se copió y se comprobó el 2026-09-25 —el volcado se
-puede leer y lleva sus trece tablas—, y desde ese día está en el `cron`.
+**Both databases are backed up**, and at different times so they do not compete: development at 3:30 and
+**production at 3:45**. Production was backed up and checked on 2026-09-25 —the dump can
+be read and carries its thirteen tables—, and since that day it is in the `cron`.
 
-**Las copias de las dos bases se llaman igual**, porque la base se llama igual en los dos entornos
-(`catalina_support`): lo que las distingue es la fecha y la hora del nombre. Si algún día hay que
-saber de cuál es una copia, se mira el contenido —la de producción no tiene cuentas y la de desarrollo
-tiene las once de ejemplo—. Queda dicho aquí **en vez de inventar un nombre distinto**: renombrar el
-archivo obligaría a tocar también la restauración, y no aporta nada que el contenido no diga.
+**The backups of the two databases have the same name**, because the database has the same name in both environments
+(`catalina_support`): what distinguishes them is the date and time in the name. If some day you have to
+know which one a backup is from, look at the content —production's has no accounts and development's
+has the eleven examples—. It is stated here **instead of inventing a different name**: renaming the
+file would also force touching the restore, and it adds nothing that the content does not say.
 
-**Restaurar**, cuando haga falta: se crea una base y se vuelca dentro. Con `--no-owner`, porque el
-dueño de las tablas de una copia no tiene por qué ser el de la base donde se restaura.
+**Restoring**, when needed: a database is created and the dump is loaded into it. With `--no-owner`, because the
+owner of the tables of a backup does not have to be the owner of the database where it is restored.
 
 ```bash
 docker compose -f dev.yml exec database psql -U catalina_support -d postgres -p 11003 \
@@ -804,78 +495,78 @@ docker compose -f dev.yml exec database pg_restore -U catalina_support -d restau
   --no-owner < /srv/catalina-support/backups/catalina_support_20260925_033000.dump
 ```
 
-**Lo que está probado y lo que no.** El 2026-09-25 se comprobó, contra el entorno de desarrollo: que
-el script deja su copia, que la copia **se restaura** en una base nueva —**11 tablas y los mismos
-registros** que la de verdad, contados uno a uno— y que la retención borra lo que pasa de catorce
-días sin tocar lo demás. **Lo que no está probado es en producción**, porque no hay producción: el
-script tiene su rama para `prod` escrita y sin estrenar, y el día del despliegue se prueba allí.
+**What is tested and what is not.** On 2026-09-25 it was checked, against the development environment: that
+the script leaves its backup, that the backup **is restored** into a new database —**11 tables and the same
+records** as the real one, counted one by one— and that retention deletes what is older than fourteen
+days without touching the rest. **What is not tested is in production**, because there is no production: the
+script has its branch for `prod` written and never used, and on deployment day it is tested there.
 
-## 7. Las variables de entorno
+## 7. The environment variables
 
-Cada grupo lo documenta quien lo usa, y aquí sólo se dice dónde vive:
+Each group is documented by whoever uses it, and here it is only said where it lives:
 
-| Grupo | Quién lo documenta |
+| Group | Who documents it |
 | --- | --- |
-| `ENVIRONMENT`, `PROJECT_NAME`, `LOGS_FOLDER`, `TIMEZONE` (los de `go-logs`) | `docs/arquitectura.md`, sección 8 |
-| `APP_PORT`, `POSTGRES_HOST`, `PGPORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docs/arquitectura.md`, sección 10 |
-| `FILES_PATH` | `docs/modules/tickets.md`, sección 2.3 |
-| `ADMIN_PASSWORD` | `docs/usuarios-y-permisos.md`, sección 8 |
-| `TOKEN_SECRET` | `docs/usuarios-y-permisos.md`, sección 6 |
-| `KEYCLOAK_ADMIN_PASSWORD` | La contraseña del administrador del **Keycloak de desarrollo** (sólo lo lee `dev.yml`, no el backend) |
+| `ENVIRONMENT`, `PROJECT_NAME`, `LOGS_FOLDER`, `TIMEZONE` (the `go-logs` ones) | `docs/arquitectura.md`, section 8 |
+| `APP_PORT`, `POSTGRES_HOST`, `PGPORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docs/arquitectura.md`, section 10 |
+| `FILES_PATH` | `docs/modules/tickets.md`, section 2.3 |
+| `ADMIN_PASSWORD` | `docs/usuarios-y-permisos.md`, section 8 |
+| `TOKEN_SECRET` | `docs/usuarios-y-permisos.md`, section 6 |
+| `KEYCLOAK_ADMIN_PASSWORD` | The password of the **development Keycloak** administrator (only `dev.yml` reads it, not the backend) |
 
-**Y dos cosas que dejaron de ser variables de entorno el 2026-09-25**: el **directorio de la
-organización** y **Keycloak** (`LDAP_*` y `OIDC_*`). Ahora viven en la base —`directory_settings` y
-`keycloak_settings`— y se configuran desde la pantalla de Configuración, con su botón de «Probar la
-conexión» (`docs/modules/settings.md`, sección 5.8). **No queda ninguna por entorno para esos dos
-caminos**: si se ven `LDAP_*` u `OIDC_*` en un archivo de entorno, son restos de una versión anterior
-y no las lee nadie. Y una consecuencia que hay que tener presente: **los secretos de los dos caminos
-van dentro de la copia de la base**, así que esa copia es un secreto más (sección 6).
+**And two things that stopped being environment variables on 2026-09-25**: the **organization
+directory** and **Keycloak** (`LDAP_*` and `OIDC_*`). Now they live in the database —`directory_settings` and
+`keycloak_settings`— and are configured from the Settings screen, with its «Test
+connection» button (`docs/modules/settings.md`, section 5.8). **None remains per environment for those two
+paths**: if `LDAP_*` or `OIDC_*` are seen in an environment file, they are leftovers from a previous version
+and nobody reads them. And a consequence that has to be kept in mind: **the secrets of the two paths
+go inside the database backup**, so that backup is one more secret (section 6).
 
-**Y el correo saliente tampoco es una variable de entorno**: vive en `installation_settings.smtp_*` y
-se configura en la vista de primer arranque o en Configuración; las variables `SMTP_*` se retiraron
-(`docs/arquitectura.md`, sección 9). En desarrollo lo deja puesto
-`backend/migrations/v1.0.0_dev_en.sql` o `backend/migrations/v1.0.0_dev_es.sql`, apuntando al buzón de pruebas del `dev.yml` (`mail`, web en
+**And outgoing mail is not an environment variable either**: it lives in `installation_settings.smtp_*` and
+is configured in the first-start view or in Settings; the `SMTP_*` variables were removed
+(`docs/arquitectura.md`, section 9). In development it is left set by
+`backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`, pointing to the test mailbox of `dev.yml` (`mail`, web at
 `127.0.0.1:11004`).
 
-Reglas que valen para los dos entornos:
+Rules that apply to both environments:
 
-- **Sólo lo que cambia por entorno es variable.** Lo que vale lo mismo en los dos se escribe como
-  constante en el código.
-- **`config/env/dev.env` se versiona** porque no tiene secretos reales: son credenciales de
-  contenedores locales.
-- **`config/env/prod.env` no se versiona**, y ninguno de sus valores aparece en la documentación ni
-  en el código. Hay una plantilla (`prod.env.example`) con la lista de lo que hace falta.
-- **Si una variable deja de tener consumidor, se borra**: del código, de los env, de los compose y de
-  la documentación, en el mismo cambio.
-- **Añadir una variable obligatoria no basta con escribirla en el env**: los contenedores leen su
-  entorno **al crearse**, así que uno que lleve horas levantado no la tiene y el backend se negará a
-  arrancar —que es lo que debe hacer—. Hay que recrear el servicio, no sólo reiniciarlo:
+- **Only what changes per environment is a variable.** What is worth the same in both is written as a
+  constant in the code.
+- **`config/env/dev.env` is versioned** because it has no real secrets: they are credentials of
+  local containers.
+- **`config/env/prod.env` is not versioned**, and none of its values appears in the documentation or
+  in the code. There is a template (`prod.env.example`) with the list of what is needed.
+- **If a variable stops having a consumer, it is deleted**: from the code, from the envs, from the compose files and from
+  the documentation, in the same change.
+- **Adding a mandatory variable is not enough to write it in the env**: the containers read their
+  environment **when they are created**, so one that has been up for hours does not have it and the backend will refuse to
+  start —which is what it should do—. The service has to be recreated, not just restarted:
 
 ```bash
 docker compose -f dev.yml up -d backend      # recrea el contenedor con el entorno nuevo
 ```
 
-  Comprobado el 2026-09-23 al añadir `TOKEN_SECRET`: con el contenedor viejo, el backend respondía
-  «no se puede firmar la sesión: falta TOKEN_SECRET» y nginx devolvía 502 hasta recrearlo.
-- **Lo mismo vale para las dependencias del frontend**: el servidor de desarrollo de Angular
-  **cachea el resultado de Tailwind**, así que uno que estuviera levantado antes de instalar
-  `tailwindcss` sigue sirviendo la hoja **sin ninguna utilidad generada** —la página se ve como
-  texto sin estilos— hasta que se reinicia. Pasó el 2026-09-23, con el servidor llevando un día en
-  pie. Si la interfaz se ve sin estilos después de tocar dependencias o la configuración de
-  Tailwind:
+  Checked on 2026-09-23 when adding `TOKEN_SECRET`: with the old container, the backend answered
+  «no se puede firmar la sesión: falta TOKEN_SECRET» and nginx returned 502 until it was recreated.
+- **The same applies to the frontend dependencies**: the Angular development server
+  **caches the Tailwind result**, so one that had been up before installing
+  `tailwindcss` keeps serving the sheet **without any generated utility** —the page looks like
+  text without styles— until it is restarted. It happened on 2026-09-23, with the server having been up for a day.
+  If the interface looks unstyled after touching dependencies or the
+  Tailwind configuration:
 
 ```bash
 docker compose -f dev.yml restart frontend
 ```
 
-## 8. nginx y los certificados
+## 8. nginx and the certificates
 
-- Los vhosts son **copias** de `config/nginx/` en `/etc/nginx/conf.d/`: si se cambia uno en el
-  repositorio, hay que volver a copiarlo y recargar (los comandos están en `AGENTS.md`).
-- Los certificados se **renuevan solos** (certbot con el plugin `webroot`, un certificado por
-  dominio). La renovación no necesita intervención porque los dos vhosts sirven
-  `/.well-known/acme-challenge/` en el puerto 80.
-- **Comprobar que sigue vivo**, de vez en cuando y siempre antes de un despliegue:
+- The vhosts are **copies** of `config/nginx/` in `/etc/nginx/conf.d/`: if one is changed in the
+  repository, it has to be copied again and reloaded (the commands are in `AGENTS.md`).
+- The certificates **renew themselves** (certbot with the `webroot` plugin, one certificate per
+  domain). Renewal needs no intervention because both vhosts serve
+  `/.well-known/acme-challenge/` on port 80.
+- **Check that it is still alive**, from time to time and always before a deployment:
 
 ```bash
 sudo certbot certificates | grep -A2 catalina
@@ -883,42 +574,42 @@ echo | openssl s_client -connect support.example.com:443 \
   -servername support.example.com 2>/dev/null | openssl x509 -noout -dates
 ```
 
-## 9. Las pruebas
+## 9. The tests
 
-Tres capas, de la más barata a la más lenta. Las tres se ejecutan **en los contenedores**.
+Three layers, from the cheapest to the slowest. All three run **in the containers**.
 
-### 9.1 Backend: `go test ./...`
+### 9.1 Backend: `cargo test --all-targets`
 
-Lo que se prueba, por orden de importancia:
+What is tested, in order of importance:
 
-1. **La máquina de estados de los tickets**: qué transiciones existen, quién puede cada una y, sobre
-   todo, **las ocho reglas de sincronización** (`docs/propósito-y-alcance.md`). Es la lógica más
-   delicada del sistema y la que peor se ve a simple vista: un ticket que se queda en `escalado` o
-   un principal que no vuelve a Soporte no salta hasta que alguien lo mira.
-2. **La numeración**: que dos tickets creados a la vez no saquen el mismo número, y que el número sea
-   inmutable aunque cambie el prefijo.
-3. **Los permisos**: que cada papel sólo pueda lo suyo, probado en los servicios y no sólo en la
-   interfaz.
-4. **La resolución del origen de una cuenta** al entrar: `local` contra la base, `ad` contra el
-   directorio, y las reglas de convivencia (`docs/usuarios-y-permisos.md`, sección 5).
+1. **The ticket state machine**: which transitions exist, who can do each one and, above
+   all, **the eight synchronization rules** (`docs/propósito-y-alcance.md`). It is the most
+   delicate logic in the system and the one that is hardest to see at a glance: a ticket that stays in `escalado` or
+   a main ticket that does not return to Support does not jump out until someone looks at it.
+2. **The numbering**: that two tickets created at the same time do not get the same number, and that the number is
+   immutable even if the prefix changes.
+3. **The permissions**: that each role can only do its own, tested in the services and not only in the
+   interface.
+4. **The resolution of the origin of an account** on login: `local` against the database, `ad` against the
+   directory, and the coexistence rules (`docs/usuarios-y-permisos.md`, section 5).
 
 ```bash
-docker compose -f dev.yml exec backend go test ./...
-docker compose -f dev.yml exec backend go vet ./...
+docker compose -f dev.yml exec backend cargo test --all-targets
+docker compose -f dev.yml exec backend cargo clippy --all-targets
 ```
 
 ### 9.2 Frontend: `npm test`
 
-Vitest, que es lo que trae Angular 22. Para lo que tiene lógica: servicios, guardas, y los
-componentes que calculan algo. **No se prueba el aspecto**: para eso están las pruebas de 8.3.
+Vitest, which is what Angular 22 brings. For what has logic: services, guards, and the
+components that calculate something. **Appearance is not tested**: that is what the tests of 8.3 are for.
 
 ```bash
 docker compose -f dev.yml exec frontend npm test -- --watch=false
 ```
 
-### 9.3 Interfaz: Playwright en una instalación desechable
+### 9.3 Interface: Playwright in a disposable installation
 
-Desde la raíz, sin arrancar ni modificar el entorno de desarrollo:
+From the root, without starting or modifying the development environment:
 
 ```text
 docker compose -f tests.yml --profile directory down -v
@@ -927,504 +618,765 @@ docker compose -f tests.yml run --rm e2e
 docker compose -f tests.yml --profile directory down -v
 ```
 
-Para incluir AD y Keycloak, sustituir el segundo comando por:
+To include AD and Keycloak, replace the second command with:
 
 ```text
 docker compose -f tests.yml --profile directory up -d --build database backend frontend mail ldap keycloak
 ```
 
-El runner conserva el código de salida de Playwright. Tras un fallo también se ejecuta la limpieza
-final; las capturas, trazas e informe permanecen en `tests/e2e/resultados/`. Cada pasada comienza
-retirando exclusivamente los volúmenes de este proyecto de pruebas, también tras una interrupción.
-No se cargan seeders: las cuentas y fixtures se crean por las APIs normales de la aplicación.
+The runner keeps Playwright's exit code. After a failure the final cleanup is also run; the screenshots, traces and report remain in `tests/e2e/resultados/`. Each pass begins by
+removing exclusively the volumes of this test project, also after an interruption.
+No seeders are loaded: the accounts and fixtures are created through the application's normal APIs.
 
-El origen de Chromium es `http://frontend.localhost:11001`: Docker declara el alias y el navegador
-lo resuelve al servicio `frontend` con `--host-resolver-rules`. El sufijo localhost habilita el
-portapapeles real sin modificar la seguridad de la aplicación. La IA permanece ausente por diseño.
+The Chromium origin is `http://frontend.localhost:11001`: Docker declares the alias and the browser
+resolves it to the `frontend` service with `--host-resolver-rules`. The localhost suffix enables the real
+clipboard without modifying the application's security. AI remains absent by design.
 
-La suite cubre cuentas locales, correo, configuración, permisos y tickets en PC y móvil.
-Los directorios se prueban una sola vez porque el protocolo no depende del ancho. Los casos de
-IA requieren un motor y se omiten en este entorno sin IA. La preparación verifica además el
-asistente antes de sellar, con capturas de ambos anchos. El historial de los hallazgos anteriores
-queda en las enmiendas de la cabecera; sus comandos contra desarrollo ya no son el procedimiento.
+The suite covers local accounts, mail, settings, permissions and tickets on PC and mobile.
+The directories are tested only once because the protocol does not depend on width. The AI cases
+require an engine and are skipped in this environment without AI. The preparation also verifies the
+wizard before sealing, with screenshots of both widths. The history of the previous findings
+remains in the header amendments; their commands against development are no longer the procedure.
 
-Verificado en Linux el 2026-10-03: suite con directorios, 193 aprobados, 20 omitidos y un
-acceso cancelado durante la recarga del frontend (salida 1, informe conservado). En una base
-nueva, sin directorios y con los archivos estables, ese caso pasó en PC y móvil: 2 aprobados
-y 24 omitidos por servicios ausentes, salida 0. La detección de LDAP ausente se corrigió al
-encontrar que su función de comprobación no se llamaba. Go y vet pasan; frontend: 216 pruebas.
-No se han ejecutado estas comprobaciones en Windows o macOS.
+Verified on Linux on 2026-10-03: suite with directories, 193 passed, 20 skipped and one
+access cancelled during the frontend reload (exit 1, report kept). On a new database,
+without directories and with stable files, that case passed on PC and mobile: 2 passed
+and 24 skipped due to missing services, exit 0. The detection of a missing LDAP was fixed when
+finding that its check function was not called. Go and vet pass; frontend: 216 tests.
+These checks have not been run on Windows or macOS.
 
-### 9.4 Arranque del backend aislado sin montaje anidado
+### 9.4 Isolated backend startup without nested mount
 
-La enmienda as-built de `docs/prueba-local.md`, sección 13, conserva los comandos de esta sección.
-Sólo cambia cómo arranca internamente el servicio `backend` de `tests.yml`: `go run .` en lugar del
-comando de Air de la imagen, sin `backend_tmp`. Esto evita escribir dentro del bind de código de sólo
-lectura y no cambia la preparación, los perfiles, los informes ni la limpieza.
+The as-built amendment of `docs/prueba-local.md`, section 13, keeps the commands of this section.
+Only how the `backend` service of `tests.yml` starts internally changes: `cargo run --bin catalina-support`
+with the source read-only and the Rust target/cache in named volumes. This avoids writing inside the read-only code bind
+and does not change the preparation, the profiles, the reports or the cleanup.
 
-La verificación parte siempre de `down -v`, reconstruye los servicios, espera la salud del backend,
-ejecuta al menos los recorridos afectados y termina con otro `down -v`. El compose final debe
-funcionar directamente, sin archivos de sobreescritura temporales.
+The verification always starts from `down -v`, rebuilds the services, waits for the backend's health,
+runs at least the affected walkthroughs and ends with another `down -v`. The final compose must
+work directly, without temporary override files.
 
-El repaso confirmó que no habrá recarga, volúmenes temporales ni cachés adicionales. No quedan
-decisiones abiertas propias del runbook.
+The review confirmed that there will be no reload, temporary volumes or additional caches. There are no
+open decisions of the runbook itself.
 
-Verificado en Linux el 2026-10-06 con el compose definitivo: desde una limpieza completa, los
-servicios `database`, `migrate`, `backend`, `frontend` y `mail` arrancaron sin el error OCI; la suite
-sin perfiles opcionales terminó con 177 casos aprobados y 39 omitidos, salida 0, y el `down -v` final
-eliminó contenedores, red y volúmenes. `docker compose -f tests.yml ps -a` quedó vacío.
+Verified on Linux on 2026-10-06 with the final compose: from a full cleanup, the
+services `database`, `migrate`, `backend`, `frontend` and `mail` started without the OCI error; the suite
+without optional profiles ended with 177 cases passed and 39 skipped, exit 0, and the final `down -v`
+removed containers, network and volumes. `docker compose -f tests.yml ps -a` was left empty.
 
-## 10. Lo que se decidió al repasar este documento
+## 10. What was decided when reviewing this document
 
-| # | Decisión | Quedó así |
+| # | Decision | It stayed like this |
 | --- | --- | --- |
-| 1 | **Las tres capas de pruebas** | Sí: unitarias de backend, unitarias de frontend y los cinco recorridos con **Playwright** contra desarrollo |
-| 2 | **La base de las pruebas del backend** | Una base aparte, `catalina_support_test`, en el mismo contenedor: las pruebas la vacían y no tocan los datos de desarrollo |
-| 3 | **Copias de seguridad** | `pg_dump` diario, con retención (14 días) y un script en `scripts/`, programado en el `cron` del servidor. **Corrección del responsable (2026-09-25)**: el script **no copia `_files`** —los adjuntos y los documentos se copian a mano cuando Soporte lo pida—, y **los adjuntos no se borran nunca**. Está en la sección 6 |
-| 4 | **Integración continua** | **Ninguna** en la 1.0.0: las pruebas se ejecutan a mano en los contenedores, como parte del trabajo |
-| 5 | **Las migraciones** | Un archivo por versión, tres dígitos, orden SemVer, historial y checksum en `schema_migrations`; el ejecutor aplica pendientes antes de arrancar la aplicación |
-| 6 | **Los datos de ejemplo, aparte** | **Decisión del responsable, 2026-09-25**: la 1.0.0 se cierra con **dos archivos** —`v1.0.0.sql`, con las tablas y lo que la aplicación necesita para funcionar en los dos entornos, y `v1.0.0_dev_en.sql` o `v1.0.0_dev_es.sql`, con once cuentas y 25 tickets que **sólo se aplican en desarrollo**—. Lo que la aplicación necesita para arrancar (las dos filas de configuración y las veinte plantillas de correo) **no es un dato de ejemplo** y se queda en el primero, porque en producción no hay quien lo siembre por otra vía |
-| 7 | **La limpieza de los logs** | **Manual**: `go-logs` no rota y no se le añade un script |
-
-## 11. Qué NO entra en la 1.0.0
-
-- **Integración continua y despliegue automático**: todo a mano, a propósito.
-- **Un entorno de staging**: desarrollo y producción, y nada en medio.
-- **Monitorización y alertas**: nadie avisa de que la web se ha caído. Enterarse es cosa de mirar.
-- **Alta disponibilidad**: un servidor, sin réplicas ni balanceo.
-- **Despliegue sin cortar el servicio**: reiniciar el backend corta lo que esté en curso, y se acepta.
-- **Copias de seguridad fuera del servidor**: el script las deja en el servidor; sacarlas es aparte.
-- **Rotación automática de logs** (ni por tamaño ni por antigüedad): la limpieza es manual, y la
-  carpeta `_logs` crece un archivo por día. Está escrito para que no sorprenda.
-- **Envío de logs a un servidor centralizado.**
-
-## 12. Qué habilita este documento
-
-Con `ambientes.md` aprobado, **la cadena de documentos está completa** y se puede empezar a
-implementar, en el orden que fija `docs/modules/tickets.md`: `auth`, `users` y `tickets`, con sus pruebas. El
-`scripts/prod-build.sh` y el de copias se escriben entonces, no antes.
-
-## 13. Operación implementada para la IA obligatoria
-
-### 13.1 Variables y secretos
-
-- `AI_CREDENTIAL_KEY`: 32 bytes aleatorios codificados en base64, distintos de `TOKEN_SECRET` y
-  obligatorios al arrancar el backend. Desarrollo tiene un valor local versionado. Cada producción
-  genera el suyo, por ejemplo con `openssl rand -base64 32`, y lo guarda en `config/env/prod.env`.
-- `AI_MANAGER_TOKEN`: secreto compartido entre backend y administrador local. Es obligatorio cuando
-  se usa la modalidad local y no llega al navegador.
-- `AI_URL` y `AI_MODEL` dejan de ser respaldo de una configuración vacía: la base probada es la
-  fuente única. `AI_PALABRAS` y el tiempo máximo pueden conservarse como límites operativos.
-
-La ausencia o formato inválido de `AI_CREDENTIAL_KEY` impide arrancar el backend. Una clave válida
-que no descifra una credencial existente deja la instalación en «IA requiere configuración» para
-que la cuenta de fábrica la reemplace. Las copias de PostgreSQL llevan el cifrado, pero no la clave
-maestra; ambas piezas se respaldan por separado.
-
-### 13.2 Motor local por entorno
-
-`ai.yml` se parametriza con el proyecto y la red del entorno, sin nombres globales compartidos.
-Desarrollo y producción tienen volúmenes de modelos distintos. Levantarlo no descarga nada hasta que
-`/setup` o `/settings` lo solicite; el 1.5B aparece seleccionado por defecto. En una máquina que no
-puede mantener ambos motores, el runbook indica apagar uno antes de levantar el otro.
-
-La operación habitual sigue siendo Compose: levantar, ver logs y bajar sin borrar modelos. La
-interfaz administra archivos dentro del volumen, no contenedores. Una descarga incompleta queda con
-nombre parcial, se reanuda y nunca se activa. Borrar el volumen sigue siendo una acción manual y
-destructiva fuera de la aplicación.
-
-### 13.3 Arranque nuevo y actualización
-
-La aplicación principal puede arrancar antes que el motor local para mostrar `/setup`. Si se elige
-local, el administrador debe estar accesible y completar descarga/activación antes de sellar. Si se
-elige proveedor o servidor propio, `ai.yml` no se levanta.
-
-En una actualización, la migración conserva una configuración existente que supere la generación de
-prueba. Una instalación sin ella queda restringida hasta que Administrador o cuenta de fábrica la
-configure; no se inventa una credencial ni se presupone que el contenedor local existe.
-
-### 13.4 Pruebas
-
-Las pruebas unitarias y de integración usan servidores HTTP falsos para los proveedores y archivos
-GGUF diminutos de prueba para el administrador. Playwright ofrece un servicio falso dentro de
-`tests.yml`, de modo que `/setup` pueda completar obligatoriamente el paso de IA sin internet,
-credenciales comerciales ni descargas de gigabytes. También prueba caída y recuperación.
-
-La verificación manual del catálogo real descarga y mide cada modelo por separado y registra tamaño,
-RAM, tiempo de carga y generación en `docs/modules/ai.md` antes de cerrar como as-built. No se prueba
-contra cuentas comerciales del proyecto.
-
-La operación local recupera trabajos acumulados automáticamente. Un proveedor comercial requiere
-que el Administrador confirme cada lote de recuperación después de ver su volumen estimado; las
-pruebas verifican que ninguna llamada del lote ocurra antes de esa confirmación.
-
-### 13.5 Fuera de alcance
-
-No se automatizan compra de créditos, límites de gasto, GPU, copias del volumen de modelos ni alta
-disponibilidad del motor. Los GGUF pueden volver a descargarse; el backup obligatorio sigue centrado
-en PostgreSQL y los adjuntos. El responsable decidió este alcance el 2026-10-06. El repaso cerró la
-generación y recuperación comercial, la clave obligatoria y la aceptación de licencias; no quedan
-decisiones abiertas; propuesta aprobada explícitamente.
-
-## 14. Verificación aislada implementada para el bloque 4
-
-Las pruebas unitarias levantan servidores `httptest` distintos para OpenAI, DeepSeek, compatible con
-OpenAI y Claude. Verifican ruta, cuerpo, autenticación, idioma, respuesta válida, respuesta demasiado
-grande y rechazo de redirecciones. No usan DNS público, internet, tokens ni cuentas comerciales.
-
-El administrador local admite sustitutos sólo dentro de sus pruebas para ejecutable, reloj/espera,
-memoria y descarga. Así se verifican reinicio con espera creciente, cancelación al cambiar de modelo,
-cgroup v1/v2, disco restante, parcial inválido, reanudación, checksum y límite de redirecciones. Los
-GGUF de prueba son mínimos y temporales.
-
-La prueba del supervisor usa esperas sustituibles y comprueba la serie 1, 2, 4… 60 segundos sin
-esperar tiempo real. La descarga falsa permite hasta cinco redirecciones HTTP/HTTPS, rechaza la sexta
-y cualquier otro esquema. Un archivo con tamaño correcto y checksum incorrecto se elimina antes del
-siguiente intento.
-
-`tests.yml` conserva su servidor compatible falso para `/setup`. Playwright no simula muerte de
-procesos ni descarga modelos reales; esas condiciones quedan en pruebas Go deterministas. El cierre
-ejecuta backend completo, `ai-manager`, las pruebas del frontend y Playwright en PC y móvil, y termina
-con `down -v --remove-orphans`. Los recuentos se anotan con el resultado real. Producción continúa
-aparcada hasta cerrar la versión 1.0.0.
-
-El responsable cerró el repaso el 2026-10-07 con 5A, 6A, 7A y 8A. No quedan decisiones abiertas en
-esta enmienda.
-
-## 15. Entorno desechable usado para modelos reales
-
-La validación usa nombres propios para proyecto, red y volumen, además de una base desechable para
-los recorridos de navegador. No cambia la configuración, el volumen de modelos ni los datos del
-desarrollo habitual. La aplicación y el administrador local se ejecutan con el mismo código e
-imágenes que se están validando.
-
-El recorrido comprueba `/setup` y `/settings` en PC y móvil. En `/setup` descarga, activa y prueba el
-modelo predeterminado antes de sellar. En `/settings` verifica catálogo, estados activo/sano,
-cambio entre 1.5B y 3B, prueba de generación y mensajes de error. El 7B se descarga y valida, pero
-la interfaz debe impedir su activación al no cumplirse la RAM requerida.
-
-La medición separa memoria de `llama-server` y memoria total del contenedor. Los tiempos se toman
-desde la solicitud hasta la salud y alrededor de cada petición de generación. Para probar el
-supervisor se termina sólo el proceso hijo; el administrador debe permanecer vivo y recuperar el
-modelo en no más de cinco minutos.
-
-Al cerrar, se guardan únicamente el informe y los comandos documentados. Se eliminan contenedores,
-red, base, adjuntos, logs y volumen de modelos del proyecto temporal. Un inventario posterior debe
-demostrar que no queda ningún recurso con sus nombres. Desarrollo y producción permanecen intactos;
-producción continúa aparcada hasta cerrar la versión 1.0.0.
-
-## 16. Reanudación completada después del hallazgo de memoria
-
-Las pruebas unitarias sustituyen lecturas de RSS, memoria efectiva, proceso y salud. Verifican que un
-destino imposible no detiene el origen y que cualquier fallo posterior a la parada lo restaura sano.
-Backend y frontend prueban el error estructurado y su toast con requerida/disponible.
-
-Después se reconstruye únicamente la imagen del administrador del proyecto
-`catalina-support-ai-block5` y se reutiliza `catalina_support_ai_models_block5`. Se activa 3B, se
-miden memoria, tiempos, doce generaciones y recuperación. Se comprueba el rechazo de 7B conservando
-3B sano y se repiten `/setup` o `/settings` sólo donde la corrección cambie el resultado, en PC y
-móvil.
-
-Al terminar se ejecuta la limpieza aprobada sobre los nombres explícitos del bloque 5. No se usa
-`down -v` sobre el proyecto habitual de pruebas. Los GGUF no se vuelven a descargar y producción
-permanece aparcada.
-
-La reanudación pasó las suites completas de `ai-manager` y backend, 220 pruebas unitarias del
-frontend y el recorrido afectado de `/settings` en PC y móvil. El entorno aislado se retiró al
-terminar y el inventario final no dejó contenedores, redes ni volúmenes con `block5`.
-
-## 17. Verificación aislada del bloque 6
-
-La revisión usa `tests.yml` y datos desechables. `/setup` se recorre desde una instalación vacía;
-después, una instancia reiniciada con los seeders opcionales aporta listas, estados, adjuntos,
-usuarios y tickets variados para el resto de pantallas. No se leen ni modifican los datos de
-desarrollo y no se usa producción.
-
-La matriz combina español e inglés, claro y oscuro de fábrica, y 1440×900, 768×1024 y 412×915. Los
-seis temas fijos pasan sus comprobaciones comunes de variables y contraste. Chromium es el navegador
-de ejecución; el código sigue usando HTML y CSS compatibles, pero Firefox y WebKit no forman parte
-del criterio de cierre de este bloque.
-
-El inventario se obtiene primero, sin corregir mientras se recorre una pantalla. Después se corrige
-por prioridad y se repite la matriz afectada. Las comprobaciones estables entran en las pruebas de
-componentes o Playwright; la revisión manual registra lo que no pueda expresarse con una aserción
-fiable. El cierre exige frontend unitario, Playwright en la matriz aprobada, `git diff --check` y
-cero hallazgos visuales o de accesibilidad abiertos.
-
-La limpieza final usa los nombres explícitos del proyecto desechable y retira contenedores, red,
-base, adjuntos, logs y cachés. No se ejecuta despliegue, no se abre el dominio y no se corrige el
-hallazgo conocido de `prod-build.sh` en este bloque.
-
-La ejecución real usó el proyecto Compose `catalina-support-block6`. Primero recorrió `/setup` sobre
-una base vacía y después aplicó el seeder oficial: 11 cuentas, 25 tickets y 5 adjuntos. La auditoría
-reproducible encontró y permitió corregir un único desbordamiento en `/users`; la repetición afectada
-y las 220 pruebas unitarias pasaron. La ejecución canónica terminó con **180 casos E2E aprobados y
-38 omisiones previstas**. El proyecto aislado se eliminó con sus volúmenes y producción permaneció
-sin tocar.
-
-## 18. Propuesta del bloque 8: entorno para el recorrido público
-
-La prueba usa los nombres que traen `dev.yml`, `ai.yml`, `active-directory.yml` y `keycloak.yml`,
-porque cambiar nombres o montar un compose alternativo dejaría de validar el README. Por ello no se
-ejecuta en paralelo con el desarrollo habitual.
-
-Antes de comenzar se registra el inventario de contenedores, redes, volúmenes e imágenes de
-Catalina Support.
-Los compose conocidos se bajan con sus opciones de eliminación de volúmenes; el volumen local de
-modelos también se elimina. `_files` y `_logs` del desarrollo son desechables en este bloque y se
-vacían. La limpieza se limita a nombres y rutas explícitos del proyecto: nunca usa prefijos amplios
-ni toca recursos de otras aplicaciones.
-
-El clon temporal procede de la URL pública y se fija al commit que `main` publique al comenzar. Los
-únicos cambios admitidos dentro de esa carpeta son efectos esperados de los comandos documentados:
-directorios de logs, adjuntos y artefactos ignorados. Cualquier edición manual del clon invalida la
-pasada y obliga a repetirla.
-
-La evidencia registra versiones, commit, comandos, tiempos activos y automáticos, estados de salud,
-conteos y el inventario anterior y posterior. No conserva secretos ni el modelo. Al cerrar se bajan
-los cuatro compose, se eliminan volúmenes, imágenes propias y la carpeta temporal, y se verifica que
-no quede ningún recurso creado por el recorrido. No se restaura el desarrollo anterior: sus datos
-fueron declarados desechables por el responsable.
-
-La pasada original validó Linux, Docker Compose, el acceso por `127.0.0.1:11001`, Mailpit y el motor
-local. Producción, nginx, certificados, dominio y proveedores externos permanecen fuera. La
-verificación del 2026-11-05 amplió la cobertura a **Windows con Docker Desktop WSL2**, incluida la GPU
-NVIDIA; macOS sigue fuera.
-
-## 19. Propuesta de entorno para repetir el bloque 8
-
-La pasada detenida retiró el proyecto `catalina-support-dev`, el proyecto de IA, sus redes y
-volúmenes, los 1,1 GB del modelo, las imágenes construidas y las carpetas temporales. El inventario
-posterior mostró sólo recursos anteriores a la auditoría; los tres contenedores detenidos, el volumen
-y las imágenes de producción permanecieron intactos.
-
-La repetición vuelve a ejecutar la sección 18 completa después de que la corrección llegue a
-`main`. No reutiliza modelo, base, cachés propias de Catalina Support ni clon. Conserva las mismas
-fronteras: nombres explícitos, sin poda global, sin respaldo de los datos desechables y sin tocar
-producción. Un nuevo hallazgo funcional vuelve a detener y limpiar la pasada antes de cualquier
-cambio de código.
-
-## 20. Disponibilidad TCP e historia de la migración manual
-
-La segunda pasada del bloque 8 sobre `main` (`80e01a75c7bc3b284778bcd214850efb0690714b`) se detuvo en el primer `docker compose -f dev.yml up -d --build`. El healthcheck declaró saludable a PostgreSQL mientras su servidor temporal de inicialización respondía por el socket local; `migrate`, que conecta por TCP, arrancó durante el cambio al servidor definitivo y recibió `connection refused`. El entorno y el clon se eliminaron por completo antes de proponer cambios.
-
-Los healthchecks de PostgreSQL en `dev.yml`, `tests.yml` y `prod.yml` comprobarán `127.0.0.1` y el puerto configurado. Así sólo habilitan dependencias cuando la misma vía TCP que usan otros contenedores acepta conexiones. `migrate` no incorpora esperas ni reintentos propios: desarrollo y pruebas conservan su migración automática y el backend continúa dependiendo de que termine correctamente.
-
-## 21. Entorno aprobado para la cuarta pasada del bloque 8
-
-La tercera pasada probó desde `main` una instalación vacía, Mailpit, el modelo 1.5B real, resumen y
-redacción, seeder, AD, Keycloak y regreso a local. La revisión final encontró los falsos errores
-descritos en `docs/arquitectura.md`; por la regla de cero hallazgos no se considera cerrada.
-
-Todos sus contenedores, redes, volúmenes, modelo, imágenes propias, clon y archivos temporales se
-eliminaron. El inventario final conservó únicamente los tres contenedores de producción que ya
-existían y que no fueron consultados ni modificados.
-
-Después de integrar la corrección en `main`, se repetirá completa la sección 18 desde otro clon y
-recursos nuevos. La inspección final exigirá que los recorridos exitosos no produzcan falsos errores
-de ausencia y que los errores reales sigan siendo visibles. Se mantienen tiempos, conteos, limpieza
-y todas las exclusiones ya aprobadas.
-
-La migración manual descrita originalmente en esta sección fue sustituida el 2026-10-20 por el
-ejecutor de la sección 27. Se conserva este apartado como registro del hallazgo TCP que originó los
-healthchecks por `127.0.0.1`; ya no describe la operación vigente de producción.
-
-El seeder sigue siendo una acción voluntaria y aplica primero el esquema idempotente. No cambian los datos de ejemplo ni la política futura de un archivo por versión. Cuando exista una migración posterior se actualizarán el servicio y el runbook mediante su propio ciclo documental.
-
-La verificación automatizada reproduce una base nueva por TCP en desarrollo y pruebas. La
-verificación de producción inspecciona la configuración resuelta de Compose y ejecuta el servicio
-manual contra una base desechable, sin tocar el despliegue aplazado.
-
-### 20.1 Implementación y verificación
-
-Los tres healthchecks usan `127.0.0.1`. Una instancia desechable de `tests.yml` creó PostgreSQL desde
-cero, ejecutó `migrate` una vez, arrancó el backend después de su salida correcta y respondió salud
-`200`. Una copia temporal y aislada de `prod.yml` ejecutó el comando manual, confirmó
-`installation_settings` y eliminó su contenedor, red y volumen. Sin el perfil, la configuración
-resuelta de producción no incluye `migrate`; con él sí. `bash -n` y la validación de los tres
-archivos Compose terminaron limpias. Producción no se inició ni se modificó.
-
-## 22. Resultado de la cuarta pasada del bloque 8
-
-El commit público `b0898922f6d584d9b3349f2de82adc6046e82315` levantó correctamente `dev.yml`,
-`ai.yml`, `active-directory.yml` y `keycloak.yml` desde un clon nuevo. Desarrollo aplicó la
-migración automáticamente; IA descargó y ejecutó el modelo 1.5B; AD y Keycloak autenticaron y
-aprovisionaron cuentas; y el retorno al método local quedó comprobado. Los conteos y tiempos
-detallados viven en `docs/prueba-local.md`, sección 20.
-
-La revisión final de logs quedó vacía para errores de SQL, ausencias esperadas, pánicos y errores
-fatales. La limpieza bajó los cuatro proyectos por sus archivos Compose y eliminó sus volúmenes y
-redes. No se usó una poda global. Los recursos detenidos de producción se preservaron y no se
-ejecutaron `prod-build.sh`, la migración de producción, nginx, el dominio ni la etiqueta 1.0.0.
-
-## 23. Verificación de prioridades
-
-Backend cubre validación, autorización, transacción, aviso único, ticket cerrado y fallo SMTP contra
-PostgreSQL. Frontend cubre selector, chip accesible, edición, URL y toast de fallo. Playwright
-recorre creación, corrección por Soporte, lectura del Usuario, bandejas y Mailpit en PC y móvil; los
-permisos de Desarrollo sobre el interno y la conservación ante SMTP interrumpido se comprueban en
-backend. La suite de fronteras debe continuar limpia.
-
-La migración `v1.0.0.sql` se aplica dos veces sobre una base nueva. El seeder también se repite y
-conserva su carácter opcional e idempotente. No se ejecuta producción, no se abre el dominio y no se
-crea la etiqueta de versión.
-
-La verificación del 2026-10-14 ejecutó la suite backend completa, 228 pruebas del frontend y su
-compilación, además del recorrido E2E en PC y móvil. La pasada completa tuvo 181 casos aprobados y
-38 omisiones previstas; una recarga en vivo durante la revisión interrumpió un caso ajeno de
-Configuración, que después pasó aislado en una instancia recién creada. El recorrido focalizado de
-prioridades comprobó creación, edición, historial, URL recargable, lectura del Usuario y aviso único.
-La migración se reaplicó dos veces sin cambios y el seeder dos veces sin duplicados; quedaron 25
-tickets de ejemplo —2 críticos, 6 altos, 11 medios y 6 bajos— y 24 plantillas.
-
-## 24. Recarga del frontend en desarrollo
-
-El servicio `frontend` monta `./frontend` en `/app` y ejecuta `ng serve` con la configuración de
-desarrollo. La recarga en vivo y las actualizaciones HMR cuando aplican son comportamientos
-predeterminados del servidor de Angular; no se duplican como banderas en `dev.yml`. Tampoco se
-habilita polling: el observador actual detecta los cambios del volumen correctamente.
-
-La comprobación del 2026-10-15 observó en los logs **Changes detected**, reconstrucción completa y
-**Page reload sent to client(s)**. Tanto `/` como `styles.css` respondieron `Cache-Control: no-cache`,
-y el proyecto no registra Service Worker. Esto confirma que reiniciar contenedores no forma parte del
-flujo normal para cambios de componentes o utilidades Tailwind ya disponibles.
-
-Una pestaña que estuvo suspendida o perdió la conexión con el servidor de desarrollo puede no recibir
-el aviso de recarga. En ese caso se usa la recarga forzada del navegador o se abre una pestaña nueva.
-Reiniciar `frontend` se reserva para cambios de dependencias o configuración de Tailwind, conforme a
-la regla ya documentada en la sección 7. No se añaden cachés, sondeos ni procesos nuevos.
-
-## 25. Guía del README
-
-El README bilingüe conservará como camino local principal la instalación vacía mediante `/setup` y
-presentará el seeder como opción separada para explorar datos de ejemplo. Los comandos y valores
-proceden de este documento y de los archivos Compose vigentes; la reescritura no cambia contenedores,
-puertos, migraciones ni configuración.
-
-La guía corta de producción enlazará este runbook y enumerará, sin reemplazarlo: HTTPS, secretos no
-versionados, almacenamiento persistente, correo saliente real, copias verificadas, migración manual,
-construcción/publicación y comprobaciones de salud. Declarará que los datos de ejemplo nunca se
-aplican en producción. Los hallazgos y límites ya registrados en la sección 4 siguen vigentes; una
-portada más amigable no los convierte en capacidad implementada ni autoriza ejecutar producción.
-
-Después de la aprobación se restauró el desarrollo local con el seeder existente —operación
-destructiva ya documentada— y se comprobaron el nombre Catalina Support, los dos logos de fábrica y
-el color institucional `#1d4ed8`. La evidencia pública consta de una vista doble sin datos sensibles
-y una segunda captura del mismo ticket donde se leen `Summary`, `Last action` e `Improve with AI`.
-No se usó ni alteró producción para obtenerlas.
-
-## 26. Variante NVIDIA del motor local
-
-`ai.yml` continúa siendo el despliegue CPU y funciona mediante Docker en Linux, macOS y Windows.
-`ai-nvidia.yml` es una superposición opcional para **Linux y Windows con Docker Desktop WSL2**: usa
-la imagen CUDA del motor, reserva una GPU visible y mantiene el mismo volumen GGUF, red y token.
-
-Requisitos:
-
-- **Linux:** controlador NVIDIA compatible, NVIDIA Container Toolkit y el runtime NVIDIA comprobado
-  con `docker run --gpus all ... nvidia-smi`.
-- **Windows:** Docker Desktop con **backend WSL2**, controlador NVIDIA con soporte WSL2 y la GPU
-  visible dentro de Docker. No se usan contenedores Windows nativos; el motor sigue siendo Linux.
-- En ambos casos se levanta con `docker compose -f ai.yml -f ai-nvidia.yml up -d`. El compose CPU
-  sigue siendo el portable para Linux, macOS y Windows.
-
-La UI no instala controladores ni reinicia Compose. Si se solicita NVIDIA sin esa variante, el
-administrador responde capacidad ausente y la interfaz muestra el comando de despliegue. Auto usa
-CPU en el Compose normal y NVIDIA cuando la variante está disponible. Producción sólo cambia cuando
-su operador decide usar esa variante; este trabajo no la despliega.
-
-**Verificación real del 2026-11-05:** Docker Desktop WSL2, RTX A2000 12 GB, `effectiveAcceleration:
-nvidia`, modelo `qwen2.5-1.5b-instruct` activo y saludable, `/llama-server` usando ~1,3 GiB y unos
-140 tok/s en caliente. La suite completa en ese entorno terminó con 200 E2E aprobadas, 30 omitidas y
-0 fallos; AD/Keycloak, 17 aprobadas y 7 omitidas.
-
-## 27. Actualización autosuficiente y migraciones por versión
-
-La distribución instalable tendrá un único camino oficial de actualización: `scripts/update.sh`.
-El guion exige la rama `main`, un árbol limpio y una relación que pueda avanzar de forma rápida
-desde `origin/main`; si alguna condición no se cumple, se detiene sin cambiar archivos. Ejecuta
-`git fetch`, prepara y compila la nueva versión fuera de la instalación activa y conserva intacta
-la versión que está sirviendo si falla antes de migrar. No crea merges, no descarta cambios y no
-instala una rama distinta. La versión continúa siendo la constante indicada por el responsable;
-hoy permanece en `1.0.0`.
-
-El despliegue incorpora un contenedor de una sola ejecución construido con un comando pequeño en
-Go. Backend y frontend sólo arrancan después de que ese contenedor termine correctamente. En cada
-arranque, el ejecutor toma un advisory lock de PostgreSQL, lee exclusivamente archivos cuyo nombre
-sea `vMAJOR.MINOR.PATCH.sql`, valida su orden SemVer y sólo considera los que no superen la versión
-de la aplicación. Un archivo con versión posterior vuelve incoherente el paquete y bloquea el
-arranque. Los archivos `*_dev.sql` nunca son migraciones de producción y el seeder continúa siendo
-separado, opcional y explícito.
-
-`schema_migrations` registra una fila por versión con versión, nombre del archivo, SHA-256 y fecha
-de aplicación. Sólo existe un archivo por versión. El ejecutor es dueño de la transacción: cada SQL
-de esquema deja de incluir `BEGIN` y `COMMIT`; ejecutar su contenido y registrar la fila forman una
-única transacción. Si falla, revierte completa esa versión, no la registra, detiene la aplicación y
-escribe el archivo y el error sin revelar secretos. Para adoptar el control en bases existentes,
-`v1.0.0.sql` se vuelve a ejecutar idempotentemente y se registra; no se infiere ni marca una base
-incompleta como válida.
-
-Mientras `shared/version.Development` sea verdadero, el único archivo que puede cambiar es el de la
-versión actual. Si cambia su checksum, el ejecutor lo vuelve a aplicar idempotentemente y actualiza
-el registro dentro de la misma transacción. Al publicar la versión (`Development=false`), todos sus
-archivos son inmutables: cualquier checksum diferente bloquea el arranque. Una base que registre
-una versión superior a la aplicación también bloquea el arranque; no se admite degradación
-automática.
-
-Antes de la primera migración pendiente —y sólo entonces— se crea un `pg_dump -Fc`, se comprueba
-que puede leerse y se guarda en `/srv/catalina-support/backups/` con las versiones de origen y
-destino en el nombre. Usa la retención vigente de catorce días. Si el respaldo falla no se ejecuta
-SQL. Esta protección pertenece al propio camino de migración, por lo que también opera si alguien
-inicia Compose directamente y no sólo desde `update.sh`.
-
-Las migraciones publicadas son compatibles hacia atrás: retirar o renombrar una estructura se
-pospone al menos a una versión posterior a aquella en la que dejó de usarse. Así, si la migración
-termina pero la aplicación nueva no arranca, el operador puede restaurar temporalmente la versión
-anterior mientras diagnostica. No se restaura automáticamente la base: una restauración que
-sobrescriba datos requiere una decisión humana y el procedimiento documentado de la sección 6.
-
-Durante la preparación continúa sirviendo la versión anterior. La interrupción empieza, después de
-compilar todo, justo antes de publicar los artefactos y ejecutar respaldo y migración; la aplicación
-nueva sólo se activa después de que terminen correctamente. El registro de actualización incluye
-inicio y fin, versiones anterior y nueva, ruta del respaldo, migraciones y resultado. Excluye
-credenciales, contenido SQL sensible y variables secretas.
-
-Esta implementación sustituye la migración manual del perfil `migrate`, el orden manual del README
-y la detección de esquema pendiente como flujo normal. Conserva la salud como
-defensa diagnóstica, el respaldo diario existente, los datos de desarrollo separados y la política
-de un archivo por versión. El usuario podrá actualizar una instalación publicada sincronizando
-`main` mediante el guion y reconstruyendo los contenedores; reinicios posteriores sólo validarán el
-historial y no crearán respaldos ni repetirán migraciones sin cambios.
-
-La verificación real adoptó la base de desarrollo existente y dejó un único respaldo válido; una
-segunda ejecución no creó otro. Una base desechable nació desde cero, registró un checksum de 64
-caracteres y también quedó sin trabajo en el segundo arranque. Una migración deliberadamente rota
-creó su respaldo, falló, revirtió la tabla de prueba y conservó el checksum anterior. Pasaron las
-pruebas unitarias del ejecutor y la suite backend salvo el fallo ambiental ya conocido de reportería
-sin tickets sembrados. Los dos binarios de producción compilaron y el runtime confirmó `pg_dump 18`.
-
-## 28. Ejemplos explícitos por idioma
-
-`dev.yml` expone dos servicios de una sola ejecución: `seed-en` y `seed-es`. Sus comandos públicos
-son `docker compose -f dev.yml run --rm seed-en` y `docker compose -f dev.yml run --rm seed-es`;
-ninguno arranca con `up`. En Linux y macOS se ofrecen también `./scripts/dev-seed-en.sh` y
-`./scripts/dev-seed-es.sh`. Docker sigue siendo el camino portable para PowerShell, CMD y bash.
-
-El reinicio periódico de `demo.catalina-support.com` usa `seed-en`, conserva su horario y sus
-credenciales vigentes y deja tanto la interfaz como los ejemplos en inglés. Los seeders permanecen
-prohibidos en producción y fuera de los despliegues de desarrollo o demostración expresamente
-preparados para ellos.
-
-README, runbook y referencias cruzadas publican los servicios y guiones explícitos por idioma.
-Los archivos `v1.0.0_dev_en.sql` y `v1.0.0_dev_es.sql` son las dos vías de datos. El cambio no afecta despliegues
-de producción, TLS, DNS ni la frecuencia del reinicio público.
-
-El servicio anterior `seed` se retira: no queda como alias. El reinicio público sustituye su
-invocación por `seed-en` sin cambiar horario ni credenciales. El responsable cerró el repaso con
-1A–5A y no quedan decisiones abiertas.
-
-La verificación real ejecutó ambos servicios sobre bases desechables. Cada variante produjo once
-cuentas, 25 tickets, 123 filas de historial, 27 comentarios, siete internos y cinco adjuntos. Una
-base nueva adoptó `en` con `seed-en` y `es` con `seed-es`; una instalación sellada conservó sus
-ajustes al cambiar de juego. La configuración resuelta de Compose contiene sólo `seed-en` y
-`seed-es`, y las pruebas del ejecutor confirman que ignora ambos archivos de desarrollo.
+| 1 | **The three test layers** | Yes: backend unit tests, frontend unit tests and the five walkthroughs with **Playwright** against development |
+| 2 | **The backend test database** | A separate database, `catalina_support_test`, in the same container: the tests empty it and do not touch development data |
+| 3 | **Backups** | Daily `pg_dump`, with retention (14 days) and a script in `scripts/`, scheduled in the server's `cron`. **Correction of the owner (2026-09-25)**: the script **does not copy `_files`** —attachments and documents are copied by hand when Support asks for it—, and **attachments are never deleted**. It is in section 6 |
+| 4 | **Continuous integration** | **None** in 1.0.0: the tests are run by hand in the containers, as part of the work |
+| 5 | **The migrations** | One file per FEATURE.PATCH version, numeric order, history and checksum in `schema_migrations`; the runner applies pending ones before starting the application |
+| 6 | **The example data, separate** | **Owner's decision, 2026-09-25**: 1.0.0 closes with **two files** —`v1.0.sql`, with the tables and what the application needs to work in both environments, and `v1.0_dev_en.sql` or `v1.0_dev_es.sql`, with eleven accounts and 25 tickets that **are only applied in development**—. What the application needs to start (the two settings rows and the twenty mail templates) **is not example data** and stays in the first one, because in production there is nobody to seed it another way |
+| 7 | **The cleanup of the logs** | **Manual**: `go-logs` does not rotate and no script is added to it |
+
+## 11. What does NOT go into 1.0.0
+
+- **Continuous integration and automatic deployment**: all by hand, on purpose.
+- **A staging environment**: development and production, and nothing in between.
+- **Monitoring and alerts**: nobody warns that the site has gone down. Finding out is a matter of looking.
+- **High availability**: one server, no replicas or load balancing.
+- **Deployment without cutting the service**: restarting the backend cuts whatever is in progress, and that is accepted.
+- **Backups outside the server**: the script leaves them on the server; taking them out is separate.
+- **Automatic log rotation** (neither by size nor by age): cleanup is manual, and the
+  `_logs` folder grows one file per day. It is written down so that it does not surprise anyone.
+- **Sending logs to a centralized server.**
+
+## 12. What this document enables
+
+With `ambientes.md` approved, **the document chain is complete** and implementation can begin, in the order fixed by `docs/modules/tickets.md`: `auth`, `users` and `tickets`, with their tests. The
+`scripts/prod-build.sh` and the backup one are written then, not before.
+
+## 13. Implemented operation for mandatory AI
+
+### 13.1 Variables and secrets
+
+- `AI_CREDENTIAL_KEY`: 32 random bytes encoded in base64, different from `TOKEN_SECRET` and
+  mandatory when starting the backend. Development has a versioned local value. Each production
+  generates its own, for example with `openssl rand -base64 32`, and stores it in `config/env/prod.env`.
+- `AI_MANAGER_TOKEN`: shared secret between backend and local administrator. It is mandatory when
+  the local mode is used and it never reaches the browser.
+- `AI_URL` and `AI_MODEL` stop being the fallback of an empty configuration: the tested database is the
+  single source. `AI_PALABRAS` and the maximum time can be kept as operational limits.
+
+The absence or invalid format of `AI_CREDENTIAL_KEY` prevents the backend from starting. A valid key
+that does not decrypt an existing credential leaves the installation in «AI requires configuration» so
+that the factory account replaces it. PostgreSQL backups carry the encryption, but not the master
+key; both pieces are backed up separately.
+
+### 13.2 Local engine per environment
+
+`ai.yml` is parameterized with the project and the environment network, without global shared names.
+Development and production have different model volumes. Bringing it up downloads nothing until
+`/setup` or `/settings` requests it; the 1.5B appears selected by default. On a machine that cannot
+keep both engines, the runbook says to shut one down before bringing up the other.
+
+The usual operation remains Compose: bring up, see logs and take down without deleting models. The
+interface manages files inside the volume, not containers. An incomplete download is left with a
+partial name, is resumed and is never activated. Deleting the volume remains a manual and destructive
+action outside the application.
+
+### 13.3 New start and upgrade
+
+The main application can start before the local engine to show `/setup`. If local is chosen,
+the administrator must be reachable and complete download/activation before sealing. If a provider or
+self-hosted server is chosen, `ai.yml` is not brought up.
+
+On an upgrade, the migration keeps an existing configuration that passes the test generation. An
+installation without it remains restricted until an Administrator or the factory account configures
+it; no credential is invented nor is the local container assumed to exist.
+
+### 13.4 Tests
+
+Unit and integration tests use fake HTTP servers for providers and tiny test GGUF files for the
+administrator. Playwright offers a fake service inside `tests.yml`, so that `/setup` can
+mandatorily complete the AI step without internet, commercial credentials or gigabyte downloads. It
+also tests failure and recovery.
+
+Manual verification of the real catalog downloads and measures each model separately and records size,
+RAM, load time and generation in `docs/modules/ai.md` before closing as as-built. It is not tested
+against commercial accounts of the project.
+
+Local operation recovers accumulated jobs automatically. A commercial provider requires the
+Administrator to confirm each recovery batch after seeing its estimated volume; the tests
+verify that no call of the batch happens before that confirmation.
+
+### 13.5 Out of scope
+
+Buying credits, spending limits, GPU, model volume backups and high availability of the engine are not
+automated. The GGUF files can be downloaded again; the mandatory backup remains focused on PostgreSQL
+and the attachments. The owner decided this scope on 2026-10-06. The review closed generation and
+commercial recovery, the mandatory key and license acceptance; no open decisions remain; proposal
+explicitly approved.
+
+## 14. Isolated verification implemented for block 4
+
+Unit tests bring up distinct `httptest` servers for OpenAI, DeepSeek, OpenAI-compatible and Claude. They verify route, body, authentication, language, valid response, response too large and rejection of redirects. They do not use public DNS, internet, tokens or commercial accounts.
+
+The local administrator admits substitutes only inside its tests for executable, clock/wait, memory and download. That is how restart with growing wait, cancellation when changing model, cgroup v1/v2, remaining disk, invalid partial, resumption, checksum and redirect limit are verified. The test GGUF files are minimal and temporary.
+
+The supervisor test uses replaceable waits and checks the series 1, 2, 4… 60 seconds without waiting real time. The fake download allows up to five HTTP/HTTPS redirects, rejects the sixth and any other scheme. A file with the correct size and an incorrect checksum is deleted before the next attempt.
+
+`tests.yml` keeps its fake compatible server for `/setup`. Playwright does not simulate process death or download real models; those conditions remain in deterministic Go tests. The closing runs the full backend, `ai-manager`, the frontend tests and Playwright on PC and mobile, and ends with `down -v --remove-orphans`. The counts are noted with the real result. Production remains parked until the 1.0.0 version closes.
+
+The owner closed the review on 2026-10-07 with 5A, 6A, 7A and 8A. No open decisions remain in this amendment.
+
+## 15. Disposable environment used for real models
+
+The validation uses its own names for project, network and volume, plus a disposable database for the browser walkthroughs. It does not change the configuration, the model volume or the data of the usual development. The application and the local administrator run with the same code and images that are being validated.
+
+The walkthrough checks `/setup` and `/settings` on PC and mobile. In `/setup` it downloads, activates and tests the default model before sealing. In `/settings` it verifies catalog, active/healthy states, switching between 1.5B and 3B, generation test and error messages. The 7B is downloaded and validated, but the interface must prevent its activation when the required RAM is not met.
+
+The measurement separates `llama-server` memory and total container memory. The times are taken from the request to health and around each generation request. To test the supervisor only the child process is terminated; the administrator must stay alive and recover the model in no more than five minutes.
+
+On closing, only the report and the documented commands are kept. Containers, network, database, attachments, logs and model volume of the temporary project are removed. A later inventory must show that no resource remains with their names. Development and production remain intact; production stays parked until the 1.0.0 version closes.
+
+## 16. Resumption completed after the memory finding
+
+Unit tests replace RSS, effective memory, process and health readings. They verify that an impossible destination does not stop the origin and that any failure after the stop restores it healthy. Backend and frontend test the structured error and its toast with required/available.
+
+Then only the administrator image of the project `catalina-support-ai-block5` is rebuilt and `catalina_support_ai_models_block5` is reused. 3B is activated, memory, times, twelve generations and recovery are measured. The rejection of 7B is checked keeping 3B healthy and `/setup` or `/settings` are repeated only where the fix changes the result, on PC and mobile.
+
+At the end the approved cleanup is run on the explicit names of block 5. `down -v` is not used on the usual test project. The GGUF files are not downloaded again and production remains parked.
+
+The resumption passed the full suites of `ai-manager` and backend, 220 frontend unit tests and the affected `/settings` walkthrough on PC and mobile. The isolated environment was removed at the end and the final inventory left no containers, networks or volumes with `block5`.
+
+## 17. Isolated verification of block 6
+
+The review uses `tests.yml` and disposable data. `/setup` is walked from an empty installation; afterwards, an instance restarted with the optional seeders provides lists, states, attachments, users and varied tickets for the rest of the screens. Development data is neither read nor modified and production is not used.
+
+The matrix combines Spanish and English, factory light and dark, and 1440×900, 768×1024 and 412×915. The six fixed themes pass their common variable and contrast checks. Chromium is the execution browser; the code still uses compatible HTML and CSS, but Firefox and WebKit are not part of the closing criterion of this block.
+
+The inventory is obtained first, without fixing while walking a screen. Then it is fixed by priority and the affected matrix is repeated. The stable checks enter the component or Playwright tests; the manual review records what cannot be expressed with a reliable assertion. Closing requires frontend unit tests, Playwright on the approved matrix, `git diff --check` and zero open visual or accessibility findings.
+
+The final cleanup uses the explicit names of the disposable project and removes containers, network, database, attachments, logs and caches. No deployment is run, the domain is not opened and the known finding of `prod-build.sh` is not fixed in this block.
+
+The real run used the Compose project `catalina-support-block6`. It first walked `/setup` on an empty database and then applied the official seeder: 11 accounts, 25 tickets and 5 attachments. The reproducible audit found and allowed fixing a single overflow in `/users`; the affected repeat and the 220 unit tests passed. The canonical run ended with **180 E2E cases passed and 38 expected skips**. The isolated project was removed with its volumes and production remained untouched.
+
+## 18. Block 8 proposal: environment for the public walkthrough
+
+The test uses the names that come with `dev.yml`, `ai.yml`, `active-directory.yml` and `keycloak.yml`, because changing names or mounting an alternative compose would stop validating the README. Therefore it is not run in parallel with the usual development.
+
+Before starting, the inventory of containers, networks, volumes and images of Catalina Support is recorded.
+The known compose files are taken down with their volume-removal options; the local model volume is also removed. `_files` and `_logs` of development are disposable in this block and are emptied. The cleanup is limited to explicit names and paths of the project: it never uses broad prefixes nor touches resources of other applications.
+
+The temporary clone comes from the public URL and is pinned to the commit that `main` publishes at the start. The only changes admitted inside that folder are expected effects of the documented commands: log directories, attachments and ignored artifacts. Any manual edit of the clone invalidates the pass and forces it to be repeated.
+
+The evidence records versions, commit, commands, active and automatic times, health states, counts and the inventory before and after. It keeps no secrets or the model. On closing, the four compose files are taken down, volumes, own images and the temporary folder are removed, and it is verified that no resource created by the walkthrough remains. The previous development is not restored: its data was declared disposable by the owner.
+
+The original pass validated Linux, Docker Compose, access through `127.0.0.1:11001`, Mailpit and the local engine. Production, nginx, certificates, domain and external providers remain out. The verification of 2026-11-05 extended coverage to **Windows with Docker Desktop WSL2**, including the NVIDIA GPU; macOS remains out.
+
+## 19. Proposal of environment to repeat block 8
+
+The stopped pass removed the `catalina-support-dev` project, the AI project, its networks and volumes, the 1.1 GB of the model, the built images and the temporary folders. The subsequent inventory showed only resources previous to the audit; the three stopped containers, the volume and the production images remained intact.
+
+The repeat runs section 18 in full again after the fix reaches `main`. It does not reuse model, database, caches of Catalina Support or clone. It keeps the same boundaries: explicit names, no global prune, no backup of the disposable data and no touching production. A new functional finding stops and cleans the pass again before any code change.
+
+## 20. TCP availability and history of the manual migration
+
+The second pass of block 8 on `main` (`80e01a75c7bc3b284778bcd214850efb0690714b`) stopped at the first `docker compose -f dev.yml up -d --build`. The healthcheck declared PostgreSQL healthy while its temporary initialization server was answering on the local socket; `migrate`, which connects over TCP, started during the switch to the definitive server and received `connection refused`. The environment and the clone were removed completely before proposing changes.
+
+The PostgreSQL healthchecks in `dev.yml`, `tests.yml` and `prod.yml` will check `127.0.0.1` and the configured port. That way they only enable dependencies when the same TCP path that other containers use accepts connections. `migrate` does not incorporate its own waits or retries: development and tests keep their automatic migration and the backend continues to depend on it finishing correctly.
+
+## 21. Approved environment for the fourth pass of block 8
+
+The third pass tested from `main` an empty installation, Mailpit, the real 1.5B model, summary and
+writing, seeder, AD, Keycloak and return to local. The final review found the false errors
+described in `docs/arquitectura.md`; by the zero-findings rule it is not considered closed.
+
+All its containers, networks, volumes, model, own images, clone and temporary files were
+removed. The final inventory kept only the three production containers that already
+existed and that were neither consulted nor modified.
+
+After integrating the fix into `main`, section 18 will be repeated in full from another clone and
+new resources. The final inspection will require that successful walkthroughs do not produce false
+absence errors and that real errors remain visible. Times, counts, cleanup
+and all the already approved exclusions are kept.
+
+The manual migration originally described in this section was replaced on 2026-10-20 by the
+runner of section 27. This section is kept as a record of the TCP finding that originated the
+`127.0.0.1` healthchecks; it no longer describes the current production operation.
+
+The seeder is still a voluntary action and applies the idempotent schema first. The example data and the future policy of one file per version do not change. When there is a later migration, the service and the runbook will be updated through their own documentation cycle.
+
+The automated verification reproduces a new database over TCP in development and tests. The
+production verification inspects the resolved Compose configuration and runs the manual service
+against a disposable database, without touching the postponed deployment.
+
+### 20.1 Implementation and verification
+
+The three healthchecks use `127.0.0.1`. A disposable instance of `tests.yml` created PostgreSQL from
+zero, ran `migrate` once, started the backend after its correct exit and answered health
+`200`. A temporary and isolated copy of `prod.yml` ran the manual command, confirmed
+`installation_settings` and removed its container, network and volume. Without the profile, the resolved
+production configuration does not include `migrate`; with it, it does. `bash -n` and the validation of the three
+Compose files ended clean. Production was neither started nor modified.
+
+## 22. Result of the fourth pass of block 8
+
+The public commit `b0898922f6d584d9b3349f2de82adc6046e82315` correctly brought up `dev.yml`,
+`ai.yml`, `active-directory.yml` and `keycloak.yml` from a new clone. Development applied the
+migration automatically; AI downloaded and ran the 1.5B model; AD and Keycloak authenticated and
+provisioned accounts; and the return to the local method was checked. The detailed counts and times
+live in `docs/prueba-local.md`, section 20.
+
+The final log review was empty for SQL errors, expected absences, panics and fatal errors. The cleanup
+took down the four projects by their Compose files and removed their volumes and
+networks. No global prune was used. The stopped production resources were preserved and
+`prod-build.sh`, the production migration, nginx, the domain and the 1.0.0 tag were not run.
+
+## 23. Priority verification
+
+Backend covers validation, authorization, transaction, single notice, closed ticket and SMTP failure against
+PostgreSQL. Frontend covers selector, accessible chip, editing, URL and failure toast. Playwright
+walks creation, correction by Support, reading by the User, inboxes and Mailpit on PC and mobile; the
+permissions of Development on the internal and the preservation when SMTP is interrupted are checked in
+backend. The boundaries suite must remain clean.
+
+The migration `v1.0.sql` is applied twice on a new database. The seeder is also repeated and
+keeps its optional and idempotent nature. Production is not run, the domain is not opened and the
+version tag is not created.
+
+The verification of 2026-10-14 ran the full backend suite, 228 frontend tests and their
+build, plus the E2E walkthrough on PC and mobile. The full pass had 181 cases passed and 38
+expected skips; a live reload during the review interrupted an unrelated Settings
+case, which later passed in isolation on a freshly created instance. The focused
+priority walkthrough checked creation, editing, history, reloadable URL, reading by the User and single notice.
+The migration was reapplied twice without changes and the seeder twice without duplicates; 25
+example tickets remained —2 critical, 6 high, 11 medium and 6 low— and 24 templates.
+
+## 24. Frontend reload in development
+
+The `frontend` service mounts `./frontend` in `/app` and runs `ng serve` with the
+development configuration. Live reload and HMR updates when they apply are default
+behaviors of the Angular server; they are not duplicated as flags in `dev.yml`. Neither is polling
+enabled: the current watcher detects volume changes correctly.
+
+The check of 2026-10-15 observed in the logs **Changes detected**, a full rebuild and
+**Page reload sent to client(s)**. Both `/` and `styles.css` responded `Cache-Control: no-cache`,
+and the project does not register a Service Worker. This confirms that restarting containers is not part of the
+normal flow for changes to components or already available Tailwind utilities.
+
+A tab that was suspended or lost the connection to the development server may not receive
+the reload notice. In that case the browser's forced reload is used or a new tab is opened.
+Restarting `frontend` is reserved for dependency or Tailwind configuration changes, in accordance with
+the rule already documented in section 7. No caches, polls or new processes are added.
+
+## 25. README guide
+
+The bilingual README will keep the empty installation through `/setup` as the main local path and
+will present the seeder as a separate option to explore example data. The commands and values
+come from this document and from the current Compose files; the rewrite does not change containers,
+ports, migrations or configuration.
+
+The short production guide will link this runbook and list, without replacing it: HTTPS, unversioned
+secrets, persistent storage, real outgoing mail, verified backups, manual migration,
+build/publish and health checks. It will state that example data is never
+applied in production. The findings and limits already recorded in section 4 remain valid; a
+friendlier cover does not turn them into implemented capability nor authorize running production.
+
+After approval, local development was restored with the existing seeder —a destructive
+operation already documented— and the name Catalina Support, the two factory logos and
+the institutional color `#1d4ed8` were checked. The public evidence consists of a side-by-side view without sensitive data
+and a second screenshot of the same ticket where `Summary`, `Last action` and `Improve with AI` are read.
+Production was not used or altered to obtain them.
+
+## 26. NVIDIA variant of the local engine
+
+`ai.yml` continues to be the CPU deployment and works through Docker on Linux, macOS and Windows.
+`ai-nvidia.yml` is an optional overlay for **Linux and Windows with Docker Desktop WSL2**: it uses
+the engine's CUDA image, reserves a visible GPU and keeps the same GGUF volume, network and token.
+
+Requirements:
+
+- **Linux:** compatible NVIDIA driver, NVIDIA Container Toolkit and the NVIDIA runtime checked
+  with `docker run --gpus all ... nvidia-smi`.
+- **Windows:** Docker Desktop with the **WSL2 backend**, NVIDIA driver with WSL2 support and the GPU
+  visible inside Docker. Native Windows containers are not used; the engine remains Linux.
+- In both cases it is brought up with `docker compose -f ai.yml -f ai-nvidia.yml up -d`. The CPU compose
+  remains the portable one for Linux, macOS and Windows.
+
+The UI does not install drivers or restart Compose. If NVIDIA is requested without that variant, the
+administrator answers absent capability and the interface shows the deployment command. Auto uses
+CPU in the normal Compose and NVIDIA when the variant is available. Production only changes when
+its operator decides to use that variant; this work does not deploy it.
+
+**Real verification of 2026-11-05:** Docker Desktop WSL2, RTX A2000 12 GB, `effectiveAcceleration:
+nvidia`, model `qwen2.5-1.5b-instruct` active and healthy, `/llama-server` using ~1.3 GiB and about
+140 tok/s warm. The full suite in that environment ended with 200 E2E passed, 30 skipped and
+0 failures; AD/Keycloak, 17 passed and 7 skipped.
+
+## 27. Self-sufficient upgrade and migrations per version
+
+The installable distribution will have a single official upgrade path: `scripts/update.sh`.
+The script requires the `main` branch, a clean tree and a relationship that can advance fast-forward
+from `origin/main`; if any condition is not met, it stops without changing files. It runs
+`git fetch`, prepares and builds the new version outside the active installation and keeps intact
+the version that is serving if it fails before migrating. It does not create merges, does not discard changes and does not
+install a different branch. The version continues to be the constant indicated by the owner;
+today it remains at `1.0.0`.
+
+The deployment incorporates a single-run container built with a small command in
+Go. Backend and frontend only start after that container finishes correctly. On each
+start, the runner takes a PostgreSQL advisory lock, reads exclusively files whose name
+is `vMAJOR.MINOR.PATCH.sql`, validates their SemVer order and only considers those that do not exceed the application
+version. A file with a later version makes the package inconsistent and blocks
+startup. The `*_dev.sql` files are never production migrations and the seeder remains
+separate, optional and explicit.
+
+`schema_migrations` records one row per version with version, file name, SHA-256 and application
+date. There is only one file per version. The runner owns the transaction: each schema SQL
+stops including `BEGIN` and `COMMIT`; running its content and recording the row form a
+single transaction. If it fails, it reverts that version completely, does not record it, stops the application and
+writes the file and the error without revealing secrets. To adopt control in existing databases,
+`v1.0.sql` is run again idempotently and recorded; an incomplete database is not inferred nor marked
+as valid.
+
+While `shared/version.Development` is true, the only file that can change is the one of the
+current version. If its checksum changes, the runner applies it again idempotently and updates
+the record inside the same transaction. When publishing the version (`Development=false`), all its
+files are immutable: any different checksum blocks startup. A database that records
+a version higher than the application also blocks startup; automatic downgrade is not
+admitted.
+
+Before the first pending migration —and only then— a `pg_dump -Fc` is created, checked
+that it can be read and saved in `/srv/catalina-support/backups/` with the source and
+target versions in the name. It uses the current fourteen-day retention. If the backup fails, no SQL is executed. This protection belongs to the migration path itself, so it also operates if someone
+starts Compose directly and not only from `update.sh`.
+
+Published migrations are backward compatible: removing or renaming a structure is
+postponed at least to a version later than the one in which it stopped being used. Thus, if the migration
+finishes but the new application does not start, the operator can temporarily restore the previous
+version while diagnosing. The database is not restored automatically: a restore that
+overwrites data requires a human decision and the documented procedure of section 6.
+
+During preparation the previous version keeps serving. The interruption begins, after
+building everything, right before publishing the artifacts and running backup and
+migration; the new application is only activated after they finish correctly. The upgrade record includes
+start and end, previous and new versions, backup path, migrations and result. It excludes
+credentials, sensitive SQL content and secret variables.
+
+This implementation replaces the manual migration of the `migrate` profile, the manual order of the README
+and the detection of pending schema as the normal flow. It keeps health as
+a diagnostic defense, the existing daily backup, the separate development data and the policy
+of one file per version. The user will be able to upgrade a published installation by synchronizing
+`main` through the script and rebuilding the containers; later restarts will only validate the
+history and will not create backups nor repeat migrations without changes.
+
+The real verification adopted the existing development database and left a single valid backup; a
+second run did not create another. A disposable database was born from zero, recorded a 64-character
+checksum and was also left with no work on the second start. A deliberately broken migration
+created its backup, failed, reverted the test table and kept the previous checksum. The runner's unit tests passed and the backend suite passed except the already known environmental failure of reporting
+without seeded tickets. Both production binaries built and the runtime confirmed `pg_dump 18`.
+
+## 28. Explicit examples per language
+
+`dev.yml` exposes two single-run services: `seed-en` and `seed-es`. Their public commands
+are `docker compose -f dev.yml run --rm seed-en` and `docker compose -f dev.yml run --rm seed-es`;
+neither starts with `up`. On Linux and macOS `./scripts/dev-seed-en.sh` and
+`./scripts/dev-seed-es.sh` are also offered. Docker remains the portable path for PowerShell, CMD and bash.
+
+The periodic restart of `demo.catalina-support.com` uses `seed-en`, keeps its schedule and its current
+credentials and leaves both the interface and the examples in English. Seeders remain
+forbidden in production and outside development or demonstration deployments expressly
+prepared for them.
+
+README, runbook and cross references publish the explicit services and scripts per language.
+The files `v1.0_dev_en.sql` and `v1.0_dev_es.sql` are the two data paths. The change does not affect production
+deployments, TLS, DNS or the frequency of the public restart.
+
+The previous `seed` service is withdrawn: it does not remain as an alias. The public restart replaces its
+invocation with `seed-en` without changing schedule or credentials. The owner closed the review with
+1A–5A and no open decisions remain.
+
+The real verification ran both services on disposable databases. Each variant produced eleven
+accounts, 25 tickets, 123 history rows, 27 comments, seven internals and five attachments. A
+new database adopted `en` with `seed-en` and `es` with `seed-es`; a sealed installation kept its
+settings when changing the set. The resolved Compose configuration contains only `seed-en` and
+`seed-es`, and the runner tests confirm that it ignores both development files.
+
+## Document control
+
+> **Version 1.0.** Adds `v1.0.sql`: request types, independent numbering, `previous_ticket_id` and the `reclasificado` events.
+>
+> **State:** as-built
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0, implemented and verified on 2026-11-24.** The schema adds `v1.0.sql`: the
+> internal ticket loses the `cerrado` state, gains `resolution_kind`, and gains the `devuelto` event;
+> the application version moves to `1.0.4`. The migration was applied in development with a prior
+> backup.
+>
+> **Version 1.0.3, implemented and verified on 2026-11-23.** The schema adds `v1.0.sql` with the
+> comment-visibility event admitted by `ticket_history_event_check`; the application version moves
+> to `1.0.3`. The migration was applied in development with a prior backup.
+>
+> **Amended on 2026-11-22 for version 1.0.2:** the schema adds `v1.0.sql` with the subcategories,
+> and both seeders leave six of them, with no ticket missing one when its category requires it.
+>
+> **Correction of 2026-11-22: the seeders include the demo summaries.** The example tickets already
+> carry both fields (`summary` and `ultima_accion`) written in the seeder language, marked with
+> `provider='demo'` and `model='demo-seed'`. A freshly seeded installation therefore shows a populated
+> inbox without downloading a model or waiting hours for CPU time. New tickets still use the real AI
+> engine. The runner checks that all 122 fields are ready (29 main, 7 internal and the internal variant
+> of each main ticket, two fields each).
+>
+> **WSL2 support verified, 2026-11-05.** The NVIDIA variant was tested on Windows 11 with Docker Desktop
+> using the WSL2 backend, an RTX A2000 12 GB and driver 596.51. Docker sees the GPU with `--gpus all`,
+> the administrator detects it, activates the model and real summaries are generated. It requires Docker
+> Desktop with WSL2 and the GPU visible; native Windows containers are not supported.
+>
+> **Correction of 2026-11-04: production mail does not go in `prod.env`.** It lives in
+> `installation_settings.smtp_*` and is configured from step 4 of `/setup` or from Settings → Mail
+> with the factory account. Section 4.5 kept the old instruction to edit `prod.env` and restart the
+> backend; it has now been corrected.
+>
+> **Correction of 2026-11-04.** The seeder configures the example local AI when the installation is not
+> sealed. Before, it left it sealed with `aiRequired` and an empty `ai_settings`, and users could not
+> get past «No permission» until an administrator configured it.
+>
+> **QA correction, 2026-11-03.** The development seeder deletes all accounts before creating the
+> eleven examples. Before, it left alive the requester accounts created by previous tests
+> (`solicitante-*`, `ad-alta-*`) and the Users list ended up dirty.
+>
+> **Amendment proposed on 2026-10-21:** section 28 offers explicit seeders per language and fixes
+> English for the public demo restart.
+>
+> **Amendment approved, implemented and verified on 2026-10-20: self-sufficient upgrade and versioned
+> migrations.** Section 27 replaces the manual migration in production and the absence of history. The
+> owner closed and approved decisions 1A–25A. The runner passed unit tests, adoption of an existing
+> database, a new database, a second start, rollback and the production build; production was not
+> deployed.
+>
+> **Approved, implemented and verified on 2026-10-18.** `ai-nvidia.yml` was added for Linux with
+> NVIDIA Container Toolkit without altering the portable CPU deployment. **Extended and verified on
+> 2026-11-05** for Windows with Docker Desktop WSL2.
+>
+> **Amendment implemented and verified on 2026-10-17: public guide and hosted demo.** Section 25
+> defines how the README summarizes development and production and presents `demo.catalina-support.com`.
+> The development and AI Compose files were verified; production deliberately keeps its requirement
+> of an unversioned `config/env/prod.env`. No public environment was deployed or modified.
+>
+> **Clarification approved and verified on 2026-10-15.** Section 24 records that development already
+> uses `ng serve` with a volume, live reload and `no-cache` responses. The logs confirmed detection,
+> rebuild and notification to clients; the owner chose 4A and 5A: do not duplicate default options or
+> add polling. Forced reload remains the recovery for a disconnected tab. The environment
+> configuration was not modified.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** Section 23 adds priority, its stable order and the
+> non-blocking critical notice to the three test layers. Production remains out. Production is not
+> modified. The owner approved it explicitly.
+>
+> **Fourth public pass completed, 2026-10-13.** Section 22 records that the four documented
+> environments were brought up from the public `main`, completed the approved walkthrough and were
+> removed with their volumes. No false errors or audit resources remained; production was neither
+> started nor modified.
+>
+> **Third approved resumption of block 8, 2026-10-13.** The public walkthrough completed all
+> functional milestones, but the final log review found false GORM errors on normal absences. Section
+> 21 records the evidence, the cleanup and the full repeat chosen by the owner in 4A. The fix passed
+> against real PostgreSQL and the fourth pass is pending its arrival in `main`.
+>
+> **Finding fixed and verified on 2026-10-13: TCP availability and manual migration.** The second
+> public pass of block 8 found a race between the socket healthcheck and the TCP connection of
+> `migrate`. Section 20 keeps automatic migration in development and tests, adds the manual production
+> command and publishes its SQL. The owner closed 1B, 2A, 3A, 4A, 5B, 6B, 7A–9A, correction 10A–13A,
+> review 14A–18A and explicitly approved the proposal. The fix passed in disposable instances; the
+> full public walkthrough remains to be repeated.
+>
+>
+> **Finding cleaned up and resumption proposed, 2026-10-13.** Block 8 stopped because of an AI
+> response in another language and removed all its temporary resources. Section 19 requires a new full
+> pass from `main` after integrating the correction explicitly approved on 2026-10-13. Production was
+> left intact.
+>
+> **Block 8 proposal, 2026-10-12: clean public environment.** Section 18 defines the approved removal
+> of development data, the temporary clone of `main`, the evidence and the final cleanup of the
+> walkthrough defined in `docs/prueba-local.md`, section 16. The owner closed 1A–15B and explicitly
+> approved the proposal on 2026-10-12; production is out.
+>
+> **Amendment implemented and verified on 2026-10-08 (block 6).** Section 17 defines the environment and the matrix of
+> verification of the full format review. Existing content remains as-built and production stays
+> parked. The owner explicitly approved this amendment on 2026-10-08.
+>
+> **Finding fixed and verified on 2026-10-08.** The real instance was stopped keeping only its
+> isolated volumes after reproducing the 1.5B→3B rejection. Section 16 defines the tests of correction
+> 15A–22A and the resumption with the already verified GGUF files. Development and production are not
+> touched; the correction was explicitly approved on 2026-10-08.
+>
+> **Finding and amendment proposed on 2026-10-07 (block 5).** The isolated tests cover the engine with
+> fake processes and GGUF files, but validating the real catalog without altering development is still
+> missing. Section 15 defines a disposable Compose project, reproducible measurements and full
+> cleanup. Decisions 1A–14A were closed by the owner. The proposal was explicitly approved on
+> 2026-10-08; existing content remains as-built while the validation runs.
+>
+> **Finding and amendment proposed on 2026-10-07.** Block 4 needs to complete the isolated tests
+> promised for adapters, redirects, container limits and supervision of the local engine. Existing
+> content remains as-built. Section 14 records the correction chosen by the owner (4A). The review
+> ended with 5A, 6A, 7A and 8A, with no open decisions. The owner explicitly approved the amendment,
+> which was implemented and verified on 2026-10-07.
+>
+> **Implemented and verified on 2026-10-07.** Providers and the administrator were tested with fake
+> servers, processes, files and limits, without commercial providers or real GGUF files. The canonical
+> pass ended with 180 E2E cases passed and 38 expected skips, on PC and mobile; the instance was
+> removed with its volumes on closing.
+>
+> **Amendment proposed on 2026-10-06.** Existing content remains as-built. Section 13 incorporates AI
+> as an installation requirement, separates its local engine per environment and adds the encryption
+> and administration variables. The review was closed, the proposal was approved and the
+> implementation was verified.
+>
+> **Amended on 2026-10-06**, explicitly approved by the owner, implemented and verified: the isolated
+> suite runs its backend with `go run .`, keeps `./backend:/app:ro` and removes the nested
+> `backend_tmp:/app/tmp` mount. The canonical walkthrough ended with exit 0 and the cleanup removed
+> all the resources of the instance.
+>
+> **Amended on 2026-10-04**, in accordance with the approved section 12 of `docs/prueba-local.md`:
+> `dev.yml` runs the migration automatically and `backend` waits for it to finish correctly. A new
+> local installation is ready with a single `up -d --build`, without example data; the seeder remains
+> separate and optional. The mail step receives Mailpit's editable suggestions.
+>
+> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: The current
+> walkthrough is an empty installation with `docker compose -f dev.yml up -d --build` and `docker
+> compose -f dev.yml run --rm migrate`, the wizard and admin/admin. The seeder is optional: it keeps
+> the five settings tables of a sealed installation; an unsealed installation receives the local demo
+> and becomes sealed. The tests use `tests.yml` exclusively; the previous commands on the development
+> environment are replaced by the procedure below.
+>
+> **Amended on 2026-10-02**: the README prioritizes the empty installation, by correction of the
+> owner, with the optional examples. The schema alone does not seal a new database: first `/setup` is
+> completed and then you log in with `admin`/`admin` locally; in production the password is
+> `ADMIN_PASSWORD`. The examples restore the public address of the development domain, which must be
+> adjusted to use links on localhost. The build context of the production script is reported as a
+> blocker to reproduce it from scratch; no code is changed and nothing is deployed. Checked in an
+> isolated Linux copy: schema on a new database (0 accounts and 0 tickets), the five wizard steps in
+> the browser, SMTP and AI test, login with `admin`/`admin`, 409 block after sealing, account creation
+> and opening the link from the mailbox. Afterwards, the seeder left 11 example accounts, 25 tickets
+> and 5 attachments; browser logins as factory, User, Support and Development worked. These checks
+> have not been run on Windows or macOS. For the container's browser the internal IP of the frontend
+> was used: the host `frontend` is rejected by Angular. The default suite still uses the development
+> domain.
+>
+> **Amended on 2026-10-01 (seventh time)**: **the example data is seeded with a single-use container**,
+> `docker compose -f dev.yml run --rm seed-en|seed-es`, **the same on Linux, macOS and Windows** —which is
+> what leaves out the bash script, which cannot be run on Windows, and with it the copying of the
+> attachments—. The service lives in `dev.yml` **with its own profile**, so **`up -d` does not start it**:
+> it is requested on purpose, and **the examples are optional** (the schema is still mandatory). The
+> container runs **the usual script, `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`** —a single truth, and the script is still
+> valid on Linux and macOS outside the container—: the script uses the `SEED_EN_CONTENEDOR` flag to tell
+> whether it talks to the database over the environment network with the image's `psql` or by entering
+> the container with `docker compose exec`. Sections 3.1, 3.3, 5 and 9.3 are up to date. Checked on
+> 2026-10-01 with **two passes in a row** of the command («Listo: 11 cuentas, 25 tickets y 5 adjuntos»
+> both times), with the eleven accounts and the 25 tickets in the database, **the 5 attachments in
+> `_files/`** and `up -d` without starting the service.
+>
+> **Amended on 2026-10-01 (sixth time)**: **the Angular development server forwards `/api` to the
+> backend** (`frontend/proxy.conf.json`, declared in `serve.options.proxyConfig` of
+> `frontend/angular.json`), with destination **`http://backend:11002`** —the backend service name
+> inside the environment network— and **without rewriting the path**. It is a `serve` option: **the
+> production `build` does not change** and **in production nginx still forwards**. Section 3.1 says
+> so: **with the environment up and the schema applied you log in at `http://127.0.0.1:11001` with
+> `admin`/`admin`**, without nginx in front. Checked on 2026-10-01 through port 11001 (`GET
+> /api/auth/methods` and `GET /api/health` → **200 JSON**; `POST /api/auth/login` with
+> `admin`/`admin` → **200** with token) and with Playwright against `http://127.0.0.1:11001`: **the
+> login and logout walkthrough, 14 cases green**.
+>
+> **Amended on 2026-10-01 (fifth time)**: **the schema and the examples can be applied without `bash`**,
+> with Docker commands that work **the same in PowerShell, CMD and bash**: the file is copied to the
+> container with `docker compose -f dev.yml cp` and passed to `psql` with `-f` and `-v ON_ERROR_STOP=1`
+> (section 3.2, which was the only place that only showed the `<` redirection, a shell one). The
+> `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` script **is stated for what it is: for Linux and macOS**, and
+> whoever does not have `bash` applies its two files with those two commands (sections 3.1, 3.3 and 5).
+> The local startup steps, with the reason for each one, live in the `README.md`. Checked on
+> 2026-10-01: on a new database (`catalina_support_prueba`) the two commands of section 3.2 leave
+> **18 tables** and the application responds (`GET /api/auth/methods` and `POST /api/auth/login` with
+> `admin`/`admin`, **200**); the same file applied **twice in a row** gives `ERROR lines: 0` and ends
+> in `COMMIT`, and the development database, after reapplying it, still has `12 usuarios, 25 tickets y 22 plantillas`.
+>
+> **Amended on 2026-10-01 (fourth time)**: it is now stated **what applies the schema in development and
+> when**. Section 3.3 says what the script always did and the documentation did not tell: **on
+> a new database `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` is what creates the schema** —its step 1, `Aplicando el
+> esquema…`, applies `v1.0.sql`—, **not only the example data**, and it is run **after bringing the
+> environment up and before opening the application**: the application **does not create tables on
+> startup** and migrations are not applied by themselves, so opening it first leaves `relación "installation_settings" does
+> not exist` and `relación "ai_insights" does not exist`. Section 3.1 notes it in one line, section 5 adds the
+> moment in its table and names the symptom, and **the local startup steps are not repeated here**:
+> they live in the `README.md`, «Try it locally: empty installation». Checked on the development database: the
+> seeder ends with `Listo: 11 cuentas, 25 tickets y 5 adjuntos` on a database that already has the
+> schema, and `v1.0.sql` applied **twice in a row** gives no error (`ERROR lines: 0` in both
+> passes).
+>
+> **Amended on 2026-10-01 (third time)**: the test directory and Keycloak **leave `dev.yml`** and move to
+> **`active-directory.yml`** and **`keycloak.yml`**, each with **its own command**, and **the `auth`
+> profile disappears**. Both join the **`catalina-support-dev`** network, which **`dev.yml` owns**
+> (fixed name, no `external`), and that is why **the environment is brought up first** and the
+> service afterwards. Section 3.3 is up to date (the two services no longer live in `dev.yml`), 9.3
+> (the three commands and the new suite command, in two steps) and the case table (they need their
+> service up, not a profile).
+>
+> **Amended on 2026-10-01 (second time)**: section 3.3 **stops listing the eleven example accounts**
+> —and repeating their password— and **points to `demo-accounts.md`**, which is where they are
+> detailed with their **name, email, role and password**:
+> the same data in two documents drifts apart with time, so it lives in one and the other references
+> it instead of copying it.
+>
+> **Amended on 2026-10-01**: the **three optional elements** are each brought up with their own
+> command and that is how it is stated (section 9.3): the AI engine (`docker compose -f ai.yml up -d`, section
+> 3.4), the test directory (`docker compose -f dev.yml up -d ldap`) and Keycloak
+> (`docker compose -f dev.yml up -d keycloak`). The directory and Keycloak **share the `auth` profile**
+> but **can be brought up separately** by naming the service, **without activating the profile** —checked by
+> bringing up only one and seeing in `docker compose -f dev.yml ps` that the other does not appear—; the usual command
+> `docker compose -f dev.yml --profile auth up -d` **still brings both up at once** and is the one used
+> by the suite with the method in AD or Keycloak and by the interface tests. All three are optional.
+>
+> **Amended on 2026-09-30 (sixth time)**: **the production deployment is parked** until the product is
+> finished, so **this runbook is not rewritten now**: section 4 carries a **note** saying that its flow
+> **changed on 2026-09-30** —the paths in `prod.yml` became relative to the file itself,
+> `scripts/prod-build.sh` publishes the compose and `config/` into the deployment folder and runs the
+> compose from there, and the ports are no longer bound to `127.0.0.1`— and that **it will be brought
+> up to date when the deployment is resumed**. What is in the section describes the deployment
+> **already done** on 2026-09-25.
+>
+> **Amended on 2026-09-30 (fifth time, and corrected the same day)**: **the network shared with the AI
+> engine is created by the environment**, and the engine **joins it**. The containers of `dev.yml`, `prod.yml` and
+> `ai.yml` join the `catalina-support-ai` network. At first it was declared **external in all three**
+> —"someone has to create it"— and that **broke startup on a new machine**: `docker compose -f dev.yml up -d` failed with «network catalina-support-ai declares as external, but could not be found»,
+> and the README did not say so. It was fixed with a script, and **the owner corrected it**: a `.sh`
+> leaves Windows out.
+>
+> **Now there is no script**: **`dev.yml` and `prod.yml` own the network** —with its fixed name and no `external`—
+> and **`ai.yml` declares it external**, because the engine is brought up **afterwards**, with the environment running, and
+> **it cannot try to recreate it** (if all three believed they owned it, starting the engine with the environment
+> up fails: it was tried and it failed). So `docker compose -f dev.yml up -d` **on its own works on a
+> new machine** —verified by taking everything down and bringing up only the development one: it creates it— and the engine can
+> be added afterwards —verified with the environment running: it starts healthy and the backend sees it—. It works
+> the same on Linux, macOS and Windows.
+> **Amended on 2026-09-30 (fourth time)**: the migration **`v1.0.sql`** also brings **the installation
+> seal** (`installation_settings.installed_at`) and **the outgoing mail** (`smtp_*`), which now
+> lives in the database **and stops living in the environment**: the `SMTP_*` variables are removed from the environment and from the
+> example files (correction of the owner, 2026-09-30). **An installation that had them set
+> enters the mail once** in the installation view or in Settings. **The seal is filled in automatically only in
+> installations that already existed** —and only the first time the column is born—, so a running installation
+> **does not see the wizard** because of updating, and a freshly created database **is born unsealed**, which is
+> "not installed": opening it shows `/setup` (`docs/primer-arranque.md`). In development **the example file
+> seals the installation**, so the wizard does not appear on every start or in the tests.
+>
+> **Amended on 2026-09-29 (third time)**: **`PUBLIC_APP_URL` stops being mandatory**: the public address
+> of the installation moves to **Settings** (`docs/modules/settings.md`, decision 14) and the
+> variable remains **as a fallback** for an installation that already had it set. A new installation
+> no longer needs that variable to start; without a configured address, **emails with a link fail
+> with their key** instead of sending a broken link. The two fields —**the time zone** and **the public address**— go **in `v1.0.sql` itself**: the
+> version is still open at **1.0.0** and no new file is created for this.
+>
+> **Amended on 2026-09-28 (second time)** — **owner's decision** on seeing the environment full of
+> test data: **after each pass of the interface layer `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` is run**,
+> so that development keeps the eleven example accounts and the 25 tickets and **nobody finds
+> test tickets in the lists**. The tickets created by the suite **cannot be deleted from it** —a
+> ticket is not deleted, and the test container does not talk to the database—, so the restart is done by
+> the seeder. **A warning is given before each pass**: the seeder **also deletes whatever is at hand in
+> development**, and the owner has accepted that with the cost stated.
+>
+> **Amended on 2026-09-28**: the interface layer **turns off its accounts when it finishes**
+> (`tests/e2e/limpiar.ts`, the closing of `playwright.config.ts`, section 9.3). Each case creates the
+> accounts it needs, and **they were left on in development**: the owner found
+> **six hundred active support and development people, all named «Prueba Automática»**, in the
+> "Assign to" dropdown and in the search for whom to tag. Now they are turned off —**not deleted**,
+> which is the rule for accounts— by asking **through the API**, which is what the application uses: the
+> test container does not talk to the database. The **tickets** left by the pass are not touched —a
+> ticket is not deleted—: the environment is left as new with `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh`.
+>
+> **Amended on 2026-09-27 (second time)**: the interface layer **returns the installation to local accounts
+> before starting** (`tests/e2e/preparar.ts`, the prior preparation of `playwright.config.ts`),
+> so that a pass cut halfway with the method in AD or Keycloak does not make the next one fail with
+> "invalid credentials" (section 9.3). The **factory account** does it, and it always logs in.
+>
+> **Amended on 2026-09-27**, with **the AI engine** entering (`docs/modules/ai.md`): a new container,
+> **in its own compose (`ai.yml`)** and **shared by development and production**, with the network
+> `catalina-support-ai` that both backends join (section 3.4). **It is not mandatory**: without it,
+> the two fields it writes are left without text and everything else works the same. And the example data
+> file **also deletes the summaries**, which go by ticket number and would stick to the new
+> tickets (section 3.3).
+>
+> **Amended on 2026-09-26**, when checking the update of the migration with the
+> attachments inside the text: the condition that protects it **was not the one needed**. It said "does not
+> start with `<`", and since the editor writes a body **that starts with its text and carries tags
+> inside**, reapplying the file **escaped the attachment references and left them as literal text**
+> (section 5). Corrected to **"has neither `<` nor `&`"**, which is what only the plain text from before
+> satisfies, and **checked by applying the whole file twice** on development: `UPDATE 0` in both
+> conversions.
+>
+> **Amended on 2026-09-26**, when the owner changed **the domain of the example addresses**: the seeder
+> accounts, the people in the test directory and those in the realm go from `@ejemplo.com` to
+> **`@demo.com`** (section 3.3). **It is a development change and nothing more**: the seeder is not
+> applied in production, the directory and realm people belong to the test services, and **the mail
+> sender does not change** (in production it must be a domain of the house, with its SPF and its DKIM, or the
+> mail does not arrive). The addresses filled in by the unit tests are not touched: there the domain
+> does not matter.
+>
+> **Amended on 2026-09-25**, when doing **the first production deployment**:
+> `scripts/prod-build.sh` **is written** and is the one that builds and publishes (section 4.2), the
+> **production containers are up and verified from the inside** —health, brand, schema applied
+> **only once** and the factory account logging in with the password from `config/env/prod.env`—,
+> and **the domain still responds 503** until it is opened (section 4.5). **Outgoing mail remains
+> pending**, and with it account creation: it is what is most missing. In addition, the backup of
+> the **production** database enters the `cron` (section 6) and **a bug in the backup script is fixed**: its production branch
+> looked for `prod.yml` and the environment among the artifacts, and they live in the repository.
+>
+> **Becomes as-built on 2026-09-25**, and **amended the same day**: the **organization directory and
+> Keycloak stop being environment variables** and are configured from the screen —they live in the database
+> and their secrets go inside the database backup, section 3.2—, and **the example data leaves
+> both paths set with the method in `local`** (section 3.3). The production deployment is still
+> what is missing from this document.
+>
+> Approved by the owner on 2026-09-22, after reviewing it in the form of questions while it was being
+> written. It fixes the deployment (a script with the same shape as Calibyou's), the migrations
+> —one stable file while at 1.0—, the backups and the three test layers.
+>
+> With this document, **the documentation chain is complete**: there are no more documents planned, and
+> whatever is missing is decided in the document of the corresponding area.

@@ -1,14 +1,14 @@
 import { test } from '@playwright/test';
 
-// Herramienta: mide el logo (tamaño, esquinas, color medio de los bordes) dibujándolo en un canvas.
+// Tool: measures the logo (size, corners, average edge color) by drawing it on a canvas.
 test.skip(!process.env['DIAGNOSTICO'], 'Herramienta: se ejecuta con DIAGNOSTICO=1');
 
-test('medir el logo', async ({ page }) => {
+test('measure the logo', async ({ page }) => {
   await page.goto('/login');
 
   const datos = await page.evaluate(async () => {
     const imagen = new Image();
-    // El de fábrica de los temas claros: es el que se ve en la pantalla de entrada de fábrica.
+    // The factory one for light themes: it is the one seen on the factory login screen.
     imagen.src = '/logo-catalina-support-light.png';
     await imagen.decode();
 
@@ -26,7 +26,7 @@ test('medir el logo', async ({ page }) => {
     const ancho = lienzo.width;
     const alto = lienzo.height;
 
-    // Media de una franja de 8 píxeles pegada a cada borde.
+    // Average of an 8-pixel strip attached to each edge.
     const mediaBorde = (lado: 'arriba' | 'abajo' | 'izquierda' | 'derecha') => {
       const datos = ctx.getImageData(
         lado === 'izquierda' ? 0 : lado === 'derecha' ? ancho - 8 : 0,

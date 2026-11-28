@@ -11,30 +11,30 @@ import (
 	"catalina-support/backend/shared/httpx"
 )
 
-// Las claves con las que se rechaza una petición sin sesión válida. Están aquí y no sueltas por el
-// código porque el frontend las traduce (docs/modules/auth.md, sección 10).
+// The keys with which a request without a valid session is rejected. They are here and not loose in
+// the code because the frontend translates them (docs/modules/auth.md, section 10).
 const (
 	KeySessionInvalid = "auth.session.invalid"
 	KeySessionExpired = "auth.session.expired"
 )
 
-// Auth exige una sesión válida y deja en el contexto quién es la persona que llama.
+// Auth requires a valid session and leaves in the context who the caller is.
 //
-// En cada petición: valida la firma y la fecha del token, saca el `sub`, **lee la cuenta** y guarda
-// su identidad. Leer la cuenta cada vez es lo que hace que desactivar a alguien o cambiarle el papel
-// surta efecto al instante, sin esperar a que caduque su token
-// (docs/usuarios-y-permisos.md, sección 6).
+// On every request: it validates the token signature and date, extracts the `sub`, **reads the account**
+// and stores its identity. Reading the account every time is what makes deactivating someone or
+// changing their role take effect instantly, without waiting for their token to expire
+// (docs/usuarios-y-permisos.md, section 6).
 //
-// El cargador llega como argumento y no se importa: el middleware vive en `shared` y `shared` no
-// puede importar de `modules`, así que es `main.go` quien lo conecta con el servicio de `users`
-// (docs/modules/auth.md, sección 3).
+// The loader arrives as an argument and is not imported: the middleware lives in `shared` and `shared`
+// cannot import from `modules`, so it is `main.go` that wires it to the `users` service
+// (docs/modules/auth.md, section 3).
 func Auth(tokens *auth.TokenManager, load auth.IdentityLoader) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token, ok := auth.BearerToken(r.Header.Get("Authorization"))
 			if !ok {
-				// Sin cabecera, sin `Bearer` o con el token vacío. Es el mismo caso que un token que
-				// no vale: quien lo lee hace lo mismo en los tres.
+				// No header, no `Bearer` or an empty token. It is the same case as a token that is
+				// not valid: the reader does the same in all three.
 				httpx.WriteError(w, http.StatusUnauthorized, KeySessionInvalid)
 				return
 			}
@@ -52,14 +52,14 @@ func Auth(tokens *auth.TokenManager, load auth.IdentityLoader) func(http.Handler
 			identity, err := load(r.Context(), subject)
 			if err != nil {
 				if errors.Is(err, auth.ErrIdentityNotFound) {
-					// La cuenta se borró o se desactivó después de emitirse el token: la sesión ya no vale.
+					// The account was deleted or deactivated after the token was issued: the session is no longer valid.
 					httpx.WriteError(w, http.StatusUnauthorized, KeySessionInvalid)
 					return
 				}
 
-				// Un fallo del servidor no es una sesión inválida: se registra y se responde 503, para
-				// no echar a nadie a la pantalla de entrada por un problema de la base de datos.
-				// Nunca se registran datos de la cuenta: sólo el motivo (AGENTS.md, reglas para agentes).
+				// A server failure is not an invalid session: it is logged and 503 is returned, so as
+				// not to send anyone back to the entry screen because of a database problem.
+				// Account data is never logged: only the reason (AGENTS.md, rules for agents).
 				logs.LogError("no se pudo leer la cuenta de la sesión: " + err.Error())
 				httpx.WriteError(w, http.StatusServiceUnavailable, "error interno")
 				return

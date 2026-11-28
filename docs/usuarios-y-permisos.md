@@ -1,540 +1,564 @@
-# Usuarios y permisos
+# Users and permissions
 
-> **Estado:** as-built
-> **Última actualización:** 2026-10-20
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-20.** La sección 18 reserva Usuarios
-> y Clasificación a la capacidad Administrador, sin retirar a los equipos los catálogos necesarios
-> para trabajar en tickets. También fija el acceso al módulo unificado Tickets.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 17 incorpora comentarios privados en el principal
-> para Soporte y Desarrollo, sin conceder a Desarrollo respuestas públicas ni exponer contenido al
-> Usuario. El responsable cerró y aprobó 1A–26A; la lectura se comprobó con ambos papeles.
->
-> **Enmienda aprobada, implementada y verificada el 2026-10-19.** La sección 16 restringe **Mis tickets** a asignación u
-> observación actuales, sin apertura, comentarios ni tickets no asignados. El papel operativo fija
-> el nivel aun con capacidad Admin.
->
-> **Implementado y verificado el 2026-10-18.** La sección 15 fija el acceso y alcance del Dashboard
-> sin modificar los permisos operativos de tickets.
->
-> **Implementado el 2026-10-18.** El modelo anterior trataba `usuario`, `soporte`,
-> `desarrollo` y `administrador` como cuatro papeles excluyentes. La sección 14 describe
-> separar el papel operativo de la capacidad administrativa y acumular sus permisos.
->
-> **Enmienda implementada para 1.0.0, 2026-10-14.** La sección final añade los permisos de prioridad
-> acordados: el Usuario propone al crear; Soporte corrige en el principal; Desarrollo corrige el
-> valor compartido sólo desde un interno al que tenga acceso; el Administrador conserva lectura.
-> El responsable la aprobó explícitamente.
->
-> **Enmienda implementada y verificada el 2026-10-08.** Únicamente Soporte y Desarrollo pueden
-> mejorar con IA los borradores de los editores que ya tienen permitidos. El backend lo exige y la
-> interfaz lo oculta al Usuario y al Administrador; no concede permisos nuevos sobre tickets.
->
-> **Enmendado el 2026-10-07**, conforme a la propuesta aprobada del 2026-10-06: el idioma dejó de
-> pertenecer a las cuentas. Es único para toda la instalación y sólo el Administrador lo cambia
-> desde Configuración. Datos, API, sesión y pantallas ya cumplen esta regla.
->
-> **Enmendado el 2026-09-29 (segunda vez)**: **la contraseña sólo se cambia en las cuentas locales**
-> (decisión del responsable). El botón de mandar el enlace pasa a llamarse **«Cambiar contraseña»** —es lo
-> que hace— y **sólo se le enseña a las cuentas con origen `local`**: con Active Directory o Keycloak la
-> contraseña **la comprueba el directorio**, así que ofrecerlo sería una promesa falsa. **Y lo garantiza el
-> servidor**, no sólo la pantalla: pedir el enlace de una cuenta de directorio responde **422** con
-> `users.password.notLocal`. Encaja con una regla que ya estaba en la base: **una cuenta de directorio no
-> puede tener contraseña** (`users_directory_has_no_password`).
->
-> **Enmendado el 2026-09-29**: **el catálogo lo mantiene sólo el Administrador** —crear, renombrar y
-> retirar, categorías y etiquetas— (decisión 83 de `docs/modules/tickets.md`, decisión del responsable).
-> **Soporte y Desarrollo lo usan** —clasifican tickets y filtran— pero **no lo cambian**. Se corrigen así
-> las dos filas de la matriz y **la decisión 73**, que era propuesta mía y queda decidida al revés.
->
-> **Enmendado el 2026-09-27 (tercera vez)**: las **etiquetas también se mantienen** —crear y renombrar,
-> Soporte y Administrador; **retirar, sólo el Administrador**—, con las dos filas nuevas de la matriz
-> (decisión 73 de `docs/modules/tickets.md`). Esta fue la regla implementada inicialmente; la
-> enmienda del 2026-09-29 que aparece justo arriba la sustituyó por la decisión 83 y cerró el asunto:
-> hoy sólo el Administrador mantiene todo el catálogo.
->
-> **Enmendado el 2026-09-27 (segunda vez)**, al entrar **las categorías y las etiquetas**: la matriz
-> estrena tres filas —elegirlas, mantener el catálogo y **retirar una categoría, que es sólo del
-> Administrador**—. **Todo ticket nace con categoría**: es obligatoria y la elige quien lo abre.
->
-> **Enmendado el 2026-09-27**, al entrar **las menciones y los observadores**: la matriz estrena las dos
-> filas de **etiquetar** y **quitar a un observador** (Soporte y Desarrollo), y la regla 3 nueva dice lo
-> que más se puede confundir: **ser observador no es ser responsable**. **El asignado sigue siendo
-> opcional**, como estaba.
->
-> **Enmendado el 2026-09-26**, al repartir las listas de tickets: la fila «ver sus propios tickets»
-> definió entonces lo propio por asignación, apertura y comentarios. **La sección 16 sustituyó esa
-> regla el 2026-10-19** por asignación u observación actuales para los equipos, y
-> Soporte y Desarrollo estrenan **dos listas donde ven todo** (Tickets principales y Tickets internos)
-> además de su bandeja. **No cambia ningún permiso**: lo que cambia es dónde se ve lo que cada papel
-> ya podía ver (`docs/modules/tickets.md`, decisiones 51 y 52).
->
-> **Enmendado el 2026-09-25**, al bajar el responsable **la longitud mínima de las
-> contraseñas de 12 a 8 caracteres** (sección 7), que es la única regla de la política.
->
-> **Enmendado el 2026-09-25**, al pedir el responsable que **la instalación entre por un método a la
-> vez** (sección 5): los tres caminos de la sección 4 **ya no conviven**. El que está puesto es el
-> único que se atiende, y con el método en `ad` o en `keycloak` **las cuentas locales —Soporte y
-> Desarrollo incluidas— no pueden entrar**; la cuenta de fábrica sí, siempre, porque es la única
-> puerta que no se puede cerrar (sección 8). La enmienda está contada entera en
-> `docs/modules/settings.md`, sección 5.8, y en `docs/modules/auth.md`, secciones 5.0 y 5.5.
->
-> **Enmendado el 2026-09-24**, al empezar a implementar `tickets`: la matriz estrena la fila de
-> **reabrir el ticket interno** (Soporte), que es la mitad que faltaba de «cerrar el interno»: la
-> transición existe en `docs/modules/tickets.md`, sección 3.2 —`cerrado` → `en progreso`, y equivale a
-> volver a escalar— y aquí no se veía.
->
-> Aprobado por el responsable el 2026-09-22, con las siete decisiones de la antigua sección 10
-> confirmadas tal como estaban propuestas. Desbloquea `modules/tickets.md` y `flujos.md`, y con ellos los
-> módulos `auth` y `users`, que son los primeros que se pueden implementar. **No habilita escribir
-> código por sí solo** (Regla 0 de `AGENTS.md`).
->
-> **Enmendado el 2026-09-22** en dos cosas, al escribir `docs/modules/tickets.md`:
->
-> 1. Se añadió a la matriz la acción de **cerrar el ticket interno** (Desarrollo y Soporte): se
->    decidió que su cierre es manual, no consecuencia del cierre del principal.
-> 2. Se añadió la acción de **configurar el prefijo de la numeración** (sólo Administrador), y la
->    sección 6 ya no dice que el prefijo sea configuración del servidor: se cambia desde la
->    aplicación.
-> 3. Se añadió la **sección 8**, la cuenta de administrador de fábrica, que entra escribiendo
->    `admin` y cuya contraseña viene de `ADMIN_PASSWORD` y se aplica en cada arranque. La sección 4
->    recoge que es la única cuenta que no se identifica por su correo.
-> 8. Al empezar `docs/modules/auth.md`: **la sesión deja de ir en cookie** y pasa a un token en
->    `localStorage` enviado en la cabecera `Authorization`. Se elige así para que el navegador no
->    mande nada por su cuenta, a cambio de que un XSS pueda leer el token; las compensaciones y la
->    regla de no añadir scripts de terceros quedan escritas en la sección 6.
-> 7. Al documentar el módulo de usuarios: el papel `administrador` pasa a **ver los tickets en sólo
->    lectura**, incluidos los internos, y su cuenta de fábrica no existe como fila.
-> 6. Al documentar el módulo de usuarios: se añadió a la matriz el **cambio de papel** (Administrador),
->    se quitó la **baja** del ciclo de vida —sólo se desactiva—, y la cuenta de fábrica dejó de ser una
->    fila: **vive en la configuración**.
-> 5. Al empezar `docs/modules/auth.md` se cambió la **duración de la sesión a 10 horas** y se
->    escribió lo que implica un token sin estado: **la sesión no se puede revocar en el servidor**, así
->    que cerrar sesión borra el token del navegador pero no lo invalida. La cuenta sí se lee en cada
->    petición, así que desactivar a alguien **bloquea al instante**.
-> 4. Al repasar `docs/modules/tickets.md` se añadió a la matriz el **reseteo de la contraseña**, que pueden
->    lanzar **Soporte y los administradores**, y la sección 7 recoge las tres formas de tocar una
->    contraseña: el alta, el cambio propio y el reseteo (que envía correo y nunca asigna una
->    contraseña a mano).
+## 1. Scope of this document
 
-## 1. Alcance de este documento
+It sets **who can do what**, **how one signs in**, **how accounts are managed** and the **coexistence
+rules** among the three access methods. It does not define the ticket data model
+(`modules/tickets.md`) nor the step-by-step flows (`flujo_incidente.md`).
 
-Fija **quién puede qué**, **cómo se entra**, **cómo se gestionan las cuentas** y las **reglas de
-convivencia** entre los tres métodos de acceso. No define el modelo de datos del ticket
-(`modules/tickets.md`) ni los flujos paso a paso (`flujos.md`).
+It is **approved**, so it enables writing code (Rule 0 of `AGENTS.md`).
+Section 11 lists the decisions I proposed, all of them confirmed.
 
-Está **aprobado**, así que habilita escribir código (Regla 0 de `AGENTS.md`).
-La sección 11 lista las decisiones que propuse yo, todas confirmadas.
+## 2. The four roles
 
-## 2. Los cuatro papeles
+They come from `docs/propósito-y-alcance.md`. Here only how each one signs in is added:
 
-Vienen de `docs/propósito-y-alcance.md`. Aquí sólo se añade cómo entra cada uno:
-
-| Papel | Qué es | Cómo entra |
+| Role | What it is | How it signs in |
 | --- | --- | --- |
-| **Usuario** | Quien necesita atención. Crea tickets y responde. | Cualquiera de los tres caminos |
-| **Soporte Técnico** | Primer contacto. Atiende, escala y gestiona altas. | Cualquiera de los tres caminos |
-| **Desarrollo** | Segundo nivel. Resuelve lo escalado. | Cualquiera de los tres caminos |
-| **Administrador** | Gestiona cuentas. No atiende tickets. | Cualquiera de los tres caminos |
+| **User** | Whoever needs attention. Creates tickets and replies. | Any of the three paths |
+| **Technical Support** | First contact. Attends, escalates and manages account creation. | Any of the three paths |
+| **Development** | Second level. Resolves what has been escalated. | Any of the three paths |
+| **Administrator** | Manages accounts. Does not attend tickets. | Any of the three paths |
 
-El papel es **uno por cuenta** y no se cambia desde la pantalla: se decide al dar de alta (sección 9).
+The role is **one per account** and it is not changed from the screen: it is decided when the account is
+created (section 9).
 
-## 3. La matriz: qué puede hacer cada papel
+## 3. The matrix: what each role can do
 
-| Acción | Usuario | Soporte | Desarrollo | Administrador |
+| Action | User | Support | Development | Administrator |
 | --- | :---: | :---: | :---: | :---: |
-| Ver sus propios tickets —para un técnico, los asignados o actualmente observados— | ✅ | ✅ | ✅ | — |
-| Ver **todos** los tickets principales | — | ✅ | ✅ (sólo lectura, regla 2) | ✅ (sólo lectura) |
-| Ver los tickets **internos** | — | ✅ | ✅ | ✅ (sólo lectura) |
-| Crear un ticket propio | ✅ | ✅ | ✅ | — |
-| Crear un ticket **en nombre de otro usuario** | — | ✅ | — | — |
-| Comentar en el ticket principal | ✅ (el suyo) | ✅ | — | — |
-| Comentar en el ticket interno | — | ✅ | ✅ | — |
-| Asignar responsable | — | ✅ | ✅ (los internos) | — |
-| Poner `en progreso` / `en espera` | — | ✅ | ✅ (los internos) | — |
-| **Escalar** a Desarrollo | — | ✅ | — | — |
-| **Resolver** el ticket interno | — | — | ✅ | — |
-| **Cerrar** el ticket interno | — | ✅ | ✅ | — |
-| **Reabrir** el ticket interno *(es volver a escalar)* | — | ✅ | — | — |
-| Marcar el principal como `resuelto` **sin escalar** | — | ✅ | — | — |
-| **Cerrar y reabrir** el principal | ✅ (el suyo) | ✅ | — | — |
-| **Elegir la categoría** del ticket | ✅ (el suyo) | ✅ | — | — |
-| **Poner, cambiar y quitar las etiquetas** del ticket | — | ✅ (desde el principal) | ✅ (desde el interno) | — |
-| **Mantener el catálogo de categorías** (crear, renombrar y retirar) | — | — | — | ✅ |
-| **Mantener las etiquetas** (crear, renombrar y retirar, en todos los tickets) | — | — | — | ✅ |
-| **Retirar una etiqueta** del catálogo y de los tickets | — | — | — | ✅ |
-| **Retirar** una categoría del catálogo | — | — | — | ✅ |
-| **Etiquetar** a otro técnico o desarrollador (y con eso hacerlo observador) | — | ✅ | ✅ | — |
-| **Quitar** a un observador | — | ✅ | ✅ | — |
-| Ver la lista de usuarios (nombre y correo) | — | ✅ | — | ✅ |
-| Dar de alta un usuario | — | ✅ (sólo rol `usuario`) | — | ✅ (cualquier rol) |
-| Desactivar o reactivar una cuenta | — | ✅ | — | ✅ |
-| Cambiar el **origen** de una cuenta | — | — | — | ✅ |
-| Cambiar el **papel** de una cuenta | — | — | — | ✅ |
-| Configurar la **instalación** (numeración, reparto, avisos, apariencia y textos de los correos) | — | — | — | ✅ |
-| **Resetear la contraseña** de un usuario | — | ✅ | — | ✅ |
+| See their own tickets —for a technician, the ones assigned or currently watched— | ✅ | ✅ | ✅ | — |
+| See **all** main tickets | — | ✅ | ✅ (read-only, rule 2) | ✅ (read-only) |
+| See **internal** tickets | — | ✅ | ✅ | ✅ (read-only) |
+| Create their own ticket | ✅ | ✅ | ✅ | — |
+| Create a ticket **on behalf of another user** | — | ✅ | — | — |
+| Comment on the main ticket | ✅ (their own) | ✅ | — | — |
+| Comment on the internal ticket | — | ✅ | ✅ | — |
+| Assign an assignee | — | ✅ | ✅ (the internal ones) | — |
+| Set `en progreso` / `en espera` | — | ✅ | ✅ (the internal ones) | — |
+| **Escalate** to Development | — | ✅ | — | — |
+| **Resolve** the internal ticket (`trabajo` or `devuelto`) | — | ✅ (`devuelto` only) | ✅ | — |
+| **Reopen** the internal ticket (`resuelto` → `en progreso`) | — | — | ✅ | — |
+| Mark the main ticket as `resuelto` **without escalating** | — | ✅ | — | — |
+| **Close and reopen** the main ticket | ✅ (their own) | ✅ | — | — |
+| **Choose the ticket category** | ✅ (their own) | ✅ | — | — |
+| **Add, change and remove the ticket tags** | — | ✅ (from the main ticket) | ✅ (from the internal one) | — |
+| **Maintain the category catalog** (create, rename and retire) | — | — | — | ✅ |
+| **Maintain tags** (create, rename and retire, on all tickets) | — | — | — | ✅ |
+| **Retire a tag** from the catalog and from the tickets | — | — | — | ✅ |
+| **Retire** a category from the catalog | — | — | — | ✅ |
+| **Tag** another technician or developer (and thereby make them a watcher) | — | ✅ | ✅ | — |
+| **Remove** a watcher | — | ✅ | ✅ | — |
+| See the list of users (name and email) | — | ✅ | — | ✅ |
+| Create a user | — | ✅ (`usuario` role only) | — | ✅ (any role) |
+| Deactivate or reactivate an account | — | ✅ | — | ✅ |
+| Change the **origin** of an account | — | — | — | ✅ |
+| Change the **role** of an account | — | — | — | ✅ |
+| Configure the **installation** (numbering, dispatch, notices, appearance and email texts) | — | — | — | ✅ |
+| **Reset the password** of a user | — | ✅ | — | ✅ |
 
-Cinco reglas que la matriz no puede expresar y que van aparte:
+Five rules that the matrix cannot express and that go separately:
 
-1. **El usuario sólo ve lo suyo.** Ni tickets de otros, ni la lista de usuarios, ni el ticket interno
-   de su propia incidencia: ve su principal y nada más.
-2. **«Lo mío» se calcula con la relación vigente** (actualizado el 2026-10-19): el Usuario conserva
-   sus principales solicitados; para Soporte y Desarrollo son los tickets que tienen asignados o
-   donde figuran actualmente como observadores. Abrir o comentar no incorpora un ticket, y dejar de
-   observarlo lo retira salvo que siga asignado. Soporte reúne sólo principales y Desarrollo sólo
-   internos, incluso si también tienen capacidad Admin. Las listas **Tickets principales** y
-   **Tickets internos** contienen el resto del alcance autorizado. El Administrador puro conserva
-   su bandeja general de sólo lectura (`docs/modules/tickets.md`, sección 29).
-3. **Ser observador no es ser responsable.** Un ticket tiene **como mucho un asignado** —el que
-   atiende— y **muchos observadores** —los que lo siguen, porque alguien los etiquetó—. **Observar no
-   da permisos**: ni escribe quien no escribía, ni mueve estados quien no los movía; sólo hace que el
-   ticket esté en su bandeja (`docs/modules/tickets.md`, decisión 60).
-4. **Desarrollo no escribe en el ticket principal.** Lo lee para tener contexto, pero todo lo que
-   tenga que decir va en el interno, y es Soporte quien decide qué traslada al usuario.
-5. **Soporte crea usuarios, pero sólo con rol `usuario`.** Si Soporte pudiera crear un
-   `administrador`, el papel más alto dejaría de estar protegido. Repartir `soporte`, `desarrollo` y
-   `administrador` es cosa de un Administrador.
+1. **The user only sees their own.** Not other people's tickets, nor the list of users, nor the internal ticket
+   of their own incident: they see their main ticket and nothing else.
+2. **"Mine" is calculated with the current relation** (updated on 2026-10-19): the User keeps
+   the main tickets they requested; for Support and Development they are the tickets assigned to them or
+   where they currently appear as watchers. Opening or commenting does not add a ticket, and no longer
+   watching it removes it unless it is still assigned. Support gathers only main tickets and Development only
+   internal ones, even if they also have the Admin capability. The **Main tickets** and
+   **Internal tickets** lists contain the rest of the authorised scope. The pure Administrator keeps
+   their general read-only inbox (`docs/modules/tickets.md`, section 29).
+3. **Being a watcher is not being the assignee.** A ticket has **at most one assignee** —the one who
+   attends it— and **many watchers** —those who follow it, because someone tagged them—. **Watching grants
+   no permissions**: it does not let someone write who did not write, nor move states who did not move them; it only makes
+   the ticket be in their inbox (`docs/modules/tickets.md`, decision 60).
+4. **Development does not write on the main ticket.** It reads it for context, but everything it
+   has to say goes on the internal ticket, and it is Support who decides what is passed on to the user.
+5. **Support creates users, but only with the `usuario` role.** If Support could create an
+   `administrador`, the highest role would stop being protected. Handing out `soporte`, `desarrollo` and
+   `administrador` is an Administrator's business.
 
-El cierre del ticket interno es manual a propósito: lo dan por terminado Desarrollo o Soporte, y
-**cerrarlo no cambia el estado del principal**. Re-escalar el principal lo devuelve a `en progreso`.
-El detalle está en `docs/modules/tickets.md`, sección 3.2.
+The internal ticket has no close of its own: it ends in `resuelto`, and closing the main ticket sets
+its shared `closed_at`. **The main ticket is not closed while the internal ticket is unresolved.**
+Re-escalating the main ticket returns the internal ticket to `en progreso`. The detail is in
+`docs/modules/tickets.md`, section 3.2.
 
-## 4. Los tres caminos de entrada
+## 4. The three entry paths
 
-| | Correo y contraseña | Active Directory | Keycloak |
+| | Email and password | Active Directory | Keycloak |
 | --- | --- | --- | --- |
-| **Alta** | La hacen Administrador o Soporte | Igual, validando que existe en el directorio; o **automática en el primer acceso** | Igual que AD |
-| **Primer acceso** | El usuario recibe un correo para establecer su contraseña | Se crea la cuenta con rol `usuario` | Igual que AD |
-| **Contraseña** | La guarda la aplicación | **La gestiona el dominio**: la aplicación no interviene | La gestiona Keycloak |
-| **Identificador** | El correo | Correo + identificador del directorio | Correo + `sub` de Keycloak |
+| **Creation** | Administrator or Support do it | The same, validating that the person exists in the directory; or **automatic on the first sign-in** | Same as AD |
+| **First sign-in** | The user receives an email to set their password | The account is created with the `usuario` role | Same as AD |
+| **Password** | Stored by the application | **Managed by the domain**: the application does not intervene | Managed by Keycloak |
+| **Identifier** | The email | Email + directory identifier | Email + Keycloak `sub` |
 
-La única cuenta que **no** se identifica por su correo es la de fábrica, que se entra escribiendo
-`admin` (sección 8). El formulario de entrada dice «correo o usuario» por ella.
+The only account that does **not** identify itself by its email is the factory one, which is entered by typing
+`admin` (section 8). The sign-in form says "email or username" because of it.
 
-Notas:
+Notes:
 
-- **El correo es el identificador de la persona**: con él se entra, se reciben los avisos y se casa
-  la cuenta local con la del directorio. Es único en todo el sistema.
-- De AD se guarda además el **identificador del directorio** (el GUID o la cuenta) y de Keycloak el
-  **`sub`**. Son los que mandan una vez vinculada la cuenta (regla 3 de la sección 5).
-- AD se consulta con **LDAP** usando las credenciales que escribe el usuario: no hay otra forma de
-  saber quién es sin preguntarle al dominio. Keycloak, por OIDC.
-- **Los tres caminos no están abiertos a la vez** (enmienda del 2026-09-25): la instalación entra por
-  **uno solo**, el que esté puesto, y se cambia desde Configuración sin reiniciar nada
-  (`docs/modules/settings.md`, sección 5.8). Dónde se configuran los dos caminos de directorio —en la
-  pantalla, no en el entorno— está también ahí.
+- **The email is the person's identifier**: with it one signs in, receives the notices and matches
+  the local account with the directory one. It is unique across the whole system.
+- From AD the **directory identifier** is also stored (the GUID or the account) and from Keycloak the
+  **`sub`**. They are the ones that rule once the account is linked (rule 3 of section 5).
+- AD is queried with **LDAP** using the credentials the user types: there is no other way of
+  knowing who they are without asking the domain. Keycloak, through OIDC.
+- **The three paths are not open at the same time** (amendment of 2026-09-25): the installation signs in through
+  **only one**, the one that is set, and it is changed from Settings without restarting anything
+  (`docs/modules/settings.md`, section 5.8). Where the two directory paths are configured —on the
+  screen, not in the environment— is also there.
 
-## 5. Reglas de convivencia
+## 5. Coexistence rules
 
-Son las que evitan que la misma persona acabe con dos cuentas, o sin ninguna.
+They are the ones that prevent the same person from ending up with two accounts, or with none.
 
-0. **La instalación entra por un método a la vez** (enmienda del 2026-09-25). Un administrador elige
-   `local`, `ad` o `keycloak` desde Configuración, y **los otros dos quedan apagados**: no es que no
-   funcionen, es que la instalación no los ofrece. Cambiarlo vale en la entrada siguiente, sin
-   reiniciar nada.
-   - **Con el método en `ad` o en `keycloak`, las cuentas locales no entran** —Soporte y Desarrollo
-     incluidas—, porque su contraseña es de aquí y el camino de la instalación es otro. **Nadie pierde
-     su cuenta**: lo que se apaga es la puerta, y al volver a `local` todo el mundo entra otra vez.
-   - **La cuenta de fábrica entra siempre**, sea cual sea el método (sección 8): es la que puede
-     devolver el método a donde estaba sin tocar la base a mano.
-   - **No se puede elegir un método que no esté configurado**: la instalación no se queda sin puerta
-     por un descuido, porque el backend lo rechaza antes de guardarlo.
-1. **El directorio manda**, **cuando el directorio es el camino de la instalación**. Si la persona
-   existe y está activa en AD o Keycloak, entra. La configuración institucional tiene más peso que el
-   estado local de la cuenta. Y al revés: con el método en `local`, una cuenta de directorio no entra,
-   porque aquí no hay contraseña suya que comparar.
-2. **Se vincula por correo, nunca se duplica.** Si al entrar por primera vez por AD o Keycloak ya
-   existe una cuenta con ese correo, el acceso se vincula a ella: conserva sus roles, sus tickets y
-   su historial.
-3. **Una vez vinculada, manda el identificador del directorio**, no el correo. Si en el directorio le
-   cambian el correo, la cuenta sigue siendo la misma y el correo se actualiza.
-4. **Un origen por cuenta** (`local`, `ad`, `keycloak`), y lo fija el primer camino que se use. Si la
-   persona existe en los dos directorios, entra por el que use primero y ahí se queda.
-5. **Si el origen es `ad` o `keycloak`, no hay contraseña local**, aunque la cuenta haya tenido una
-   antes. El origen manda.
-6. **La desactivación local no bloquea a una cuenta de directorio.** Si un usuario desactivado aquí
-   sigue activo en AD o Keycloak, **vuelve a entrar y la cuenta se reactiva sola**. Para quitarle el
-   acceso de verdad hay que desactivarlo **en el directorio**. Esta regla no aplica a las cuentas
-   `local`, que no tienen directorio al que preguntar: ahí desactivar sí bloquea, y reactivar es una
-   acción explícita.
-7. **Cambiar el origen es una acción de un Administrador**, explícita y registrada. Nunca ocurre por
-   entrar desde otro sitio.
+0. **The installation signs in through one method at a time** (amendment of 2026-09-25). An administrator chooses
+   `local`, `ad` or `keycloak` from Settings, and **the other two stay off**: it is not that they do not
+   work, it is that the installation does not offer them. Changing it takes effect on the next sign-in, without
+   restarting anything.
+   - **With the method set to `ad` or to `keycloak`, local accounts do not get in** —Support and Development
+     included—, because their password is from here and the installation's path is another one. **Nobody loses
+     their account**: what is turned off is the door, and on returning to `local` everybody gets in again.
+   - **The factory account always gets in**, whatever the method (section 8): it is the one that can
+     put the method back where it was without touching the database by hand.
+   - **A method that is not configured cannot be chosen**: the installation does not end up without a door
+     because of an oversight, because the backend rejects it before saving it.
+1. **The directory rules**, **when the directory is the installation's path**. If the person
+   exists and is active in AD or Keycloak, they get in. The institutional configuration outweighs the
+   local state of the account. And the other way around: with the method set to `local`, a directory account does not get in,
+   because here there is no password of theirs to compare.
+2. **It is linked by email, never duplicated.** If, on signing in for the first time through AD or Keycloak, an
+   account with that email already exists, the access is linked to it: it keeps its roles, its tickets and
+   its history.
+3. **Once linked, the directory identifier rules**, not the email. If the email is changed in the directory,
+   the account remains the same and the email is updated.
+4. **One origin per account** (`local`, `ad`, `keycloak`), and it is set by the first path that is used. If the
+   person exists in both directories, they get in through the one they use first and stay there.
+5. **If the origin is `ad` or `keycloak`, there is no local password**, even if the account had one
+   before. The origin rules.
+6. **Local deactivation does not block a directory account.** If a user deactivated here
+   is still active in AD or Keycloak, **they get back in and the account reactivates itself**. To really remove their
+   access they must be deactivated **in the directory**. This rule does not apply to `local` accounts,
+   which have no directory to ask: there deactivating does block, and reactivating is an explicit
+   action.
+7. **Changing the origin is an Administrator's action**, explicit and recorded. It never happens by
+   signing in from somewhere else.
 
-## 6. La sesión
+## 6. The session
 
-- **El token viaja en una cabecera `Authorization: Bearer …`**, no en una cookie. El frontend lo
-  guarda y lo adjunta en cada petición con un interceptor; **el navegador no manda nada por su
-  cuenta**, que es lo que se buscaba: todo lo que viaja, viaja porque nuestro código lo pone.
-- **Dónde se guarda: `localStorage`.** Es una decisión **consciente y contraria** a la del proyecto
-  hermano Calibyou, donde el token en `localStorage` quedó registrado como hallazgo de seguridad
-  porque **un fallo de XSS puede leerlo**. Se acepta a cambio de no tener nada automático en el
-  navegador, y se compensa con lo que ya está decidido: política de seguridad estricta en producción
-  (sin scripts en línea ni de terceros), ningún contenido de usuario se pinta como HTML —los
-  comentarios son texto y Angular los escapa— y los `svg` se fuerzan a descarga.
-- **La regla que va con eso**: **no se añaden scripts de terceros a la aplicación**. Cualquier
-  script que se cargue puede leer el token; una analítica, un chat de soporte o una fuente con
-  JavaScript abrirían por la puerta lo que acabamos de aceptar por la ventana.
-- **Duración de 10 horas**, sin renovación deslizante: se entra una vez y aguanta la jornada larga.
-  Es lo simple, y lo que evita ventanas de sesión abiertas para siempre.
-- **Dentro del token va el identificador de quien ha entrado**, y nada más: **la cuenta se lee de la
-  base en cada petición**, que es lo que permite saber su papel y si sigue activa. Cuesta una
-  consulta indexada por petición y a cambio **desactivar y cambiar de papel surten efecto al
-  instante**.
-- **Cerrar sesión borra el token del navegador**, y con eso basta porque **el token no se puede
-  revocar en el servidor**: si alguien se hubiera copiado el token, le seguiría sirviendo hasta que
-  caduque. Es el precio de no tener una tabla de sesiones, y está escrito aquí para que nadie lo dé
-  por hecho.
-- **El interceptor lee el token en cada petición**, no lo guarda en memoria: así, cerrar sesión en
-  una pestaña deja sin sesión a las demás en cuanto vuelvan a pedir algo, en vez de dejarlas
-  trabajando con una sesión que ya no existe.
-- **No hay nada que proteger contra CSRF**: una petición de otro sitio no puede poner la cabecera
-  `Authorization`, porque no tiene el token. Es la ventaja del token explícito, y por eso desaparece
-  la comprobación de `Origin` que se había previsto.
-- El secreto de firma es una **variable de entorno** (`TOKEN_SECRET`), nunca un valor en el código ni
-  en git. **El único ajuste que se cambia desde la aplicación es el prefijo de la numeración de los
-  tickets**, y lo cambia un Administrador (está en la matriz y en `docs/modules/tickets.md`, sección 2.2).
+- **The token travels in an `Authorization: Bearer …` header**, not in a cookie. The frontend stores it
+  and attaches it to every request with an interceptor; **the browser sends nothing on its
+  own**, which is what was being sought: everything that travels, travels because our code puts it there.
+- **Where it is stored: `localStorage`.** It is a **conscious decision, contrary** to that of the sibling
+  project Calibyou, where the token in `localStorage` was recorded as a security finding
+  because **an XSS flaw can read it**. It is accepted in exchange for having nothing automatic in the
+  browser, and it is compensated with what is already decided: a strict security policy in production
+  (no inline or third-party scripts), no user content is painted as HTML —the
+  comments are text and Angular escapes them— and `svg` files are forced to download.
+- **The rule that goes with that**: **no third-party scripts are added to the application**. Any
+  script that is loaded can read the token; an analytics tool, a support chat or a font with
+  JavaScript would open through the door what we have just accepted through the window.
+- **Duration of 10 hours**, without sliding renewal: one signs in once and it lasts the long working day.
+  It is the simple thing, and what avoids session windows left open forever.
+- **Inside the token goes the identifier of whoever has signed in**, and nothing else: **the account is read from the
+  database on every request**, which is what allows knowing its role and whether it is still active. It costs one
+  indexed query per request and in exchange **deactivating and changing role take effect
+  instantly**.
+- **Signing out deletes the token from the browser**, and that is enough because **the token cannot be
+  revoked on the server**: if someone had copied the token, it would keep working for them until it
+  expires. That is the price of not having a sessions table, and it is written here so that nobody takes it
+  for granted.
+- **The interceptor reads the token on every request**, it does not keep it in memory: thus, signing out in
+  one tab leaves the others without a session as soon as they request something again, instead of leaving them
+  working with a session that no longer exists.
+- **There is nothing to protect against CSRF**: a request from another site cannot set the
+  `Authorization` header, because it does not have the token. That is the advantage of the explicit token, and that is why
+  the `Origin` check that had been planned disappears.
+- The signing secret is an **environment variable** (`TOKEN_SECRET`), never a value in the code or
+  in git. **The only setting changed from the application is the prefix of the ticket numbering**,
+  and an Administrator changes it (it is in the matrix and in `docs/modules/tickets.md`, section 2.2).
 
-## 7. Contraseñas, cambios de contraseña y correos de cuenta
+## 7. Passwords, password changes and account emails
 
-- **Longitud mínima 8, sin caducidad forzada y sin preguntas de seguridad.** La caducidad empuja a
-  la gente a inventarse variantes de la misma contraseña, y las preguntas de seguridad son un camino
-  de recuperación más débil que el correo. **El mínimo eran 12 y el responsable lo bajó a 8 el
-  2026-09-25**: en una mesa de ayuda interna la contraseña no es lo que protege el sistema —lo que lo
-  protege es quién tiene cuenta, y una cuenta se desactiva en un clic—, y un mínimo alto sólo consigue
-  que la gente escriba la misma frase con un número detrás. **La credencial de fábrica** (sección 8)
-  sigue siendo la única excepción, y por una razón práctica: si le aplicara, el backend no arrancaría
-  en desarrollo.
-- **Es la única regla**: ni mayúsculas, ni números, ni símbolos obligatorios. Una regla de composición
-  no añade entropía de verdad y sí añade contraseñas apuntadas en un papel.
-- Se guardan **con hash** (`bcrypt`), nunca en claro y nunca cifradas de forma reversible.
-- **Alta**: se envía un correo con un **enlace de un solo uso** para que el usuario establezca su
-  contraseña. **Caduca a las 24 horas.** Sin ese paso la cuenta no sirve para entrar, así que el alta
-  y la contraseña son la misma cosa.
-- **Cambiarla cuando se quiera**: un usuario `local` puede cambiar su contraseña estando dentro, sin
-  tener que simular que la ha olvidado. Con AD o Keycloak no: la gestiona el dominio.
-- **Olvidarla**: el mismo enlace del alta, con **1 hora** de caducidad, porque ese correo lo puede
-  pedir cualquiera y conviene que la ventana sea corta.
-- **Soporte o un administrador pueden lanzar un reseteo** por alguien que no puede entrar. Soporte
-  es quien atiende al usuario que llama diciendo que no entra, así que es quien mejor puede
-  lanzarlo. El usuario recibe el mismo correo: **nadie le asigna una contraseña ni se la dice por
-  teléfono**, que es como se filtran.
-- Si el origen es AD o Keycloak, **no se envía nada**: la contraseña es del dominio (regla 5).
-- Los correos de cuenta —**el alta, la recuperación y el aviso de que la contraseña ha cambiado**—
-  son **cosa distinta de los avisos de ticket**: esos son **siete** y están listados en
-  `docs/propósito-y-alcance.md`. El detalle de los tres está en `docs/modules/auth.md`, sección 7.
-- Ni contraseñas, ni tokens, ni enlaces de recuperación se escriben en los logs.
+- **Minimum length 8, with no forced expiry and no security questions.** Expiry pushes
+  people to invent variants of the same password, and security questions are a recovery path
+  weaker than email. **The minimum was 12 and the owner lowered it to 8 on
+  2026-09-25**: in an internal help desk the password is not what protects the system —what
+  protects it is who has an account, and an account is deactivated in one click—, and a high minimum only achieves
+  people writing the same phrase with a number behind it. **The factory credential** (section 8)
+  remains the only exception, and for a practical reason: if it applied to it, the backend would not start
+  in development.
+- **It is the only rule**: no mandatory uppercase letters, numbers or symbols. A composition rule
+  does not add real entropy and does add passwords written down on a piece of paper.
+- They are stored **hashed** (`bcrypt`), never in the clear and never reversibly encrypted.
+- **Creation**: an email is sent with a **one-time link** so that the user sets their
+  password. **It expires after 24 hours.** Without that step the account is no use for signing in, so creation
+  and password are the same thing.
+- **Change it whenever one wants**: a `local` user can change their password while signed in, without
+  having to pretend they forgot it. With AD or Keycloak, no: the domain manages it.
+- **Forgot it**: the same link as creation, with **1 hour** of expiry, because anyone can request that
+  email and it is better for the window to be short.
+- **Support or an administrator can trigger a reset** for someone who cannot get in. Support
+  is who attends the user who calls saying they cannot get in, so it is who can best
+  trigger it. The user receives the same email: **nobody assigns them a password or tells it to them over the
+  phone**, which is how they leak.
+- If the origin is AD or Keycloak, **nothing is sent**: the password belongs to the domain (rule 5).
+- The account emails —**creation, recovery and the notice that the password has changed**—
+  are **something different from the ticket notices**: those are **seven** and are listed in
+  `docs/propósito-y-alcance.md`. The detail of the three is in `docs/modules/auth.md`, section 7.
+- Neither passwords, nor tokens, nor recovery links are written to the logs.
 
-## 8. La cuenta de administrador de fábrica
+## 8. The factory administrator account
 
-Una instalación nueva no tiene a nadie que pueda dar de alta usuarios, así que nace con **una sola
-cuenta**. Es la que configura el sistema la primera vez: dar de alta a Soporte Técnico, a Desarrollo
-y al resto de la gente.
+A new installation has nobody who can create users, so it is born with **a single
+account**. It is the one that configures the system the first time: creating Technical Support, Development
+and the rest of the people.
 
 | | |
 | --- | --- |
-| **Identificador** | `admin`. Constante en el código: no es variable de entorno, porque nunca cambia |
-| **Contraseña** | La variable de entorno `ADMIN_PASSWORD` |
-| **Papel** | `administrador` |
-| **Correo** | **Ninguno.** Es la única cuenta a la que no se le exige, y da igual: no necesita avisos |
-| **Dónde vive** | **En la configuración, no en la base de datos**: no hay ninguna fila que crear |
+| **Identifier** | `admin`. A constant in the code: it is not an environment variable, because it never changes |
+| **Password** | The `ADMIN_PASSWORD` environment variable |
+| **Role** | `administrador` |
+| **Email** | **None.** It is the only account that is not required to have one, and it does not matter: it does not need notices |
+| **Where it lives** | **In the configuration, not in the database**: there is no row to create |
 
-Detalles que importan:
+Details that matter:
 
-- **En desarrollo** la contraseña vale `admin`, y está en `config/env/dev.env`, que se versiona con
-  el resto de credenciales del contenedor local.
-- **No existe como fila**: es la única cuenta que no está en la tabla de cuentas. Se entra con ella
-  porque la aplicación reconoce `admin` y **compara la contraseña con la variable de entorno**, no con
-  nada guardado en la base.
-- **En producción es obligatoria**: el backend **no arranca** sin `ADMIN_PASSWORD`, y su valor vive
-  sólo en `config/env/prod.env`, que no se versiona. **La contraseña de producción no se escribe en
-  esta documentación**, que va al repositorio.
-- **No le aplica la política de contraseñas** de la sección 7: es una credencial de fábrica, y
-  exigirle un mínimo impediría arrancar en desarrollo.
-- **La contraseña sólo se cambia en la configuración.** No se puede cambiar desde la aplicación
-  —no hay dónde guardarla— ni recuperar por correo —no tiene—. Cambiarla es editar la variable y
-  reiniciar, y así **nunca se pierde el acceso a la instalación**. Nada de «he olvidado la
-  contraseña del administrador».
-- **No la siembra nadie**: no hay nada que sembrar. El resto de cuentas las da de alta una persona,
-  y esta existe desde antes del primer arranque.
-- **Al no ser una fila, no puede aparecer en un ticket** como autor, solicitante ni responsable: los
-  tickets apuntan a cuentas que existen. Su trabajo es dejar el sistema en marcha, no atender.
-- **Ve todo en sólo lectura**, tickets incluidos: puede comprobar qué está pasando, pero no comentar,
-  ni mover estados, ni asignar. El papel `administrador` es el más alto en **configuración**
-  (usuarios, numeración y apariencia) y **sólo lectura** en todo lo demás.
-- **Entra siempre, sea cual sea el método de entrada** (enmienda del 2026-09-25), y por eso va lo
-  primero que se comprueba al entrar. Es lo que hace que elegir mal el método no deje la instalación
-  sin salida: con el método en `keycloak` la pantalla de entrada no tiene formulario, así que **su
-  puerta es un enlace discreto** («Entrar como administrador») que lo saca
-  (`docs/modules/auth.md`, secciones 5.0 y 9).
+- **In development** the password is `admin`, and it is in `config/env/dev.env`, which is versioned with
+  the rest of the local container's credentials.
+- **It does not exist as a row**: it is the only account that is not in the accounts table. One signs in with it
+  because the application recognises `admin` and **compares the password with the environment variable**, not with
+  anything stored in the database.
+- **In production it is mandatory**: the backend **does not start** without `ADMIN_PASSWORD`, and its value lives
+  only in `config/env/prod.env`, which is not versioned. **The production password is not written in
+  this documentation**, which goes to the repository.
+- **The password policy of section 7 does not apply to it**: it is a factory credential, and
+  requiring a minimum from it would prevent starting in development.
+- **The password is only changed in the configuration.** It cannot be changed from the application
+  —there is nowhere to store it— nor recovered by email —it has none—. Changing it is editing the variable and
+  restarting, and thus **access to the installation is never lost**. No "I forgot the
+  administrator password".
+- **Nobody seeds it**: there is nothing to seed. The rest of the accounts are created by a person,
+  and this one exists from before the first start.
+- **As it is not a row, it cannot appear in a ticket** as author, requester or assignee: the
+  tickets point to accounts that exist. Its job is to get the system running, not to attend.
+- **It sees everything read-only**, tickets included: it can check what is happening, but not comment,
+  nor move states, nor assign. The `administrador` role is the highest in **configuration**
+  (users, numbering and appearance) and **read-only** in everything else.
+- **It always gets in, whatever the entry method** (amendment of 2026-09-25), and that is why it is
+  the first thing checked on signing in. It is what makes choosing the wrong method not leave the installation
+  without an exit: with the method set to `keycloak` the sign-in screen has no form, so **its
+  door is a discreet link** ("Sign in as administrator") that gets it out
+  (`docs/modules/auth.md`, sections 5.0 and 9).
 
-## 9. Ciclo de vida de una cuenta
+## 9. Lifecycle of an account
 
-| Momento | Cómo funciona |
+| Moment | How it works |
 | --- | --- |
-| **Alta** | Administrador o Soporte desde la aplicación (Soporte sólo con rol `usuario`), o automática en el primer acceso por AD o Keycloak. La cuenta de fábrica (sección 8) es la excepción: existe desde el primer arranque |
-| **Primer acceso** | Por enlace del correo si es local; directa si viene del directorio |
-| **Cambio de correo** | Lo cambia un Administrador. Si la cuenta es de directorio, manda el directorio |
-| **Desactivación** | La hacen Administrador o Soporte. Bloquea **al instante**: la cuenta se comprueba en cada petición, así que la siguiente que haga ya no vale. En cuentas de directorio no bloquea si allí sigue activa (regla 6) |
-| **Reactivación** | Automática si el directorio dice que está activa; explícita (Administrador o Soporte) en cuentas `local` |
+| **Creation** | Administrator or Support from the application (Support only with the `usuario` role), or automatic on the first sign-in through AD or Keycloak. The factory account (section 8) is the exception: it exists from the first start |
+| **First sign-in** | Through the email link if it is local; direct if it comes from the directory |
+| **Email change** | An Administrator changes it. If the account is from a directory, the directory rules |
+| **Deactivation** | Administrator or Support do it. It blocks **instantly**: the account is checked on every request, so the next one it makes is no longer valid. On directory accounts it does not block if it is still active there (rule 6) |
+| **Reactivation** | Automatic if the directory says it is active; explicit (Administrator or Support) on `local` accounts |
 
-Por eso la tabla de cuentas **no lleva `deleted_at`**: sería una columna que nadie usaría.
-| **Baja** | **No existe**: no hay acción de dar de baja. Una cuenta desactivada sigue siendo legible por los tickets que tenga, y con eso basta |
+That is why the accounts table **does not have `deleted_at`**: it would be a column nobody would use.
+| **Removal** | **It does not exist**: there is no removal action. A deactivated account remains readable through the tickets it has, and that is enough |
 
-## 10. Dónde se comprueba el permiso
+## 10. Where the permission is checked
 
-- **En el backend, siempre.** La autorización vive en `backend/shared/authz` y se aplica con
-  middlewares sobre las rutas; ningún controlador decide permisos por su cuenta.
-- **En el frontend, sólo para no enseñar lo que no se puede hacer.** Ocultar un botón no es una
-  medida de seguridad: la decisión se toma en el backend.
-- Módulos implicados: **`auth`** (entrar, salir, contraseñas) y **`users`** (cuentas, roles,
-  desactivación). En el frontend, la sesión vive en `core` —guardas, interceptor y cierre de sesión—,
-  porque es armazón y no una pantalla de módulo; es la excepción ya prevista en
+- **In the backend, always.** Authorisation lives in `backend/shared/authz` and is applied with
+  middlewares over the routes; no controller decides permissions on its own.
+- **In the frontend, only to avoid showing what cannot be done.** Hiding a button is not a
+  security measure: the decision is made in the backend.
+- Modules involved: **`auth`** (signing in, signing out, passwords) and **`users`** (accounts, roles,
+  deactivation). In the frontend, the session lives in `core` —guards, interceptor and sign-out—,
+  because it is the shell and not a module screen; it is the exception already foreseen in
   `docs/arquitectura.md`.
 
-## 11. Qué habilita este documento
+## 11. What this document enables
 
-Este documento, ya aprobado, fija los permisos, el acceso y el ciclo de vida de las cuentas, y
-desbloquea:
+This document, already approved, sets the permissions, the access and the lifecycle of the accounts, and
+unblocks:
 
-1. `modules/tickets.md` — modelo de datos, transiciones y lista cerrada de módulos, que ya puede decir quién
-   ve y quién mueve cada cosa.
-2. `flujos.md` — los flujos paso a paso, con los avisos por correo.
+1. `modules/tickets.md` — data model, transitions and closed list of modules, which can now say who
+   sees and who moves each thing.
+2. `flujo_incidente.md` — the step-by-step flows, with the email notices.
 
-Con `modules/tickets.md` y `flujos.md` aprobados, **`auth` y `users` son los primeros módulos que se pueden
-implementar**, porque no dependen de ninguna decisión pendiente del producto.
+With `modules/tickets.md` and `flujo_incidente.md` approved, **`auth` and `users` are the first modules that can be
+implemented**, because they do not depend on any pending product decision.
 
-## 12. El idioma no es un permiso ni una preferencia personal
+## 12. Language is not a permission or a personal preference
 
-- Todas las cuentas ven la aplicación y reciben correos en el idioma global de la instalación.
-- Crear, sincronizar o editar una cuenta no recibe ni devuelve idioma. Cambiar el perfil propio queda
-  limitado a nombre y apellidos.
-- El selector desaparece de entrada, menú, perfil, alta y ficha. Sólo el Administrador cambia el
-  idioma global, y la cuenta de fábrica puede hacerlo cuando una actualización exige configurar IA.
-- La columna personal existente se retira del modelo y de las API; no se copia el idioma global en
-  cada cuenta.
-- El idioma global no modifica papeles, permisos, método de entrada, sesiones ni ciclo de vida.
+- All accounts see the application and receive emails in the global language of the installation.
+- Creating, synchronising or editing an account neither receives nor returns a language. Changing one's own profile is
+  limited to first name and last name.
+- The selector disappears from sign-in, menu, profile, creation and record. Only the Administrator changes the
+  global language, and the factory account can do it when an update requires configuring AI.
+- The existing personal column is removed from the model and from the APIs; the global language is not copied into
+  each account.
+- The global language does not modify roles, permissions, entry method, sessions or lifecycle.
 
-Esta propuesta sustituye únicamente las reglas que atribuían idioma y correo a cada cuenta. El
-responsable la confirmó el 2026-10-06. El repaso confirmó que las sesiones abiertas adoptan el idioma
-global en su siguiente petición, sin cambiar permisos ni cerrar sesión. La regla se implementó y
-verificó el 2026-10-07.
+This proposal replaces only the rules that attributed language and email to each account. The
+owner confirmed it on 2026-10-06. The review confirmed that open sessions adopt the global
+language on their next request, without changing permissions or closing the session. The rule was implemented and
+verified on 2026-10-07.
 
-## 13. Implementación: permiso para mejorar un borrador con IA
+## 13. Implementation: permission to improve a draft with AI
 
-| Acción | Usuario | Soporte | Desarrollo | Administrador |
+| Action | User | Support | Development | Administrator |
 | --- | --- | --- | --- | --- |
-| Mejorar con IA una descripción o comentario que ya puede escribir | No | Sí | Sí | No |
+| Improve with AI a description or comment that it can already write | No | Yes | Yes | No |
 
-El permiso exige las dos condiciones: papel admitido y permiso vigente sobre el ticket y el editor.
-No permite ver un ticket, conversación o campo que la cuenta no pudiera consultar antes. El backend
-lo comprueba en cada solicitud y responde 403 cuando falla; el frontend sólo evita ofrecer una acción
-que será rechazada. La cuenta de fábrica conserva las capacidades del Administrador y no obtiene
-este permiso operativo.
+The permission requires both conditions: an admitted role and a current permission over the ticket and the editor.
+It does not allow seeing a ticket, conversation or field that the account could not consult before. The backend
+checks it on every request and responds 403 when it fails; the frontend only avoids offering an action
+that will be rejected. The factory account keeps the Administrator capabilities and does not obtain
+this operating permission.
 
-## Prioridad del ticket
+## Ticket priority
 
-| Acción | Usuario | Soporte | Desarrollo | Administrador |
+| Action | User | Support | Development | Administrator |
 | --- | --- | --- | --- | --- |
-| Proponer prioridad al crear | Sí | Sí, al crear en nombre de un Usuario | No | No |
-| Cambiar prioridad de un ticket abierto | No | Sí | Sí, si accede a su interno | No |
-| Ver prioridad e historial | Sus tickets | Sí | Sí, en los tickets a los que accede | Sí, sólo lectura |
+| Propose priority on creation | Yes | Yes, when creating on behalf of a User | No | No |
+| Change the priority of an open ticket | No | Yes | Yes, if it can access its internal ticket | No |
+| See priority and history | Its tickets | Yes | Yes, on the tickets it accesses | Yes, read-only |
 
-El cambio de Desarrollo modifica el mismo campo del principal. El Usuario ve el valor vigente y el
-historial con prioridad anterior, nueva, autor y fecha, incluido el nombre real de quien lo cambió.
-Cerrar congela la prioridad para todos los papeles.
+Development's change modifies the same field of the main ticket. The User sees the current value and the
+history with the previous priority, the new one, the author and the date, including the real name of whoever changed it.
+Closing freezes the priority for all roles.
 
-## 14. Administración acumulativa
+## 14. Cumulative administration
 
-Las cuentas ordinarias conservan exactamente un papel operativo: `usuario`, `soporte` o
-`desarrollo`. Sólo Soporte y Desarrollo pueden recibir además la capacidad administrativa. Los
-permisos se acumulan, pero en tickets manda siempre el papel operativo: Soporte + Administrador
-trabaja como Soporte y Desarrollo + Administrador trabaja como Desarrollo. La administración no
-mezcla ambos niveles.
+Ordinary accounts keep exactly one operating role: `usuario`, `soporte` or
+`desarrollo`. Only Support and Development can additionally receive the administrative capability. The
+permissions accumulate, but on tickets the operating role always rules: Support + Administrator
+works as Support and Development + Administrator works as Development. Administration does not
+mix both levels.
 
-La cuenta de fábrica sigue siendo Administrador puro, sin papel operativo ni trabajo en tickets. La
-cuenta ordinaria que hoy tenga el papel exclusivo `administrador` pasa a Soporte + Administrador al
-aplicar la migración. Usuario nunca puede recibir la capacidad administrativa.
+The factory account remains a pure Administrator, with no operating role and no ticket work. The
+ordinary account that today has the exclusive `administrador` role becomes Support + Administrator when
+the migration is applied. A User can never receive the administrative capability.
 
-Sólo un Administrador distinto de la cuenta afectada concede o retira esa capacidad. Cambiar entre
-Soporte y Desarrollo la conserva. AD y Keycloak sincronizan los datos del directorio, pero conservan
-la capacidad local. El servidor vuelve a resolver ambas dimensiones en cada petición, por lo que el
-cambio vale desde la siguiente petición y la interfaz lo refleja al navegar o recargar.
+Only an Administrator other than the affected account grants or withdraws that capability. Switching between
+Support and Development keeps it. AD and Keycloak synchronise the directory data, but keep
+the local capability. The server resolves both dimensions again on every request, so the
+change applies from the next request and the interface reflects it when navigating or reloading.
 
-La cuenta de fábrica cuenta como Administrador disponible. Se permite retirar o desactivar al último
-Administrador ordinario, con una confirmación que advierte que sólo quedará la cuenta de fábrica.
+The factory account counts as an available Administrator. Withdrawing the capability from or deactivating the last
+ordinary Administrator is allowed, with a confirmation that warns that only the factory account will remain.
 
-Cada concesión y retirada deja un registro inmutable con actor, cuenta afectada, acción e instante,
-visible en la ficha de esa cuenta. La persona afectada recibe en la próxima carga de identidad un
-aviso sin correo que permanece hasta que lo cierre explícitamente.
+Every grant and withdrawal leaves an immutable record with actor, affected account, action and instant,
+visible in that account's record. The affected person receives on the next identity load a
+notice with no email that remains until they close it explicitly.
 
-La matriz de la sección 3 sigue describiendo los permisos operativos; su columna Administrador pasa
-a describir una capacidad adicional o la identidad pura de fábrica. Cuando dos permisos coinciden
-basta que una dimensión lo conceda; cuando una regla restringe el lado del ticket manda el papel
-operativo. Esto corrige expresamente el supuesto vigente de cuatro papeles excluyentes.
+The matrix of section 3 still describes the operating permissions; its Administrator column now
+describes an additional capability or the pure factory identity. When two permissions coincide
+it is enough that one dimension grants it; when a rule restricts the ticket side, the operating
+role rules. This expressly corrects the current assumption of four mutually exclusive roles.
 
-La migración, las restricciones y las pruebas de autorización quedaron verificadas el 2026-10-18.
+The migration, the constraints and the authorisation tests were verified on 2026-10-18.
 
-## 15. Dashboard y reportería
+## 15. Dashboard and reporting
 
-Usuario no accede. Soporte consulta principales e internos; Desarrollo sólo internos; Administrador
-puro consulta todo. Una cuenta operativa con capacidad Admin acumula el alcance total. Sólo
-Administrador modifica los umbrales de atraso. Abrir una fila no concede permisos nuevos: la ficha
-del ticket vuelve a aplicar su autorización normal.
+User has no access. Support consults main and internal tickets; Development only internal ones; a pure
+Administrator consults everything. An operating account with the Admin capability accumulates the total
+scope. Only an Administrator modifies the delay thresholds. Opening a row grants no new permissions: the ticket
+record applies its normal authorisation again.
 
-El backend resuelve este alcance en cada endpoint. La prueba real confirmó 403 para Usuario y el
-tipo interno forzado para Desarrollo; las cuentas con capacidad administrativa usan el alcance
-acumulado definido en la sección 14.
+The backend resolves this scope on every endpoint. The real test confirmed 403 for User and the
+forced internal type for Development; accounts with the administrative capability use the accumulated
+scope defined in section 14.
 
-## 16. Alcance de «Mis tickets»
+## 16. Scope of "My tickets"
 
-Para Soporte y Desarrollo, **Mis tickets** no es una concesión adicional de lectura sino un
-subconjunto personal de lo ya autorizado: asignados a la cuenta u observados actualmente por ella.
-Soporte reúne sólo principales y Desarrollo sólo internos. Abrir, solicitar o comentar no añade el
-ticket; carecer de responsable tampoco. Retirar la observación retira la pertenencia, salvo que la
-asignación siga vigente.
+For Support and Development, **My tickets** is not an additional read grant but a
+personal subset of what is already authorised: assigned to the account or currently watched by it.
+Support gathers only main tickets and Development only internal ones. Opening, requesting or commenting does not add the
+ticket; lacking an assignee does not either. Removing the watch removes membership, unless the
+assignment is still current.
 
-La capacidad Admin no modifica esta regla porque en tickets manda el papel operativo. El acceso al
-resto continúa en las listas generales y cada ficha vuelve a aplicar sus permisos normales. No se
-modifican los permisos para asignar, autoasignarse, observar o retirar observadores.
+The Admin capability does not modify this rule because on tickets the operating role rules. Access to the
+rest continues in the general lists and each record applies its normal permissions again. The permissions
+to assign, self-assign, watch or remove watchers are not modified.
 
-## 17. Visibilidad de comentarios del principal
+## 17. Visibility of main-ticket comments
 
-| Acción | Usuario | Soporte | Desarrollo | Administrador puro |
+| Action | User | Support | Development | Pure Administrator |
 | --- | :---: | :---: | :---: | :---: |
-| Leer comentario público del principal | Su ticket | Sí | Sí | Sí, sólo lectura |
-| Leer comentario privado del principal | No | Sí | Sí | Sí, sólo lectura |
-| Crear comentario público en el principal | Sí, en su ticket | Sí | No | No |
-| Crear comentario privado en el principal | No | Sí | Sí | No |
-| Editar el cuerpo de un comentario | Sólo el suyo público | Sólo el suyo | Sólo el suyo privado | No |
-| Cambiar Public / Private | No | Sólo el suyo | Sólo el suyo privado | No |
+| Read public comment on the main ticket | Its ticket | Yes | Yes | Yes, read-only |
+| Read private comment on the main ticket | No | Yes | Yes | Yes, read-only |
+| Create public comment on the main ticket | Yes, on its ticket | Yes | No | No |
+| Create private comment on the main ticket | No | Yes | Yes | No |
+| Edit the body of a comment | Only its own public one | Only its own | Only its own private one | No |
+| Change Public / Private | No | Only its own | Only its own private one | No |
 
-La capacidad Admin acumulativa no altera el papel operativo. El Usuario no puede inferir una nota
-privada mediante conversación, búsquedas, resúmenes, adjuntos, correos o respuestas diferenciadas:
-la descarga directa devuelve 404. Desarrollo conserva la prohibición de responder públicamente en
-el principal; la única ampliación es colaborar internamente mediante `private`. Los comentarios de
-movimientos de estado siguen las reglas públicas actuales.
+The cumulative Admin capability does not alter the operating role. The User cannot infer a private
+note through conversation, searches, summaries, attachments, emails or differentiated responses:
+the direct download returns 404. Development keeps the prohibition to reply publicly on
+the main ticket; the only extension is to collaborate internally through `private`. Comments from
+state movements follow the current public rules.
 
-## 18. Módulos administrativos y Tickets unificado
+## 18. Administrative modules and unified Tickets
 
-| Módulo o acción | Usuario | Soporte | Desarrollo | Capacidad Administrador |
+| Module or action | User | Support | Development | Administrator capability |
 | --- | :---: | :---: | :---: | :---: |
-| Mis tickets | Según sus tickets | Sí | Sí | Sólo si además tiene rol operativo |
-| Tickets · Principales | — | Sí | Sí | Sólo si además tiene rol operativo |
-| Tickets · Internos | — | Sí | Sí | Sólo si además tiene rol operativo |
-| Usuarios y consulta AD | — | — | — | Sí |
-| Clasificación: mantenimiento | — | — | — | Sí |
-| Consultar categorías/etiquetas para trabajar | Según formulario | Sí | Sí | Según su rol operativo |
+| My tickets | According to its tickets | Yes | Yes | Only if it also has an operating role |
+| Tickets · Main | — | Yes | Yes | Only if it also has an operating role |
+| Tickets · Internal | — | Yes | Yes | Only if it also has an operating role |
+| Users and AD query | — | — | — | Yes |
+| Classification: maintenance | — | — | — | Yes |
+| Consult categories/tags to work | According to the form | Yes | Yes | According to its operating role |
 
-Soporte sin capacidad Admin pierde lista, ficha, alta, edición, activación, desactivación y búsqueda
-AD de cuentas. Conserva únicamente buscadores limitados de personas que formen parte de flujos de
-tickets. Las rutas y endpoints de administración exigen capacidad Admin; ocultar el menú no es la
-medida de seguridad.
+Support without the Admin capability loses the list, record, creation, editing, activation, deactivation and AD
+search of accounts. It keeps only limited people searches for those who are part of ticket
+flows. The administration routes and endpoints require the Admin capability; hiding the menu is not the
+security measure.
 
-Clasificación separa consulta operativa de mantenimiento. Soporte y Desarrollo continúan leyendo y
-asignando categorías y etiquetas existentes dentro del ticket. Sólo la capacidad Admin accede a la
-pantalla administrativa y puede crear, editar, activar o retirar entradas del catálogo.
+Classification separates operating consultation from maintenance. Support and Development continue reading and
+assigning existing categories and tags inside the ticket. Only the Admin capability accesses the
+administrative screen and can create, edit, activate or retire catalog entries.
 
-El Administrador puro conserva su bandeja de sólo lectura, Usuarios, Clasificación y Configuración,
-pero no recibe el módulo operativo Tickets. Una cuenta combinada acumula ambos grupos y ve, en este
-orden: Panel, Mis tickets, Tickets, Clasificación, Usuarios y Configuración.
+The pure Administrator keeps their read-only inbox, Users, Classification and Settings,
+but does not receive the operating Tickets module. A combined account accumulates both groups and sees, in this
+order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
+
+## Systems and the global list (1.0)
+
+- `/tickets` shows all principals (Incident and Development) to Support, the Administrator and
+  Development. It is not scoped by assignment and no longer has a Principal/Internal switch.
+- Support reads Development tickets but cannot comment, assign or move them.
+- The Administrator reads all and does not act.
+- Development reads and acts on both Incident and Development principals in `/tickets`; assignment
+  and escalation remain Support operations.
+- `/systems` is visible to the Administrator and Development. Support has no access.
+- Global Support tags are maintained by the Administrator. System tags are maintained by the
+  Administrator and Development.
+- A Development ticket requires a System and has no Category. An Incident requires a Category and has
+  no System.
+- The requester cannot close or reopen a Development ticket; only Development can.
+
+## Document control
+
+> **Version 1.0.** Development tickets are not visible to Support; the Administrator reclassifies.
+>
+> **State:** as-built
+> **Last updated:** 2026-11-24
+>
+> **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket is not closed: it ends in `resuelto` and its close is shared. Support can only return it (`devuelto`); Development resolves `trabajo` or `devuelto` and reopens `resuelto → en progreso`.
+>
+> **Amendment approved, implemented and verified on 2026-10-20.** Section 18 reserves Users
+> and Classification to the Administrator capability, without taking from the teams the catalogs
+> needed to work on tickets. It also sets the access to the unified Tickets module.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 17 adds private comments on the main ticket
+> for Support and Development, without granting Development public replies or exposing content to the
+> User. The owner closed and approved 1A–26A; reading was checked with both roles.
+>
+> **Amendment approved, implemented and verified on 2026-10-19.** Section 16 restricts **My tickets** to current
+> assignment or watching, without opening, comments or unassigned tickets. The operating role sets
+> the level even with the Admin capability.
+>
+> **Implemented and verified on 2026-10-18.** Section 15 sets the access and scope of the Dashboard
+> without modifying the operating ticket permissions.
+>
+> **Implemented on 2026-10-18.** The previous model treated `usuario`, `soporte`,
+> `desarrollo` and `administrador` as four mutually exclusive roles. Section 14 describes
+> separating the operating role from the administrative capability and accumulating their permissions.
+>
+> **Amendment implemented for 1.0.0, 2026-10-14.** The final section adds the agreed priority
+> permissions: the User proposes on creation; Support corrects on the main ticket; Development corrects the
+> shared value only from an internal ticket it has access to; the Administrator keeps read-only
+> access. The owner approved it explicitly.
+>
+> **Amendment implemented and verified on 2026-10-08.** Only Support and Development can
+> improve with AI the drafts of the editors they are already allowed. The backend enforces it and the
+> interface hides it from the User and the Administrator; it grants no new permissions on tickets.
+>
+> **Amended on 2026-10-07**, in accordance with the approved proposal of 2026-10-06: language stopped
+> belonging to the accounts. It is single for the whole installation and only the Administrator changes
+> it from Settings. Data, API, session and screens already comply with this rule.
+>
+> **Amended on 2026-09-29 (second time)**: **the password is only changed on local accounts**
+> (owner's decision). The button that sends the link is renamed **"Change password"** —that is what it
+> does— and **it is only shown for accounts with origin `local`**: with Active Directory or Keycloak the
+> password **is checked by the directory**, so offering it would be a false promise. **And the server
+> guarantees it**, not just the screen: requesting the link of a directory account responds **422** with
+> `users.password.notLocal`. It fits a rule that was already in the database: **a directory account cannot
+> have a password** (`users_directory_has_no_password`).
+>
+> **Amended on 2026-09-29**: **the catalog is maintained only by the Administrator** —create, rename and
+> retire, categories and tags— (decision 83 of `docs/modules/tickets.md`, owner's decision).
+> **Support and Development use it** —they classify tickets and filter— but **they do not change it**. This corrects the two
+> rows of the matrix and **decision 73**, which was my proposal and is now decided the other way round.
+>
+> **Amended on 2026-09-27 (third time)**: **tags are also maintained** —create and rename,
+> Support and Administrator; **retire, only the Administrator**—, with the two new rows of the matrix
+> (decision 73 of `docs/modules/tickets.md`). This was the rule initially implemented; the
+> amendment of 2026-09-29 that appears just above replaced it with decision 83 and closed the matter:
+> today only the Administrator maintains the whole catalog.
+>
+> **Amended on 2026-09-27 (second time)**, when **categories and tags** came in: the matrix
+> debuts three rows —choosing them, maintaining the catalog and **retiring a category, which is only the
+> Administrator's**—. **Every ticket is born with a category**: it is mandatory and it is chosen by whoever opens it.
+>
+> **Amended on 2026-09-27**, when **mentions and watchers** came in: the matrix debuts the two
+> rows of **tagging** and **removing a watcher** (Support and Development), and the new rule 3 states what
+> can be most confusing: **being a watcher is not being the assignee**. **The assignee is still
+> optional**, as it was.
+>
+> **Amended on 2026-09-26**, when distributing the ticket lists: the row "see their own tickets"
+> then defined one's own by assignment, opening and comments. **Section 16 replaced that
+> rule on 2026-10-19** with current assignment or watching for the teams, and
+> Support and Development debut **two lists where they see everything** (Main tickets and Internal tickets)
+> in addition to their inbox. **No permission changes**: what changes is where each role sees what it
+> could already see (`docs/modules/tickets.md`, decisions 51 and 52).
+>
+> **Amended on 2026-09-25**, when the owner lowered **the minimum password length
+> from 12 to 8 characters** (section 7), which is the only rule of the policy.
+>
+> **Amended on 2026-09-25**, when the owner asked that **the installation sign in through one method at a
+> time** (section 5): the three paths of section 4 **no longer coexist**. The one that is set is the
+> only one attended, and with the method set to `ad` or `keycloak` **local accounts —Support and
+> Development included— cannot get in**; the factory account can, always, because it is the only
+> door that cannot be closed (section 8). The amendment is told in full in
+> `docs/modules/settings.md`, section 5.8, and in `docs/modules/auth.md`, sections 5.0 and 5.5.
+>
+> **Amended on 2026-09-24**, when `tickets` began to be implemented: the matrix debuts the row of
+> **reopening the internal ticket** (Support), which is the missing half of "closing the internal one": the
+> transition exists in `docs/modules/tickets.md`, section 3.2 —`cerrado` → `en progreso`, and it is equivalent to
+> escalating again— and here it was not seen.
+>
+> Approved by the owner on 2026-09-22, with the seven decisions of the former section 10
+> confirmed as they were proposed. It unblocks `modules/tickets.md` and `flujo_incidente.md`, and with them the
+> `auth` and `users` modules, which are the first that can be implemented. **It does not enable writing
+> code on its own** (Rule 0 of `AGENTS.md`).
+>
+> **Amended on 2026-09-22** in two things, when writing `docs/modules/tickets.md`:
+>
+> 1. The action of **closing the internal ticket** was added to the matrix (Development and Support): it was
+>    decided that its closing is manual, not a consequence of closing the main ticket. **In 1.0.4 the
+>    internal ticket is no longer closed**: it ends in `resuelto` and its close is shared with the main
+>    ticket.
+> 2. The action of **configuring the numbering prefix** was added (only Administrator), and
+>    section 6 no longer says that the prefix is server configuration: it is changed from the
+>    application.
+> 3. **Section 8** was added, the factory administrator account, which is entered by typing
+>    `admin` and whose password comes from `ADMIN_PASSWORD` and is applied on every start. Section 4
+>    records that it is the only account that is not identified by its email.
+> 8. When starting `docs/modules/auth.md`: **the session stops travelling in a cookie** and becomes a token in
+>    `localStorage` sent in the `Authorization` header. It is chosen this way so that the browser does not
+>    send anything on its own, in exchange for an XSS being able to read the token; the compensations and the
+>    rule of not adding third-party scripts are written in section 6.
+> 7. When documenting the users module: the `administrador` role now **sees the tickets in read-only
+>    mode**, internal ones included, and its factory account does not exist as a row.
+> 6. When documenting the users module: the **role change** was added to the matrix (Administrator),
+>    the **removal** was taken out of the account lifecycle —it is only deactivated—, and the factory account stopped being a
+>    row: **it lives in the configuration**.
+> 5. When starting `docs/modules/auth.md` the **session duration was changed to 10 hours** and
+>    what a stateless token implies was written: **the session cannot be revoked on the server**, so
+>    signing out deletes the token from the browser but does not invalidate it. The account is read on every
+>    request, so deactivating someone **blocks them instantly**.
+> 4. When reviewing `docs/modules/tickets.md` the **password reset** was added to the matrix, which
+>    **Support and the administrators** can trigger, and section 7 records the three ways of touching a
+>    password: creation, one's own change and the reset (which sends email and never assigns a
+>    password by hand).

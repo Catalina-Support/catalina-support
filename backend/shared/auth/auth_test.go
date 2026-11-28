@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// El camino feliz: lo que se firma se puede leer, y el `sub` vuelve intacto.
-func TestSignAndVerifyDevuelvenElSujeto(t *testing.T) {
+// The happy path: what is signed can be read, and the `sub` comes back intact.
+func TestSignAndVerifyReturnTheSubject(t *testing.T) {
 	manager, err := NewTokenManager("un-secreto-de-pruebas")
 	if err != nil {
 		t.Fatalf("no se pudo construir el firmante: %v", err)
@@ -29,8 +29,8 @@ func TestSignAndVerifyDevuelvenElSujeto(t *testing.T) {
 	}
 }
 
-// El token de la cuenta de fábrica también: su `sub` no es un identificador de la base.
-func TestSignAceptaElSujetoDeFabrica(t *testing.T) {
+// The factory account token too: its `sub` is not a database identifier.
+func TestSignAcceptsFactorySubject(t *testing.T) {
 	manager, _ := NewTokenManager("un-secreto-de-pruebas")
 	now := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
 
@@ -48,9 +48,9 @@ func TestSignAceptaElSujetoDeFabrica(t *testing.T) {
 	}
 }
 
-// A las diez horas justas el token ya no vale: es la única puerta que se cierra sola, porque no hay
-// tabla de sesiones que revoque (docs/modules/auth.md, sección 3).
-func TestVerifyCaducaALasDiezHoras(t *testing.T) {
+// At exactly ten hours the token is no longer valid: it is the only door that closes by itself, because
+// there is no session table to revoke it (docs/modules/auth.md, section 3).
+func TestVerifyExpiresAfterTenHours(t *testing.T) {
 	manager, _ := NewTokenManager("un-secreto-de-pruebas")
 	now := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
 
@@ -68,8 +68,8 @@ func TestVerifyCaducaALasDiezHoras(t *testing.T) {
 	}
 }
 
-// Un token firmado con otro secreto no entra, aunque su forma sea perfecta.
-func TestVerifyRechazaOtroSecreto(t *testing.T) {
+// A token signed with another secret does not get in, even if its shape is perfect.
+func TestVerifyRejectsOtherSecret(t *testing.T) {
 	ajeno, _ := NewTokenManager("el-secreto-de-otro")
 	nuestro, _ := NewTokenManager("un-secreto-de-pruebas")
 	now := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
@@ -84,21 +84,21 @@ func TestVerifyRechazaOtroSecreto(t *testing.T) {
 	}
 }
 
-// El ataque de toda la vida: cambiar el algoritmo a "none" y quitar la firma. No debe colar.
-func TestVerifyRechazaElAlgoritmoNone(t *testing.T) {
+// The classic attack: change the algorithm to "none" and remove the signature. It must not get through.
+func TestVerifyRejectsNoneAlgorithm(t *testing.T) {
 	manager, _ := NewTokenManager("un-secreto-de-pruebas")
 	now := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
 
-	// {"alg":"none","typ":"JWT"} . {"sub":"1","exp":9999999999} . sin firma
-	sinFirma := "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIiwiZXhwIjo5OTk5OTk5OTk5fQ."
+	// {"alg":"none","typ":"JWT"} . {"sub":"1","exp":9999999999} . no signature
+	withoutSignature := "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiIxIiwiZXhwIjo5OTk5OTk5OTk5fQ."
 
-	if _, err := manager.Verify(sinFirma, now); !errors.Is(err, ErrTokenInvalid) {
+	if _, err := manager.Verify(withoutSignature, now); !errors.Is(err, ErrTokenInvalid) {
 		t.Fatalf("se esperaba ErrTokenInvalid y llegó %v", err)
 	}
 }
 
-// Un token sin `sub` no identifica a nadie: no vale, aunque la firma sea buena.
-func TestVerifyRechazaUnTokenSinSujeto(t *testing.T) {
+// A token without a `sub` identifies nobody: it is not valid, even if the signature is good.
+func TestVerifyRejectsTokenWithoutSubject(t *testing.T) {
 	manager, _ := NewTokenManager("un-secreto-de-pruebas")
 	now := time.Date(2026, 9, 23, 10, 0, 0, 0, time.UTC)
 
@@ -112,21 +112,21 @@ func TestVerifyRechazaUnTokenSinSujeto(t *testing.T) {
 	}
 }
 
-// Sin secreto no se firma: en producción esto es lo que impide arrancar sin `TOKEN_SECRET`.
-func TestNewTokenManagerExigeSecreto(t *testing.T) {
-	for _, vacio := range []string{"", "   "} {
-		if _, err := NewTokenManager(vacio); !errors.Is(err, ErrNoSecret) {
-			t.Fatalf("con %q se esperaba ErrNoSecret y llegó %v", vacio, err)
+// Without a secret nothing is signed: in production this is what prevents starting without `TOKEN_SECRET`.
+func TestNewTokenManagerRequiresSecret(t *testing.T) {
+	for _, empty := range []string{"", "   "} {
+		if _, err := NewTokenManager(empty); !errors.Is(err, ErrNoSecret) {
+			t.Fatalf("con %q se esperaba ErrNoSecret y llegó %v", empty, err)
 		}
 	}
 }
 
 func TestBearerToken(t *testing.T) {
-	casos := []struct {
-		nombre   string
+	cases := []struct {
+		name     string
 		cabecera string
-		esperado string
-		hay      bool
+		expected string
+		there_is bool
 	}{
 		{"normal", "Bearer abc.def.ghi", "abc.def.ghi", true},
 		{"en minúsculas", "bearer abc.def.ghi", "abc.def.ghi", true},
@@ -138,14 +138,14 @@ func TestBearerToken(t *testing.T) {
 		{"sólo espacios", "Bearer    ", "", false},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
 			token, ok := BearerToken(caso.cabecera)
-			if ok != caso.hay {
-				t.Fatalf("se esperaba hay=%v y llegó %v", caso.hay, ok)
+			if ok != caso.there_is {
+				t.Fatalf("se esperaba hay=%v y llegó %v", caso.there_is, ok)
 			}
-			if token != caso.esperado {
-				t.Fatalf("el token es %q y se esperaba %q", token, caso.esperado)
+			if token != caso.expected {
+				t.Fatalf("el token es %q y se esperaba %q", token, caso.expected)
 			}
 		})
 	}
@@ -167,41 +167,41 @@ func TestSameSecret(t *testing.T) {
 }
 
 func TestIdentityCan(t *testing.T) {
-	soporte := Identity{Role: RoleSoporte}
+	support := Identity{Role: RoleSupport}
 
-	if !soporte.Can(RoleSoporte) {
+	if !support.Can(RoleSupport) {
 		t.Fatal("soporte debe poder lo suyo")
 	}
-	if !soporte.Can(RoleAdministrador, RoleSoporte) {
+	if !support.Can(RoleAdministrator, RoleSupport) {
 		t.Fatal("basta con que uno de los papeles coincida")
 	}
-	if soporte.Can(RoleAdministrador) {
+	if support.Can(RoleAdministrator) {
 		t.Fatal("soporte no debe poder lo del administrador")
 	}
 
-	soporteAdmin := Identity{Role: RoleSoporte, IsAdmin: true}
-	if !soporteAdmin.Can(RoleSoporte) || !soporteAdmin.Can(RoleAdministrador) {
+	supportAdmin := Identity{Role: RoleSupport, IsAdmin: true}
+	if !supportAdmin.Can(RoleSupport) || !supportAdmin.Can(RoleAdministrator) {
 		t.Fatal("soporte con administración debe acumular ambos permisos")
 	}
 
-	desarrolloAdmin := Identity{Role: RoleDesarrollo, IsAdmin: true}
-	if !desarrolloAdmin.Can(RoleDesarrollo) || !desarrolloAdmin.Can(RoleAdministrador) {
+	developmentAdmin := Identity{Role: RoleDevelopment, IsAdmin: true}
+	if !developmentAdmin.Can(RoleDevelopment) || !developmentAdmin.Can(RoleAdministrator) {
 		t.Fatal("desarrollo con administración debe acumular ambos permisos")
 	}
-	if desarrolloAdmin.Can(RoleSoporte) {
+	if developmentAdmin.Can(RoleSupport) {
 		t.Fatal("administrar no debe convertir desarrollo en soporte")
 	}
 
-	usuarioAdminInvalido := Identity{Role: RoleUsuario, IsAdmin: true}
-	if usuarioAdminInvalido.IsAdministrator() {
+	userAdminInvalid := Identity{Role: RoleUser, IsAdmin: true}
+	if userAdminInvalid.IsAdministrator() {
 		t.Fatal("usuario no puede adquirir administración aunque llegue una combinación inválida")
 	}
 }
 
 func TestFullName(t *testing.T) {
-	casos := []struct {
+	cases := []struct {
 		identity Identity
-		esperado string
+		expected string
 	}{
 		{Identity{Name: "Ana", LastName: "Pérez"}, "Ana Pérez"},
 		{Identity{Name: "Ana"}, "Ana"},
@@ -209,14 +209,14 @@ func TestFullName(t *testing.T) {
 		{Identity{}, ""},
 	}
 
-	for _, caso := range casos {
-		if obtenido := caso.identity.FullName(); obtenido != caso.esperado {
-			t.Fatalf("FullName() = %q y se esperaba %q", obtenido, caso.esperado)
+	for _, caso := range cases {
+		if obtenido := caso.identity.FullName(); obtenido != caso.expected {
+			t.Fatalf("FullName() = %q y se esperaba %q", obtenido, caso.expected)
 		}
 	}
 }
 
-func TestRolesCerrados(t *testing.T) {
+func TestRoleCatalogIsClosed(t *testing.T) {
 	for _, role := range Roles() {
 		if !RoleIsValid(role) {
 			t.Fatalf("%q debería ser un papel válido", role)
@@ -234,9 +234,9 @@ func TestRolesCerrados(t *testing.T) {
 	}
 }
 
-// La identidad viaja en el contexto y se recupera entera.
-func TestIdentidadEnElContexto(t *testing.T) {
-	original := Identity{ID: 7, Name: "Ana", Role: RoleSoporte}
+// The identity travels in the context and is recovered whole.
+func TestIdentityInTheContext(t *testing.T) {
+	original := Identity{ID: 7, Name: "Ana", Role: RoleSupport}
 	ctx := WithIdentity(t.Context(), original)
 
 	recuperada, ok := FromContext(ctx)
@@ -252,9 +252,9 @@ func TestIdentidadEnElContexto(t *testing.T) {
 	}
 }
 
-// MustFromContext es para rutas protegidas: sin middleware delante, avisa en vez de seguir con una
-// identidad vacía que daría permisos a nadie.
-func TestMustFromContextAvisaSinIdentidad(t *testing.T) {
+// MustFromContext is for protected routes: without the middleware in front, it warns instead of
+// continuing with an empty identity that would grant permissions to nobody.
+func TestMustFromContextPanicsWithoutIdentity(t *testing.T) {
 	defer func() {
 		if recover() == nil {
 			t.Fatal("debería haber avisado con un pánico")
@@ -264,13 +264,13 @@ func TestMustFromContextAvisaSinIdentidad(t *testing.T) {
 	_ = MustFromContext(t.Context())
 }
 
-// Los nombres de rol son cadenas cerradas que también viajan a la base y al frontend: si alguien los
-// cambia aquí sin cambiarlos allí, esto lo enseña.
-func TestNombresDeRol(t *testing.T) {
-	esperados := []string{"usuario", "soporte", "desarrollo", "administrador"}
+// Role names are closed strings that also travel to the database and the frontend: if someone
+// changes them here without changing them there, this test shows it.
+func TestRoleNames(t *testing.T) {
+	expectedValues := []string{"user", "support", "development", "administrator"}
 	for i, rol := range Roles() {
-		if rol != esperados[i] {
-			t.Fatalf("el papel %d es %q y debería ser %q", i, rol, esperados[i])
+		if rol != expectedValues[i] {
+			t.Fatalf("el papel %d es %q y debería ser %q", i, rol, expectedValues[i])
 		}
 		if strings.TrimSpace(rol) != rol {
 			t.Fatalf("el papel %q lleva espacios", rol)

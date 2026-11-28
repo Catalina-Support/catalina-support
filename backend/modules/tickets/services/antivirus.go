@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// ClamAVScanner usa INSTREAM y falla cerrado ante virus, error o respuesta desconocida.
+// ClamAVScanner uses INSTREAM and fails closed on a virus, an error, or an unknown response.
 type ClamAVScanner struct {
 	Address string
 	Timeout time.Duration

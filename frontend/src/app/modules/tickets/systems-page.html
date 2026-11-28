@@ -1,0 +1,176 @@
+<main class="mx-auto flex max-w-5xl flex-col gap-6">
+  <div>
+    <h1 class="text-xl font-semibold text-texto">{{ t().tickets.sistemas }}</h1>
+    <p class="mt-1 text-sm text-apagado">{{ t().tickets.sistemasDescripcion }}</p>
+  </div>
+
+  @if (message(); as notice) {
+    <app-notice [variant]="notice.variant" [text]="notice.text" />
+  }
+
+  <app-card
+    level="h2"
+    [title]="t().tickets.etiquetasGlobalesDesarrollo"
+    [description]="t().tickets.etiquetasGlobalesDesarrolloAyuda"
+  >
+    <div class="mb-4 flex flex-wrap items-end gap-2">
+      <app-field
+        identificador="nueva-etiqueta-global-desarrollo"
+        [label]="t().tickets.nombreDeEtiqueta"
+        [value]="newTagGlobal()"
+        (valueChange)="newTagGlobal.set($event)"
+      />
+      <app-button [text]="t().tickets.nuevaEtiqueta" [working]="working()" (clicked)="createTagGlobal()" />
+    </div>
+
+    @if (!labelsGlobal().length) {
+      <p class="text-sm text-apagado">{{ t().tickets.sinEtiquetasGlobalesDesarrollo }}</p>
+    } @else {
+      <ul class="flex flex-col divide-y divide-borde">
+        @for (label of labelsGlobal(); track label.id) {
+          <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+            @if (tagGlobalRenaming() === label.id) {
+              <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                <app-field
+                  identificador="etiqueta-global-desarrollo-nombre"
+                  [label]="t().tickets.nombreDeEtiqueta"
+                  [value]="nameTagGlobalEdited()"
+                  (valueChange)="nameTagGlobalEdited.set($event)"
+                />
+                <app-button [text]="t().tickets.guardar" [working]="working()" (clicked)="saveRenamedOfTagGlobal(label)" />
+                <app-button variant="secundario" [text]="t().tickets.cancelar" [disabled]="working()" (clicked)="cancelRenamedOfTagGlobal()" />
+              </div>
+            } @else {
+              <span class="font-medium text-texto">{{ label.name }}</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs text-apagado">{{ label.tickets ?? 0 }} {{ t().tickets.total }}</span>
+                <app-button variant="secundario" [text]="t().tickets.renombrarEtiqueta" [disabled]="working()" (clicked)="startRenamedOfTagGlobal(label)" />
+                <app-button variant="secundario" [text]="t().tickets.retirarEtiqueta" [disabled]="working()" (clicked)="removeTagGlobal(label)" />
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </app-card>
+
+  <app-card level="h2" [title]="t().tickets.sistemasLista" [description]="t().tickets.sistemasAyuda">
+    <div class="mb-4 flex flex-wrap items-end gap-2">
+      <app-field
+        identificador="nuevo-sistema"
+        [label]="t().tickets.nombreDeSistema"
+        [value]="newSystem()"
+        (valueChange)="newSystem.set($event)"
+      />
+      <app-button [text]="t().tickets.nuevoSistema" [working]="working()" (clicked)="createSystem()" />
+    </div>
+
+    @if (loading()) {
+      <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
+    } @else if (!systemList().length) {
+      <p class="text-sm text-apagado">{{ t().tickets.sinSistemas }}</p>
+    } @else {
+      <ul class="flex flex-col divide-y divide-borde">
+        @for (system of systemList(); track system.id) {
+          <li class="py-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              @if (renaming() === system.id) {
+                <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                  <app-field
+                    identificador="sistema-nombre"
+                    [label]="t().tickets.nombreDeSistema"
+                    [value]="nameEdited()"
+                    (valueChange)="nameEdited.set($event)"
+                  />
+                  <app-button [text]="t().tickets.guardar" [working]="working()" (clicked)="saveRenamed(system)" />
+                  <app-button variant="secundario" [text]="t().tickets.cancelar" [disabled]="working()" (clicked)="cancelRenamed()" />
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="flex min-w-56 flex-1 items-center gap-3 rounded-md px-1 py-1 text-left"
+                  [attr.aria-expanded]="selected() === system.id"
+                  (click)="toggleSystem(system.id)"
+                >
+                  <span class="w-5 text-lg leading-none text-apagado" aria-hidden="true">
+                    {{ selected() === system.id ? '−' : '+' }}
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-medium text-texto">{{ system.name }}</span>
+                    <span class="mt-1 block text-xs text-apagado">
+                      {{ system.tickets ?? 0 }} {{ t().tickets.total }} · {{ system.tags ?? 0 }} {{ t().tickets.etiquetas }}
+                    </span>
+                  </span>
+                </button>
+                <div class="flex flex-wrap gap-2">
+                  <span class="text-xs text-apagado">{{ system.active === false ? t().tickets.categoriaRetirada : t().tickets.categoriaActiva }}</span>
+                  <app-button variant="secundario" [text]="t().tickets.renombrarSistema" [disabled]="working()" (clicked)="startRenamed(system)" />
+                  <app-button
+                    variant="secundario"
+                    [text]="system.active === false ? t().tickets.activarSistema : t().tickets.retirarSistema"
+                    [disabled]="working()"
+                    (clicked)="toggle(system)"
+                  />
+                </div>
+              }
+            </div>
+
+            @if (selected() === system.id && renaming() !== system.id) {
+              <div class="mt-3 rounded-md border border-borde bg-superficie p-4">
+                <div class="mb-3">
+                  <h3 class="text-sm font-semibold text-texto">{{ t().tickets.etiquetasDelSistema }}</h3>
+                  <p class="mt-1 text-xs text-apagado">{{ t().tickets.etiquetasDelSistemaAyuda }}</p>
+                </div>
+
+                <div class="mb-3 flex flex-wrap items-end gap-2">
+                  <app-field
+                    identificador="nueva-etiqueta-sistema"
+                    [label]="t().tickets.nombreDeEtiqueta"
+                    [value]="newTag()"
+                    (valueChange)="newTag.set($event)"
+                  />
+                  <app-button [text]="t().tickets.nuevaEtiqueta" [working]="working()" (clicked)="createTag()" />
+                </div>
+
+                @if (!labels().length) {
+                  <p class="text-sm text-apagado">{{ t().tickets.sinEtiquetasSistema }}</p>
+                } @else {
+                  <ul class="flex flex-col divide-y divide-borde">
+                    @for (label of labels(); track label.id) {
+                      <li class="flex flex-wrap items-center justify-between gap-3 py-2">
+                        @if (tagRenaming() === label.id) {
+                          <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
+                            <app-field
+                              identificador="etiqueta-sistema-nombre"
+                              [label]="t().tickets.nombreDeEtiqueta"
+                              [value]="nameTagEdited()"
+                              (valueChange)="nameTagEdited.set($event)"
+                            />
+                            <app-button [text]="t().tickets.guardar" [working]="working()" (clicked)="saveRenamedOfTag(label)" />
+                            <app-button variant="secundario" [text]="t().tickets.cancelar" [disabled]="working()" (clicked)="cancelRenamedOfTag()" />
+                          </div>
+                        } @else {
+                          <span class="font-medium text-texto">{{ label.name }}</span>
+                          <div class="flex items-center gap-2">
+                            <span class="text-xs text-apagado">{{ label.tickets ?? 0 }} {{ t().tickets.total }}</span>
+                            <app-button variant="secundario" [text]="t().tickets.renombrarEtiqueta" [disabled]="working()" (clicked)="startRenamedOfTag(label)" />
+                            <app-button
+                              variant="secundario"
+                              [text]="t().tickets.retirarEtiqueta"
+                              [disabled]="working()"
+                              (clicked)="removeTag(label)"
+                            />
+                          </div>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </app-card>
+</main>

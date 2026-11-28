@@ -2,34 +2,34 @@ package dtos
 
 import "catalina-support/backend/modules/settings/services"
 
-// SetupRequest es lo que llega en **un paso** del asistente de primer arranque. Los cinco pasos
-// comparten cuerpo porque comparten forma: cada uno trae lo suyo y deja lo demás vacío
-// (docs/primer-arranque.md, sección 3).
+// SetupRequest is what arrives in **one step** of the first-run wizard. The five steps
+// share a body because they share a shape: each one brings its own part and leaves the rest empty
+// (docs/primer-arranque.md, section 3).
 type SetupRequest struct {
-	// Paso 1: la instalación.
+	// Step 1: the installation.
 	Name         string `json:"name"`
 	Language     string `json:"language"`
 	PrimaryColor string `json:"primaryColor"`
 
-	// Paso 2: cómo se entra.
+	// Step 2: how one signs in.
 	EntryMethod string       `json:"entryMethod"`
 	Directory   DirectoryDto `json:"directory"`
 	Keycloak    KeycloakDto  `json:"keycloak"`
 
-	// Paso 3: dónde está.
+	// Step 3: where it is.
 	TimeZone     string `json:"timeZone"`
 	PublicAppURL string `json:"publicAppUrl"`
 
-	// Paso 4: el correo saliente.
+	// Step 4: outgoing mail.
 	Mail MailDto `json:"mail"`
 
-	// Paso 5: la IA obligatoria. La credencial sólo entra; nunca vuelve en SetupResponse.
+	// Step 5: mandatory AI. The credential is inbound only; it never returns in SetupResponse.
 	AI AIConfigurationRequest `json:"ai"`
 }
 
-// MailDto es el correo saliente tal y como llega de la pantalla. `Password` vacío quiere decir **«no la
-// cambies»**: la contraseña guardada no sale nunca por la API, así que la pantalla no puede mandarla de
-// vuelta. Es la misma regla que el directorio y Keycloak.
+// MailDto is outgoing mail as it arrives from the screen. An empty `Password` means **"do not
+// change it"**: the saved password never leaves through the API, so the screen cannot send it
+// back. It is the same rule as the directory and Keycloak.
 type MailDto struct {
 	Host             string `json:"host"`
 	Port             string `json:"port"`
@@ -42,34 +42,34 @@ type MailDto struct {
 	TestRecipient    string `json:"testRecipient"`
 }
 
-func NewMailInput(entrada MailDto) services.MailInput {
+func NewMailInput(input MailDto) services.MailInput {
 	return services.MailInput{
-		Host: entrada.Host, Port: entrada.Port, SecurityMode: entrada.SecurityMode,
-		InsecureAccepted: entrada.InsecureAccepted, User: entrada.User, Password: entrada.Password,
-		FromName: entrada.FromName, FromEmail: entrada.FromEmail, TestRecipient: entrada.TestRecipient,
+		Host: input.Host, Port: input.Port, SecurityMode: input.SecurityMode,
+		InsecureAccepted: input.InsecureAccepted, User: input.User, Password: input.Password,
+		FromName: input.FromName, FromEmail: input.FromEmail, TestRecipient: input.TestRecipient,
 	}
 }
 
-// NewSetupStep traduce el cuerpo que llega al paso que entiende el servicio.
-func NewSetupStep(entrada SetupRequest) services.PasoDeInstalacion {
-	return services.PasoDeInstalacion{
-		Name:         entrada.Name,
-		Language:     entrada.Language,
-		PrimaryColor: entrada.PrimaryColor,
-		EntryMethod:  entrada.EntryMethod,
-		Directory:    NewDirectoryInput(entrada.Directory),
-		Keycloak:     NewKeycloakInput(entrada.Keycloak),
-		TimeZone:     entrada.TimeZone,
-		PublicAppURL: entrada.PublicAppURL,
-		Mail:         NewMailInput(entrada.Mail),
-		AI:           NewAIConfigurationInput(entrada.AI),
+// NewSetupStep translates the incoming body into the step the service understands.
+func NewSetupStep(input SetupRequest) services.PasoOfInstallation {
+	return services.PasoOfInstallation{
+		Name:         input.Name,
+		Language:     input.Language,
+		PrimaryColor: input.PrimaryColor,
+		EntryMethod:  input.EntryMethod,
+		Directory:    NewDirectoryInput(input.Directory),
+		Keycloak:     NewKeycloakInput(input.Keycloak),
+		TimeZone:     input.TimeZone,
+		PublicAppURL: input.PublicAppURL,
+		Mail:         NewMailInput(input.Mail),
+		AI:           NewAIConfigurationInput(input.AI),
 	}
 }
 
-// SetupResponse es el estado de la instalación tal y como lo ve el asistente: si ya está sellada —y
-// entonces no se enseña— y qué hay puesto, para **seguir donde se dejó**.
+// SetupResponse is the installation state as the wizard sees it: whether it is already sealed —and
+// then it is not shown— and what is set, so it can **continue where it left off**.
 //
-// **Sin secretos**: de la contraseña del correo sólo se dice si hay una puesta.
+// **Without secrets**: about the mail password it only says whether one is set.
 type SetupResponse struct {
 	Installed    bool   `json:"installed"`
 	AIRequired   bool   `json:"aiRequired"`
@@ -84,13 +84,13 @@ type SetupResponse struct {
 	Keycloak  KeycloakDto  `json:"keycloak"`
 	Mail      MailViewDto  `json:"mail"`
 
-	// AiAvailable dice si el motor configurado responde ahora. Una caída posterior no bloquea los
-	// tickets: deja sus resúmenes pendientes hasta que el motor vuelva (docs/modules/ai.md).
+	// AiAvailable says whether the configured engine responds now. A later outage does not block
+	// tickets: it leaves their summaries pending until the engine returns (docs/modules/ai.md).
 	AiAvailable bool                    `json:"aiAvailable"`
 	AI          AIConfigurationResponse `json:"ai"`
 }
 
-// MailViewDto es el correo saliente **sin su contraseña**: en su lugar dice si hay una guardada.
+// MailViewDto is outgoing mail **without its password**: instead it says whether one is saved.
 type MailViewDto struct {
 	Host             string `json:"host"`
 	Port             string `json:"port"`
@@ -102,49 +102,49 @@ type MailViewDto struct {
 	PasswordSet      bool   `json:"passwordSet"`
 }
 
-// NewSetupResponse arma la respuesta del asistente a partir del estado del servicio.
-func NewSetupResponse(estado services.EstadoDeInstalacion) SetupResponse {
+// NewSetupResponse builds the wizard response from the service state.
+func NewSetupResponse(state services.StateOfInstallation) SetupResponse {
 	return SetupResponse{
-		Installed:    estado.Installed,
-		AIRequired:   estado.AIRequired,
-		Name:         estado.Name,
-		Language:     estado.Language,
-		PrimaryColor: estado.PrimaryColor,
-		EntryMethod:  estado.EntryMethod,
-		TimeZone:     estado.TimeZone,
-		PublicAppURL: estado.PublicAppURL,
+		Installed:    state.Installed,
+		AIRequired:   state.AIRequired,
+		Name:         state.Name,
+		Language:     state.Language,
+		PrimaryColor: state.PrimaryColor,
+		EntryMethod:  state.EntryMethod,
+		TimeZone:     state.TimeZone,
+		PublicAppURL: state.PublicAppURL,
 		Directory: DirectoryDto{
-			Host:         estado.Directory.Host,
-			Port:         estado.Directory.Port,
-			UseTLS:       estado.Directory.UseTLS,
-			BindDN:       estado.Directory.BindDN,
-			SearchBase:   estado.Directory.SearchBase,
-			UserFilter:   estado.Directory.UserFilter,
-			AttrUsername: estado.Directory.AttrUsername,
-			AttrEmail:    estado.Directory.AttrEmail,
-			AttrName:     estado.Directory.AttrName,
-			AttrLastName: estado.Directory.AttrLastName,
-			AttrID:       estado.Directory.AttrID,
-			PasswordSet:  estado.Directory.PasswordSet,
+			Host:         state.Directory.Host,
+			Port:         state.Directory.Port,
+			UseTLS:       state.Directory.UseTLS,
+			BindDN:       state.Directory.BindDN,
+			SearchBase:   state.Directory.SearchBase,
+			UserFilter:   state.Directory.UserFilter,
+			AttrUsername: state.Directory.AttrUsername,
+			AttrEmail:    state.Directory.AttrEmail,
+			AttrName:     state.Directory.AttrName,
+			AttrLastName: state.Directory.AttrLastName,
+			AttrID:       state.Directory.AttrID,
+			PasswordSet:  state.Directory.PasswordSet,
 		},
 		Keycloak: KeycloakDto{
-			Issuer:         estado.Keycloak.Issuer,
-			InternalIssuer: estado.Keycloak.InternalIssuer,
-			ClientID:       estado.Keycloak.ClientID,
-			RedirectURI:    estado.Keycloak.RedirectURI,
-			SecretSet:      estado.Keycloak.SecretSet,
+			Issuer:         state.Keycloak.Issuer,
+			InternalIssuer: state.Keycloak.InternalIssuer,
+			ClientID:       state.Keycloak.ClientID,
+			RedirectURI:    state.Keycloak.RedirectURI,
+			SecretSet:      state.Keycloak.SecretSet,
 		},
 		Mail: MailViewDto{
-			Host:             estado.MailHost,
-			Port:             estado.MailPort,
-			SecurityMode:     estado.MailSecurityMode,
-			InsecureAccepted: estado.MailInsecureAccepted,
-			User:             estado.MailUser,
-			FromName:         estado.MailFromName,
-			FromEmail:        estado.MailFromEmail,
-			PasswordSet:      estado.MailSet,
+			Host:             state.MailHost,
+			Port:             state.MailPort,
+			SecurityMode:     state.MailSecurityMode,
+			InsecureAccepted: state.MailInsecureAccepted,
+			User:             state.MailUser,
+			FromName:         state.MailFromName,
+			FromEmail:        state.MailFromEmail,
+			PasswordSet:      state.MailSet,
 		},
-		AiAvailable: estado.AiAvailable,
-		AI:          NewAIConfigurationResponse(estado.AI),
+		AiAvailable: state.AiAvailable,
+		AI:          NewAIConfigurationResponse(state.AI),
 	}
 }

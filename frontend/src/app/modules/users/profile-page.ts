@@ -3,92 +3,92 @@ import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
-import { Aviso, type MensajeDePantalla } from '../../shared/components/aviso';
-import { Boton } from '../../shared/components/boton';
-import { Campo } from '../../shared/components/campo';
-import { Tarjeta } from '../../shared/components/tarjeta';
-import { claveDelError } from '../../shared/errores';
-import { etiquetaDePapel } from './etiquetas';
-import { UsersService, type CambiosDePerfil } from './users.service';
+import { ToastService } from '../../shared/components/toast';
+import { Button } from '../../shared/components/button';
+import { Field } from '../../shared/components/field';
+import { Card } from '../../shared/components/card';
+import { errorKey } from '../../shared/errors';
+import { labelOfRole } from './tags';
+import { UsersService, type ChangesOfProfile } from './users.service';
 
 /**
- * El perfil propio: tu nombre y tus apellidos.
+ * The own profile: your first and last names.
  *
- * Es de **cualquiera que haya entrado**, y se abre desde tu nombre en el menú
- * (`docs/interfaz-y-experiencia.md`, sección 3.6). Se cambia con `PATCH /api/users/me`, que acepta
- * esos dos campos y ninguno más: ni el correo, ni el papel, ni el origen, que son decisiones de otro
- * (`docs/modules/users.md`, sección 8).
+ * It belongs to **anyone who has signed in**, and opens from your name in the menu
+ * (`docs/interfaz-y-experiencia.md`, section 3.6). It is changed with `PATCH /api/users/me`, which accepts
+ * those two fields and no more: not the email, not the role, not the origin, which are someone else's
+ * decisions (`docs/modules/users.md`, section 8).
  *
- * **La cuenta de fábrica no tiene perfil**: no está en la tabla de cuentas y el endpoint responde 404.
- * La guarda de la ruta no la deja llegar hasta aquí, y su nombre en el menú no lleva a ninguna parte.
+ * **The factory account has no profile**: it is not in the accounts table and the endpoint answers 404.
+ * The route guard does not let it get here, and its name in the menu leads nowhere.
  */
 @Component({
   selector: 'app-profile-page',
-  imports: [RouterLink, Aviso, Boton, Campo, Tarjeta],
+  imports: [RouterLink, Button, Field, Card],
   templateUrl: './profile-page.html',
 })
 export class ProfilePage {
   private readonly users = inject(UsersService);
-  private readonly textos = inject(TranslationService);
-  private readonly sesion = inject(SessionService);
-  protected readonly esAdministrador = this.sesion.esAdministrador;
+  private readonly texts = inject(TranslationService);
+  private readonly session = inject(SessionService);
+  protected readonly isAdministrator = this.session.isAdministrator;
 
-  protected readonly guardando = signal(false);
-  protected readonly mensaje = signal<MensajeDePantalla | null>(null);
+  protected readonly saving = signal(false);
+  private readonly toast = inject(ToastService);
 
-  protected readonly nombre = signal(this.sesion.usuario()?.name ?? '');
-  protected readonly apellidos = signal(this.sesion.usuario()?.lastName ?? '');
+  protected readonly name = signal(this.session.user()?.name ?? '');
+  protected readonly lastNames = signal(this.session.user()?.lastName ?? '');
 
-  /** Lo que se ha cambiado: es lo único que se manda. */
-  protected readonly cambios = computed<CambiosDePerfil>(() => {
-    const quien = this.sesion.usuario();
-    const cambios: { name?: string; lastName?: string } = {};
+  /** What has been changed: it is the only thing sent. */
+  protected readonly changes = computed<ChangesOfProfile>(() => {
+    const who = this.session.user();
+    const changes: { name?: string; lastName?: string } = {};
 
-    if (quien && this.nombre().trim() !== quien.name) {
-      cambios.name = this.nombre().trim();
+    if (who && this.name().trim() !== who.name) {
+      changes.name = this.name().trim();
     }
-    if (quien && this.apellidos().trim() !== quien.lastName) {
-      cambios.lastName = this.apellidos().trim();
+    if (who && this.lastNames().trim() !== who.lastName) {
+      changes.lastName = this.lastNames().trim();
     }
 
-    return cambios;
+    return changes;
   });
 
-  protected readonly hayCambios = computed(() => Object.keys(this.cambios()).length > 0);
+  protected readonly thereAreChanges = computed(() => Object.keys(this.changes()).length > 0);
 
   protected t() {
-    return this.textos.textos();
+    return this.texts.texts();
   }
 
-  /** El correo y el papel se enseñan, pero no se tocan: se leen de la sesión, que es la que manda. */
-  protected correo(): string {
-    return this.sesion.usuario()?.email ?? '';
+  /** The email and role are shown, but not touched: they are read from the session, which is what counts. */
+  protected email(): string {
+    return this.session.user()?.email ?? '';
   }
 
-  protected papel(): string {
-    const quien = this.sesion.usuario();
-    return quien ? etiquetaDePapel(this.t(), quien.role) : '';
+  protected role(): string {
+    const who = this.session.user();
+    return who ? labelOfRole(this.t(), who.role) : '';
   }
 
-  protected async guardar(): Promise<void> {
-    if (!this.hayCambios()) {
+  protected async save(): Promise<void> {
+    if (!this.thereAreChanges()) {
       return;
     }
 
-    this.guardando.set(true);
-    this.mensaje.set(null);
+    this.saving.set(true);
+    this.toast.close();
 
     try {
-      const respuesta = await this.users.cambiarPerfil(this.cambios());
-      // La sesión adopta la cuenta: el menú enseña el nombre nuevo de inmediato.
-      this.sesion.actualizar(respuesta.user);
-      this.nombre.set(respuesta.user.name);
-      this.apellidos.set(respuesta.user.lastName);
-      this.mensaje.set({ forma: 'exito', texto: this.t().perfil.guardado });
+      const response = await this.users.changeProfile(this.changes());
+      // The session adopts the account: the menu shows the new name immediately.
+      this.session.update(response.user);
+      this.name.set(response.user.name);
+      this.lastNames.set(response.user.lastName);
+      this.toast.show({ variant: 'exito', text: this.t().perfil.guardado });
     } catch (error) {
-      this.mensaje.set({ forma: 'error', texto: this.textos.error(claveDelError(error)) });
+      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
-      this.guardando.set(false);
+      this.saving.set(false);
     }
   }
 }

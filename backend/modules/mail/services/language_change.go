@@ -10,8 +10,8 @@ import (
 
 // Translator is declared by mail because mail owns the text that is translated.
 type Translator interface {
-	Traducir(text, language string) (string, error)
-	EsProveedorComercial() bool
+	Translate(text, language string) (string, error)
+	IsProveedorComercial() bool
 }
 
 type LanguageDraft struct {
@@ -61,7 +61,7 @@ func (s *Service) LanguageDrafts(target string, translator Translator, commercia
 	if !LanguageIsValid(target) || translator == nil {
 		return nil, fmt.Errorf("mail.language.unknown")
 	}
-	if translator.EsProveedorComercial() && !commercialConfirmed {
+	if translator.IsProveedorComercial() && !commercialConfirmed {
 		return nil, fmt.Errorf("mail.translation.costConfirmationRequired")
 	}
 	source := "es"
@@ -137,7 +137,7 @@ func translateProtected(value, language string, translator Translator) (string, 
 	for i, part := range parts {
 		protected = strings.Replace(protected, part, fmt.Sprintf("[[CS_%03d]]", i), 1)
 	}
-	out, err := translator.Traducir(protected, language)
+	out, err := translator.Translate(protected, language)
 	if err != nil {
 		return "", err
 	}

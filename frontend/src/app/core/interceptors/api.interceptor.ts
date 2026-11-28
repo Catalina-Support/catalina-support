@@ -8,87 +8,86 @@ import { SessionService } from '../services/session.service';
 import { TranslationService } from '../i18n/translation.service';
 
 /**
- * Todo lo que se le hace a cada petición, en un solo sitio.
+ * Everything done to every request, in one place.
  *
- * Tres cosas, y ninguna en las pantallas:
+ * Three things, none of them in the screens:
  *
- * 1. **Pone la cabecera `Authorization`** con el token. El navegador no manda nada por su cuenta:
- *    la sesión viaja en una cabecera explícita (docs/usuarios-y-permisos.md, sección 6).
- * 2. **Atiende el 401**: borra la sesión y lleva a la pantalla de entrada. Sólo cuando la petición
- *    llevaba token —si no, el 401 es «esas credenciales no valen» y lo tiene que contar la propia
- *    pantalla, que es donde está el formulario—.
- * 3. **Marca si el servidor no está**: una petición sin respuesta o un 502/503 son el estado
- *    «servidor caído» del armazón.
+ * 1. **Adds the `Authorization` header** with the token. The browser sends nothing on its own: the
+ *    session travels in an explicit header (docs/usuarios-y-permisos.md, section 6).
+ * 2. **Handles 401**: clears the session and leads to the entry screen. Only when the request
+ *    carried a token —otherwise the 401 means "those credentials are invalid" and the screen that
+ *    owns the form must report it—.
+ * 3. **Marks whether the server is down**: a request with no response or a 502/503 sets the shell's
+ *    "server down" state.
  *
- * Está registrado como interceptor de función, que es la forma moderna de Angular: sin clases y
- * sin `NgModule` (docs/arquitectura.md, sección 6).
+ * It is registered as a functional interceptor, Angular's modern form: no classes and no `NgModule`
+ * (docs/arquitectura.md, section 6).
  */
 /**
- * Las peticiones que pueden contestar 401 sin que la sesión tenga nada que ver.
+ * Requests that may answer 401 without the session being involved.
  *
- * Entrar, pedir el enlace y establecer la contraseña responden 401 cuando lo que no vale son las
- * credenciales o el enlace del correo —«esas credenciales no son», «ese enlace ya no vale»—, y eso
- * lo tiene que contar la pantalla que lo pidió. **Un 401 de aquí no puede echar a nadie de su
- * sesión**: si alguien con sesión abre un enlace caducado, lo que pasa es que el enlace caducó, no
- * que su sesión se haya muerto.
+ * Signing in, requesting the link and setting the password answer 401 when the credentials or the
+ * email link are invalid —"those credentials are invalid", "that link is no longer valid"—, and the
+ * screen that asked must report it. **A 401 here must not sign anyone out**: if someone with a
+ * session opens an expired link, the link expired, not their session.
  */
-const RUTAS_QUE_NO_ECHAN_A_NADIE = [
+const PUBLIC_ROUTES = [
   '/api/auth/login',
   '/api/auth/password/forgot',
   '/api/auth/password/reset',
 ];
 
-/** Un fallo de una dependencia de IA describe esa dependencia, no la salud del backend. */
-function esDependenciaDeIA(url: string): boolean {
+/** A failure of an AI dependency describes that dependency, not backend health. */
+function isDependencyOfIA(url: string): boolean {
   return /\/api\/(?:(?:setup|settings)\/ai\/models|mail\/language\/drafts)(?:\?.*)?$/.test(url);
 }
 
-export const apiInterceptor: HttpInterceptorFn = (peticion, siguiente) => {
-  const sesion = inject(SessionService);
+export const apiInterceptor: HttpInterceptorFn = (request, next) => {
+  const session = inject(SessionService);
   const router = inject(Router);
-  const disponibilidad = inject(AvailabilityService);
-  const textos = inject(TranslationService);
+  const availability = inject(AvailabilityService);
+  const texts = inject(TranslationService);
 
-  const token = sesion.token();
-  const conSesion = token !== null;
-  const puedeEchar = !RUTAS_QUE_NO_ECHAN_A_NADIE.some((ruta) => peticion.url.includes(ruta));
+  const token = session.token();
+  const withSession = token !== null;
+  const canCast = !PUBLIC_ROUTES.some((route) => request.url.includes(route));
 
-  const conCabecera = conSesion
-    ? peticion.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-    : peticion;
+  const withHeader = withSession
+    ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+    : request;
 
-  return siguiente(conCabecera).pipe(
-    // Una respuesta buena es la noticia de que el servidor está: quita el aviso, si lo había.
-    tap((respuesta) => {
-      disponibilidad.disponible();
-      if (respuesta instanceof HttpResponse) {
-        const idioma = respuesta.headers.get('X-Catalina-Language');
-        const version = Number(respuesta.headers.get('X-Catalina-Settings-Version'));
-        if (idioma && Number.isFinite(version)) {
-          textos.adoptarGlobal(idioma, version);
+  return next(withHeader).pipe(
+    // A good response is news that the server is up: it clears the notice, if there was one.
+    tap((response) => {
+      availability.available();
+      if (response instanceof HttpResponse) {
+        const language = response.headers.get('X-Catalina-Language');
+        const version = Number(response.headers.get('X-Catalina-Settings-Version'));
+        if (language && Number.isFinite(version)) {
+          texts.adoptGlobal(language, version);
         }
       }
     }),
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse) {
-        // Sin respuesta del servidor (cortado) o un 502/503 de nginx: no hay con quién hablar.
+        // No response from the server (connection cut) or a 502/503 from nginx: there is nobody to talk to.
         if (
           error.status === 0 ||
           error.status === 502 ||
-          (error.status === 503 && !esDependenciaDeIA(peticion.url))
+          (error.status === 503 && !isDependencyOfIA(request.url))
         ) {
-          disponibilidad.noDisponible();
+          availability.noAvailable();
         }
 
-        if (error.status === 401 && conSesion && puedeEchar) {
-          // Caducó o la cuenta se desactivó: se borra la sesión y se lleva a la entrada, que es
-          // quien explica lo que ha pasado.
-          sesion.olvidar(true);
+        if (error.status === 401 && withSession && canCast) {
+          // It expired or the account was deactivated: clear the session and lead to entry, which is
+          // where what happened is explained.
+          session.forget(true);
           void router.navigate(['/login']);
         }
 
-        // Un 403 no se lleva a ninguna parte por su cuenta: quien lo pidió sabe si era una
-        // pantalla entera (y enseña la de «sin permiso») o una acción suelta (y lo cuenta al lado).
+        // A 403 is not redirected on its own: the caller knows whether it was a whole
+        // screen (and shows the "no permission" one) or a single action (and reports it alongside).
       }
 
       return throwError(() => error);

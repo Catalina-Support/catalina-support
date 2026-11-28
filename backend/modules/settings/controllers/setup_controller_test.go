@@ -14,89 +14,89 @@ import (
 	"catalina-support/backend/shared/config"
 )
 
-// repoDePrueba es el doble del repositorio: contesta lo que se le diga y no toca la base.
-type repoDePrueba struct {
-	instalacion repositories.InstallationSettings
+// repoOfTest is the repository double: it answers whatever it is told and does not touch the database.
+type repoOfTest struct {
+	installation repositories.InstallationSettings
 }
 
-func (r *repoDePrueba) Installation() (repositories.InstallationSettings, error) {
-	return r.instalacion, nil
+func (r *repoOfTest) Installation() (repositories.InstallationSettings, error) {
+	return r.installation, nil
 }
 
-func (r *repoDePrueba) Tickets() (repositories.TicketSettings, error) {
+func (r *repoOfTest) Tickets() (repositories.TicketSettings, error) {
 	return repositories.TicketSettings{}, nil
 }
 
-func (r *repoDePrueba) Directory() (repositories.DirectorySettings, error) {
+func (r *repoOfTest) Directory() (repositories.DirectorySettings, error) {
 	return repositories.DirectorySettings{}, nil
 }
 
-func (r *repoDePrueba) Keycloak() (repositories.KeycloakSettings, error) {
+func (r *repoOfTest) Keycloak() (repositories.KeycloakSettings, error) {
 	return repositories.KeycloakSettings{}, nil
 }
 
-func (r *repoDePrueba) UpdateInstallation(map[string]any, *int64) error { return nil }
-func (r *repoDePrueba) UpdateDirectory(map[string]any, *int64) error    { return nil }
-func (r *repoDePrueba) UpdateKeycloak(map[string]any, *int64) error     { return nil }
-func (r *repoDePrueba) UpdateTickets(map[string]any, *int64) error      { return nil }
+func (r *repoOfTest) UpdateInstallation(map[string]any, *int64) error { return nil }
+func (r *repoOfTest) UpdateDirectory(map[string]any, *int64) error    { return nil }
+func (r *repoOfTest) UpdateKeycloak(map[string]any, *int64) error     { return nil }
+func (r *repoOfTest) UpdateTickets(map[string]any, *int64) error      { return nil }
 
-type proberDePrueba struct {
+type proberOfTest struct {
 	llamado bool
 	err     error
 }
 
-func (p *proberDePrueba) ProbeDirectory(config.Directory) error {
+func (p *proberOfTest) ProbeDirectory(config.Directory) error {
 	p.llamado = true
 	return p.err
 }
 
-func (p *proberDePrueba) ProbeKeycloak(config.OIDC) error {
+func (p *proberOfTest) ProbeKeycloak(config.OIDC) error {
 	p.llamado = true
 	return p.err
 }
 
-type proberDeCorreoDePrueba struct {
+type proberOfEmailOfTest struct {
 	llamado bool
-	correo  services.CorreoSaliente
+	email   services.EmailSaliente
 	err     error
 }
 
-func (p *proberDeCorreoDePrueba) ProbarCorreo(correo services.CorreoSaliente, _ string, _ string, _ string) error {
+func (p *proberOfEmailOfTest) ProbarEmail(email services.EmailSaliente, _ string, _ string, _ string) error {
 	p.llamado = true
-	p.correo = correo
+	p.email = email
 	return p.err
 }
 
-// sellada devuelve un repositorio con el sello puesto.
-func sellada() *repoDePrueba {
-	cuando := time.Now()
-	return &repoDePrueba{instalacion: repositories.InstallationSettings{InstalledAt: &cuando}}
+// sellada returns a repository with the seal set.
+func sellada() *repoOfTest {
+	when := time.Now()
+	return &repoOfTest{installation: repositories.InstallationSettings{InstalledAt: &when}}
 }
 
-// peticionDePrueba arma la petición de un endpoint del asistente.
-func peticionDePrueba(ruta, cuerpo string) *http.Request {
-	return httptest.NewRequest(http.MethodPost, ruta, strings.NewReader(cuerpo))
+// peticionOfTest builds the request for a wizard endpoint.
+func peticionOfTest(path, body string) *http.Request {
+	return httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 }
 
-// claveDeLaRespuesta lee la clave del cuerpo de error.
-func claveDeLaRespuesta(t *testing.T, respuesta *httptest.ResponseRecorder) string {
+// keyOfTheResponse reads the key from the error body.
+func keyOfTheResponse(t *testing.T, response *httptest.ResponseRecorder) string {
 	t.Helper()
 
-	var cuerpo map[string]string
-	if err := json.Unmarshal(respuesta.Body.Bytes(), &cuerpo); err != nil {
+	var body map[string]string
+	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatalf("la respuesta no es JSON: %v", err)
 	}
 
-	return cuerpo["error"]
+	return body["error"]
 }
 
-// Con la instalación sellada, las dos pruebas contestan **409** con su clave, como el resto del
-// asistente (docs/primer-arranque.md, secciones 2 y 6).
-func TestLasPruebasDelAsistenteEstanSelladas(t *testing.T) {
-	casos := []struct {
-		nombre  string
-		ruta    string
-		cuerpo  string
+// With the installation sealed, both tests answer **409** with their key, like the rest of the
+// wizard (docs/primer-arranque.md, sections 2 and 6).
+func TestTheWizardTestsAreSealed(t *testing.T) {
+	cases := []struct {
+		name    string
+		path    string
+		body    string
 		handler func(*SetupController, http.ResponseWriter, *http.Request)
 	}{
 		{
@@ -113,30 +113,30 @@ func TestLasPruebasDelAsistenteEstanSelladas(t *testing.T) {
 		},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
 			servicio := services.NewService(sellada(), t.TempDir())
 			controlador := NewSetupController(servicio)
 
-			respuesta := httptest.NewRecorder()
-			caso.handler(controlador, respuesta, peticionDePrueba(caso.ruta, caso.cuerpo))
+			response := httptest.NewRecorder()
+			caso.handler(controlador, response, peticionOfTest(caso.path, caso.body))
 
-			if respuesta.Code != http.StatusConflict {
-				t.Fatalf("el código es %d y se esperaba 409", respuesta.Code)
+			if response.Code != http.StatusConflict {
+				t.Fatalf("el código es %d y se esperaba 409", response.Code)
 			}
-			if clave := claveDeLaRespuesta(t, respuesta); clave != "setup.alreadyInstalled" {
-				t.Fatalf("la clave es %q y se esperaba setup.alreadyInstalled", clave)
+			if key := keyOfTheResponse(t, response); key != "setup.alreadyInstalled" {
+				t.Fatalf("la clave es %q y se esperaba setup.alreadyInstalled", key)
 			}
 		})
 	}
 }
 
-// Con datos malos, cada prueba contesta la misma clave que contestaría al guardar.
-func TestLasPruebasDelAsistenteValidanComoAlGuardar(t *testing.T) {
-	casos := []struct {
-		nombre   string
-		cuerpo   string
-		esperado string
+// With bad data, each test answers the same key it would answer when saving.
+func TestTheWizardTestsValidateLikeSave(t *testing.T) {
+	cases := []struct {
+		name     string
+		body     string
+		expected string
 		handler  func(*SetupController, http.ResponseWriter, *http.Request)
 	}{
 		{
@@ -171,123 +171,123 @@ func TestLasPruebasDelAsistenteValidanComoAlGuardar(t *testing.T) {
 		},
 	}
 
-	for _, caso := range casos {
-		t.Run(caso.nombre, func(t *testing.T) {
-			servicio := services.NewService(&repoDePrueba{}, t.TempDir())
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			servicio := services.NewService(&repoOfTest{}, t.TempDir())
 			controlador := NewSetupController(servicio)
 
-			respuesta := httptest.NewRecorder()
-			caso.handler(controlador, respuesta, peticionDePrueba("/api/setup/x", caso.cuerpo))
+			response := httptest.NewRecorder()
+			caso.handler(controlador, response, peticionOfTest("/api/setup/x", caso.body))
 
-			if respuesta.Code != http.StatusUnprocessableEntity {
-				t.Fatalf("el código es %d y se esperaba 422", respuesta.Code)
+			if response.Code != http.StatusUnprocessableEntity {
+				t.Fatalf("el código es %d y se esperaba 422", response.Code)
 			}
-			if clave := claveDeLaRespuesta(t, respuesta); clave != caso.esperado {
-				t.Fatalf("la clave es %q y se esperaba %q", clave, caso.esperado)
+			if key := keyOfTheResponse(t, response); key != caso.expected {
+				t.Fatalf("la clave es %q y se esperaba %q", key, caso.expected)
 			}
 		})
 	}
 }
 
-func TestGuardarInstalacionRechazaColorInvalidoConSuClavePublica(t *testing.T) {
-	servicio := services.NewService(&repoDePrueba{}, t.TempDir())
+func TestSaveInstallationRejectsColorInvalidWithItsKeyPublic(t *testing.T) {
+	servicio := services.NewService(&repoOfTest{}, t.TempDir())
 	controlador := NewSetupController(servicio)
-	respuesta := httptest.NewRecorder()
+	response := httptest.NewRecorder()
 
-	controlador.SaveInstallation(respuesta, peticionDePrueba(
+	controlador.SaveInstallation(response, peticionOfTest(
 		"/api/setup/installation",
 		`{"name":"Mesa","language":"es","primaryColor":"azul"}`,
 	))
 
-	if respuesta.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("el código es %d y se esperaba 422", respuesta.Code)
+	if response.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("el código es %d y se esperaba 422", response.Code)
 	}
-	if clave := claveDeLaRespuesta(t, respuesta); clave != "settings.primaryColor.invalid" {
-		t.Fatalf("la clave es %q y se esperaba settings.primaryColor.invalid", clave)
+	if key := keyOfTheResponse(t, response); key != "settings.primaryColor.invalid" {
+		t.Fatalf("la clave es %q y se esperaba settings.primaryColor.invalid", key)
 	}
 }
 
-// Con datos buenos, la prueba llama **a la prueba del módulo** y contesta lo mismo que Configuración.
-func TestLasPruebasDelAsistenteLlamanALaPrueba(t *testing.T) {
-	t.Run("la entrada", func(t *testing.T) {
-		prober := &proberDePrueba{}
-		servicio := services.NewService(&repoDePrueba{}, t.TempDir())
+// With valid data, the test calls **the module test** and answers the same as Settings.
+func TestTheWizardTestsCallTheProbe(t *testing.T) {
+	t.Run("the entry", func(t *testing.T) {
+		prober := &proberOfTest{}
+		servicio := services.NewService(&repoOfTest{}, t.TempDir())
 		servicio.SetProber(prober)
 		controlador := NewSetupController(servicio)
 
-		respuesta := httptest.NewRecorder()
-		controlador.TestEntry(respuesta, peticionDePrueba("/api/setup/entry/test",
+		response := httptest.NewRecorder()
+		controlador.TestEntry(response, peticionOfTest("/api/setup/entry/test",
 			`{"entryMethod":"ad","directory":{"host":"ldap","port":"389","searchBase":"ou=personas,dc=empresa,dc=local"}}`))
 
-		if respuesta.Code != http.StatusOK {
-			t.Fatalf("el código es %d y se esperaba 200: %s", respuesta.Code, respuesta.Body.String())
+		if response.Code != http.StatusOK {
+			t.Fatalf("el código es %d y se esperaba 200: %s", response.Code, response.Body.String())
 		}
 		if !prober.llamado {
 			t.Fatal("no se llamó a la prueba del directorio")
 		}
 
-		var cuerpo map[string]string
-		_ = json.Unmarshal(respuesta.Body.Bytes(), &cuerpo)
-		if cuerpo["status"] != "ok" {
-			t.Fatalf("la respuesta es %q y se esperaba status ok", respuesta.Body.String())
+		var body map[string]string
+		_ = json.Unmarshal(response.Body.Bytes(), &body)
+		if body["status"] != "ok" {
+			t.Fatalf("la respuesta es %q y se esperaba status ok", response.Body.String())
 		}
 	})
 
-	t.Run("el correo", func(t *testing.T) {
-		prober := &proberDeCorreoDePrueba{}
-		servicio := services.NewService(&repoDePrueba{}, t.TempDir())
-		servicio.SetProberDeCorreo(prober)
+	t.Run("the mail", func(t *testing.T) {
+		prober := &proberOfEmailOfTest{}
+		servicio := services.NewService(&repoOfTest{}, t.TempDir())
+		servicio.SetProberOfEmail(prober)
 		controlador := NewSetupController(servicio)
 
-		respuesta := httptest.NewRecorder()
-		controlador.TestMail(respuesta, peticionDePrueba("/api/setup/mail/test",
+		response := httptest.NewRecorder()
+		controlador.TestMail(response, peticionOfTest("/api/setup/mail/test",
 			`{"mail":{"host":"smtp.empresa.com","port":"587","user":"mesa","password":"secreta","fromEmail":"mesa@empresa.com","testRecipient":"destino@empresa.com"}}`))
 
-		if respuesta.Code != http.StatusOK {
-			t.Fatalf("el código es %d y se esperaba 200: %s", respuesta.Code, respuesta.Body.String())
+		if response.Code != http.StatusOK {
+			t.Fatalf("el código es %d y se esperaba 200: %s", response.Code, response.Body.String())
 		}
 		if !prober.llamado {
 			t.Fatal("no se llamó a la prueba del correo")
 		}
-		if prober.correo.Host != "smtp.empresa.com" || prober.correo.Password != "secreta" {
-			t.Fatalf("el correo que llegó a la prueba no es el esperado: %+v", prober.correo)
+		if prober.email.Host != "smtp.empresa.com" || prober.email.Password != "secreta" {
+			t.Fatalf("el correo que llegó a la prueba no es el esperado: %+v", prober.email)
 		}
 	})
 }
 
-// Una prueba que no contesta deja su clave, no el detalle técnico.
-func TestLasPruebasDelAsistenteCuentanElFallo(t *testing.T) {
-	t.Run("el directorio", func(t *testing.T) {
-		servicio := services.NewService(&repoDePrueba{}, t.TempDir())
-		servicio.SetProber(&proberDePrueba{err: errors.New("dial tcp: refused")})
+// A test that does not answer leaves its key, not the technical detail.
+func TestTheWizardTestsReportFailure(t *testing.T) {
+	t.Run("the directory", func(t *testing.T) {
+		servicio := services.NewService(&repoOfTest{}, t.TempDir())
+		servicio.SetProber(&proberOfTest{err: errors.New("dial tcp: refused")})
 		controlador := NewSetupController(servicio)
 
-		respuesta := httptest.NewRecorder()
-		controlador.TestEntry(respuesta, peticionDePrueba("/api/setup/entry/test",
+		response := httptest.NewRecorder()
+		controlador.TestEntry(response, peticionOfTest("/api/setup/entry/test",
 			`{"entryMethod":"ad","directory":{"host":"ldap","port":"389","searchBase":"ou=personas,dc=empresa,dc=local"}}`))
 
-		if respuesta.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("el código es %d y se esperaba 422", respuesta.Code)
+		if response.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("el código es %d y se esperaba 422", response.Code)
 		}
-		if clave := claveDeLaRespuesta(t, respuesta); clave != "settings.directory.unreachable" {
-			t.Fatalf("la clave es %q y se esperaba settings.directory.unreachable", clave)
+		if key := keyOfTheResponse(t, response); key != "settings.directory.unreachable" {
+			t.Fatalf("la clave es %q y se esperaba settings.directory.unreachable", key)
 		}
 	})
 
-	t.Run("el correo", func(t *testing.T) {
-		servicio := services.NewService(&repoDePrueba{}, t.TempDir())
-		servicio.SetProberDeCorreo(&proberDeCorreoDePrueba{err: errors.New("mail.smtp.connect: refused")})
+	t.Run("the mail", func(t *testing.T) {
+		servicio := services.NewService(&repoOfTest{}, t.TempDir())
+		servicio.SetProberOfEmail(&proberOfEmailOfTest{err: errors.New("mail.smtp.connect: refused")})
 		controlador := NewSetupController(servicio)
 
-		respuesta := httptest.NewRecorder()
-		controlador.TestMail(respuesta, peticionDePrueba("/api/setup/mail/test",
+		response := httptest.NewRecorder()
+		controlador.TestMail(response, peticionOfTest("/api/setup/mail/test",
 			`{"mail":{"host":"smtp.empresa.com","port":"587","fromEmail":"mesa@empresa.com","testRecipient":"destino@empresa.com"}}`))
 
-		if respuesta.Code != http.StatusUnprocessableEntity {
-			t.Fatalf("el código es %d y se esperaba 422", respuesta.Code)
+		if response.Code != http.StatusUnprocessableEntity {
+			t.Fatalf("el código es %d y se esperaba 422", response.Code)
 		}
-		if clave := claveDeLaRespuesta(t, respuesta); clave != "setup.mail.unreachable" {
-			t.Fatalf("la clave es %q y se esperaba setup.mail.unreachable", clave)
+		if key := keyOfTheResponse(t, response); key != "setup.mail.unreachable" {
+			t.Fatalf("la clave es %q y se esperaba setup.mail.unreachable", key)
 		}
 	})
 }
