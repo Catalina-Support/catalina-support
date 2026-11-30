@@ -1772,6 +1772,35 @@ CREATE TABLE IF NOT EXISTS ticket_sla_notifications (
 CREATE INDEX IF NOT EXISTS ticket_sla_notifications_pending_idx
     ON ticket_sla_notifications (ticket_id, status);
 
+-- ============================================================================
+-- SLA reporting snapshots
+-- ============================================================================
+-- One row per Incident main ticket. The first-resolution and closure milestones
+-- keep their own SLA target, active time and overtime so later settings changes
+-- cannot rewrite historical compliance.
+CREATE TABLE IF NOT EXISTS ticket_sla_metrics (
+    ticket_id                         bigint      PRIMARY KEY REFERENCES tickets (id) ON DELETE CASCADE,
+    first_resolved_at                 timestamptz,
+    first_resolution_wall_seconds     bigint      CHECK (first_resolution_wall_seconds IS NULL OR first_resolution_wall_seconds >= 0),
+    first_resolution_active_seconds   bigint      CHECK (first_resolution_active_seconds IS NULL OR first_resolution_active_seconds >= 0),
+    first_resolution_sla_seconds      bigint      CHECK (first_resolution_sla_seconds IS NULL OR first_resolution_sla_seconds > 0),
+    first_resolution_overtime_seconds bigint      CHECK (first_resolution_overtime_seconds IS NULL OR first_resolution_overtime_seconds >= 0),
+    first_resolution_met              boolean,
+    closed_at                         timestamptz,
+    closure_wall_seconds              bigint      CHECK (closure_wall_seconds IS NULL OR closure_wall_seconds >= 0),
+    closure_active_seconds            bigint      CHECK (closure_active_seconds IS NULL OR closure_active_seconds >= 0),
+    closure_sla_seconds               bigint      CHECK (closure_sla_seconds IS NULL OR closure_sla_seconds > 0),
+    closure_overtime_seconds          bigint      CHECK (closure_overtime_seconds IS NULL OR closure_overtime_seconds >= 0),
+    closure_met                       boolean,
+    created_at                        timestamptz NOT NULL DEFAULT now(),
+    updated_at                        timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS ticket_sla_metrics_first_resolved_idx
+    ON ticket_sla_metrics (first_resolved_at);
+CREATE INDEX IF NOT EXISTS ticket_sla_metrics_closed_idx
+    ON ticket_sla_metrics (closed_at);
+
 -- An already created database keeps the old constraint: it is replaced to allow the
 -- expiry notice, which is number 3.
 ALTER TABLE ticket_sla_notifications

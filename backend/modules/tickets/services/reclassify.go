@@ -224,7 +224,7 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 		)); err != nil {
 			return err
 		}
-		return nil
+		return s.recordSLAMilestone(tx, previous, repositories.StateClosed, now)
 	})
 	if err != nil {
 		for _, name := range filesCopiados {

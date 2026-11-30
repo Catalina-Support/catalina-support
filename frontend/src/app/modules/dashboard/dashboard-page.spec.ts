@@ -6,6 +6,7 @@ import { DashboardPage } from './dashboard-page';
 import { DashboardService, type DashboardSummary } from './dashboard.service';
 
 const metric = { value: 0, previous: 0, available: true } as const;
+const compliance = { within: 0, outside: 0, percent: 0, available: false, averageActiveMinutes: metric, averageOvertimeMinutes: metric } as const;
 
 function summary(closed: number): DashboardSummary {
   return {
@@ -15,6 +16,8 @@ function summary(closed: number): DashboardSummary {
     averageFirstResponseMinutes: metric,
     averageResolutionMinutes: metric,
     reopens: metric,
+    slaFirstResolution: compliance,
+    slaClosure: compliance,
     unanswered: 0,
     returnedToSupport: 0,
     grouping: 'day',

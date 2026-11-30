@@ -9,6 +9,7 @@ import {
   sessionActive,
   withoutInboxOfAdministrator,
 } from './core/guards/session.guard';
+import { pendingChangesGuard } from './core/guards/pending-changes.guard';
 
 /**
  * The routes, in two groups.
@@ -91,8 +92,7 @@ export const routes: Routes = [
             path: 'my-tickets',
             data: { list: 'mios' },
             canActivate: [withoutInboxOfAdministrator],
-            loadComponent: () =>
-              import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
+            loadComponent: () => import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
           },
           {
             // The two "all" lists, only for Support and Development, which are the two roles that
@@ -101,8 +101,7 @@ export const routes: Routes = [
             path: 'tickets',
             data: { list: 'general' },
             canActivate: [withRole('support', 'development', 'administrator')],
-            loadComponent: () =>
-              import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
+            loadComponent: () => import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
           },
           {
             path: 'systems',
@@ -159,6 +158,7 @@ export const routes: Routes = [
             // (docs/modules/mail.md, decision 15).
             path: 'mail',
             canActivate: [withRole('administrator')],
+            canDeactivate: [pendingChangesGuard],
             loadComponent: () => import('./modules/mail/emails-page').then((m) => m.EmailsPage),
           },
           {
@@ -166,6 +166,7 @@ export const routes: Routes = [
             // (docs/modules/settings.md, section 6).
             path: 'settings',
             canActivate: [withRole('administrator')],
+            canDeactivate: [pendingChangesGuard],
             loadComponent: () => import('./core/pages/settings-page').then((m) => m.SettingsPage),
           },
         ],

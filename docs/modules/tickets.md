@@ -43,9 +43,11 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
 ### 0.2 SLA and warnings (1.0)
 
 - SLA applies only to **Incident principal tickets**. Development tickets and internal tickets have no
-  SLA of their own.
-- The clock counts active time: it pauses in `resuelto` and `cerrado` and resumes without resetting
-  when the ticket is reopened.
+  SLA target of their own; an internal ticket **shows the SLA of its principal** when that principal is
+  an Incident, and a Development ticket has no SLA.
+- The clock counts active time: it pauses in `en espera`, `resuelto` and `cerrado`, and resumes
+  without resetting when the ticket returns to `en progreso` or is reopened. While it is paused,
+  automatic SLA notices are suspended too.
 - The four priority SLAs and two warning lead times per priority are configured by the Administrator. A third, fixed email is sent when the active clock reaches zero.
   Defaults: Critical 4 h / 2 h / 1 h; High 24 h / 8 h / 2 h; Medium 72 h / 36 h / 18 h; Low
   168 h / 72 h / 24 h.
@@ -56,8 +58,17 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   Support team, observers and the assigned developer of an open internal ticket. Recipients are deduplicated.
 - The internal worker runs inside the backend every minute; it reads the current settings on each
   cycle, so changing thresholds does not require a restart.
-- The ticket detail exposes a countdown: green before notice 1, yellow after notice 1, orange after
-  notice 2, and red and counting upward when expired. It shows `SLA paused` while resolved or closed. A third email, `ticket.slaExpired`, goes to the same recipients as notice 2 when the clock reaches zero; it is sent once and is not repeated after reopen or threshold changes.
+- The list and the ticket detail expose the same clock: `1d 4h 3m`, without seconds, updated every
+  second. Positive values count down; after zero the value grows with a leading `-`. The colors are
+  green before notice 1, yellow from notice 1 to notice 2, orange from notice 2 to zero, and red
+  after expiry. A waiting clock shows a pause icon beside the time, in the same color. A resolved or
+  closed clock shows a circled check instead; neither state adds a visible status label. A third email, `ticket.slaExpired`, goes to the same recipients as
+  notice 2 when the clock reaches zero; it is sent once and is not repeated after reopen or threshold
+  changes.
+- The two reporting milestones are persisted in `ticket_sla_metrics`: first resolution and final
+  closure. Each stores the configured SLA, active time, wall time, overtime and whether it met the
+  SLA. Reopening keeps the first-resolution milestone and invalidates the closure one until the
+  ticket closes again.
 
 ### 0.1 Systems and global visibility (1.0)
 

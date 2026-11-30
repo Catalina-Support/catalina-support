@@ -72,8 +72,8 @@ test.describe('The email editor', () => {
     // Markers are inserted **when pressed**, at the point where the cursor is.
     await page.getByRole('button', { name: '{{link}}' }).first().click();
 
-    // The preview is rendered by the backend: it shows the text with the sample data already in
-    // place.
+    // The preview is on its own tab, still rendered by the backend.
+    await page.getByRole('tab', { name: 'Vista previa' }).first().click();
     await expect(page.getByText(`esto es una prueba ${texto}`)).toBeVisible();
     await expect(page.getByText('Ana', { exact: false }).first()).toBeVisible();
 

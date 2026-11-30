@@ -40,9 +40,7 @@ export interface EditorTexts {
   template: `
     <div class="flex flex-col gap-2">
       <div class="flex flex-wrap items-center gap-2">
-        <label [for]="identificador()" class="text-sm font-medium text-texto">{{
-          label()
-        }}</label>
+        <label [for]="identificador()" class="text-sm font-medium text-texto">{{ label() }}</label>
 
         <!--
           Los botones van en grupo y con su nombre: un lector de pantalla tiene que poder decir que
@@ -101,15 +99,17 @@ export interface EditorTexts {
       }
 
       <!-- The preview: the HTML rendered by the backend, with its sample data. -->
-      <div class="rounded-md border border-borde bg-superficie p-3">
-        <p class="mb-2 text-xs font-medium uppercase text-apagado">{{ texts().viewPreview }}</p>
+      @if (showPreview()) {
+        <div class="rounded-md border border-borde bg-superficie p-3">
+          <p class="mb-2 text-xs font-medium uppercase text-apagado">{{ texts().viewPreview }}</p>
 
-        @if (viewPreview()) {
-          <div class="text-sm text-texto" [innerHTML]="viewPreview()"></div>
-        } @else {
-          <p class="text-sm text-apagado">{{ withoutViewPreview() }}</p>
-        }
-      </div>
+          @if (viewPreview()) {
+            <div class="text-sm text-texto" [innerHTML]="viewPreview()"></div>
+          } @else {
+            <p class="text-sm text-apagado">{{ withoutViewPreview() }}</p>
+          }
+        </div>
+      }
     </div>
   `,
 })
@@ -123,6 +123,8 @@ export class Editor {
   readonly withoutViewPreview = input('');
   /** The already rendered HTML. If it is empty, the notice above is shown. */
   readonly viewPreview = input('');
+  /** Whether the preview is rendered below the editor. */
+  readonly showPreview = input(true);
   /** What can be inserted at the cursor position. */
   readonly insertions = input<readonly Insertion[]>([]);
   readonly labelInsertions = input('');

@@ -8,19 +8,11 @@ import { Button } from '../../shared/components/button';
 import { Field } from '../../shared/components/field';
 import { Dialog } from '../../shared/components/dialog';
 import { Card } from '../../shared/components/card';
+import { ActionMenu, type ActionMenuItem } from '../../shared/components/action-menu';
 import { errorKey } from '../../shared/errors';
-import {
-  LIMIT_OF_LABEL,
-  interpolate,
-  normalizeToWrite,
-  normalizeLabel,
-} from './tags';
-import {
-  TicketsService,
-  type Category,
-  type Tag,
-  type Subcategory,
-} from './tickets.service';
+import { countLabel } from '../../shared/plural';
+import { LIMIT_OF_LABEL, interpolate, normalizeToWrite, normalizeLabel } from './tags';
+import { TicketsService, type Category, type Tag, type Subcategory } from './tickets.service';
 
 /**
  * **Categories and tags**: the catalog with which each ticket is classified.
@@ -46,7 +38,7 @@ import {
  */
 @Component({
   selector: 'app-categories-page',
-  imports: [Notice, Button, Field, Dialog, Card],
+  imports: [Notice, Button, Field, Dialog, Card, ActionMenu],
   templateUrl: './categories-page.html',
 })
 export class CategoriesPage implements OnInit {
@@ -98,6 +90,73 @@ export class CategoriesPage implements OnInit {
 
   ngOnInit(): void {
     void this.load();
+  }
+
+  protected ticketsCount(count: number): string {
+    return countLabel(count, this.t().tickets.ticketSingular, this.t().tickets.total);
+  }
+
+  protected tagsCount(count: number): string {
+    return countLabel(count, this.t().tickets.tagSingular, this.t().tickets.etiquetas);
+  }
+
+  protected categoryActions(category: Category): readonly ActionMenuItem[] {
+    return [
+      { id: 'rename', label: this.t().tickets.renombrarCategoria, disabled: this.working() },
+      {
+        id: 'state',
+        label: category.active
+          ? this.t().tickets.retirarCategoria
+          : this.t().tickets.reactivarCategoria,
+        danger: category.active,
+        disabled: this.working(),
+      },
+    ];
+  }
+
+  protected runCategoryAction(category: Category, action: string): void {
+    if (action === 'rename') this.startRenamed(category);
+    if (action === 'state')
+      void (category.active ? this.remove(category) : this.reactivate(category));
+  }
+
+  protected subcategoryActions(subcategory: Subcategory): readonly ActionMenuItem[] {
+    return [
+      { id: 'rename', label: this.t().tickets.renombrarSubcategoria, disabled: this.working() },
+      {
+        id: 'state',
+        label: subcategory.active
+          ? this.t().tickets.retirarSubcategoria
+          : this.t().tickets.reactivarSubcategoria,
+        danger: subcategory.active,
+        disabled: this.working(),
+      },
+    ];
+  }
+
+  protected runSubcategoryAction(subcategory: Subcategory, action: string): void {
+    if (action === 'rename') this.startRenamedOfSubcategory(subcategory);
+    if (action === 'state')
+      void (subcategory.active
+        ? this.removeSubcategory(subcategory)
+        : this.reactivateSubcategory(subcategory));
+  }
+
+  protected labelActions(): readonly ActionMenuItem[] {
+    return [
+      { id: 'rename', label: this.t().tickets.renombrarEtiqueta, disabled: this.working() },
+      {
+        id: 'remove',
+        label: this.t().tickets.retirarEtiqueta,
+        danger: true,
+        disabled: this.working(),
+      },
+    ];
+  }
+
+  protected runLabelAction(label: Tag, action: string): void {
+    if (action === 'rename') this.startRenamedOfLabel(label);
+    if (action === 'remove') this.openRemovalOfLabel(label);
   }
 
   protected t() {

@@ -763,13 +763,15 @@ type SystemListResponse struct {
 }
 
 type SLAResponse struct {
-	TotalSeconds     int64 `json:"totalSeconds"`
-	RemainingSeconds int64 `json:"remainingSeconds"`
-	Notice1Seconds   int64 `json:"notice1Seconds"`
-	Notice2Seconds   int64 `json:"notice2Seconds"`
-	Notice1Sent      bool  `json:"notice1Sent"`
-	Notice2Sent      bool  `json:"notice2Sent"`
-	Paused           bool  `json:"paused"`
+	TotalSeconds     int64  `json:"totalSeconds"`
+	RemainingSeconds int64  `json:"remainingSeconds"`
+	Notice1Seconds   int64  `json:"notice1Seconds"`
+	Notice2Seconds   int64  `json:"notice2Seconds"`
+	Notice1Sent      bool   `json:"notice1Sent"`
+	Notice2Sent      bool   `json:"notice2Sent"`
+	Paused           bool   `json:"paused"`
+	Finalized        bool   `json:"finalized"`
+	PausedReason     string `json:"pausedReason,omitempty"`
 }
 
 func NewSLAResponse(s *services.SLAStatus) *SLAResponse {
@@ -780,5 +782,6 @@ func NewSLAResponse(s *services.SLAStatus) *SLAResponse {
 		TotalSeconds: s.TotalSeconds, RemainingSeconds: s.RemainingSeconds,
 		Notice1Seconds: s.Notice1Seconds, Notice2Seconds: s.Notice2Seconds,
 		Notice1Sent: s.Notice1Sent, Notice2Sent: s.Notice2Sent, Paused: s.Paused,
+		Finalized: s.Finalized, PausedReason: s.PausedReason,
 	}
 }

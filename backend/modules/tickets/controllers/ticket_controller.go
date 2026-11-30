@@ -36,7 +36,7 @@ func NewTicketController(service *services.Service) *TicketController {
 
 // List returns the ticket list —the inbox or one of the two whole lists—, with its filters and
 // its pagination.
-func (c *TicketController) List(w http.ResponseWriter, r *http.Request) {
+func filtersFromRequest(r *http.Request) repositories.Filters {
 	consulta := r.URL.Query()
 
 	filters := repositories.Filters{
@@ -48,9 +48,12 @@ func (c *TicketController) List(w http.ResponseWriter, r *http.Request) {
 		View: strings.TrimSpace(consulta.Get("view")),
 		// `category` is the category identifier and `tag` a tag: the two filter chips
 		// (decision 68). The tag is normalized in the service, which is the one that knows the rule.
-		Tag:        strings.TrimSpace(consulta.Get("tag")),
-		Priorities: consulta["priority"],
-		Order:      strings.TrimSpace(consulta.Get("order")),
+		Tag:            strings.TrimSpace(consulta.Get("tag")),
+		Priorities:     consulta["priority"],
+		Order:          strings.TrimSpace(consulta.Get("order")),
+		Unassigned:     consulta.Get("unassigned") == "1",
+		HasAttachments: consulta.Get("hasAttachments") == "1",
+		SLAAttention:   strings.TrimSpace(consulta.Get("sla")),
 	}
 
 	// `category` is filtered by identifier, which is what the chip sends. A value that is not a
@@ -79,6 +82,21 @@ func (c *TicketController) List(w http.ResponseWriter, r *http.Request) {
 		yo := auth.MustFromContext(r.Context()).ID
 		filters.Mine = &yo
 	}
+
+	return filters
+}
+
+func (c *TicketController) Count(w http.ResponseWriter, r *http.Request) {
+	total, err := c.service.Count(filtersFromRequest(r), auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]int64{"total": total})
+}
+
+func (c *TicketController) List(w http.ResponseWriter, r *http.Request) {
+	filters := filtersFromRequest(r)
 
 	result, err := c.service.List(filters, auth.MustFromContext(r.Context()))
 	if err != nil {

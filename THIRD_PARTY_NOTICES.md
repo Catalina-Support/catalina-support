@@ -32,6 +32,7 @@ It inventories production dependencies distributed with Catalina Support. Develo
 | npm | `@angular/forms` | `22.2.2` | `MIT` | [source](https://www.npmjs.com/package/@angular/forms/v/22.2.2) | [text](third_party_licenses/npm---at-angular--forms--22.2.2.txt) |
 | npm | `@angular/platform-browser` | `22.2.2` | `MIT` | [source](https://www.npmjs.com/package/@angular/platform-browser/v/22.2.2) | [text](third_party_licenses/npm---at-angular--platform-browser--22.2.2.txt) |
 | npm | `@angular/router` | `22.2.2` | `MIT` | [source](https://www.npmjs.com/package/@angular/router/v/22.2.2) | [text](third_party_licenses/npm---at-angular--router--22.2.2.txt) |
+| npm | `@angular/service-worker` | `22.2.2` | `MIT` | [source](https://www.npmjs.com/package/@angular/service-worker/v/22.2.2) | [text](third_party_licenses/npm---at-angular--service-worker--22.2.2.txt) |
 | npm | `@standard-schema/spec` | `1.1.0` | `MIT` | [source](https://www.npmjs.com/package/@standard-schema/spec/v/1.1.0) | [text](third_party_licenses/npm---at-standard-schema--spec--1.1.0.txt) |
 | npm | `rxjs` | `7.8.2` | `Apache-2.0` | [source](https://www.npmjs.com/package/rxjs/v/7.8.2) | [text](third_party_licenses/npm--rxjs--7.8.2.txt) |
 | npm | `tslib` | `2.8.1` | `0BSD` | [source](https://www.npmjs.com/package/tslib/v/2.8.1) | [text](third_party_licenses/npm--tslib--2.8.1.txt) |

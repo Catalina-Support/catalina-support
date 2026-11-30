@@ -1,5 +1,5 @@
 import { Icon } from '../../shared/components/icon';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
@@ -11,6 +11,7 @@ import { Dialog } from '../../shared/components/dialog';
 import { Editor, type Insertion, type EditorTexts } from '../../shared/components/editor';
 import { errorKey } from '../../shared/errors';
 import { MailService, type Template, type ViewPreview } from './mail.service';
+import { PendingChanges } from '../../core/services/pending-changes.service';
 
 /** The two installation languages, in the order the columns are painted. */
 const LANGUAGES = ['es', 'en'] as const;
@@ -45,10 +46,11 @@ const WAIT_OF_VIEW_PREVIEW = 700;
   imports: [RouterLink, Notice, Button, Field, Dialog, Editor, Icon],
   templateUrl: './emails-page.html',
 })
-export class EmailsPage {
+export class EmailsPage implements OnDestroy {
   private readonly mail = inject(MailService);
   private readonly texts = inject(TranslationService);
   private readonly toast = inject(ToastService);
+  private readonly pendingChanges = inject(PendingChanges);
 
   protected readonly templates = signal<readonly Template[]>([]);
   protected readonly chosen = signal('ticket.created');
@@ -67,6 +69,11 @@ export class EmailsPage {
 
   /** The language waiting for confirmation to go back to the factory text. */
   protected readonly restoring = signal<string>('');
+  protected readonly filterText = signal('');
+  protected readonly activeTab = signal<Record<string, 'editor' | 'preview'>>({
+    es: 'editor',
+    en: 'editor',
+  });
 
   private timers: Record<string, ReturnType<typeof setTimeout> | null> = {
     es: null,
@@ -78,13 +85,14 @@ export class EmailsPage {
   /** The fourteen emails, without duplicates: the templates come in two languages. */
   protected readonly emails = computed(() => {
     const seen = new Set<string>();
+    const query = this.filterText().trim().toLowerCase();
 
     return this.templates().filter((template) => {
       if (seen.has(template.key)) {
         return false;
       }
       seen.add(template.key);
-      return true;
+      return !query || this.name(template.key).toLowerCase().includes(query);
     });
   });
 
@@ -107,12 +115,37 @@ export class EmailsPage {
   /** Whether that template is edited: the backend says so by comparing the text. */
   protected readonly edited = computed(() => this.templateOf('es')?.edited === true);
 
+  hasPendingChanges(): boolean {
+    return this.languages.some((language) => {
+      const template = this.templateOf(language);
+      const draft = this.drafts()[language];
+      return (
+        !!template &&
+        !!draft &&
+        (draft.subject !== template.subject || draft.body !== template.body)
+      );
+    });
+  }
+
   constructor() {
+    effect(() => this.pendingChanges.mark('mail', this.hasPendingChanges()));
     void this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.pendingChanges.mark('mail', false);
   }
 
   protected t() {
     return this.texts.texts();
+  }
+
+  protected tabOf(language: string): 'editor' | 'preview' {
+    return this.activeTab()[language] ?? 'editor';
+  }
+
+  protected setTab(language: string, tab: 'editor' | 'preview'): void {
+    this.activeTab.update((tabs) => ({ ...tabs, [language]: tab }));
   }
 
   /** What an email is called in the interface: "New ticket, to the technician". */
@@ -182,10 +215,7 @@ export class EmailsPage {
       clearTimeout(this.timers[language]!);
     }
 
-    this.timers[language] = setTimeout(
-      () => void this.requestView(language),
-      WAIT_OF_VIEW_PREVIEW,
-    );
+    this.timers[language] = setTimeout(() => void this.requestView(language), WAIT_OF_VIEW_PREVIEW);
   }
 
   protected async save(language: string): Promise<void> {
@@ -198,12 +228,7 @@ export class EmailsPage {
     this.toast.close();
 
     try {
-      const response = await this.mail.save(
-        this.chosen(),
-        language,
-        draft.subject,
-        draft.body,
-      );
+      const response = await this.mail.save(this.chosen(), language, draft.subject, draft.body);
 
       this.putTemplate(response.template, response.missing);
       this.toast.show({ variant: 'exito', text: this.t().correos.guardado });
@@ -310,12 +335,7 @@ export class EmailsPage {
     }
 
     try {
-      const view = await this.mail.preview(
-        this.chosen(),
-        language,
-        draft.subject,
-        draft.body,
-      );
+      const view = await this.mail.preview(this.chosen(), language, draft.subject, draft.body);
 
       this.views.update((views) => ({ ...views, [language]: view }));
     } catch (error) {

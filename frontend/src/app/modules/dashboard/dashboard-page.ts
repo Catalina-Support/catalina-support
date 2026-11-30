@@ -82,6 +82,22 @@ export class DashboardPage {
       this.loading.set(false);
     }
   }
+  protected setPreset(days: number): void {
+    const to = new Date();
+    const from = new Date(to);
+    from.setDate(to.getDate() - days);
+    this.from = from.toISOString().slice(0, 10);
+    this.to = to.toISOString().slice(0, 10);
+    void this.refresh();
+  }
+
+  protected setThisMonth(): void {
+    const now = new Date();
+    this.from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+    this.to = now.toISOString().slice(0, 10);
+    void this.refresh();
+  }
+
   protected async exportXlsx() {
     try {
       const params = this.params();
@@ -124,8 +140,8 @@ export class DashboardPage {
         (
           {
             nuevo: this.t().new,
-            'in_progress': this.t().inProgress,
-            'waiting': this.t().waiting,
+            in_progress: this.t().inProgress,
+            waiting: this.t().waiting,
             escalado: this.t().escalated,
             resuelto: this.t().resolved,
             cerrado: this.t().closed,

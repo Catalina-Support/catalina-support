@@ -221,6 +221,105 @@ describe('InboxPage', () => {
     expect(host.querySelectorAll('.bg-borde')).toHaveLength(0);
   });
 
+  it('shows the SLA state next to the priority', async () => {
+    const withSla: Ticket = {
+      ...WITH_CLASSIFICATION,
+      sla: {
+        totalSeconds: 4 * 3600,
+        remainingSeconds: 90 * 60,
+        notice1Seconds: 2 * 3600,
+        notice2Seconds: 3600,
+        notice1Sent: false,
+        notice2Sent: false,
+        paused: false,
+      },
+    };
+
+    const fixture = await montar({ ...PAGE, tickets: [withSla] });
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      '.sla-countdown',
+    ) as HTMLElement | null;
+
+    expect(indicator).not.toBeNull();
+    expect(indicator!.dataset['sla']).toBe('notice1');
+    expect(indicator!.textContent).toContain('1h 30m');
+    expect(indicator!.className).toContain('text-aviso');
+  });
+
+  it('shows the pause icon next to a frozen SLA time', async () => {
+    const paused: Ticket = {
+      ...WITH_CLASSIFICATION,
+      sla: {
+        totalSeconds: 4 * 3600,
+        remainingSeconds: 90 * 60,
+        notice1Seconds: 2 * 3600,
+        notice2Seconds: 3600,
+        notice1Sent: false,
+        notice2Sent: false,
+        paused: true,
+      },
+    };
+
+    const fixture = await montar({ ...PAGE, tickets: [paused] });
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      '.sla-countdown',
+    ) as HTMLElement | null;
+
+    expect(indicator).not.toBeNull();
+    expect(indicator!.textContent).toContain('1h 30m');
+    expect(indicator!.querySelector('app-icon')).not.toBeNull();
+  });
+
+  it('uses the completed icon when the SLA is finalized', async () => {
+    const finished: Ticket = {
+      ...WITH_CLASSIFICATION,
+      sla: {
+        totalSeconds: 4 * 3600,
+        remainingSeconds: 90 * 60,
+        notice1Seconds: 2 * 3600,
+        notice2Seconds: 3600,
+        notice1Sent: false,
+        notice2Sent: false,
+        paused: true,
+        finalized: true,
+        pausedReason: 'resolved',
+      },
+    };
+
+    const fixture = await montar({ ...PAGE, tickets: [finished] });
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      '.sla-countdown',
+    ) as HTMLElement | null;
+
+    expect(indicator).not.toBeNull();
+    expect(indicator!.querySelector('[data-icono="completed"]')).not.toBeNull();
+    expect(indicator!.querySelector('[data-icono="pausa"]')).toBeNull();
+  });
+
+  it('stops the SLA countdown at zero when it has expired', async () => {
+    const expired: Ticket = {
+      ...WITH_CLASSIFICATION,
+      sla: {
+        totalSeconds: 4 * 3600,
+        remainingSeconds: -90,
+        notice1Seconds: 2 * 3600,
+        notice2Seconds: 3600,
+        notice1Sent: false,
+        notice2Sent: false,
+        paused: false,
+      },
+    };
+
+    const fixture = await montar({ ...PAGE, tickets: [expired] });
+    const indicator = (fixture.nativeElement as HTMLElement).querySelector(
+      '.sla-countdown',
+    ) as HTMLElement | null;
+
+    expect(indicator).not.toBeNull();
+    expect(indicator!.textContent?.trim()).toBe('-2m');
+    expect(indicator!.className).toContain('text-peligro');
+  });
+
   it('presents the four headers in English', async () => {
     TestBed.inject(TranslationService).change('en');
     const fixture = await montar();

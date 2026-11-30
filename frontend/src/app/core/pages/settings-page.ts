@@ -1,9 +1,19 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  HostListener,
+  OnDestroy,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../i18n/translation.service';
 import { BrandService, logoOfFactory, type Brand } from '../services/brand.service';
 import { SessionService } from '../services/session.service';
+import { PwaInstall } from '../services/pwa-install.service';
+import { PendingChanges } from '../services/pending-changes.service';
 import { SetupService } from '../services/setup.service';
 import type { EmailWritten } from '../services/setup.service';
 import {
@@ -107,6 +117,8 @@ export class SettingsPage implements OnDestroy {
   protected readonly interpolate = interpolate;
   private readonly settings = inject(SettingsService);
   private readonly texts = inject(TranslationService);
+  protected readonly pwaInstall = inject(PwaInstall);
+  private readonly pendingChanges = inject(PendingChanges);
   private readonly brand = inject(BrandService);
   private readonly session = inject(SessionService);
   private readonly setup = inject(SetupService);
@@ -145,8 +157,7 @@ export class SettingsPage implements OnDestroy {
 
   protected readonly changeOfColorPending = computed(
     () =>
-      this.colorChosen().toLowerCase() !==
-      (this.configuration()?.primaryColor ?? '').toLowerCase(),
+      this.colorChosen().toLowerCase() !== (this.configuration()?.primaryColor ?? '').toLowerCase(),
   );
 
   // --- How the installation is entered: the method and the two configurations ---
@@ -413,6 +424,7 @@ export class SettingsPage implements OnDestroy {
   protected readonly versionOfTheBrand = this.brand.version;
 
   constructor() {
+    effect(() => this.pendingChanges.mark('settings', this.pendingSections().length > 0));
     void this.load();
   }
 
@@ -661,6 +673,79 @@ export class SettingsPage implements OnDestroy {
     () => JSON.stringify(this.typesRequest()) !== this.typesOriginales(),
   );
 
+  /** Pending sections, with the action that saves each one. */
+  protected readonly pendingSections = computed<
+    readonly { id: string; label: string; save: () => Promise<void> }[]
+  >(() => {
+    const texts = this.t().configuracion;
+    return [
+      {
+        id: 'settings-installation',
+        label: texts.instalacion,
+        pending: this.changeOfInstallationPending(),
+        save: () => this.saveName(),
+      },
+      {
+        id: 'settings-brand',
+        label: texts.marca,
+        pending: this.changeOfColorPending(),
+        save: () => this.saveColor(),
+      },
+      {
+        id: 'settings-entry',
+        label: texts.entrada,
+        pending: this.changeOfEntryPending(),
+        save: () => this.saveEntry(),
+      },
+      {
+        id: 'settings-numbering',
+        label: texts.numeracion,
+        pending: this.changeOfNumberingPending(),
+        save: () => this.saveNumbering(),
+      },
+      {
+        id: 'settings-request-types',
+        label: texts.tiposDeSolicitud,
+        pending: this.changeTypesPending(),
+        save: () => this.saveTypes(),
+      },
+      {
+        id: 'settings-reporting',
+        label: texts.reporteria,
+        pending: this.changeOfReportingPending(),
+        save: () => this.saveReporting(),
+      },
+      {
+        id: 'settings-region',
+        label: texts.regionYDireccion,
+        pending: this.changeOfRegionPending(),
+        save: () => this.saveRegion(),
+      },
+    ].filter((section) => section.pending) as {
+      id: string;
+      label: string;
+      save: () => Promise<void>;
+    }[];
+  });
+
+  ngOnDestroy(): void {
+    this.pendingChanges.mark('settings', false);
+    if (this.refreshIA) clearInterval(this.refreshIA);
+  }
+
+  /** Used by the route guard: the sticky bar knows whether there is anything to lose. */
+  hasPendingChanges(): boolean {
+    return this.pendingSections().length > 0;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeLeaving(event: BeforeUnloadEvent): void {
+    if (this.pendingSections().length) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
+
   protected changePrefixType(code: string, value: string): void {
     this.typesRequest.update((types) =>
       types.map((t) => (t.code === code ? { ...t, prefix: value.toUpperCase() } : t)),
@@ -674,9 +759,7 @@ export class SettingsPage implements OnDestroy {
   }
 
   protected markDefault(code: string): void {
-    this.typesRequest.update((types) =>
-      types.map((t) => ({ ...t, isDefault: t.code === code })),
-    );
+    this.typesRequest.update((types) => types.map((t) => ({ ...t, isDefault: t.code === code })));
   }
 
   protected async saveTypes(): Promise<void> {
@@ -1180,9 +1263,6 @@ export class SettingsPage implements OnDestroy {
       this.refreshIA = null;
     }
   }
-  ngOnDestroy(): void {
-    if (this.refreshIA) clearInterval(this.refreshIA);
-  }
   private async actionIA(action: () => Promise<void>): Promise<void> {
     this.saving.set(true);
     this.message.set(null);
@@ -1375,9 +1455,7 @@ export class SettingsPage implements OnDestroy {
     this.emailEmail.set(configuration.mail.fromEmail);
   }
 
-  private putConfigurationOfIA(
-    ia: import('../services/settings.service').ConfigurationOfIA,
-  ): void {
+  private putConfigurationOfIA(ia: import('../services/settings.service').ConfigurationOfIA): void {
     if (ia.mode) this.iaMode.set(ia.mode);
     this.iaProvider.set(ia.provider || (ia.mode === 'provider' ? 'openai' : 'local'));
     this.iaAddress.set(ia.baseUrl || this.iaAddress());

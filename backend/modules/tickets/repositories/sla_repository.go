@@ -2,6 +2,8 @@ package repositories
 
 import (
 	"time"
+
+	"gorm.io/gorm"
 )
 
 // SLANotification is the durable record of one SLA warning. The unique key is (ticket_id, notice).
@@ -20,15 +22,25 @@ func (SLANotification) TableName() string { return "ticket_sla_notifications" }
 
 func (r *TicketRepository) OpenIncidentMains() ([]Ticket, error) {
 	var tickets []Ticket
-	err := r.db.Where("request_type = ? AND state NOT IN ?", "incident", []string{StateResolved, StateClosed}).Find(&tickets).Error
+	err := r.db.Where("request_type = ? AND state NOT IN ?", "incident", []string{StateWaiting, StateResolved, StateClosed}).Find(&tickets).Error
 	return tickets, err
 }
 
-// ActiveSeconds returns the accumulated seconds in non-terminal states, excluding resolved and closed
-// intervals. It is the same active-time definition used by the Dashboard.
+// ActiveSeconds returns the accumulated seconds in non-terminal states, excluding waiting, resolved and
+// closed intervals. It is the same active-time definition used by the Dashboard.
 func (r *TicketRepository) ActiveSeconds(ticketID int64, now time.Time) (int64, error) {
+	return activeSeconds(r.db, ticketID, now)
+}
+
+// ActiveSecondsInTx calculates the active time inside an open transaction so a
+// snapshot can include the state history being written by the same movement.
+func (r *TicketRepository) ActiveSecondsInTx(tx *gorm.DB, ticketID int64, now time.Time) (int64, error) {
+	return activeSeconds(tx, ticketID, now)
+}
+
+func activeSeconds(db *gorm.DB, ticketID int64, now time.Time) (int64, error) {
 	var seconds float64
-	err := r.db.Raw(`
+	err := db.Raw(`
 		WITH state_events AS (
 			SELECT created_at AS event_at, 'new' AS state FROM tickets WHERE id = ?
 			UNION ALL
@@ -41,7 +53,7 @@ func (r *TicketRepository) ActiveSeconds(ticketID int64, now time.Time) (int64, 
 			WHERE event_at <= ?
 		)
 		SELECT coalesce(sum(extract(epoch FROM (next_at - event_at)))
-			FILTER (WHERE state NOT IN ('resolved','closed') AND next_at > event_at), 0)
+			FILTER (WHERE state NOT IN ('waiting','resolved','closed') AND next_at > event_at), 0)
 		FROM spans`, ticketID, ticketID, now, now).Scan(&seconds).Error
 	return int64(seconds), err
 }

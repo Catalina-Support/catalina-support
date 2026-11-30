@@ -23,6 +23,30 @@
       </button>
     </div>
   </header>
+  <div class="flex flex-wrap items-center gap-2">
+    <span class="text-xs font-medium text-apagado">{{ t().from }} / {{ t().to }}</span>
+    <button
+      type="button"
+      class="rounded-md border border-borde-fuerte px-2.5 py-1 text-xs hover:bg-superficie-suave"
+      (click)="setPreset(7)"
+    >
+      {{ t().last7 }}
+    </button>
+    <button
+      type="button"
+      class="rounded-md border border-borde-fuerte px-2.5 py-1 text-xs hover:bg-superficie-suave"
+      (click)="setPreset(30)"
+    >
+      {{ t().last30 }}
+    </button>
+    <button
+      type="button"
+      class="rounded-md border border-borde-fuerte px-2.5 py-1 text-xs hover:bg-superficie-suave"
+      (click)="setThisMonth()"
+    >
+      {{ t().thisMonth }}
+    </button>
+  </div>
   <form
     class="grid gap-3 rounded-lg border border-borde bg-superficie p-3 sm:grid-cols-2 lg:grid-cols-6"
     (submit)="$event.preventDefault(); refresh()"
@@ -108,17 +132,19 @@
       <article class="rounded-lg border border-borde bg-superficie p-3">
         <p class="text-xs text-apagado">{{ t().open }}</p>
         <strong class="text-2xl">{{ s.open.value }}</strong
-        ><small class="block text-apagado">{{ compare(s.open) }}</small>
+        ><small class="block text-apagado">{{ compare(s.open) }} {{ t().vsPrevious }}</small>
       </article>
       <article class="rounded-lg border border-borde bg-superficie p-3">
         <p class="text-xs text-apagado">{{ t().critical }}</p>
         <strong class="text-2xl">{{ s.openCritical.value }}</strong
-        ><small class="block text-apagado">{{ compare(s.openCritical) }}</small>
+        ><small class="block text-apagado"
+          >{{ compare(s.openCritical) }} {{ t().vsPrevious }}</small
+        >
       </article>
       <article class="rounded-lg border border-borde bg-superficie p-3">
         <p class="text-xs text-apagado">{{ t().overdue }}</p>
         <strong class="text-2xl">{{ s.overdue.value }}</strong
-        ><small class="block text-apagado">{{ compare(s.overdue) }}</small>
+        ><small class="block text-apagado">{{ compare(s.overdue) }} {{ t().vsPrevious }}</small>
       </article>
       <article class="rounded-lg border border-borde bg-superficie p-3">
         <p class="text-xs text-apagado">{{ t().firstResponse }}</p>
@@ -128,20 +154,61 @@
       <article class="rounded-lg border border-borde bg-superficie p-3">
         <p class="text-xs text-apagado">{{ t().resolution }}</p>
         <strong>{{ duration(s.averageResolutionMinutes) }}</strong>
-        <small class="block text-apagado">{{ s.returnedToSupport }} {{ t().returnedToSupport }}</small>
+        <small class="block text-apagado"
+          >{{ s.returnedToSupport }} {{ t().returnedToSupport }}</small
+        >
       </article>
       <article class="rounded-lg border border-borde bg-superficie p-3">
         <p class="text-xs text-apagado">{{ t().reopens }}</p>
         <strong class="text-2xl">{{ s.reopens.value }}</strong
-        ><small class="block text-apagado">{{ compare(s.reopens) }}</small>
+        ><small class="block text-apagado">{{ compare(s.reopens) }} {{ t().vsPrevious }}</small>
       </article>
+    </section>
+    <section class="grid gap-3 lg:grid-cols-2" [attr.aria-label]="t().sla">
+      @for (
+        item of [
+          { title: t().firstResolution, data: s.slaFirstResolution },
+          { title: t().closure, data: s.slaClosure },
+        ];
+        track item.title
+      ) {
+        <article class="rounded-lg border border-borde bg-superficie p-4">
+          <h2 class="font-semibold">{{ item.title }}</h2>
+          @if (item.data.available) {
+            <p class="mt-2 text-sm text-apagado">
+              <strong class="text-texto">{{ item.data.within }}</strong> {{ t().withinSla }} ·
+              <strong class="text-texto">{{ item.data.outside }}</strong> {{ t().outsideSla }}
+            </p>
+            <p class="mt-1 text-2xl font-semibold">{{ item.data.percent }}%</p>
+            <p class="text-xs text-apagado">{{ t().compliance }}</p>
+            <p class="mt-3 text-sm">
+              {{ t().averageActive }}:
+              <strong>{{ duration(item.data.averageActiveMinutes) }}</strong>
+            </p>
+            <p class="text-sm">
+              {{ t().averageOvertime }}:
+              <strong>{{ duration(item.data.averageOvertimeMinutes) }}</strong>
+            </p>
+          } @else {
+            <p class="mt-2 text-sm text-apagado">{{ t().noSlaData }}</p>
+          }
+        </article>
+      }
     </section>
     @if (s.byRequestType.length) {
       <section class="rounded-lg border border-borde bg-superficie p-4">
         <h2 class="font-semibold">{{ t().requestType }}</h2>
         <div class="mt-2 flex flex-wrap gap-4 text-sm">
           @for (p of s.byRequestType; track p.key) {
-            <span>{{ p.key === 'incident' ? t().incident : p.key === 'development' ? t().development : p.key }}: <strong>{{ p.value }}</strong></span>
+            <span
+              >{{
+                p.key === 'incident'
+                  ? t().incident
+                  : p.key === 'development'
+                    ? t().development
+                    : p.key
+              }}: <strong>{{ p.value }}</strong></span
+            >
           }
         </div>
       </section>
@@ -197,6 +264,27 @@
         @if (!hasClosedTickets(s.createdClosed)) {
           <p class="mt-2 text-sm text-apagado">{{ t().noClosed }}</p>
         }
+        <details class="mt-3 text-sm">
+          <summary class="cursor-pointer text-apagado">{{ t().viewData }}</summary>
+          <table class="mt-2 w-full border-collapse text-left text-xs">
+            <thead>
+              <tr class="border-b border-borde text-apagado">
+                <th class="py-1 font-medium">{{ t().from }}</th>
+                <th class="py-1 font-medium">{{ t().created }}</th>
+                <th class="py-1 font-medium">{{ t().closedCount }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of s.createdClosed; track p.key) {
+                <tr class="border-b border-borde">
+                  <td class="py-1">{{ p.key }}</td>
+                  <td class="py-1">{{ p.value }}</td>
+                  <td class="py-1">{{ p.secondary ?? 0 }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </details>
       </article>
       @for (
         chart of [

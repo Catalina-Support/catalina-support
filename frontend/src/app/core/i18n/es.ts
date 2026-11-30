@@ -19,6 +19,9 @@ export const ES = {
   configuracion: {
     titulo: 'Configuración',
     instalacion: 'La instalación',
+    cambiosSinGuardar: 'Cambios sin guardar',
+    guardarPendiente: 'Guardar cambios de {seccion}',
+    guardarSeccion: 'Guardar {seccion}',
     instalacionAyuda:
       'La institución, la empresa o el equipo, y el idioma con el que habla. El nombre es lo que se lee en la pantalla de entrada, en el menú y en la pestaña del navegador.',
     nombreCampo: 'Nombre',
@@ -221,15 +224,19 @@ export const ES = {
     probarKeycloak: 'Probar la conexión',
     keycloakOk: 'El reino ha contestado y dice dónde está su pantalla de entrada.',
     tiposDeSolicitud: 'Tipos de solicitud',
-    tiposDeSolicitudAyuda: 'Activa los flujos disponibles, su prefijo y el tipo que se ofrece al abrir un ticket.',
+    tiposDeSolicitudAyuda:
+      'Activa los flujos disponibles, su prefijo y el tipo que se ofrece al abrir un ticket.',
     tipoIncidente: 'Incidente',
     tipoDesarrollo: 'Desarrollo',
-    tipoIncidenteInfo: 'Utilice este tipo de ticket para reportar un fallo en los sistemas o para solicitar soporte.',
-    tipoDesarrolloInfo: 'Utilice este tipo de ticket para solicitar una nueva funcionalidad o el desarrollo de un nuevo sistema.',
+    tipoIncidenteInfo:
+      'Utilice este tipo de ticket para reportar un fallo en los sistemas o para solicitar soporte.',
+    tipoDesarrolloInfo:
+      'Utilice este tipo de ticket para solicitar una nueva funcionalidad o el desarrollo de un nuevo sistema.',
     sistema: 'Sistema',
     sistemaAyuda: 'Indica en qué sistema se hará el desarrollo.',
     elegirSistema: 'Elige un sistema',
-    sinSistemasActivos: 'No hay sistemas activos: un Administrador o Desarrollo tiene que crear uno.',
+    sinSistemasActivos:
+      'No hay sistemas activos: un Administrador o Desarrollo tiene que crear uno.',
     sistemas: 'Sistemas',
     sistemasDescripcion: 'Los sistemas y sus etiquetas son el catálogo del flujo de Desarrollo.',
     sistemasLista: 'Sistemas',
@@ -243,7 +250,8 @@ export const ES = {
     etiquetasDelSistema: 'Etiquetas del sistema',
     etiquetasDelSistemaAyuda: 'Estas etiquetas sólo se ofrecen en tickets de este sistema.',
     etiquetasGlobalesDesarrollo: 'Etiquetas globales de Desarrollo',
-    etiquetasGlobalesDesarrolloAyuda: 'Disponibles para todos los sistemas de Desarrollo, además de las etiquetas propias de cada sistema.',
+    etiquetasGlobalesDesarrolloAyuda:
+      'Disponibles para todos los sistemas de Desarrollo, además de las etiquetas propias de cada sistema.',
     sinEtiquetasGlobalesDesarrollo: 'Todavía no hay etiquetas globales de Desarrollo.',
     sinEtiquetasSistema: 'Este sistema todavía no tiene etiquetas.',
     sistemaCreado: 'Sistema creado.',
@@ -272,7 +280,8 @@ export const ES = {
     guardarNumeracion: 'Guardar la numeración y el reparto',
     numeracionGuardada: 'La numeración y el reparto están guardados.',
     reporteria: 'SLA y avisos',
-    reporteriaAyuda: 'Tiempo total de SLA y avisos previos por prioridad. El reloj se pausa al resolver o cerrar.',
+    reporteriaAyuda:
+      'Tiempo total de SLA y avisos previos por prioridad. El reloj se pausa al resolver o cerrar.',
     slaHoras: 'SLA (horas)',
     slaAviso1: 'Aviso 1 (horas antes)',
     slaAviso2: 'Aviso 2 (horas antes)',
@@ -289,6 +298,12 @@ export const ES = {
   // they are the same data, and writing them twice would be the sure way for them to say
   // different things. Only the wizard's own texts live here.
   instalacion: {
+    instalarApp: 'Instalar la aplicación',
+    instalarAppAyuda:
+      'Añádela a tu dispositivo para abrirla como una aplicación, con su icono y sin la barra del navegador.',
+    instalar: 'Instalar',
+    instalarInstrucciones:
+      'Usa «Añadir a pantalla de inicio» en el menú del navegador; en iOS, compártela y elige esa opción.',
     titulo: 'Primer arranque',
     intro:
       'Cinco pasos para dejar esta instalación en marcha. Cada paso se guarda al avanzar, así que lo que ya escribiste sigue ahí al volver.',
@@ -345,6 +360,12 @@ export const ES = {
   },
 
   menu: {
+    atajosTitulo: 'Atajos de teclado',
+    atajoBuscar: 'Buscar',
+    atajoNuevo: 'Nuevo ticket',
+    atajoDashboard: 'Ir al Dashboard',
+    atajoTickets: 'Ir a Tickets',
+    atajoAyuda: 'Esta ayuda',
     dashboard: 'Panel',
     misTickets: 'Mis tickets',
     tickets: 'Tickets',
@@ -387,6 +408,14 @@ export const ES = {
     development: 'Desarrollo',
     resolution: 'Resolución',
     reopens: 'Reaperturas',
+    sla: 'SLA',
+    firstResolution: 'Primera resolución',
+    closure: 'Cierre',
+    withinSla: 'Dentro del SLA',
+    outsideSla: 'Fuera del SLA',
+    compliance: 'Cumplimiento',
+    averageActive: 'Tiempo activo promedio',
+    averageOvertime: 'Exceso promedio',
     returnedToSupport: 'devueltos a Soporte',
     category: 'Categoría',
     assignee: 'Responsable',
@@ -414,6 +443,13 @@ export const ES = {
     closedCount: 'Cerrados',
     noClosed: 'No se cerraron tickets en este periodo.',
     empty: 'Ningún ticket coincide con estos filtros.',
+    last7: '7 días',
+    last30: '30 días',
+    thisMonth: 'Este mes',
+    noSlaData:
+      'Sin hitos de SLA en este periodo. Los tickets anteriores a la versión 1.0 no tienen métricas.',
+    vsPrevious: 'vs periodo anterior',
+    viewData: 'Ver datos',
   },
 
   // The four roles, as named in the interface. The values are the backend ones.
@@ -436,8 +472,8 @@ export const ES = {
   // the filters whenever the viewer works with tickets.
   estados: {
     new: 'Nuevo',
-    'in_progress': 'En progreso',
-    'waiting': 'Esperando',
+    in_progress: 'En progreso',
+    waiting: 'Esperando',
     escalated: 'Escalado',
     resolved: 'Resuelto',
     closed: 'Cerrado',
@@ -447,8 +483,8 @@ export const ES = {
   // "In progress", because they do not need to know it has gone to Development (interfaz-y-experiencia, 3.5).
   estadosDelUsuario: {
     new: 'Recibido',
-    'in_progress': 'En curso',
-    'waiting': 'Esperándote',
+    in_progress: 'En curso',
+    waiting: 'Esperándote',
     escalated: 'En curso',
     resolved: 'Resuelto',
     closed: 'Cerrado',
@@ -512,6 +548,7 @@ export const ES = {
     sinResultados: 'No hay ninguna cuenta que coincida con esos filtros.',
     sinCuentas: 'Todavía no hay ninguna cuenta. Da de alta la primera.',
     total: 'cuentas',
+    accountSingular: 'cuenta',
     pagina: 'Página',
     anterior: 'Anterior',
     siguiente: 'Siguiente',
@@ -605,6 +642,8 @@ export const ES = {
 
   // The email editor, which lives in the `mail` module (docs/modules/mail.md).
   correos: {
+    buscar: 'Buscar correo',
+    sinResultados: 'No hay correos que coincidan.',
     titulo: 'Los correos',
     descripcion:
       'Los diecisiete correos que manda la aplicación, en los dos idiomas. El texto es la voz de la institución, y lo cambia quien manda.',
@@ -615,6 +654,8 @@ export const ES = {
     idiomaEn: 'English',
     asunto: 'Asunto',
     cuerpo: 'Cuerpo',
+    editorTab: 'Editor',
+    previewTab: 'Vista previa',
     cuerpoAyuda:
       'Se escribe con las herramientas de arriba sobre el texto seleccionado. También vale escribir el HTML a mano.',
     marcadoresDisponibles: 'Marcadores disponibles',
@@ -701,6 +742,10 @@ export const ES = {
     slaCaducado: 'SLA caducado',
     slaCaducadoHace: 'SLA caducado hace',
     slaEnPausa: 'SLA en pausa',
+    slaFinalizado: 'SLA finalizado',
+    slaOnTrack: 'SLA al día',
+    slaNotice1: 'SLA en aviso 1',
+    slaNotice2: 'SLA en aviso 2',
     summary: 'Resumen',
     resumenes: 'De qué va el ticket',
     columnaUltimaAccion: 'Última acción',
@@ -765,10 +810,25 @@ export const ES = {
     vaciaSinFiltros: 'Todavía no hay ningún ticket.',
     limpiar: 'Quitar los filtros',
     total: 'tickets',
+    ticketSingular: 'ticket',
+    tagSingular: 'etiqueta',
     pagina: 'Página',
     anterior: 'Anterior',
     siguiente: 'Siguiente',
     cargaMas: 'Cargando más tickets…',
+    loadMore: 'Cargar más',
+    moreActions: 'Más acciones',
+    seleccionMismoTipo: 'No se pueden mezclar tickets principales e internos en una selección.',
+    enProgreso: 'En progreso',
+    comentarioObligatorio: 'El comentario es obligatorio.',
+    resultadoMasivo: '{done} actualizados, {failed} fallidos.',
+    seleccionarPagina: 'Seleccionar página',
+    seleccionarTicket: 'Seleccionar',
+    seleccionados: 'Seleccionados',
+    limpiarSeleccion: 'Limpiar selección',
+    elegirPersona: 'Elegir persona',
+    accionesMasivas: 'Acciones masivas',
+    comentario: 'Comentario',
     cargaMasError: 'No se pudieron cargar más tickets.',
     reintentarCarga: 'Reintentar',
     cargaMasAnuncio: 'Se cargaron {n} tickets más.',
@@ -779,7 +839,8 @@ export const ES = {
 
     // --- creation ---
     reclasificar: 'Reclasificar',
-    reclasificarAyuda: 'Cierra este ticket como reclasificado y crea uno nuevo del otro tipo, con un número nuevo.',
+    reclasificarAyuda:
+      'Cierra este ticket como reclasificado y crea uno nuevo del otro tipo, con un número nuevo.',
     tipoDestino: 'Tipo destino',
     motivoReclasificacion: 'Motivo',
     confirmarReclasificacion: 'Reclasificar',
@@ -790,12 +851,15 @@ export const ES = {
     tipoSolicitud: 'Tipo de solicitud',
     tipoIncidente: 'Incidente',
     tipoDesarrollo: 'Desarrollo',
-    tipoIncidenteInfo: 'Utilice este tipo de ticket para reportar un fallo en los sistemas o para solicitar soporte.',
-    tipoDesarrolloInfo: 'Utilice este tipo de ticket para solicitar una nueva funcionalidad o el desarrollo de un nuevo sistema.',
+    tipoIncidenteInfo:
+      'Utilice este tipo de ticket para reportar un fallo en los sistemas o para solicitar soporte.',
+    tipoDesarrolloInfo:
+      'Utilice este tipo de ticket para solicitar una nueva funcionalidad o el desarrollo de un nuevo sistema.',
     sistema: 'Sistema',
     sistemaAyuda: 'Indica en qué sistema se hará el desarrollo.',
     elegirSistema: 'Elige un sistema',
-    sinSistemasActivos: 'No hay sistemas activos: un Administrador o Desarrollo tiene que crear uno.',
+    sinSistemasActivos:
+      'No hay sistemas activos: un Administrador o Desarrollo tiene que crear uno.',
     sistemas: 'Sistemas',
     sistemasDescripcion: 'Los sistemas y sus etiquetas son el catálogo del flujo de Desarrollo.',
     sistemasLista: 'Sistemas',
@@ -809,7 +873,8 @@ export const ES = {
     etiquetasDelSistema: 'Etiquetas del sistema',
     etiquetasDelSistemaAyuda: 'Estas etiquetas sólo se ofrecen en tickets de este sistema.',
     etiquetasGlobalesDesarrollo: 'Etiquetas globales de Desarrollo',
-    etiquetasGlobalesDesarrolloAyuda: 'Disponibles para todos los sistemas de Desarrollo, además de las etiquetas propias de cada sistema.',
+    etiquetasGlobalesDesarrolloAyuda:
+      'Disponibles para todos los sistemas de Desarrollo, además de las etiquetas propias de cada sistema.',
     sinEtiquetasGlobalesDesarrollo: 'Todavía no hay etiquetas globales de Desarrollo.',
     sinEtiquetasSistema: 'Este sistema todavía no tiene etiquetas.',
     sistemaCreado: 'Sistema creado.',
@@ -826,10 +891,8 @@ export const ES = {
       'Sólo si la persona no tiene cuenta. Con Active Directory se toman del directorio.',
     cuentaCreadaLocal:
       'Cuenta creada para el ticket. La persona no recibe acceso hasta que se le dé desde Usuarios.',
-    cuentaCreadaAvisada:
-      'Cuenta creada desde el directorio. Se le ha enviado el aviso por correo.',
-    cuentaCreadaSinAviso:
-      'Cuenta creada, pero no se ha podido preparar el aviso por correo.',
+    cuentaCreadaAvisada: 'Cuenta creada desde el directorio. Se le ha enviado el aviso por correo.',
+    cuentaCreadaSinAviso: 'Cuenta creada, pero no se ha podido preparar el aviso por correo.',
     elegirSolicitante: 'La persona',
     crear: 'Crear el ticket',
     creando: 'Creando…',
@@ -1004,6 +1067,18 @@ export const ES = {
     resumenUnFiltro: '1 filtro',
     sinFiltros: 'Sin filtros',
     quitarLosFiltros: 'Quitar los filtros',
+    sinResultados: 'No hay tickets que coincidan.',
+    filtroSinAsignar: 'Sin asignar',
+    filtroConAdjuntos: 'Con adjuntos',
+    filtroSLA: 'SLA',
+    slaTodos: 'Todos',
+    slaEnRiesgo: 'En riesgo',
+    slaVencido: 'Vencido',
+    coincidencias: '{n} coincidencias',
+    vistasGuardadas: 'Vistas guardadas',
+    nombreVista: 'Nombre de la vista',
+    guardarVista: 'Guardar vista',
+    quitarVista: 'Quitar vista',
 
     // --- tags are kept, like categories ---
     nuevaEtiqueta: 'Nueva etiqueta',
@@ -1098,6 +1173,10 @@ export const ES = {
   },
 
   entrada: {
+    mostrarContrasena: 'Mostrar contraseña',
+    mostrar: 'Mostrar',
+    ocultar: 'Ocultar',
+    ocultarContrasena: 'Ocultar contraseña',
     titulo: 'Entrar',
     descripcion: 'Catalina Support',
     acceso: 'Accede con tu cuenta para continuar.',
@@ -1187,6 +1266,10 @@ export const ES = {
   },
 
   comun: {
+    cambiosTitulo: 'Cambios sin guardar',
+    cambiosTexto: 'Si sales ahora se perderán los cambios sin guardar.',
+    seguirEditando: 'Seguir editando',
+    descartarCambios: 'Descartar cambios',
     volver: 'Volver',
     cerrar: 'Cerrar',
     cancelar: 'Cancelar',
@@ -1200,7 +1283,8 @@ export const ES = {
    */
   errores: {
     'error interno': 'Algo ha fallado por nuestra parte. Vuelve a intentarlo en un momento.',
-    'settings.reporting.notice.invalid': 'Cada aviso debe ser menor que el SLA y mayor que cero; el aviso 1 debe ser mayor que el aviso 2.',
+    'settings.reporting.notice.invalid':
+      'Cada aviso debe ser menor que el SLA y mayor que cero; el aviso 1 debe ser mayor que el aviso 2.',
     'rateLimit.exceeded': 'Has alcanzado el límite temporal de uso. Inténtalo más tarde.',
 
     // The AI engine (docs/modules/ai.md): either it is missing, or it answered something invalid.
@@ -1211,7 +1295,8 @@ export const ES = {
     'mail.translation.incomplete': 'Revisa las diecisiete plantillas antes de aplicar el idioma.',
     'mail.translation.protectedChanged':
       'La traducción alteró el HTML o un marcador. Corrige esa plantilla manualmente.',
-    'settings.language.reviewRequired': 'Revisa las diecisiete plantillas antes de aplicar el idioma.',
+    'settings.language.reviewRequired':
+      'Revisa las diecisiete plantillas antes de aplicar el idioma.',
     'tickets.mention.notAllowed': 'No puedes etiquetar a nadie en este ticket.',
 
     'auth.invalidCredentials': 'El correo o la contraseña no son correctos.',

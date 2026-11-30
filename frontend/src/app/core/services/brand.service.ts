@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 // document, because that is what the backend answers. There is no runtime dependency on the other service.
 import { type Configuration } from './settings.service';
 import { TranslationService } from '../i18n/translation.service';
+import { pwaLanguage, pwaName } from '../pwa';
 
 /** The installation brand, as the backend reports it (docs/modules/settings.md). */
 export interface Brand {
@@ -29,6 +30,8 @@ export interface Brand {
   readonly license?: string;
   readonly sourceUrl?: string;
   readonly development?: boolean;
+  readonly environmentDevelopment?: boolean;
+  readonly siteIconRaster?: boolean;
   readonly language?: string;
   readonly settingsVersion?: number;
   readonly sharedEnvironment?: boolean;
@@ -188,6 +191,7 @@ export class BrandService implements OnDestroy {
       this.brandCurrent.set(brand);
       this.applyColor(brand);
       this.applyFavicon(brand);
+      this.applyManifest(brand);
       if (brand.language) {
         this.texts.adoptGlobal(brand.language, brand.settingsVersion ?? 0);
       }
@@ -320,6 +324,50 @@ export class BrandService implements OnDestroy {
     root.setProperty('--institucional-oscuro', brand.colors.dark);
     root.setProperty('--institucional-texto-claro', brand.colors.onLight);
     root.setProperty('--institucional-texto-oscuro', brand.colors.onDark);
+  }
+
+  /**
+   * Keeps the manifest and the Apple metadata in sync with the installation language,
+   * logo and environment. The manifest itself is built by the backend.
+   */
+  private applyManifest(brand: Brand): void {
+    let link = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'manifest';
+      document.head.append(link);
+    }
+    const version = encodeURIComponent(String(brand.settingsVersion ?? ''));
+    link.href = `/api/settings/manifest.webmanifest?v=${version}`;
+
+    const name = pwaName(brand.language, brand.environmentDevelopment === true);
+    this.setMeta('apple-mobile-web-app-title', name);
+    this.setMeta('theme-color', brand.colors.light);
+    document.documentElement.lang = pwaLanguage(brand.language);
+
+    let apple = document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    if (!apple) {
+      apple = document.createElement('link');
+      apple.rel = 'apple-touch-icon';
+      document.head.append(apple);
+    }
+    const hasCustom = brand.logo.siteIcon.filled || brand.logo.light.filled || brand.logo.dark.filled;
+    if (hasCustom && brand.siteIconRaster === true) {
+      const stamp = brand.logoVersion ? `&v=${encodeURIComponent(brand.logoVersion)}` : '';
+      apple.href = `/api/settings/brand/site-icon?size=180${stamp}`;
+    } else {
+      apple.href = '/pwa/apple-touch-icon.png';
+    }
+  }
+
+  private setMeta(name: string, content: string): void {
+    let meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = name;
+      document.head.append(meta);
+    }
+    meta.content = content;
   }
 
   private applyFavicon(_brand: Brand): void {

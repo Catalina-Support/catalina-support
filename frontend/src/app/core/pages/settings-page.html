@@ -1,12 +1,34 @@
 <main class="mx-auto flex max-w-3xl flex-col gap-6">
   <h1 class="text-xl font-semibold text-texto">{{ t().configuracion.titulo }}</h1>
 
+  <nav
+    class="sticky top-0 z-20 flex gap-2 overflow-x-auto rounded-lg border border-borde bg-superficie p-2 text-xs"
+    [attr.aria-label]="t().configuracion.titulo"
+  >
+    @for (
+      link of [
+        { id: 'settings-installation', label: t().configuracion.instalacion },
+        { id: 'settings-brand', label: t().configuracion.marca },
+        { id: 'settings-entry', label: t().configuracion.entrada },
+        { id: 'settings-numbering', label: t().configuracion.numeracion },
+        { id: 'settings-request-types', label: t().configuracion.tiposDeSolicitud },
+        { id: 'settings-reporting', label: t().configuracion.reporteria },
+        { id: 'settings-region', label: t().configuracion.regionYDireccion },
+        { id: 'settings-ai', label: t().configuracion.motorDeIA },
+        { id: 'settings-mail', label: t().configuracion.correos },
+      ];
+      track link.id
+    ) {
+      <a
+        class="shrink-0 rounded-md px-2.5 py-1.5 text-texto hover:bg-superficie-suave"
+        [href]="'#' + link.id"
+        >{{ link.label }}</a
+      >
+    }
+  </nav>
+
   @if (message(); as notice) {
-    <app-toast
-      [message]="notice"
-      [labelClose]="t().comun.cerrar"
-      (closed)="message.set(null)"
-    />
+    <app-toast [message]="notice" [labelClose]="t().comun.cerrar" (closed)="message.set(null)" />
   }
 
   @if (loading()) {
@@ -14,6 +36,7 @@
   } @else {
     <!-- ------------------------------------------------- the installation name -->
     <app-card
+      id="settings-installation"
       level="h2"
       [title]="t().configuracion.instalacion"
       [description]="t().configuracion.instalacionAyuda"
@@ -150,6 +173,7 @@
 
     <!-- ---------------------------------------------------------------- the brand -->
     <app-card
+      id="settings-brand"
       level="h2"
       [title]="t().configuracion.marca"
       [description]="t().configuracion.marcaAyuda"
@@ -161,9 +185,7 @@
               {{ slot.oscuro ? t().configuracion.darkLogo : t().configuracion.lightLogo }}
             </h3>
             <p class="text-sm text-apagado">
-              {{
-                slot.oscuro ? t().configuracion.darkLogoAyuda : t().configuracion.lightLogoAyuda
-              }}
+              {{ slot.oscuro ? t().configuracion.darkLogoAyuda : t().configuracion.lightLogoAyuda }}
             </p>
 
             <div class="flex flex-wrap items-center gap-4">
@@ -241,7 +263,9 @@
             <div class="flex flex-1 flex-col gap-2">
               <p class="text-sm text-apagado">
                 {{
-                  thereAreIconOwn() ? t().configuracion.iconoPuesto : t().configuracion.iconoFallback
+                  thereAreIconOwn()
+                    ? t().configuracion.iconoPuesto
+                    : t().configuracion.iconoFallback
                 }}
               </p>
               <p class="text-xs text-apagado">{{ t().configuracion.iconoFormatos }}</p>
@@ -316,6 +340,7 @@
 
     <!-- ------------------------------------------------------------ how the installation is entered -->
     <app-card
+      id="settings-entry"
       level="h2"
       [title]="t().configuracion.entrada"
       [description]="t().configuracion.entradaAyuda"
@@ -567,6 +592,7 @@
 
     <!-- ------------------------------------------- numbering and assignment -->
     <app-card
+      id="settings-numbering"
       level="h2"
       [title]="t().configuracion.numeracion"
       [description]="t().configuracion.numeracionAyuda"
@@ -625,6 +651,7 @@
     </app-card>
 
     <app-card
+      id="settings-request-types"
       level="h2"
       [title]="t().configuracion.tiposDeSolicitud"
       [description]="t().configuracion.tiposDeSolicitudAyuda"
@@ -680,19 +707,43 @@
     </app-card>
 
     <app-card
+      id="settings-reporting"
       level="h2"
       [title]="t().configuracion.reporteria"
       [description]="t().configuracion.reporteriaAyuda"
     >
       <div class="flex flex-col gap-4">
-        @for (row of [
-          { title: t().configuracion.criticaHoras, sla: reportCritical, to1: reportNotice1Critical, to2: reportNotice2Critical },
-          { title: t().configuracion.altaHoras, sla: reportCreation, to1: reportNotice1Creation, to2: reportNotice2Creation },
-          { title: t().configuracion.mediaHoras, sla: reportMedia, to1: reportNotice1Media, to2: reportNotice2Media },
-          { title: t().configuracion.bajaHoras, sla: reportLow, to1: reportNotice1Low, to2: reportNotice2Low }
-        ]; track row.title) {
+        @for (
+          row of [
+            {
+              title: t().configuracion.criticaHoras,
+              sla: reportCritical,
+              to1: reportNotice1Critical,
+              to2: reportNotice2Critical,
+            },
+            {
+              title: t().configuracion.altaHoras,
+              sla: reportCreation,
+              to1: reportNotice1Creation,
+              to2: reportNotice2Creation,
+            },
+            {
+              title: t().configuracion.mediaHoras,
+              sla: reportMedia,
+              to1: reportNotice1Media,
+              to2: reportNotice2Media,
+            },
+            {
+              title: t().configuracion.bajaHoras,
+              sla: reportLow,
+              to1: reportNotice1Low,
+              to2: reportNotice2Low,
+            },
+          ];
+          track row.title
+        ) {
           <div class="grid gap-3 rounded-md border border-borde p-3 sm:grid-cols-3">
-            <p class="self-center text-sm font-medium text-texto">{{ row.title }}</p>
+            <p class="text-sm font-medium text-texto sm:col-span-3">{{ row.title }}</p>
             <label class="text-sm text-texto"
               >{{ t().configuracion.slaHoras }}
               <input
@@ -742,6 +793,7 @@
       part.
     -->
     <app-card
+      id="settings-region"
       level="h2"
       [title]="t().configuracion.regionYDireccion"
       [description]="t().configuracion.regionYDireccionAyuda"
@@ -850,6 +902,7 @@
       fallback (docs/modules/ai.md).
     -->
     <app-card
+      id="settings-ai"
       level="h2"
       [title]="t().configuracion.motorDeIA"
       [description]="t().configuracion.motorDeIAAyuda"
@@ -895,7 +948,9 @@
               <h3 class="font-medium text-texto">{{ t().configuracion.iaCatalogo }}</h3>
               <app-button
                 variant="secundario"
-                [text]="errorCatalogIA() ? t().servidor.reintentar : t().configuracion.iaCargarCatalogo"
+                [text]="
+                  errorCatalogIA() ? t().servidor.reintentar : t().configuracion.iaCargarCatalogo
+                "
                 [textWorking]="t().configuracion.iaRefrescandoCatalogo"
                 [working]="refreshingCatalog()"
                 (clicked)="loadCatalogIA()"
@@ -980,9 +1035,7 @@
                     <app-button
                       variant="secundario"
                       [text]="
-                        model.partial
-                          ? t().configuracion.iaReanudar
-                          : t().configuracion.iaDescargar
+                        model.partial ? t().configuracion.iaReanudar : t().configuracion.iaDescargar
                       "
                       [disabled]="!licensesAccepted().has(model.id)"
                       (clicked)="downloadModel(model.id)"
@@ -1186,6 +1239,7 @@
 
     <!-- Emails are edited in their module, and this is the way in: it is the link, not the screen. -->
     <app-card
+      id="settings-mail"
       level="h2"
       [title]="t().configuracion.correos"
       [description]="t().configuracion.correosAyuda"
@@ -1234,5 +1288,37 @@
         </div>
       </div>
     </app-dialog>
+  }
+  @if (!pwaInstall.isStandalone()) {
+    <section class="rounded-lg border border-borde bg-superficie p-4">
+      <h2 class="font-semibold text-texto">{{ t().instalacion.instalarApp }}</h2>
+      <p class="mt-1 text-sm text-apagado">{{ t().instalacion.instalarAppAyuda }}</p>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        @if (pwaInstall.canInstall()) {
+          <app-button [text]="t().instalacion.instalar" (clicked)="pwaInstall.install()" />
+        } @else {
+          <p class="text-sm text-apagado">{{ t().instalacion.instalarInstrucciones }}</p>
+        }
+      </div>
+    </section>
+  }
+
+  @if (pendingSections().length) {
+    <div
+      class="sticky bottom-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-atencion bg-superficie p-3 shadow-lg"
+    >
+      <p class="text-sm font-medium text-texto">{{ t().configuracion.cambiosSinGuardar }}</p>
+      <div class="flex flex-wrap gap-2">
+        @for (section of pendingSections(); track section.id) {
+          <app-button
+            variant="secundario"
+            [compact]="true"
+            [text]="t().configuracion.guardarPendiente.replace('{seccion}', section.label)"
+            [working]="saving()"
+            (clicked)="section.save()"
+          />
+        }
+      </div>
+    </div>
   }
 </main>

@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 import { appConfig } from './app/app.config';
@@ -10,6 +11,10 @@ import { applyThemeInitial } from './app/core/services/theme.service';
 // inline script in `index.html` because the production CSP is `script-src 'self'`
 // (docs/interfaz-y-experiencia.md, section 6.2).
 applyThemeInitial();
+
+if (isDevMode() && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/dev-sw.js');
+}
 
 bootstrapApplication(App, appConfig)
   .then((application) => {

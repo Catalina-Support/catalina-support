@@ -129,6 +129,30 @@ describe('CategoriesPage', () => {
     button.click();
   }
 
+  /** Opens the overflow menu of a row and presses one of its options. */
+  function clickInTheMenuOfTheRow(
+    fixture: { detectChanges(): void },
+    host: HTMLElement,
+    row: string,
+    text: string,
+  ): void {
+    const trigger = rowWith(host, row).querySelector('app-action-menu button') as
+      | HTMLButtonElement
+      | null;
+    if (!trigger) {
+      throw new Error(`No hay ningún menú en la fila «${row}»`);
+    }
+    trigger.click();
+    fixture.detectChanges();
+    const item = [...rowWith(host, row).querySelectorAll('[role="menuitem"]')].find(
+      (candidate) => candidate.textContent?.trim() === text,
+    ) as HTMLButtonElement | undefined;
+    if (!item) {
+      throw new Error(`No hay ningún elemento «${text}» en el menú de la fila «${row}»`);
+    }
+    item.click();
+  }
+
   /** Presses a button by its text, across the whole screen. */
   function click(host: HTMLElement, text: string): void {
     const button = [...host.querySelectorAll('button')].find(
@@ -205,7 +229,9 @@ describe('CategoriesPage', () => {
     const row = [...host.querySelectorAll('li')]
       .filter((candidate) => candidate.textContent?.includes('Wi-Fi'))
       .at(-1)!;
-    const remove = [...row.querySelectorAll('button')].find(
+    (row.querySelector('app-action-menu button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const remove = [...row.querySelectorAll('[role="menuitem"]')].find(
       (button) => button.textContent?.trim() === 'Retirar',
     ) as HTMLButtonElement;
     remove.click();
@@ -236,8 +262,8 @@ describe('CategoriesPage', () => {
     isAdministrator.set(true);
     fixture.detectChanges();
 
-    // The active category, its subcategory and the two tags.
-    expect(buttonsOfTheRows(host, 'Retirar').length).toBe(4);
+    // The active category, its subcategory and the two tags, each with its overflow menu.
+    expect(buttonsOfTheRows(host, '⋯').length).toBe(5);
   });
 
   it('creating a tag normalizes it and sends it to the backend', async () => {
@@ -307,7 +333,7 @@ describe('CategoriesPage', () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    clickInTheRow(host, 'red-wifi', 'Retirar');
+    clickInTheMenuOfTheRow(fixture, host, 'red-wifi', 'Retirar');
     fixture.detectChanges();
 
     // The notice carries the tag and its count: retiring it removes it from all those tickets.
@@ -342,7 +368,7 @@ describe('CategoriesPage', () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    clickInTheRow(host, 'red-wifi', 'Renombrar');
+    clickInTheMenuOfTheRow(fixture, host, 'red-wifi', 'Renombrar');
     fixture.detectChanges();
 
     const field = host.querySelector<HTMLInputElement>('#etiqueta-red-wifi')!;
