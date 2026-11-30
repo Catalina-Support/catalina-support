@@ -29,22 +29,30 @@ type Filters struct {
 }
 
 type Row struct {
-	Number            string     `json:"number"`
-	Type              string     `json:"type"`
-	RequestType       string     `json:"requestType"`
-	Priority          string     `json:"priority"`
-	State             string     `json:"state"`
-	Subject           string     `json:"subject"`
-	Category          string     `json:"category"`
-	Assignee          string     `json:"assignee"`
-	CreatedAt         time.Time  `json:"createdAt"`
-	UpdatedAt         time.Time  `json:"updatedAt"`
-	FirstResponseAt   *time.Time `json:"firstResponseAt"`
-	FirstResolutionAt *time.Time `json:"firstResolutionAt"`
-	ClosedAt          *time.Time `json:"closedAt"`
-	AgeMinutes        int64      `json:"ageMinutes"`
-	Reopens           int        `json:"reopens"`
-	ResolutionKind    string     `json:"resolutionKind,omitempty"`
+	Number                    string     `json:"number"`
+	Type                      string     `json:"type"`
+	RequestType               string     `json:"requestType"`
+	Priority                  string     `json:"priority"`
+	State                     string     `json:"state"`
+	Subject                   string     `json:"subject"`
+	Category                  string     `json:"category"`
+	Assignee                  string     `json:"assignee"`
+	CreatedAt                 time.Time  `json:"createdAt"`
+	UpdatedAt                 time.Time  `json:"updatedAt"`
+	FirstResponseAt           *time.Time `json:"firstResponseAt"`
+	FirstResolutionAt         *time.Time `json:"firstResolutionAt"`
+	ClosedAt                  *time.Time `json:"closedAt"`
+	AgeMinutes                int64      `json:"ageMinutes"`
+	Reopens                   int        `json:"reopens"`
+	ResolutionKind            string     `json:"resolutionKind,omitempty"`
+	FirstSLASeconds           *int64     `gorm:"column:first_resolution_sla_seconds" json:"-"`
+	FirstSLAActiveSeconds     *int64     `gorm:"column:first_resolution_active_seconds" json:"-"`
+	FirstSLAOvertimeSeconds   *int64     `gorm:"column:first_resolution_overtime_seconds" json:"-"`
+	FirstSLAMet               *bool      `gorm:"column:first_resolution_met" json:"-"`
+	ClosureSLASeconds         *int64     `gorm:"column:closure_sla_seconds" json:"-"`
+	ClosureSLAActiveSeconds   *int64     `gorm:"column:closure_active_seconds" json:"-"`
+	ClosureSLAOvertimeSeconds *int64     `gorm:"column:closure_overtime_seconds" json:"-"`
+	ClosureSLAMet             *bool      `gorm:"column:closure_met" json:"-"`
 }
 
 type Source interface {
@@ -69,23 +77,34 @@ type Point struct {
 	Value     int    `json:"value"`
 	Secondary int    `json:"secondary,omitempty"`
 }
+type SlaCompliance struct {
+	Within                 int     `json:"within"`
+	Outside                int     `json:"outside"`
+	Percent                float64 `json:"percent"`
+	Available              bool    `json:"available"`
+	AverageActiveMinutes   Metric  `json:"averageActiveMinutes"`
+	AverageOvertimeMinutes Metric  `json:"averageOvertimeMinutes"`
+}
+
 type Summary struct {
-	Open                        Metric     `json:"open"`
-	OpenCritical                Metric     `json:"openCritical"`
-	Overdue                     Metric     `json:"overdue"`
-	AverageFirstResponseMinutes Metric     `json:"averageFirstResponseMinutes"`
-	AverageResolutionMinutes    Metric     `json:"averageResolutionMinutes"`
-	Reopens                     Metric     `json:"reopens"`
-	Unanswered                  int        `json:"unanswered"`
-	ReturnedToSupport           int        `json:"returnedToSupport"`
-	CreatedClosed               []Point    `json:"createdClosed"`
-	ByState                     []Point    `json:"byState"`
-	ByPriority                  []Point    `json:"byPriority"`
-	ByCategory                  []Point    `json:"byCategory"`
-	ByAssignee                  []Point    `json:"byAssignee"`
-	ByRequestType               []Point    `json:"byRequestType"`
-	Grouping                    string     `json:"grouping"`
-	Thresholds                  Thresholds `json:"thresholds"`
+	Open                        Metric        `json:"open"`
+	OpenCritical                Metric        `json:"openCritical"`
+	Overdue                     Metric        `json:"overdue"`
+	AverageFirstResponseMinutes Metric        `json:"averageFirstResponseMinutes"`
+	AverageResolutionMinutes    Metric        `json:"averageResolutionMinutes"`
+	Reopens                     Metric        `json:"reopens"`
+	SlaFirstResolution          SlaCompliance `json:"slaFirstResolution"`
+	SlaClosure                  SlaCompliance `json:"slaClosure"`
+	Unanswered                  int           `json:"unanswered"`
+	ReturnedToSupport           int           `json:"returnedToSupport"`
+	CreatedClosed               []Point       `json:"createdClosed"`
+	ByState                     []Point       `json:"byState"`
+	ByPriority                  []Point       `json:"byPriority"`
+	ByCategory                  []Point       `json:"byCategory"`
+	ByAssignee                  []Point       `json:"byAssignee"`
+	ByRequestType               []Point       `json:"byRequestType"`
+	Grouping                    string        `json:"grouping"`
+	Thresholds                  Thresholds    `json:"thresholds"`
 }
 
 func (s *Service) allowed(identity auth.Identity) bool {
@@ -151,6 +170,9 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	created, closed := map[string]*Point{}, map[string]*Point{}
 	var firstTotal, resolutionTotal float64
 	var firstCount, resolutionCount int
+	var firstActiveTotal, firstOvertimeTotal, closureActiveTotal, closureOvertimeTotal float64
+	var firstWithin, firstOutside, closureWithin, closureOutside int
+	var firstSLACount, closureSLACount int
 	for _, row := range rows {
 		open := row.State != "closed"
 		if open {
@@ -181,6 +203,34 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 			if row.Type != "internal" || (row.ResolutionKind != "returned" && row.ResolutionKind != "main_closure") {
 				resolutionTotal += row.FirstResolutionAt.Sub(row.CreatedAt).Minutes()
 				resolutionCount++
+			}
+		}
+		if row.FirstResolutionAt != nil && !row.FirstResolutionAt.Before(from) && row.FirstResolutionAt.Before(to) && row.FirstSLAMet != nil {
+			if *row.FirstSLAMet {
+				firstWithin++
+			} else {
+				firstOutside++
+			}
+			firstSLACount++
+			if row.FirstSLAActiveSeconds != nil {
+				firstActiveTotal += float64(*row.FirstSLAActiveSeconds) / 60
+			}
+			if row.FirstSLAOvertimeSeconds != nil {
+				firstOvertimeTotal += float64(*row.FirstSLAOvertimeSeconds) / 60
+			}
+		}
+		if row.ClosedAt != nil && !row.ClosedAt.Before(from) && row.ClosedAt.Before(to) && row.ClosureSLAMet != nil {
+			if *row.ClosureSLAMet {
+				closureWithin++
+			} else {
+				closureOutside++
+			}
+			closureSLACount++
+			if row.ClosureSLAActiveSeconds != nil {
+				closureActiveTotal += float64(*row.ClosureSLAActiveSeconds) / 60
+			}
+			if row.ClosureSLAOvertimeSeconds != nil {
+				closureOvertimeTotal += float64(*row.ClosureSLAOvertimeSeconds) / 60
 			}
 		}
 		result.Reopens.Value += float64(row.Reopens)
@@ -220,6 +270,8 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	if resolutionCount > 0 {
 		result.AverageResolutionMinutes = Metric{Value: resolutionTotal / float64(resolutionCount), Available: true}
 	}
+	result.SlaFirstResolution = slaCompliance(firstWithin, firstOutside, firstActiveTotal, firstOvertimeTotal, firstSLACount)
+	result.SlaClosure = slaCompliance(closureWithin, closureOutside, closureActiveTotal, closureOvertimeTotal, closureSLACount)
 	result.ByState = points(state, 0)
 	result.ByPriority = points(priority, 0)
 	result.ByCategory = points(category, 10)
@@ -249,6 +301,19 @@ func aggregate(rows []Row, thresholds Thresholds, from, to, now time.Time) Summa
 	}
 	return result
 }
+func slaCompliance(within, outside int, activeTotal, overtimeTotal float64, count int) SlaCompliance {
+	result := SlaCompliance{Within: within, Outside: outside}
+	if within+outside > 0 {
+		result.Percent = float64(within) / float64(within+outside) * 100
+		result.Available = true
+	}
+	if count > 0 {
+		result.AverageActiveMinutes = Metric{Value: activeTotal / float64(count), Available: true}
+		result.AverageOvertimeMinutes = Metric{Value: overtimeTotal / float64(count), Available: true}
+	}
+	return result
+}
+
 func thresholdFor(priority string, t Thresholds) int {
 	switch priority {
 	case "critical":

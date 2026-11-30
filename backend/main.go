@@ -254,6 +254,7 @@ func run() error {
 	settingsService := settingsservices.NewService(settingsrepositories.NewSettingsRepository(db), cfg.FilesPath)
 	settingsService.SetPublicEnvironment(settingsservices.PublicEnvironment{
 		Shared: cfg.SharedEnvironment, Notice: cfg.SharedEnvironmentNotice, Reset: cfg.SharedEnvironmentReset,
+		Development: cfg.Environment != "prod",
 	})
 	settingsService.SetAICredentialKey(cfg.AICredentialKey)
 	settingsService.SetAIManager("http://ai:8081", cfg.AIManagerToken)
@@ -506,6 +507,7 @@ func run() error {
 	ticketsController := ticketcontrollers.NewTicketController(ticketsService)
 
 	mux.Handle("GET /api/tickets", authenticated(http.HandlerFunc(ticketsController.List)))
+	mux.Handle("GET /api/tickets/count", authenticated(http.HandlerFunc(ticketsController.Count)))
 	mux.Handle("GET /api/dashboard/summary", authenticated(http.HandlerFunc(dashboardController.Summary)))
 	mux.Handle("GET /api/dashboard/export", rateLimiter.Middleware("export", int64(cfg.ExportsPerHour), time.Hour, middleware.IPKey, nil)(authenticated(http.HandlerFunc(dashboardController.Export))))
 	mux.Handle("POST /api/tickets", authenticated(http.HandlerFunc(ticketsController.Create)))
@@ -605,6 +607,7 @@ func run() error {
 	// logo. They are deliberately public, and only return the institution's brand
 	// (docs/modules/settings.md, section 5.4).
 	mux.HandleFunc("GET /api/settings/brand", settingsController.Brand)
+	mux.HandleFunc("GET /api/settings/manifest.webmanifest", settingsController.Manifest)
 	mux.HandleFunc("GET /api/settings/brand/logo", settingsController.LogoFile)
 	mux.HandleFunc("GET /api/settings/brand/site-icon", settingsController.SiteIconFile)
 

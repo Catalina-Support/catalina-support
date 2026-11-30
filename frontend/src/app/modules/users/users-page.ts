@@ -11,9 +11,11 @@ import { Button } from '../../shared/components/button';
 import { Field } from '../../shared/components/field';
 import { Switch, type SwitchOption } from '../../shared/components/switch';
 import { Dialog } from '../../shared/components/dialog';
+import { ActionMenu, type ActionMenuItem } from '../../shared/components/action-menu';
 import { Select } from '../../shared/components/select';
 import { errorKey } from '../../shared/errors';
 import { interpolate } from '../../shared/texts';
+import { countLabel } from '../../shared/plural';
 import { queryOfWidth, isScreenWide } from '../../shared/screen';
 import {
   ORIGINS,
@@ -53,7 +55,17 @@ const WAIT_OF_SEARCH = 300;
  */
 @Component({
   selector: 'app-users-page',
-  imports: [RouterLink, NgTemplateOutlet, Notice, Button, Field, Switch, Dialog, Select],
+  imports: [
+    RouterLink,
+    NgTemplateOutlet,
+    Notice,
+    Button,
+    Field,
+    Switch,
+    Dialog,
+    Select,
+    ActionMenu,
+  ],
   templateUrl: './users-page.html',
 })
 export class UsersPage {
@@ -137,6 +149,10 @@ export class UsersPage {
       this.isWide.set(event.matches),
     );
     void this.load();
+  }
+
+  protected accountsCount(count: number): string {
+    return countLabel(count, this.t().usuarios.accountSingular, this.t().usuarios.total);
   }
 
   protected t() {
@@ -297,6 +313,41 @@ export class UsersPage {
   }
 
   // ------------------------------------------------------------------ the actions
+
+  /** Secondary account actions, grouped so they do not compete with opening the record. */
+  protected actionsOf(account: Account): readonly ActionMenuItem[] {
+    const actions: ActionMenuItem[] = [];
+    if (!this.isMyAccount(account)) {
+      if (account.isActive) {
+        actions.push({
+          id: 'deactivate',
+          label: this.t().usuarios.desactivar,
+          danger: true,
+          disabled: this.working(),
+        });
+      } else if (!reactivatesItself(account)) {
+        actions.push({
+          id: 'reactivate',
+          label: this.t().usuarios.reactivar,
+          disabled: this.working(),
+        });
+      }
+      if (this.isLocal(account)) {
+        actions.push({
+          id: 'link',
+          label: this.t().usuarios.mandarEnlace,
+          disabled: this.working() || !account.isActive,
+        });
+      }
+    }
+    return actions;
+  }
+
+  protected runAction(account: Account, action: string): void {
+    if (action === 'deactivate') void this.deactivate(account);
+    if (action === 'reactivate') void this.reactivate(account);
+    if (action === 'link') this.askByTheLink(account);
+  }
 
   protected async deactivate(account: Account): Promise<void> {
     await this.act(async () => {

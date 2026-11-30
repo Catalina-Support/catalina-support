@@ -31,7 +31,13 @@
       <!-- The fourteen emails. One is chosen, and with it its two languages. -->
       <nav [attr.aria-label]="t().correos.queCorreo" class="flex flex-col gap-3">
         <div class="rounded-lg border border-borde bg-superficie p-2">
-          <ul class="flex flex-col">
+          <app-field
+            identificador="filtrar-correos"
+            [label]="t().correos.buscar"
+            [value]="filterText()"
+            (valueChange)="filterText.set($event)"
+          />
+          <ul class="mt-2 flex flex-col">
             @for (email of emails(); track email.key) {
               <li>
                 <button
@@ -50,6 +56,9 @@
               </li>
             }
           </ul>
+          @if (!emails().length) {
+            <p class="px-3 py-2 text-sm text-apagado">{{ t().correos.sinResultados }}</p>
+          }
         </div>
 
         @if (edited()) {
@@ -86,18 +95,65 @@
               (valueChange)="write(language, 'subject', $event)"
             />
 
-            <app-editor
-              [identificador]="'cuerpo-' + language"
-              [label]="t().correos.cuerpo"
-              [help]="t().correos.cuerpoAyuda"
-              [texts]="editorTexts()"
-              [insertions]="markers()"
-              [labelInsertions]="t().correos.marcadoresDisponibles"
-              [withoutViewPreview]="t().correos.sinVistaPrevia"
-              [viewPreview]="viewOf(language)?.body ?? ''"
-              [value]="bodyOf(language)"
-              (valueChange)="write(language, 'body', $event)"
-            />
+            <div class="flex gap-1 rounded-md border border-borde p-1 text-sm" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                class="min-h-9 rounded px-3"
+                [class]="
+                  tabOf(language) === 'editor'
+                    ? 'bg-superficie-suave font-medium text-texto'
+                    : 'text-apagado'
+                "
+                [attr.aria-selected]="tabOf(language) === 'editor'"
+                (click)="setTab(language, 'editor')"
+              >
+                {{ t().correos.editorTab }}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="min-h-9 rounded px-3"
+                [class]="
+                  tabOf(language) === 'preview'
+                    ? 'bg-superficie-suave font-medium text-texto'
+                    : 'text-apagado'
+                "
+                [attr.aria-selected]="tabOf(language) === 'preview'"
+                (click)="setTab(language, 'preview')"
+              >
+                {{ t().correos.previewTab }}
+              </button>
+            </div>
+
+            <div [hidden]="tabOf(language) !== 'editor'">
+              <app-editor
+                [identificador]="'cuerpo-' + language"
+                [label]="t().correos.cuerpo"
+                [help]="t().correos.cuerpoAyuda"
+                [texts]="editorTexts()"
+                [insertions]="markers()"
+                [labelInsertions]="t().correos.marcadoresDisponibles"
+                [withoutViewPreview]="t().correos.sinVistaPrevia"
+                [viewPreview]="viewOf(language)?.body ?? ''"
+                [value]="bodyOf(language)"
+                [showPreview]="false"
+                (valueChange)="write(language, 'body', $event)"
+              />
+            </div>
+
+            @if (tabOf(language) === 'preview') {
+              <div class="rounded-md border border-borde bg-superficie p-3">
+                <p class="mb-2 text-xs font-medium uppercase text-apagado">
+                  {{ t().correos.previewTab }}
+                </p>
+                @if (viewOf(language)?.body; as body) {
+                  <div class="text-sm text-texto" [innerHTML]="body"></div>
+                } @else {
+                  <p class="text-sm text-apagado">{{ t().correos.sinVistaPrevia }}</p>
+                }
+              </div>
+            }
 
             <div class="flex flex-wrap gap-2">
               <app-button
@@ -141,11 +197,7 @@
           [disabled]="working()"
           (clicked)="restoring.set('')"
         />
-        <app-button
-          [text]="t().correos.siRestaurar"
-          [disabled]="working()"
-          (clicked)="restore()"
-        />
+        <app-button [text]="t().correos.siRestaurar" [disabled]="working()" (clicked)="restore()" />
       </div>
     </div>
   </app-dialog>

@@ -174,37 +174,12 @@
                       </button>
                     }
 
-                    <!-- No one is offered deactivating themselves (users.md, section 7). -->
-                    @if (!isMyAccount(account)) {
-                      @if (account.isActive) {
-                        <app-button
-                          variant="secundario"
-                          [text]="t().usuarios.desactivar"
-                          [disabled]="working()"
-                          (clicked)="deactivate(account)"
-                        />
-                      } @else if (!reactivatesItself(account)) {
-                        <app-button
-                          variant="secundario"
-                          [text]="t().usuarios.reactivar"
-                          [disabled]="working()"
-                          (clicked)="reactivate(account)"
-                        />
-                      }
-
-                      <!--
-                        **Only on local accounts** (owner's decision, 2026-09-29): with Active
-                        Directory or Keycloak the password **is not ours** —the directory checks it—,
-                        so offering to change it would be a false promise.
-                      -->
-                      @if (isLocal(account)) {
-                        <app-button
-                          variant="secundario"
-                          [text]="t().usuarios.mandarEnlace"
-                          [disabled]="working() || !account.isActive"
-                          (clicked)="askByTheLink(account)"
-                        />
-                      }
+                    @if (actionsOf(account).length) {
+                      <app-action-menu
+                        [label]="t().tickets.moreActions"
+                        [items]="actionsOf(account)"
+                        (chosen)="runAction(account, $event)"
+                      />
                     }
                   </div>
                 }
@@ -270,31 +245,12 @@
                   </button>
                 }
 
-                @if (!isMyAccount(account)) {
-                  @if (account.isActive) {
-                    <app-button
-                      variant="secundario"
-                      [text]="t().usuarios.desactivar"
-                      [disabled]="working()"
-                      (clicked)="deactivate(account)"
-                    />
-                  } @else if (!reactivatesItself(account)) {
-                    <app-button
-                      variant="secundario"
-                      [text]="t().usuarios.reactivar"
-                      [disabled]="working()"
-                      (clicked)="reactivate(account)"
-                    />
-                  }
-
-                  @if (isLocal(account)) {
-                    <app-button
-                      variant="secundario"
-                      [text]="t().usuarios.mandarEnlace"
-                      [disabled]="working() || !account.isActive"
-                      (clicked)="askByTheLink(account)"
-                    />
-                  }
+                @if (actionsOf(account).length) {
+                  <app-action-menu
+                    [label]="t().tickets.moreActions"
+                    [items]="actionsOf(account)"
+                    (chosen)="runAction(account, $event)"
+                  />
                 }
               </div>
             }
@@ -309,7 +265,7 @@
         class="flex flex-wrap items-center justify-between gap-3 border-t border-borde px-4 py-3"
       >
         <p class="text-sm text-apagado">
-          {{ total() }} {{ t().usuarios.total }} · {{ t().usuarios.pagina }} {{ filters().page }} /
+          {{ accountsCount(total()) }} · {{ t().usuarios.pagina }} {{ filters().page }} /
           {{ pages() }}
         </p>
 
@@ -405,7 +361,9 @@
         (valueChange)="fieldOfCreationChosen('role', $event)"
       />
 
-      @if (isAdministrator() && (creation().role === 'support' || creation().role === 'development')) {
+      @if (
+        isAdministrator() && (creation().role === 'support' || creation().role === 'development')
+      ) {
         <label class="flex min-h-12 items-center gap-3 text-sm font-medium text-texto">
           <input
             type="checkbox"
@@ -502,11 +460,7 @@
     already has a password it is **resetting it**, and the notice says so, since the two links expire differently.
   -->
   @if (sendingTheLink(); as who) {
-    <app-dialog
-      [title]="t().usuarios.mandarEnlace"
-      [open]="true"
-      (closed)="closeTheConfirmation()"
-    >
+    <app-dialog [title]="t().usuarios.mandarEnlace" [open]="true" (closed)="closeTheConfirmation()">
       <div class="flex flex-col gap-4">
         <p class="text-sm text-apagado">{{ noticeOfLink(who) }}</p>
 

@@ -24,9 +24,11 @@ import { Card } from '../../shared/components/card';
   imports: [FormsModule, RouterLink, Notice, Button, Field, Card, Controls, Logo],
   template: `
     <main class="min-h-dvh p-4">
-      <div class="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:items-center lg:gap-16">
+      <div
+        class="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col items-center justify-center gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)] lg:items-center lg:gap-16"
+      >
         <section class="flex w-full max-w-md flex-col items-center gap-1 lg:gap-4">
-        <!--
+          <!--
           The installation brand above the form (interfaz-y-experiencia, 6.4).
 
           **Width is requested on the element, not only inside it** (owner's decision, 2026-09-28):
@@ -40,145 +42,169 @@ import { Card } from '../../shared/components/card';
           </p>
         </section>
 
-        <section class="flex w-full max-w-md flex-col items-center justify-self-center gap-6 lg:mr-10 lg:justify-self-end xl:mr-12">
-        @if (noticeShared(); as notice) {
-          <app-notice class="w-full" variant="informacion" [text]="notice" />
-        }
+        <section
+          class="flex w-full max-w-md flex-col items-center justify-self-center gap-6 lg:mr-10 lg:justify-self-end xl:mr-12"
+        >
+          @if (noticeShared(); as notice) {
+            <app-notice class="w-full" variant="informacion" [text]="notice" />
+          }
 
-        <!-- Width here too: otherwise the card shrinks to its content and ends up narrower than
+          <!-- Width here too: otherwise the card shrinks to its content and ends up narrower than
              the logo and controls (measured: 329 versus 380). -->
-        <app-card class="w-full" [title]="t().entrada.titulo" [description]="t().entrada.acceso">
-          <form class="flex flex-col gap-4" (ngSubmit)="signIn()">
-            <!--
+          <app-card class="w-full" [title]="t().entrada.titulo" [description]="t().entrada.acceso">
+            <form class="flex flex-col gap-4" (ngSubmit)="signIn()">
+              <!--
               Con el método en AD **el formulario es el mismo** —correo y contraseña— y lo que cambia
               es quién lo contesta, así que se dice de dónde es la contraseña que se espera. Con el
               método en Keycloak no hay formulario: se entra desde su pantalla.
             -->
-            @if (byDirectory()) {
-              <app-notice variant="informacion" [text]="t().entrada.porDirectorio" />
-            } @else if (!thereAreForm()) {
-              <app-notice variant="informacion" [text]="t().entrada.soloKeycloak" />
-            }
+              @if (byDirectory()) {
+                <app-notice variant="informacion" [text]="t().entrada.porDirectorio" />
+              } @else if (!thereAreForm()) {
+                <app-notice variant="informacion" [text]="t().entrada.soloKeycloak" />
+              }
 
-            @if (thereAreForm()) {
-              <app-field
-                identificador="correo"
-                type="email"
-                autocomplete="username"
-                [label]="t().entrada.correo"
-                [help]="t().entrada.correoAyuda"
-                [(value)]="email"
-              />
+              @if (thereAreForm()) {
+                <app-field
+                  identificador="correo"
+                  type="email"
+                  autocomplete="username"
+                  [label]="t().entrada.correo"
+                  [help]="t().entrada.correoAyuda"
+                  [(value)]="email"
+                />
 
-              <app-field
-                identificador="contrasena"
-                type="password"
-                autocomplete="current-password"
-                [label]="t().entrada.contrasena"
-                [(value)]="password"
-              />
-            }
+                <div class="flex flex-col gap-1">
+                  <label for="contrasena" class="text-sm font-medium text-texto">{{
+                    t().entrada.contrasena
+                  }}</label>
+                  <div class="relative">
+                    <input
+                      id="contrasena"
+                      [type]="passwordVisible() ? 'text' : 'password'"
+                      autocomplete="current-password"
+                      class="min-h-11 w-full rounded-md border border-borde-fuerte bg-superficie px-3 py-2 pr-12 text-sm text-texto"
+                      [value]="password()"
+                      (input)="password.set($any($event.target).value)"
+                    />
+                    <button
+                      type="button"
+                      class="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-apagado hover:text-texto"
+                      [attr.aria-label]="
+                        passwordVisible() ? t().entrada.ocultar : t().entrada.mostrar
+                      "
+                      [attr.title]="passwordVisible() ? t().entrada.ocultar : t().entrada.mostrar"
+                      (click)="passwordVisible.set(!passwordVisible())"
+                    >
+                      <span aria-hidden="true">{{ passwordVisible() ? '🙈' : '👁' }}</span>
+                    </button>
+                  </div>
+                </div>
+              }
 
-            @if (errorMessage(); as error) {
-              <app-notice variant="error" [text]="error" />
-            }
+              @if (errorMessage(); as error) {
+                <app-notice variant="error" [text]="error" />
+              }
 
-            <!--
+              <!--
               Quien llega aquí desde /setup con la instalación ya terminada tiene que saber por qué
               no ve el asistente, en vez de encontrarse la entrada sin explicación
               (docs/primer-arranque.md, sección 6).
             -->
-            @if (alreadyInstalled()) {
-              <app-notice variant="informacion" [text]="t().instalacion.terminada" />
-            }
+              @if (alreadyInstalled()) {
+                <app-notice variant="informacion" [text]="t().instalacion.terminada" />
+              }
 
-            @if (sessionExpired()) {
-              <app-notice variant="informacion" [text]="t().sesion.caducada" />
-            }
+              @if (sessionExpired()) {
+                <app-notice variant="informacion" [text]="t().sesion.caducada" />
+              }
 
-            @if (thereAreForm()) {
-              <app-button
-                type="submit"
-                [width]="true"
-                [text]="t().entrada.entrar"
-                [textWorking]="t().entrada.entrando"
-                [working]="entering()"
-              />
-            }
+              @if (thereAreForm()) {
+                <app-button
+                  type="submit"
+                  [width]="true"
+                  [text]="t().entrada.entrar"
+                  [textWorking]="t().entrada.entrando"
+                  [working]="entering()"
+                />
+              }
 
-            <!--
+              <!--
               El enlace de recuperar la contraseña **sólo con el método local**: con AD o Keycloak la
               contraseña no es de aquí, y un enlace que manda un correo para cambiarla sería mentira
               (docs/modules/auth.md, sección 5.2).
             -->
-            @if (paths().local && !environmentShared()) {
-              <a routerLink="/forgot-password" class="text-center text-sm text-primario underline">
-                {{ t().entrada.olvidada }}
-              </a>
-            }
+              @if (paths().local && !environmentShared()) {
+                <a
+                  routerLink="/forgot-password"
+                  class="text-center text-sm text-primario underline"
+                >
+                  {{ t().entrada.olvidada }}
+                </a>
+              }
 
-            <!--
+              <!--
               El botón de Keycloak **sólo si esta instalación entra por ahí**: lo dice el backend, y
               ofrecer un botón que lleva a un error es peor que no ofrecerlo (decisión 27). No es un
               envío del formulario: es irse a Keycloak, así que es un enlace con pinta de botón
               secundario y con la navegación del navegador, que es la que tiene que llevarse las
               cookies de Keycloak.
             -->
-            @if (paths().keycloak) {
-              <div class="flex flex-col gap-4 border-t border-borde pt-4">
-                <p class="text-center text-xs text-apagado">{{ t().entrada.oCon }}</p>
-                <app-button
-                  [width]="true"
-                  variant="secundario"
-                  [text]="t().entrada.conKeycloak"
-                  (clicked)="signInWithKeycloak()"
-                />
-              </div>
-            }
+              @if (paths().keycloak) {
+                <div class="flex flex-col gap-4 border-t border-borde pt-4">
+                  <p class="text-center text-xs text-apagado">{{ t().entrada.oCon }}</p>
+                  <app-button
+                    [width]="true"
+                    variant="secundario"
+                    [text]="t().entrada.conKeycloak"
+                    (clicked)="signInWithKeycloak()"
+                  />
+                </div>
+              }
 
-            <!--
+              <!--
               **The factory-account door.** With the Keycloak method there is no form, and without
               this exit an installation whose method was chosen wrongly would have nobody able to
               change it again. It is intentionally discreet: it is not offered to everyday users,
               but it sits where it can be found (docs/usuarios-y-permisos.md, section 8).
             -->
-            @if (!paths().local && !paths().ad && !doorOfFactory()) {
-              <button
-                type="button"
-                class="text-center text-xs text-apagado underline"
-                (click)="doorOfFactory.set(true)"
-              >
-                {{ t().entrada.comoAdministrador }}
-              </button>
-            }
+              @if (!paths().local && !paths().ad && !doorOfFactory()) {
+                <button
+                  type="button"
+                  class="text-center text-xs text-apagado underline"
+                  (click)="doorOfFactory.set(true)"
+                >
+                  {{ t().entrada.comoAdministrador }}
+                </button>
+              }
 
-            @if (doorOfFactory()) {
-              <app-notice variant="informacion" [text]="t().entrada.cuentaDeFabrica" />
-            }
-          </form>
-        </app-card>
+              @if (doorOfFactory()) {
+                <app-notice variant="informacion" [text]="t().entrada.cuentaDeFabrica" />
+              }
+            </form>
+          </app-card>
 
-        <div class="mt-4 flex w-full flex-col items-center gap-3">
-          <app-controls class="w-full" />
+          <div class="mt-4 flex w-full flex-col items-center gap-3">
+            <app-controls class="w-full" />
 
-          <!--
+            <!--
             **The system version, in the footer of the sign-in screen** (owner's decision,
             2026-09-25): it is where someone who cannot sign in looks to report the version they
             are using, and this screen is all they see. It is not a link: it is read and that is all.
           -->
-          @if (versionOfSystem(); as version) {
-            <p class="text-xs text-apagado">{{ version }}</p>
-          }
-          @if (source(); as source) {
-            <a
-              class="text-xs text-apagado underline hover:text-texto"
-              [href]="source.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              >{{ t().entrada.codigoFuente }} · {{ source.license }}</a
-            >
-          }
-        </div>
+            @if (versionOfSystem(); as version) {
+              <p class="text-xs text-apagado">{{ version }}</p>
+            }
+            @if (source(); as source) {
+              <a
+                class="text-xs text-apagado underline hover:text-texto"
+                [href]="source.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ t().entrada.codigoFuente }} · {{ source.license }}</a
+              >
+            }
+          </div>
         </section>
       </div>
     </main>
@@ -195,6 +221,7 @@ export class LoginPage implements OnInit {
 
   protected readonly email = signal('');
   protected readonly password = signal('');
+  protected readonly passwordVisible = signal(false);
   protected readonly entering = signal(false);
   protected readonly errorMessage = signal('');
   protected readonly sessionExpired = this.session.sessionExpired;

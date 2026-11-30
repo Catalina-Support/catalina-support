@@ -27,6 +27,8 @@ export type IconName =
   | 'ia'
   // Download arrow for actions that generate a file.
   | 'descargar'
+  | 'pausa'
+  | 'completed'
   // **The back arrow** (fifth amendment of 2026-09-29): a left-facing, square arrow,
   // for the back button of the ticket and of an account record.
   | 'volver';
@@ -50,7 +52,8 @@ export type IconName =
       stroke-width="1.7"
       stroke-linecap="round"
       stroke-linejoin="round"
-      class="h-5 w-5 shrink-0"
+      class="shrink-0"
+      [class]="size() === 'small' ? 'h-3.5 w-3.5' : 'h-5 w-5'"
     >
       @switch (name()) {
         @case ('dashboard') {
@@ -114,6 +117,14 @@ export type IconName =
           <path d="M18 13l.8 2.2L21 16l-2.2.8L18 19l-.8-2.2L15 16l2.2-.8z" />
           <path d="M6 14l.7 1.8 1.8.7-1.8.7L6 19l-.7-1.8-1.8-.7 1.8-.7z" />
         }
+        @case ('completed') {
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8 12 2.5 2.5L16.5 9" />
+        }
+        @case ('pausa') {
+          <circle cx="12" cy="12" r="9" />
+          <path d="M10 9v6M14 9v6" />
+        }
         @case ('descargar') {
           <path d="M12 3v12" />
           <path d="m7 10 5 5 5-5" />
@@ -131,4 +142,5 @@ export type IconName =
 })
 export class Icon {
   readonly name = input.required<IconName>();
+  readonly size = input<'small' | 'normal'>('normal');
 }

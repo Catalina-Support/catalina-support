@@ -37,13 +37,15 @@ docker compose -f dev.yml logs -f backend
 docker compose -f dev.yml down          # los volúmenes se conservan
 ```
 
-Login is at `https://dev.catalina-support.com`. **And also, without nginx, at
-`http://127.0.0.1:11001`**: the development server forwards `/api` to the backend
+Login is at `http://127.0.0.1:11001` through the SSH tunnel (the former Cloudflare development
+hostname was retired). The development server forwards `/api` to the backend
 (`frontend/proxy.conf.json` → `http://backend:11002`), so with the environment up **port 11001 opens**. `migrate` waits for PostgreSQL, applies the schema and `backend` waits for it to finish correctly.
 On a new database `/setup` appears; after completing the
 wizard you log in with **`admin`/`admin`**. The examples are optional and seal the installation
 (`README.md`, «Try it locally: empty installation»).
-Ports 11001 and 11002 remain published to debug without going through nginx.
+Ports 11001 and 11002 remain published to debug without going through nginx. The development PWA
+uses `localhost` as its secure context; plain HTTP on another host is not installable
+([`docs/pwa.md`](pwa.md)).
 
 **Bringing the environment up leaves the database ready**: the application does not create tables on its own; the
 single-use `migrate` service applies them before Compose allows `backend` to start. If the SQL fails,

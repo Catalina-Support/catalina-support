@@ -5,12 +5,14 @@ import { Notice } from '../../shared/components/notice';
 import { Button } from '../../shared/components/button';
 import { Field } from '../../shared/components/field';
 import { Card } from '../../shared/components/card';
+import { ActionMenu, type ActionMenuItem } from '../../shared/components/action-menu';
 import { errorKey } from '../../shared/errors';
+import { countLabel } from '../../shared/plural';
 import { SystemsService, type SystemTag, type System } from '../../shared/services/systems.service';
 
 @Component({
   selector: 'app-systems-page',
-  imports: [Notice, Button, Field, Card],
+  imports: [Notice, Button, Field, Card, ActionMenu],
   templateUrl: './systems-page.html',
 })
 export class SystemsPage implements OnInit {
@@ -32,10 +34,21 @@ export class SystemsPage implements OnInit {
   protected readonly nameEdited = signal('');
   protected readonly tagRenaming = signal<number | null>(null);
   protected readonly nameTagEdited = signal('');
-  protected readonly message = signal<{ variant: 'error' | 'exito' | 'atencion'; text: string } | null>(null);
+  protected readonly message = signal<{
+    variant: 'error' | 'exito' | 'atencion';
+    text: string;
+  } | null>(null);
 
   ngOnInit(): void {
     void this.load();
+  }
+
+  protected ticketsCount(count: number): string {
+    return countLabel(count, this.t().tickets.ticketSingular, this.t().tickets.total);
+  }
+
+  protected tagsCount(count: number): string {
+    return countLabel(count, this.t().tickets.tagSingular, this.t().tickets.etiquetas);
   }
 
   protected t() {
@@ -81,6 +94,48 @@ export class SystemsPage implements OnInit {
     } catch {
       this.labels.set([]);
     }
+  }
+
+  protected tagActions(): readonly ActionMenuItem[] {
+    return [
+      { id: 'rename', label: this.t().tickets.renombrarEtiqueta, disabled: this.working() },
+      {
+        id: 'remove',
+        label: this.t().tickets.retirarEtiqueta,
+        danger: true,
+        disabled: this.working(),
+      },
+    ];
+  }
+
+  protected runTagAction(tag: SystemTag, action: string): void {
+    if (action === 'rename') this.startRenamedOfTagGlobal(tag);
+    if (action === 'remove') void this.removeTagGlobal(tag);
+  }
+
+  protected runSystemTagAction(tag: SystemTag, action: string): void {
+    if (action === 'rename') this.startRenamedOfTag(tag);
+    if (action === 'remove') void this.removeTag(tag);
+  }
+
+  protected systemActions(system: System): readonly ActionMenuItem[] {
+    return [
+      { id: 'rename', label: this.t().tickets.renombrarSistema, disabled: this.working() },
+      {
+        id: 'toggle',
+        label:
+          system.active === false
+            ? this.t().tickets.activarSistema
+            : this.t().tickets.retirarSistema,
+        danger: system.active !== false,
+        disabled: this.working(),
+      },
+    ];
+  }
+
+  protected runSystemAction(system: System, action: string): void {
+    if (action === 'rename') this.startRenamed(system);
+    if (action === 'toggle') void this.toggle(system);
   }
 
   protected async createSystem(): Promise<void> {

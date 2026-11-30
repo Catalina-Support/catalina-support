@@ -133,9 +133,10 @@ type Service struct {
 
 // PublicEnvironment contains only data that is safe to show before signing in.
 type PublicEnvironment struct {
-	Shared bool
-	Notice string
-	Reset  string
+	Shared      bool
+	Notice      string
+	Reset       string
+	Development bool
 }
 
 // NewService builds the service.
@@ -766,19 +767,23 @@ type Public struct {
 	// Version is the software version, **without the `v`**: the interface adds it when showing it. It is not
 	// installation configuration —it is software data— and that is why it is a code constant
 	// and not a column (docs/modules/settings.md, section 5.9).
-	Version         string
-	License         string
-	SourceURL       string
-	Development     bool
-	Language        string
-	SettingsVersion int64
-	Colors          Colors
+	Version     string
+	License     string
+	SourceURL   string
+	Development bool
+	// EnvironmentDevelopment says whether this process runs outside production.
+	// It is separate from Development, which marks an open software version.
+	EnvironmentDevelopment bool
+	Language               string
+	SettingsVersion        int64
+	Colors                 Colors
 	// LogoVersion changes every time a logo is replaced; empty if there is no custom one.
 	LogoVersion string
 	// HasLight and HasDark say which slots are filled, so the frontend knows whether to request the logo.
-	HasLight    bool
-	HasDark     bool
-	HasSiteIcon bool
+	HasLight       bool
+	HasDark        bool
+	HasSiteIcon    bool
+	SiteIconRaster bool
 	// **TimeZone is the installation time zone** (IANA name): all interface
 	// dates are read with it. It travels in the brand because the login screen is painted before signing in and because
 	// any screen needs to format a date (docs/modules/settings.md, decision 15).
@@ -804,22 +809,23 @@ func (s *Service) PublicBrand() (Public, error) {
 	}
 
 	public := Public{
-		Name:              nameOfTheInstallation(installation.InstallationName),
-		Version:           version.Version,
-		License:           version.License,
-		SourceURL:         version.SourceURL,
-		Development:       version.Development,
-		Language:          installation.Language,
-		SettingsVersion:   installation.SettingsVersion,
-		Colors:            colorsFrom(installation.PrimaryColor),
-		HasLight:          installation.LogoLight != nil,
-		HasDark:           installation.LogoDark != nil,
-		HasSiteIcon:       installation.SiteIcon != nil,
-		LogoVersion:       s.versionOf(installation),
-		SharedEnvironment: s.publicEnvironment.Shared,
-		SharedNotice:      s.publicEnvironment.Notice,
-		SharedReset:       s.publicEnvironment.Reset,
-		TimeZone:          timeZoneOf(installation.TimeZone),
+		Name:                   nameOfTheInstallation(installation.InstallationName),
+		Version:                version.Version,
+		License:                version.License,
+		SourceURL:              version.SourceURL,
+		Development:            version.Development,
+		EnvironmentDevelopment: s.publicEnvironment.Development,
+		Language:               installation.Language,
+		SettingsVersion:        installation.SettingsVersion,
+		Colors:                 colorsFrom(installation.PrimaryColor),
+		HasLight:               installation.LogoLight != nil,
+		HasDark:                installation.LogoDark != nil,
+		HasSiteIcon:            installation.SiteIcon != nil,
+		LogoVersion:            s.versionOf(installation),
+		SharedEnvironment:      s.publicEnvironment.Shared,
+		SharedNotice:           s.publicEnvironment.Notice,
+		SharedReset:            s.publicEnvironment.Reset,
+		TimeZone:               timeZoneOf(installation.TimeZone),
 	}
 
 	return public, nil
@@ -938,13 +944,24 @@ func (s *Service) RemoveSiteIcon(actor auth.Identity) error {
 	return nil
 }
 
+// rasterIcon says whether the first configured logo is a bitmap. SVG logos can be
+// shown in the interface, but install icons need PNG derivatives.
+func (s *Service) rasterIcon(names ...*string) bool {
+	for _, name := range names {
+		if name != nil && *name != "" {
+			return KindOfLogo(*name) != "image/svg+xml"
+		}
+	}
+	return false
+}
+
 // SiteIconFor returns the custom icon or, if missing, the custom light logo.
 func (s *Service) SiteIconFor() (LogoFile, error) {
 	installation, err := s.repo.Installation()
 	if err != nil {
 		return LogoFile{}, translate(err)
 	}
-	for _, name := range []*string{installation.SiteIcon, installation.LogoLight} {
+	for _, name := range []*string{installation.SiteIcon, installation.LogoLight, installation.LogoDark} {
 		if name == nil || *name == "" {
 			continue
 		}

@@ -18,6 +18,9 @@ export const EN: Texts = {
   configuracion: {
     titulo: 'Settings',
     instalacion: 'The installation',
+    cambiosSinGuardar: 'Unsaved changes',
+    guardarPendiente: 'Save changes in {section}',
+    guardarSeccion: 'Save {section}',
     instalacionAyuda:
       'The institution, the company or the team, and the language it speaks. The name is what is read on the sign-in screen, in the menu and in the browser tab.',
     nombreCampo: 'Name',
@@ -221,15 +224,18 @@ export const EN: Texts = {
     probarKeycloak: 'Test the connection',
     keycloakOk: 'The realm answered and says where its sign-in screen is.',
     tiposDeSolicitud: 'Request types',
-    tiposDeSolicitudAyuda: 'Enable the available flows, their prefix and the type offered when opening a ticket.',
+    tiposDeSolicitudAyuda:
+      'Enable the available flows, their prefix and the type offered when opening a ticket.',
     tipoIncidente: 'Incident',
     tipoDesarrollo: 'Development',
     tipoIncidenteInfo: 'Use this type of ticket to report a system failure or to request support.',
-    tipoDesarrolloInfo: 'Use this type of ticket to request a new feature or the development of a new system.',
+    tipoDesarrolloInfo:
+      'Use this type of ticket to request a new feature or the development of a new system.',
     sistema: 'System',
     sistemaAyuda: 'Choose the system where the development will be done.',
     elegirSistema: 'Choose a system',
-    sinSistemasActivos: 'There are no active systems. An Administrator or Developer must create one.',
+    sinSistemasActivos:
+      'There are no active systems. An Administrator or Developer must create one.',
     sistemas: 'Systems',
     sistemasDescripcion: 'Systems and their tags are the catalogue for the Development flow.',
     sistemasLista: 'Systems',
@@ -243,7 +249,8 @@ export const EN: Texts = {
     etiquetasDelSistema: 'System tags',
     etiquetasDelSistemaAyuda: 'These tags are only offered on tickets of this system.',
     etiquetasGlobalesDesarrollo: 'Global Development tags',
-    etiquetasGlobalesDesarrolloAyuda: 'Available to all Development systems, in addition to each system’s own tags.',
+    etiquetasGlobalesDesarrolloAyuda:
+      'Available to all Development systems, in addition to each system’s own tags.',
     sinEtiquetasGlobalesDesarrollo: 'There are no global Development tags yet.',
     sinEtiquetasSistema: 'This system has no tags yet.',
     sistemaCreado: 'System created.',
@@ -272,7 +279,8 @@ export const EN: Texts = {
     guardarNumeracion: 'Save the numbering and the sharing out',
     numeracionGuardada: 'The numbering and the sharing out are saved.',
     reporteria: 'SLA and notices',
-    reporteriaAyuda: 'Total SLA time and advance notices by priority. The clock pauses when resolved or closed.',
+    reporteriaAyuda:
+      'Total SLA time and advance notices by priority. The clock pauses when resolved or closed.',
     slaHoras: 'SLA (hours)',
     slaAviso1: 'Notice 1 (hours before)',
     slaAviso2: 'Notice 2 (hours before)',
@@ -288,6 +296,12 @@ export const EN: Texts = {
   // (`docs/primer-arranque.md`). Most fields reuse the `configuracion` keys: they are the same data,
   // and writing them twice would be the sure way for the two to say different things.
   instalacion: {
+    instalarApp: 'Install the app',
+    instalarAppAyuda:
+      'Add it to your device to open it like an app, with its icon and without the browser bar.',
+    instalar: 'Install',
+    instalarInstrucciones:
+      'Use “Add to Home Screen” in the browser menu; on iOS, share the page and choose that option.',
     titulo: 'First start',
     intro:
       'Five steps to get this installation running. Each step is saved as you move on, so what you already entered is still there when you return.',
@@ -343,6 +357,12 @@ export const EN: Texts = {
   },
 
   menu: {
+    atajosTitulo: 'Keyboard shortcuts',
+    atajoBuscar: 'Search',
+    atajoNuevo: 'New ticket',
+    atajoDashboard: 'Go to Dashboard',
+    atajoTickets: 'Go to Tickets',
+    atajoAyuda: 'This help',
     dashboard: 'Dashboard',
     misTickets: 'My tickets',
     tickets: 'Tickets',
@@ -385,6 +405,14 @@ export const EN: Texts = {
     development: 'Development',
     resolution: 'Resolution',
     reopens: 'Reopens',
+    sla: 'SLA',
+    firstResolution: 'First resolution',
+    closure: 'Closure',
+    withinSla: 'Within SLA',
+    outsideSla: 'Outside SLA',
+    compliance: 'Compliance',
+    averageActive: 'Average active time',
+    averageOvertime: 'Average overtime',
     returnedToSupport: 'returned to Support',
     category: 'Category',
     assignee: 'Assignee',
@@ -412,6 +440,12 @@ export const EN: Texts = {
     closedCount: 'Closed',
     noClosed: 'No tickets closed in this period.',
     empty: 'No tickets match these filters.',
+    last7: '7 days',
+    last30: '30 days',
+    thisMonth: 'This month',
+    noSlaData: 'No SLA milestones in this period. Tickets before version 1.0 have no metrics.',
+    vsPrevious: 'vs previous period',
+    viewData: 'View data',
   },
 
   papeles: {
@@ -429,8 +463,8 @@ export const EN: Texts = {
 
   estados: {
     new: 'New',
-    'in_progress': 'In progress',
-    'waiting': 'Waiting',
+    in_progress: 'In progress',
+    waiting: 'Waiting',
     escalated: 'Escalated',
     resolved: 'Resolved',
     closed: 'Closed',
@@ -438,8 +472,8 @@ export const EN: Texts = {
 
   estadosDelUsuario: {
     new: 'Received',
-    'in_progress': 'In progress',
-    'waiting': 'Waiting for you',
+    in_progress: 'In progress',
+    waiting: 'Waiting for you',
     escalated: 'In progress',
     resolved: 'Resolved',
     closed: 'Closed',
@@ -501,6 +535,7 @@ export const EN: Texts = {
     sinResultados: 'No account matches those filters.',
     sinCuentas: 'There are no accounts yet. Create the first one.',
     total: 'accounts',
+    accountSingular: 'account',
     pagina: 'Page',
     anterior: 'Previous',
     siguiente: 'Next',
@@ -592,6 +627,8 @@ export const EN: Texts = {
   },
 
   correos: {
+    buscar: 'Search email',
+    sinResultados: 'No emails match.',
     titulo: 'The emails',
     descripcion:
       'The seventeen emails the application sends, in both languages. The text is the voice of the institution, and whoever is in charge changes it.',
@@ -602,6 +639,8 @@ export const EN: Texts = {
     idiomaEn: 'English',
     asunto: 'Subject',
     cuerpo: 'Body',
+    editorTab: 'Editor',
+    previewTab: 'Preview',
     cuerpoAyuda:
       'Write it with the tools above, over the selected text. You can also write the HTML by hand.',
     marcadoresDisponibles: 'Available markers',
@@ -686,6 +725,10 @@ export const EN: Texts = {
     slaCaducado: 'SLA expired',
     slaCaducadoHace: 'SLA expired',
     slaEnPausa: 'SLA paused',
+    slaFinalizado: 'SLA finished',
+    slaOnTrack: 'SLA on track',
+    slaNotice1: 'SLA notice 1',
+    slaNotice2: 'SLA notice 2',
     summary: 'Summary',
     resumenes: 'What the ticket is about',
     columnaUltimaAccion: 'Last action',
@@ -743,10 +786,25 @@ export const EN: Texts = {
     vaciaSinFiltros: 'There are no tickets yet.',
     limpiar: 'Clear the filters',
     total: 'tickets',
+    ticketSingular: 'ticket',
+    tagSingular: 'tag',
     pagina: 'Page',
     anterior: 'Previous',
     siguiente: 'Next',
     cargaMas: 'Loading more tickets…',
+    loadMore: 'Load more',
+    moreActions: 'More actions',
+    seleccionMismoTipo: 'Main and internal tickets cannot be mixed in one selection.',
+    enProgreso: 'In progress',
+    comentarioObligatorio: 'A comment is required.',
+    resultadoMasivo: '{done} updated, {failed} failed.',
+    seleccionarPagina: 'Select page',
+    seleccionarTicket: 'Select',
+    seleccionados: 'selected',
+    limpiarSeleccion: 'Clear selection',
+    elegirPersona: 'Choose person',
+    accionesMasivas: 'Bulk actions',
+    comentario: 'Comment',
     cargaMasError: 'Could not load more tickets.',
     reintentarCarga: 'Retry',
     cargaMasAnuncio: '{n} more tickets loaded.',
@@ -756,7 +814,8 @@ export const EN: Texts = {
     tarjetaAsignado: 'Assignee',
 
     reclasificar: 'Reclassify',
-    reclasificarAyuda: 'Closes this ticket as reclassified and creates a new one of the other type with a new number.',
+    reclasificarAyuda:
+      'Closes this ticket as reclassified and creates a new one of the other type with a new number.',
     tipoDestino: 'Target type',
     motivoReclasificacion: 'Reason',
     confirmarReclasificacion: 'Reclassify',
@@ -768,11 +827,13 @@ export const EN: Texts = {
     tipoIncidente: 'Incident',
     tipoDesarrollo: 'Development',
     tipoIncidenteInfo: 'Use this type of ticket to report a system failure or to request support.',
-    tipoDesarrolloInfo: 'Use this type of ticket to request a new feature or the development of a new system.',
+    tipoDesarrolloInfo:
+      'Use this type of ticket to request a new feature or the development of a new system.',
     sistema: 'System',
     sistemaAyuda: 'Choose the system where the development will be done.',
     elegirSistema: 'Choose a system',
-    sinSistemasActivos: 'There are no active systems. An Administrator or Developer must create one.',
+    sinSistemasActivos:
+      'There are no active systems. An Administrator or Developer must create one.',
     sistemas: 'Systems',
     sistemasDescripcion: 'Systems and their tags are the catalogue for the Development flow.',
     sistemasLista: 'Systems',
@@ -786,7 +847,8 @@ export const EN: Texts = {
     etiquetasDelSistema: 'System tags',
     etiquetasDelSistemaAyuda: 'These tags are only offered on tickets of this system.',
     etiquetasGlobalesDesarrollo: 'Global Development tags',
-    etiquetasGlobalesDesarrolloAyuda: 'Available to all Development systems, in addition to each system’s own tags.',
+    etiquetasGlobalesDesarrolloAyuda:
+      'Available to all Development systems, in addition to each system’s own tags.',
     sinEtiquetasGlobalesDesarrollo: 'There are no global Development tags yet.',
     sinEtiquetasSistema: 'This system has no tags yet.',
     sistemaCreado: 'System created.',
@@ -973,6 +1035,18 @@ export const EN: Texts = {
     resumenUnFiltro: '1 filter',
     sinFiltros: 'No filters',
     quitarLosFiltros: 'Clear the filters',
+    sinResultados: 'No tickets match.',
+    filtroSinAsignar: 'Unassigned',
+    filtroConAdjuntos: 'With attachments',
+    filtroSLA: 'SLA',
+    slaTodos: 'All',
+    slaEnRiesgo: 'At risk',
+    slaVencido: 'Expired',
+    coincidencias: '{n} matches',
+    vistasGuardadas: 'Saved views',
+    nombreVista: 'View name',
+    guardarVista: 'Save view',
+    quitarVista: 'Remove view',
 
     nuevaEtiqueta: 'New tag',
     creandoEtiqueta: 'Creating…',
@@ -1060,6 +1134,10 @@ export const EN: Texts = {
   },
 
   entrada: {
+    mostrarContrasena: 'Show password',
+    mostrar: 'Show',
+    ocultar: 'Hide',
+    ocultarContrasena: 'Hide password',
     titulo: 'Sign in',
     descripcion: 'Catalina Support',
     acceso: 'Sign in with your account to continue.',
@@ -1147,6 +1225,10 @@ export const EN: Texts = {
   },
 
   comun: {
+    cambiosTitulo: 'Unsaved changes',
+    cambiosTexto: 'If you leave now, unsaved changes will be lost.',
+    seguirEditando: 'Keep editing',
+    descartarCambios: 'Discard changes',
     volver: 'Back',
     cerrar: 'Close',
     cancelar: 'Cancel',
@@ -1156,7 +1238,8 @@ export const EN: Texts = {
 
   errores: {
     'error interno': 'Something failed on our side. Please try again in a moment.',
-    'settings.reporting.notice.invalid': 'Each notice must be shorter than the SLA and greater than zero; notice 1 must be greater than notice 2.',
+    'settings.reporting.notice.invalid':
+      'Each notice must be shorter than the SLA and greater than zero; notice 1 must be greater than notice 2.',
     'rateLimit.exceeded': 'You have reached the temporary usage limit. Try again later.',
 
     'ai.unavailable': 'The summary engine is not available. Tickets work just the same.',
@@ -1166,7 +1249,8 @@ export const EN: Texts = {
     'mail.translation.incomplete': 'Review all seventeen templates before applying the language.',
     'mail.translation.protectedChanged':
       'The translation changed HTML or a marker. Correct that template manually.',
-    'settings.language.reviewRequired': 'Review all seventeen templates before applying the language.',
+    'settings.language.reviewRequired':
+      'Review all seventeen templates before applying the language.',
     'tickets.mention.notAllowed': 'You cannot mention anyone in this ticket.',
 
     'auth.invalidCredentials': 'The email address or the password is not correct.',

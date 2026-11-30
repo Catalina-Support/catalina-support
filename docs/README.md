@@ -27,6 +27,9 @@ written without an approved document first.
 | `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
 | `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation and shared close |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |
+| `pwa.md` | **as-built** | Installable PWA, manifest, icons and service worker |
+| `ui-ux-review.md` | **as-built** | Consolidated UI/UX review and implemented improvements |
+
 | `entornos-compartidos.md` | **as-built** | Compact dismissible shared notice on mobile |
 
 The product chain **is complete**: seven documents that cover what is built, how it

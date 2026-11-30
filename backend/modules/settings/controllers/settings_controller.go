@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/juanky-estevez/go-logs"
 
@@ -153,6 +154,19 @@ func (c *SettingsController) Update(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewSettingsResponse(config))
 }
 
+// Manifest serves the installable PWA manifest. It is public because the browser
+// requests it before authentication.
+func (c *SettingsController) Manifest(w http.ResponseWriter, r *http.Request) {
+	manifest, err := c.service.Manifest()
+	if err != nil {
+		c.fail(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	_ = json.NewEncoder(w).Encode(manifest)
+}
+
 // Brand is what the application needs **before anyone has signed in**: the institutional color
 // and whether there is a custom logo. It is public on purpose: the login screen is painted before signing in.
 func (c *SettingsController) Brand(w http.ResponseWriter, r *http.Request) {
@@ -267,6 +281,27 @@ func (c *SettingsController) DeleteSiteIcon(w http.ResponseWriter, r *http.Reque
 }
 
 func (c *SettingsController) SiteIconFile(w http.ResponseWriter, r *http.Request) {
+	size, _ := strconv.Atoi(r.URL.Query().Get("size"))
+	if size > 0 {
+		data, contentType, err := c.service.SiteIconPNG(size)
+		if err != nil {
+			c.fail(w, r, err)
+			return
+		}
+		if contentType == "image/svg+xml" {
+			w.Header().Set("Content-Security-Policy", "sandbox")
+		}
+		w.Header().Set("Content-Type", contentType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.URL.Query().Get("v") != "" {
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		_, _ = w.Write(data)
+		return
+	}
+
 	icon, err := c.service.SiteIconFor()
 	if err != nil {
 		c.fail(w, r, err)

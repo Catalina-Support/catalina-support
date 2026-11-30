@@ -2466,7 +2466,13 @@ at `y: 0–59`, closed, and returned on reload.
 
 - `/tickets` is a unified list of principals, without the Principal/Internal switch. Internal tickets
   are reached from their principal.
-- Incident principal tickets show an SLA countdown in the detail: green before notice 1, yellow after notice 1, orange after notice 2, and red with an ascending counter once expired. Resolved and closed tickets show the clock paused.
+- Incident principal tickets and their internal tickets show the same compact SLA countdown beside
+  the priority/state in the list, and in the detail header at the top right with the details panel
+  beginning directly below it. The value is `1d 4h 3m`, without seconds,
+  updated every second. Green before notice 1, yellow until notice 2, orange until zero and red with
+  an ascending `-` counter after expiry. Waiting shows a pause icon; resolved and closed show a circled
+  check, both in the clock color and with no visible status label. An internal ticket inherits its
+  principal's clock.
 - `/systems` is the Systems module for the Administrator and Development: global Development tags,
   systems, their state and their tags. Each system is an accordion: expanding it shows its tags, their usage count and their
   actions in the same row, so the system–tag relationship is visible without a second panel.
