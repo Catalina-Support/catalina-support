@@ -15,12 +15,22 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${CATALINA_PROD_DIR:-/srv/catalina-support}"
+# The frontend is not served by a container: these static files are the ones the host
+# web server exposes. The path can come from the process environment or from prod.env.
+if [ -z "${FRONTEND_STATIC_PATH:-}" ] && [ -f "$REPO_DIR/config/env/prod.env" ]; then
+  FRONTEND_STATIC_PATH="$(sed -n 's/^FRONTEND_STATIC_PATH=//p' "$REPO_DIR/config/env/prod.env" | head -1)"
+fi
+FRONTEND_STATIC_PATH="${FRONTEND_STATIC_PATH:-$OUT_DIR/frontend}"
 # **Deployment runs from the deployment folder**, not from the repository: `prod.yml` has volume paths
 # **relative to itself**, so the file (and what it needs: `config/`) must
-# be next to the artifacts. Thus deployment works from any folder and on
-# any system, and `./frontend` is `$OUT_DIR/frontend`, which is what it was with absolute paths.
+# be next to the artifacts. The frontend builder writes to FRONTEND_STATIC_PATH;
+# backend and database run from this deployment folder.
 COMPOSE=(docker compose -f "$OUT_DIR/prod.yml")
+BUILD_OVERRIDE="$OUT_DIR/.prod-build.override.yml"
+# The build context is the repository; the deployment folder only receives artifacts.
+BUILD_COMPOSE=(docker compose -f "$OUT_DIR/prod.yml" -f "$BUILD_OVERRIDE")
 AI_COMPOSE=(docker compose --env-file "$OUT_DIR/config/env/prod.env" -f "$OUT_DIR/ai.yml")
+DATABASE_VOLUME="catalina_support_prod_database"
 
 ONLY=""
 DEPLOY=1
@@ -39,9 +49,15 @@ case "$ONLY" in
   *) echo "--only acepta frontend o backend" >&2; exit 2 ;;
 esac
 
+# The temporary override is removed even when a build fails.
+cleanup_build_override() {
+  rm -f "$BUILD_OVERRIDE"
+}
+trap cleanup_build_override EXIT
+
 # The three directories mounted by the containers, and the database backups folder already
 # used by scripts/backup-db.sh prod (docs/ambientes.md, section 6).
-mkdir -p "$OUT_DIR/frontend" "$OUT_DIR/backend" "$OUT_DIR/_files" "$OUT_DIR/_logs" "$OUT_DIR/backups"
+mkdir -p "$FRONTEND_STATIC_PATH" "$OUT_DIR/backend" "$OUT_DIR/_files" "$OUT_DIR/_logs" "$OUT_DIR/backups"
 
 # **The compose file and what it needs go to the deployment folder, before building**: the build
 # stages write to `./frontend` and `./backend`, which are relative to `prod.yml` itself, so
@@ -54,6 +70,27 @@ rm -rf "$OUT_DIR/ai-manager"
 cp -a "$REPO_DIR/ai-manager" "$OUT_DIR/ai-manager"
 rm -rf "$OUT_DIR/migrations"
 cp -a "$REPO_DIR/backend/migrations" "$OUT_DIR/migrations"
+
+# The compose in the deployment folder cannot see the sources: its build contexts would be
+# /srv/catalina-support, where only artifacts live. This override points the builders at the
+# repository while keeping their output volumes in the deployment folder.
+rm -f "$BUILD_OVERRIDE"
+cat > "$BUILD_OVERRIDE" <<EOF
+services:
+  backend:
+    build:
+      context: "$REPO_DIR"
+  builder_frontend:
+    build:
+      context: "$REPO_DIR"
+    volumes:
+      - "$FRONTEND_STATIC_PATH:/out"
+  builder_backend:
+    build:
+      context: "$REPO_DIR"
+    volumes:
+      - "$OUT_DIR/backend:/out"
+EOF
 
 
 # ---------------------------------------------------------------------------------------
@@ -71,17 +108,27 @@ else
   DIRTY="limpio"
 fi
 
+artifact_dir() {
+  case "$1" in
+    frontend) printf '%s' "$FRONTEND_STATIC_PATH" ;;
+    backend) printf '%s' "$OUT_DIR/backend" ;;
+  esac
+}
+
 rotate() {
-  local target="$1"
-  [ -d "$OUT_DIR/$target" ] || return 0
+  local target="$1" dir previous temporary
+  dir="$(artifact_dir "$target")"
+  previous="${dir%/}_prev"
+  temporary="${previous}.tmp"
+  [ -d "$dir" ] || return 0
 
   # It is rotated to a temporary path and then renamed, so that a failure halfway does not leave the
   # previous artifact lost: until the temporary copy is complete, the good one is still there.
-  rm -rf "$OUT_DIR/${target}_prev.tmp"
-  cp -a "$OUT_DIR/$target" "$OUT_DIR/${target}_prev.tmp"
-  rm -rf "$OUT_DIR/${target}_prev"
-  mv "$OUT_DIR/${target}_prev.tmp" "$OUT_DIR/${target}_prev"
-  echo "rotado: $target -> ${target}_prev"
+  rm -rf "$temporary"
+  cp -a "$dir" "$temporary"
+  rm -rf "$previous"
+  mv "$temporary" "$previous"
+  echo "rotado: $target -> ${previous}"
 }
 
 build_image() {
@@ -92,11 +139,11 @@ build_image() {
   # builds if the image **does not exist**, so from the second deployment onward it would reuse the
   # previous one and **publish the old artifact without saying anything**. This was discovered on 2026-09-26, when
   # replacing the logos: the published artifact still carried the old ones.
-  "${COMPOSE[@]}" --profile build build "builder_$name"
+  "${BUILD_COMPOSE[@]}" --profile build build "builder_$name"
   if [ "$name" = "backend" ]; then
     # Backend and migrator share the runtime; it is built before the interruption to ensure
     # that pg_dump/pg_restore have the same major version as PostgreSQL.
-    "${COMPOSE[@]}" build backend
+    "${BUILD_COMPOSE[@]}" build backend
   fi
 }
 
@@ -104,7 +151,7 @@ publish() {
   local name="$1"
   rotate "$name"
   echo "== publicando $name =="
-  "${COMPOSE[@]}" --profile build run --rm "builder_$name"
+  "${BUILD_COMPOSE[@]}" --profile build run --rm "builder_$name"
 }
 
 # An artifact that is missing **stops the deployment**: deploying without it would leave the application
@@ -112,7 +159,7 @@ publish() {
 verify() {
   case "$1" in
     frontend)
-      [ -f "$OUT_DIR/frontend/index.html" ] || { echo "FALTA $OUT_DIR/frontend/index.html" >&2; exit 1; } ;;
+      [ -f "$FRONTEND_STATIC_PATH/index.html" ] || { echo "FALTA $FRONTEND_STATIC_PATH/index.html" >&2; exit 1; } ;;
     backend)
       [ -x "$OUT_DIR/backend/catalina-support" ] || { echo "FALTA $OUT_DIR/backend/catalina-support (o no es ejecutable)" >&2; exit 1; }
       [ -x "$OUT_DIR/backend/catalina-migrate" ] || { echo "FALTA $OUT_DIR/backend/catalina-migrate (o no es ejecutable)" >&2; exit 1; }
@@ -121,10 +168,11 @@ verify() {
 }
 
 publish_notices() {
-  local target="$1"
-  cp "$REPO_DIR/THIRD_PARTY_NOTICES.md" "$OUT_DIR/$target/THIRD_PARTY_NOTICES.md"
-  rm -rf "$OUT_DIR/$target/third_party_licenses"
-  cp -a "$REPO_DIR/third_party_licenses" "$OUT_DIR/$target/third_party_licenses"
+  local target="$1" dir
+  dir="$(artifact_dir "$target")"
+  cp "$REPO_DIR/THIRD_PARTY_NOTICES.md" "$dir/THIRD_PARTY_NOTICES.md"
+  rm -rf "$dir/third_party_licenses"
+  cp -a "$REPO_DIR/third_party_licenses" "$dir/third_party_licenses"
 }
 
 if [ -n "$ONLY" ]; then
@@ -140,7 +188,8 @@ done
 # Up to here the previous version keeps serving. Only after compiling all
 # components does the interruption needed to publish and migrate begin.
 if [ "$DEPLOY" = "1" ]; then
-  "${COMPOSE[@]}" stop frontend backend >/dev/null 2>&1 || true
+  # There is no frontend container: the host web server reads the static artifact.
+  "${COMPOSE[@]}" stop backend >/dev/null 2>&1 || true
 fi
 
 for t in "${TARGETS[@]}"; do
@@ -156,6 +205,7 @@ done
   echo "arbol=$DIRTY"
   echo "fecha=$(date -Is)"
   echo "artefactos=${TARGETS[*]}"
+  echo "frontend_static_path=$FRONTEND_STATIC_PATH"
 } > "$OUT_DIR/BUILD_INFO"
 echo "--- $OUT_DIR/BUILD_INFO ---"
 cat "$OUT_DIR/BUILD_INFO"
@@ -164,24 +214,21 @@ if [ "$DEPLOY" = "1" ]; then
   echo "== starting/updating production containers =="
   # A completed one-shot service is removed so that every deployment checks the
   # history again. If there is nothing pending, it exits without creating a backup or running SQL.
+  # The database volume is external: Compose will not create it. Creating it when missing is
+  # idempotent and prevents a first deployment from failing after the containers were stopped.
+  docker volume create "$DATABASE_VOLUME" >/dev/null
   "${COMPOSE[@]}" rm -f migrate >/dev/null 2>&1 || true
   "${COMPOSE[@]}" up migrate
   "${COMPOSE[@]}" up -d
   AI_PROJECT_NAME=catalina-support-ai-prod \
     AI_NETWORK_NAME=catalina-support-ai-prod \
     AI_MODELS_VOLUME=catalina_support_ai_models_prod \
+    AI_CONTAINER_NAME=prod_catalina_ai \
     "${AI_COMPOSE[@]}" up -d --build
 
-  for t in "${TARGETS[@]}"; do
-    case "$t" in
-      # **The frontend is not restarted**: its container is nginx and it reads the static files from
-      # disk on every request, so the new artifact is served by itself.
-      backend)
-        "${COMPOSE[@]}" restart backend >/dev/null
-        echo "reiniciado: backend"
-        ;;
-    esac
-  done
+  # The host web server serves the static files directly, so only the backend is restarted.
+  "${COMPOSE[@]}" restart backend >/dev/null
+  echo "reiniciado: backend"
 
   "${COMPOSE[@]}" ps
 fi
