@@ -38,7 +38,7 @@ describe('SlaAccount', () => {
 
   it('shows the remaining time in green before the first notice', () => {
     const host = montar(BASE);
-    expect(host.textContent).toContain('SLA restante');
+    expect(host.textContent).toContain('3h 0m');
     expect(host.querySelector('[role="status"]')?.className).toContain('border-exito');
   });
 
@@ -52,13 +52,26 @@ describe('SlaAccount', () => {
     expect(segundo.querySelector('[role="status"]')?.className).toContain('border-orange-600');
 
     const expired = montar({ ...BASE, notice2Sent: true, remainingSeconds: -90 });
-    expect(expired.textContent).toContain('SLA caducado hace');
+    expect(expired.textContent).toContain('-2m');
     expect(expired.querySelector('[role="status"]')?.className).toContain('border-peligro');
   });
 
   it('shows the pause without running the clock', () => {
     const host = montar({ ...BASE, paused: true });
-    expect(host.textContent).toContain('SLA en pausa');
-    expect(host.textContent).toContain('SLA restante');
+    expect(host.querySelector('app-icon')).not.toBeNull();
+    expect(host.textContent).toContain('3h 0m');
+  });
+
+  it('shows the completed icon for a finalized SLA', () => {
+    const host = montar({ ...BASE, paused: true, finalized: true, pausedReason: 'closed' });
+    expect(host.querySelector('[data-icono="completed"]')).not.toBeNull();
+    expect(host.querySelector('[data-icono="pausa"]')).toBeNull();
+  });
+
+  it('keeps the real expired time when a paused ticket closed after its SLA', () => {
+    const host = montar({ ...BASE, paused: true, remainingSeconds: -90 });
+    expect(host.textContent).toContain('-2m');
+    expect(host.querySelector('app-icon')).not.toBeNull();
+    expect(host.textContent).not.toContain('00:00:00');
   });
 });

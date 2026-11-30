@@ -54,13 +54,13 @@ export class Logo {
     }
 
     if (this.size() === 'menu-grande') {
-      return `${base} h-20 w-20 p-2`;
+      return `${base} h-28 w-28 p-1`;
     }
 
     // On first start it accompanies the title and its explanation: 80 px fill the same block
     // as those three lines without making it the hero logo of the entry screen.
     if (this.size() === 'cabecera') {
-      return `${base} h-20 w-20 p-2`;
+      return `${base} h-24 w-24 p-2`;
     }
 
     // On entry it is the first thing seen: 128/160 px on mobile and tablet, and up to 256 px on

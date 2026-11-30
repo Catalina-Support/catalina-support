@@ -725,7 +725,10 @@ func (s *Service) relocate(main repositories.Ticket, internalCurrent repositorie
 			return err
 		}
 
-		return s.historyOfState(tx, repositories.DestinationOfMain(main.ID), &actor.ID, from, to, commentID)
+		if err := s.historyOfState(tx, repositories.DestinationOfMain(main.ID), &actor.ID, from, to, commentID); err != nil {
+			return err
+		}
+		return s.recordSLAMilestone(tx, main, to, now)
 	})
 }
 
@@ -948,6 +951,9 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 			return err
 		}
 		if err := s.historyOfState(tx, repositories.DestinationOfMain(ticket.ID), &actor.ID, previous, repositories.StateInProgreso); err != nil {
+			return err
+		}
+		if err := s.tickets.ClearClosure(tx, ticket.ID); err != nil {
 			return err
 		}
 

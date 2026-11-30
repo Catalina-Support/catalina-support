@@ -23,7 +23,7 @@ const (
 // `View` is the “My tickets” chip (docs/modules/tickets.md, decision 62): `assigned`, `watching`, or
 // empty. **It only qualifies “mine”**, so without `Mine` it does nothing: “Main tickets” and “Internal
 // tickets” are the full list and are requested without it.
-func (s *Service) List(filters repositories.Filters, actor auth.Identity) (Page, error) {
+func (s *Service) filtersForActor(filters repositories.Filters, actor auth.Identity) repositories.Filters {
 	filters = NormalizeFilters(filters)
 	filters.SearchPrivate = actor.Role != auth.RoleUser
 
@@ -58,6 +58,62 @@ func (s *Service) List(filters repositories.Filters, actor auth.Identity) (Page,
 		// is the `RequesterID` above, which lets them see only their own.
 		filters.Mine = nil
 		filters.View = ""
+	}
+
+	return filters
+}
+
+func (s *Service) withSLAConfig(filters repositories.Filters) (repositories.Filters, error) {
+	if filters.SLAAttention == "" {
+		return filters, nil
+	}
+	if s.config == nil {
+		return filters, nil
+	}
+	config, err := s.config.TicketSettings()
+	if err != nil {
+		return filters, err
+	}
+	filters.SLAHours = make(map[string]int, len(config.SLA))
+	filters.SLANotice1 = make(map[string]int, len(config.SLA))
+	for priority, item := range config.SLA {
+		if item.Hours > 0 {
+			filters.SLAHours[priority] = item.Hours
+			filters.SLANotice1[priority] = item.Notice1
+		}
+	}
+	return filters, nil
+}
+
+func (s *Service) Count(filters repositories.Filters, actor auth.Identity) (int64, error) {
+	filters = s.filtersForActor(filters, actor)
+	filters, err := s.withSLAConfig(filters)
+	if err != nil {
+		return 0, err
+	}
+	switch filters.Type {
+	case TypeMain:
+		return s.tickets.Count(filters)
+	case TypeInternal:
+		return s.tickets.CountInternals(filters)
+	default:
+		main, err := s.tickets.Count(filters)
+		if err != nil {
+			return 0, err
+		}
+		internals, err := s.tickets.CountInternals(filters)
+		if err != nil {
+			return 0, err
+		}
+		return main + internals, nil
+	}
+}
+
+func (s *Service) List(filters repositories.Filters, actor auth.Identity) (Page, error) {
+	filters = s.filtersForActor(filters, actor)
+	filters, err := s.withSLAConfig(filters)
+	if err != nil {
+		return Page{}, err
 	}
 
 	switch filters.Type {
@@ -138,6 +194,13 @@ func (s *Service) listOfMain(filters repositories.Filters, summaryInternal bool)
 	for _, ticket := range tickets {
 		convertido := s.toTicket(ticket, byID, categoryOfMapa(categories, ticket.CategoryID), subcategoryOf(subcategories, ticket.SubcategoryID), tags[ticket.ID])
 		convertido.System = toSystem(s.SystemForTicket(ticket))
+		if !convertido.Internal {
+			sla, err := s.SLAStatusFor(ticket, s.now())
+			if err != nil {
+				return Page{}, err
+			}
+			convertido.SLA = sla
+		}
 		if internal, there_is := internals[ticket.ID]; there_is {
 			convertido.Child = internal.Number
 		}
@@ -205,6 +268,13 @@ func (s *Service) listOfInternals(filters repositories.Filters) (Page, error) {
 			tags[main.ID],
 		)
 		convertido.System = toSystem(s.SystemForTicket(main))
+		if main.RequestType == "incident" {
+			sla, err := s.SLAStatusFor(main, s.now())
+			if err != nil {
+				return Page{}, err
+			}
+			convertido.SLA = sla
+		}
 		tickets = append(tickets, convertido)
 	}
 
@@ -495,6 +565,13 @@ func (s *Service) detailOfInternal(internal repositories.InternalTicket, main re
 
 	convertido := s.toTicketInternal(internal, main, byID, categoryOfMapa(categories, main.CategoryID), subcategoryOf(subcategories, main.SubcategoryID), tags)
 	convertido.System = toSystem(s.SystemForTicket(main))
+	if main.RequestType == "incident" {
+		sla, err := s.SLAStatusFor(main, s.now())
+		if err != nil {
+			return Detail{}, err
+		}
+		convertido.SLA = sla
+	}
 
 	// And the internal ticket's view, the same: the last action goes with it (decision 5).
 	temporal := []Ticket{convertido}

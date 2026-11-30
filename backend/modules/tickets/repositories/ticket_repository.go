@@ -3,6 +3,7 @@ package repositories
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -69,7 +70,16 @@ type Filters struct {
 	SubcategoryID *int64
 	// Tag limits to the tickets that carry that tag, already normalized. On an internal ticket too the
 	// tag is the main ticket's (decision 67).
-	Tag        string
+	Tag string
+	// Unassigned limits to tickets without an assignee.
+	Unassigned bool
+	// HasAttachments limits to tickets with at least one attachment.
+	HasAttachments bool
+	// SLAAttention limits by active SLA: risk or expired.
+	SLAAttention string
+	// SLAHours and SLANotice1 are the configured thresholds by priority.
+	SLAHours   map[string]int
+	SLANotice1 map[string]int
 	Priorities []string
 	Order      string
 	// Page and PerPage are the pagination.
@@ -303,6 +313,24 @@ func (r *TicketRepository) UpdateInternal(tx *gorm.DB, internal InternalTicket) 
 }
 
 // List returns a page of main tickets and how many there are in total.
+// CountInternals returns the number of internal tickets matching the filters.
+func (r *TicketRepository) CountInternals(filters Filters) (int64, error) {
+	var total int64
+	if err := withFiltersOfInternal(r.db.Model(&InternalTicket{}), filters).Count(&total).Error; err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
+// Count returns the number of main tickets matching the filters, without loading a page.
+func (r *TicketRepository) Count(filters Filters) (int64, error) {
+	var total int64
+	if err := withFiltersOfTicket(r.db.Model(&Ticket{}), filters).Count(&total).Error; err != nil {
+		return 0, err
+	}
+	return total, nil
+}
+
 func (r *TicketRepository) List(filters Filters) ([]Ticket, int64, error) {
 	var total int64
 	if err := withFiltersOfTicket(r.db.Model(&Ticket{}), filters).Count(&total).Error; err != nil {
@@ -388,7 +416,68 @@ func (r *TicketRepository) LastAsignacion(internals bool) (map[int64]time.Time, 
 	return lasts, nil
 }
 
-// withFiltersOfTicket applies what the main ticket list understands as filtering.
+// withSLAFilter applies the active-time threshold. It is the same active-time definition as
+// activeSeconds, expressed as a correlated subquery so pagination stays correct.
+func withSLAFilter(
+	consulta *gorm.DB,
+	filters Filters,
+	ticketID, priority, requestType, state string,
+) *gorm.DB {
+	if filters.SLAAttention == "" {
+		return consulta
+	}
+	if len(filters.SLAHours) == 0 {
+		return consulta.Where("1 = 0")
+	}
+
+	priorities := make([]string, 0, len(filters.SLAHours))
+	for p := range filters.SLAHours {
+		priorities = append(priorities, p)
+	}
+	sort.Strings(priorities)
+
+	hoursCase := "CASE " + priority
+	noticeCase := "CASE " + priority
+	hoursArgs := make([]any, 0, len(priorities)*2)
+	noticeArgs := make([]any, 0, len(priorities)*2)
+	for _, p := range priorities {
+		hoursCase += " WHEN ? THEN ?"
+		noticeCase += " WHEN ? THEN ?"
+		hoursArgs = append(hoursArgs, p, filters.SLAHours[p])
+		noticeArgs = append(noticeArgs, p, filters.SLANotice1[p])
+	}
+	hoursCase += " ELSE 0 END"
+	noticeCase += " ELSE 0 END"
+
+	active := `(
+		WITH state_events AS (
+			SELECT created_at AS event_at, 'new' AS state FROM tickets WHERE id = ` + ticketID + `
+			UNION ALL
+			SELECT created_at, to_state FROM ticket_history
+			WHERE ticket_id = ` + ticketID + ` AND to_state IS NOT NULL AND event <> 'created'
+		), spans AS (
+			SELECT event_at, state, lead(event_at, 1, now()) OVER (ORDER BY event_at) AS next_at
+			FROM state_events WHERE event_at <= now()
+		)
+		SELECT coalesce(sum(extract(epoch FROM (next_at - event_at)))
+			FILTER (WHERE state NOT IN ('waiting','resolved','closed') AND next_at > event_at), 0)
+		FROM spans
+	)`
+
+	threshold := `(` + hoursCase + `) * 3600`
+	args := append([]any{}, hoursArgs...)
+	if filters.SLAAttention == "risk" {
+		threshold += ` - (` + noticeCase + `) * 3600`
+		args = append(args, noticeArgs...)
+	}
+
+	return consulta.Where(
+		`NOT (`+state+` IN ('resolved','closed')) AND `+requestType+` = 'incident' AND (`+active+`) >= `+threshold,
+		args...,
+	)
+}
+
+// withFiltersOfTicket applies what the main ticket list understands as filtering.// withFiltersOfTicket applies what the main ticket list understands as filtering.
 func withFiltersOfTicket(consulta *gorm.DB, filters Filters) *gorm.DB {
 	if len(filters.Priorities) > 0 {
 		consulta = consulta.Where("priority IN ?", filters.Priorities)
@@ -399,6 +488,15 @@ func withFiltersOfTicket(consulta *gorm.DB, filters Filters) *gorm.DB {
 	if filters.RequestType != "" {
 		consulta = consulta.Where("request_type = ?", filters.RequestType)
 	}
+	if filters.Unassigned {
+		consulta = consulta.Where("assignee_id IS NULL")
+	}
+	if filters.HasAttachments {
+		consulta = consulta.Where(
+			`EXISTS (SELECT 1 FROM ticket_attachments WHERE ticket_attachments.ticket_id = tickets.id)`,
+		)
+	}
+	consulta = withSLAFilter(consulta, filters, "tickets.id", "tickets.priority", "tickets.request_type", "tickets.state")
 
 	if filters.RequesterID != nil {
 		consulta = consulta.Where("requester_id = ?", *filters.RequesterID)
@@ -515,6 +613,7 @@ func withFiltersOfInternal(consulta *gorm.DB, filters Filters) *gorm.DB {
 	if filters.RequestType != "" {
 		consulta = consulta.Where("tickets.request_type = ?", filters.RequestType)
 	}
+	consulta = withSLAFilter(consulta, filters, "internal_tickets.ticket_id", "tickets.priority", "tickets.request_type", "tickets.state")
 	if filters.State != "" {
 		switch filters.State {
 		case StateClosed:

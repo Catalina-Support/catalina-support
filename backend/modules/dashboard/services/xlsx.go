@@ -97,6 +97,19 @@ func summaryRows(s Summary, f Filters, tr dashboardText, language string, locati
 			rows = append(rows, []workbookCell{txt(tr.indicators), txt(item.name), num(item.m.Value), txt(""), num(item.m.Previous), txt(""), txt(yesNo(item.m.Available, tr))})
 		}
 	}
+	appendSlaRows := func(label string, compliance SlaCompliance) {
+		if !compliance.Available {
+			rows = append(rows, []workbookCell{txt(tr.indicators), txt(label), txt("—"), txt(""), txt(""), txt(""), txt(tr.no)})
+			return
+		}
+		rows = append(rows, []workbookCell{txt(tr.indicators), txt(label + " · " + tr.within), num(float64(compliance.Within)), txt(""), txt(""), txt(""), txt(tr.yes)})
+		rows = append(rows, []workbookCell{txt(tr.indicators), txt(label + " · " + tr.outside), num(float64(compliance.Outside)), txt(""), txt(""), txt(""), txt(tr.yes)})
+		rows = append(rows, []workbookCell{txt(tr.indicators), txt(label + " · " + tr.compliance), num(compliance.Percent), txt("%"), txt(""), txt(""), txt(tr.yes)})
+		rows = append(rows, []workbookCell{txt(tr.indicators), txt(label + " · " + tr.averageActive), txt(human(int64(compliance.AverageActiveMinutes.Value), language)), num(compliance.AverageActiveMinutes.Value), txt(""), txt(""), txt(yesNo(compliance.AverageActiveMinutes.Available, tr))})
+		rows = append(rows, []workbookCell{txt(tr.indicators), txt(label + " · " + tr.averageOvertime), txt(human(int64(compliance.AverageOvertimeMinutes.Value), language)), num(compliance.AverageOvertimeMinutes.Value), txt(""), txt(""), txt(yesNo(compliance.AverageOvertimeMinutes.Available, tr))})
+	}
+	appendSlaRows(tr.firstResolution, s.SlaFirstResolution)
+	appendSlaRows(tr.closure, s.SlaClosure)
 	rows = append(rows, []workbookCell{txt(tr.indicators), txt(tr.unanswered), num(float64(s.Unanswered)), txt(""), txt(""), txt(""), txt(tr.yes)})
 	rows = append(rows, []workbookCell{txt(tr.indicators), txt(tr.returned), num(float64(s.ReturnedToSupport)), txt(""), txt(""), txt(""), txt(tr.yes)})
 	return rows
@@ -299,13 +312,14 @@ type dashboardText struct {
 	from, to, typeLabel, stateLabel, priorityLabel, all                                        string
 	open, openCritical, overdue, firstResponse, resolution, reopens, unanswered                string
 	period, periodISO, created, closed, label, yes, no, returned                               string
+	firstResolution, closure, within, outside, compliance, averageActive, averageOvertime      string
 }
 
 func dashboardTranslations(language string) dashboardText {
 	if language == "es" {
-		return dashboardText{"Resumen", "Serie temporal", "Estado", "Prioridad", "Categoría", "Responsable", "Sección", "Métrica", "Valor", "Minutos", "Periodo anterior", "Minutos anteriores", "Disponible", "Filtros", "Indicadores", "Desde", "Hasta", "Tipo", "Estado", "Prioridad", "Todos", "Abiertos", "Críticos abiertos", "Atrasados", "Primera respuesta", "Resolución", "Reaperturas", "Sin respuesta", "Periodo", "Periodo ISO", "Creados", "Cerrados", "Etiqueta", "Sí", "No", "Devueltos a Soporte"}
+		return dashboardText{"Resumen", "Serie temporal", "Estado", "Prioridad", "Categoría", "Responsable", "Sección", "Métrica", "Valor", "Minutos", "Periodo anterior", "Minutos anteriores", "Disponible", "Filtros", "Indicadores", "Desde", "Hasta", "Tipo", "Estado", "Prioridad", "Todos", "Abiertos", "Críticos abiertos", "Atrasados", "Primera respuesta", "Resolución", "Reaperturas", "Sin respuesta", "Periodo", "Periodo ISO", "Creados", "Cerrados", "Etiqueta", "Sí", "No", "Devueltos a Soporte", "Primera resolución", "Cierre", "Dentro del SLA", "Fuera del SLA", "Cumplimiento", "Tiempo activo promedio", "Exceso promedio"}
 	}
-	return dashboardText{"Summary", "Timeline", "State", "Priority", "Category", "Assignee", "Section", "Metric", "Value", "Minutes", "Previous period", "Previous minutes", "Available", "Filters", "Indicators", "From", "To", "Type", "State", "Priority", "All", "Open", "Open critical", "Overdue", "First response", "Resolution", "Reopens", "Unanswered", "Period", "Period ISO", "Created", "Closed", "Label", "Yes", "No", "Returned to Support"}
+	return dashboardText{"Summary", "Timeline", "State", "Priority", "Category", "Assignee", "Section", "Metric", "Value", "Minutes", "Previous period", "Previous minutes", "Available", "Filters", "Indicators", "From", "To", "Type", "State", "Priority", "All", "Open", "Open critical", "Overdue", "First response", "Resolution", "Reopens", "Unanswered", "Period", "Period ISO", "Created", "Closed", "Label", "Yes", "No", "Returned to Support", "First resolution", "Closure", "Within SLA", "Outside SLA", "Compliance", "Average active time", "Average overtime"}
 }
 
 func yesNo(value bool, tr dashboardText) string {

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -6,6 +6,7 @@ import { filter, map } from 'rxjs';
 import { Controls } from './controls';
 import { Notice } from '../../shared/components/notice';
 import { Button } from '../../shared/components/button';
+import { CommandPalette, type PaletteLink } from './command-palette';
 import { Dialog } from '../../shared/components/dialog';
 import { Icon } from '../../shared/components/icon';
 import { Logo } from './logo';
@@ -13,6 +14,7 @@ import { TranslationService } from '../i18n/translation.service';
 import { keyOfEntry, entriesFor, routeOfMenuActive, type EntryOfMenu } from '../navigation';
 import { BrandService } from '../services/brand.service';
 import { SessionService } from '../services/session.service';
+import { PendingChanges } from '../services/pending-changes.service';
 import { queryOfWidth } from '../../shared/screen';
 import type { Texts } from '../i18n/es';
 
@@ -35,7 +37,7 @@ const DESKTOP_WIDTH = 1200;
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, Logo, Icon, Controls, Button, Dialog, Notice],
+  imports: [RouterOutlet, RouterLink, Logo, Icon, Controls, Button, Dialog, Notice, CommandPalette],
   templateUrl: './shell.html',
 })
 export class Shell {
@@ -43,6 +45,7 @@ export class Shell {
   private readonly brand = inject(BrandService);
   private readonly texts = inject(TranslationService);
   private readonly router = inject(Router);
+  protected readonly pendingChanges = inject(PendingChanges);
 
   /** The active route decides whether the shell gives almost the whole height to an operational table. */
   private readonly routeActive = toSignal(
@@ -126,6 +129,61 @@ export class Shell {
   protected readonly entries = computed(() =>
     entriesFor(this.user()?.role ?? '', this.user()?.isAdmin === true),
   );
+
+  protected readonly paletteOpen = signal(false);
+  protected readonly shortcutsOpen = signal(false);
+  private waitingForG = false;
+  protected readonly paletteLinks = computed<readonly PaletteLink[]>(() =>
+    this.entries().map((entry) => ({ route: entry.route, label: this.labelOf(entry) })),
+  );
+
+  @HostListener('window:keydown', ['$event'])
+  protected onShortcut(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.matches('input, textarea, select, [contenteditable="true"]')) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      this.paletteOpen.update((open) => !open);
+      return;
+    }
+    if (event.key === '/') {
+      event.preventDefault();
+      this.paletteOpen.set(true);
+      return;
+    }
+    if (event.key === '?') {
+      event.preventDefault();
+      this.shortcutsOpen.set(true);
+      return;
+    }
+    if (this.waitingForG) {
+      this.waitingForG = false;
+      const key = event.key.toLowerCase();
+      const routes = this.entries().map((entry) => entry.route);
+      if (key === 'd' && routes.includes('/dashboard')) {
+        event.preventDefault();
+        void this.router.navigate(['/dashboard']);
+        return;
+      }
+      if (key === 't') {
+        const tickets = routes.find((route) => route === '/tickets' || route === '/my-tickets');
+        if (tickets) {
+          event.preventDefault();
+          void this.router.navigate([tickets]);
+          return;
+        }
+      }
+    }
+    if (event.key.toLowerCase() === 'g') {
+      this.waitingForG = true;
+      setTimeout(() => (this.waitingForG = false), 1200);
+      return;
+    }
+    if (event.key.toLowerCase() === 'n' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      void this.router.navigate(['/tickets/new']);
+    }
+  }
 
   protected readonly name = computed(() => {
     const who = this.user();
@@ -222,6 +280,8 @@ export class Shell {
   /** Actually closes the session, once confirmed. */
   protected async exit(): Promise<void> {
     this.confirmingTheExit.set(false);
+    // Signing out discards pending edits: the session is ending, so a guard must not trap the user.
+    this.pendingChanges.answer(true);
     await this.session.exit();
     await this.router.navigate(['/login']);
   }

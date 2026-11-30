@@ -18,6 +18,8 @@ type SLAStatus struct {
 	Notice1Sent      bool
 	Notice2Sent      bool
 	Paused           bool
+	Finalized        bool
+	PausedReason     string
 }
 
 const (
@@ -59,8 +61,25 @@ func (s *Service) SLAStatusFor(ticket repositories.Ticket, now time.Time) (*SLAS
 		Notice2Seconds:   int64(c.Notice2) * 3600,
 		Notice1Sent:      notices[1] == "sent",
 		Notice2Sent:      notices[2] == "sent",
-		Paused:           ticket.State == repositories.StateResolved || ticket.State == repositories.StateClosed,
+		Paused:           pausedSLA(ticket.State),
+		Finalized:        finalizedSLA(ticket.State),
+		PausedReason:     pausedReason(ticket.State),
 	}, nil
+}
+
+func pausedSLA(state string) bool {
+	return state == repositories.StateWaiting || finalizedSLA(state)
+}
+
+func finalizedSLA(state string) bool {
+	return state == repositories.StateResolved || state == repositories.StateClosed
+}
+
+func pausedReason(state string) string {
+	if pausedSLA(state) {
+		return state
+	}
+	return ""
 }
 
 // ProcessSLA walks the open Incident main tickets and sends the pending notices.

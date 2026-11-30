@@ -8,9 +8,9 @@ The general XLSX export is Administrator-only and contains two sheets, one per r
 
 ## 1. Purpose
 
-The Dashboard offers an operational reading, not an evaluation of people or a contractual
-SLA system. It makes it possible to detect load, urgency, age and trend only through aggregated
-statistics. It does not list or open individual tickets and does not send notices or emails.
+The Dashboard offers an operational reading, not an evaluation of people or an external contractual
+system. It makes it possible to detect load, urgency, age, SLA compliance and trend only through
+aggregated statistics. It does not list or open individual tickets and does not send notices or emails.
 
 ## 2. Access and scope
 
@@ -34,7 +34,8 @@ real time. Category and assignee remain as breakdowns, not as filters.
 ## 4. Indicators
 
 The header shows open, open critical, overdue, average first response time,
-average resolution time and reopenings. Each one compares with the immediately preceding period
+average resolution time and reopenings. A separate SLA section shows first-resolution and closure
+compliance. Each one compares with the immediately preceding period
 of equal length.
 
 Open means any status other than closed. A missing value is presented with a dash; empty series travel as empty lists, never as `null`;
@@ -59,7 +60,22 @@ a ticket awaiting a response says No response. Averages never turn absences into
 An open ticket is overdue when it exceeds, in running hours, the threshold of its priority. The initial
 values are critical 4 h, high 24 h, medium 72 h and low 168 h. Only the Administrator modifies them in the
 Reporting card in Settings; the teams only consult them. They are operational criteria, not a
-formal contractual SLA or a compliance percentage. It is also the base of the SLA warning worker.
+formal contractual SLA in itself. It is also the base of the SLA warning worker. The SLA reporting
+snapshots are stored separately and do provide compliance metrics.
+
+## 6.1 SLA compliance
+
+The Dashboard reports SLA compliance from `ticket_sla_metrics`, not from the current settings:
+
+- **First resolution:** first `resolved` event.
+- **Closure:** last `closed` event.
+
+For each milestone it shows tickets within the SLA, outside it, the compliance percentage and the
+average active time and overtime. A ticket counts once per milestone and period. The metrics use the
+event date, respect the same permissions and filters as the other aggregates, and remain unavailable
+when there is no data. Reopening keeps the first-resolution result and clears the closure milestone
+until the ticket closes again. Tickets created before the snapshot table existed have no metrics;
+they are shown as unavailable and stay out of the averages.
 
 ## 7. Charts
 
@@ -91,7 +107,8 @@ operational detail continues exclusively in the inboxes and detail views of the 
 
 The only export is an XLSX workbook of aggregated data with six sheets: Summary, Time series,
 Status, Priority, Category and Assignee. Sheet names, headers and translatable values use
-the global language. Summary includes the period, the four applied filters and the six indicators.
+the global language. Summary includes the period, the four applied filters, the operational
+indicators and the SLA compliance metrics.
 The other sheets contain exactly the visible aggregates; they add no hidden comparison or ticket
 rows.
 
@@ -111,9 +128,10 @@ are checked in the eight themes. Everything works with a keyboard, a screen read
 
 ## 11. Out of scope
 
-It does not include individual productivity, goals, contractual SLA, alerts, emails, real time,
-report scheduling, CSV, PDF, personal preferences, User access or any detail
-of or access to individual tickets.
+It does not include individual productivity, goals, alerts, emails, real time, report scheduling,
+CSV, PDF, personal preferences, User access or any detail of or access to individual tickets. SLA
+compliance is limited to Incident principal tickets and the two persisted milestones: first
+resolution and definitive closure.
 
 ## 12. Required verification
 

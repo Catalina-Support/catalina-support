@@ -215,7 +215,7 @@ describe('TicketView', () => {
   it('uses the full width only when it shows the conversation without the side panel', () => {
     const individual = montar('support');
     const rejillaIndividual = (individual.nativeElement as HTMLElement).querySelector(
-      'article > div.grid',
+      'article > div',
     );
     expect(rejillaIndividual?.className).toContain('lg:grid-cols-[2fr_1fr]');
     expect(rejillaIndividual?.className).not.toContain('grid-cols-1');
@@ -226,8 +226,8 @@ describe('TicketView', () => {
     double.componentRef.setInput('onlyTheConversation', true);
     double.detectChanges();
 
-    const rejillaDouble = (double.nativeElement as HTMLElement).querySelector('article > div.grid');
-    expect(rejillaDouble?.className).toContain('grid-cols-1');
+    const rejillaDouble = (double.nativeElement as HTMLElement).querySelector('article > div');
+    expect(rejillaDouble?.className).toContain('flex flex-col');
     expect(rejillaDouble?.className).not.toContain('lg:grid-cols-[2fr_1fr]');
   });
 

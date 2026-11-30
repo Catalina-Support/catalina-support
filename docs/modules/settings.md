@@ -230,6 +230,10 @@ exists is **a service function**, which is what `docs/modules/tickets.md` alread
 sidebar and on the Settings screen, and **an Administrator can replace it** with their
 institution's.
 
+The settings language and the brand also define the installable application: its name and
+description follow `language`, and its icon uses the site-icon → light logo → dark logo → factory
+cascade. The complete PWA contract is in [`docs/pwa.md`](../pwa.md).
+
 ### 5.1 Two slots, both optional
 
 A logo works for a light background or for a dark one, almost never for both: one with dark ink

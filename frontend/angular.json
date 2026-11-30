@@ -28,6 +28,7 @@
           },
           "configurations": {
             "production": {
+              "serviceWorker": "ngsw-config.json",
               "budgets": [
                 {
                   "type": "initial",
@@ -55,6 +56,8 @@
           "options": {
             "allowedHosts": [
               "dev.catalina-support.com",
+              "localhost",
+              "127.0.0.1",
               "frontend",
               "frontend.localhost"
             ],

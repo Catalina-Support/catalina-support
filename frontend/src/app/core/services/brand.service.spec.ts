@@ -77,6 +77,35 @@ describe('BrandService', () => {
     expect(brand.name()).toBe('Ayuntamiento de Ávila');
   });
 
+  it('updates the manifest and Apple metadata from the brand', async () => {
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush({
+      ...brandWithName('Ayuntamiento de Ávila'),
+      language: 'es',
+      environmentDevelopment: true,
+      settingsVersion: 7,
+      siteIconRaster: true,
+      logo: {
+        light: { filled: true },
+        dark: { filled: false },
+        siteIcon: { filled: true },
+      },
+      logoVersion: 'stamp',
+    });
+    await load;
+
+    const manifest = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    const apple = document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+    const title = document.head.querySelector<HTMLMetaElement>(
+      'meta[name="apple-mobile-web-app-title"]',
+    );
+    expect(manifest?.getAttribute('href')).toBe('/api/settings/manifest.webmanifest?v=7');
+    expect(apple?.getAttribute('href')).toBe(
+      '/api/settings/brand/site-icon?size=180&v=stamp',
+    );
+    expect(title?.content).toBe('Mesa de ayuda (dev)');
+  });
+
   // Without a backend —or with an installation that does not answer— the application keeps working and
   // the tab does not go blank: the factory name is shown.
   it('without branding, the factory name remains', async () => {

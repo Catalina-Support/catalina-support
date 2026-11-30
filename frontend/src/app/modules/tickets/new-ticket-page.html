@@ -1,9 +1,5 @@
 @if (toast(); as messageToast) {
-  <app-toast
-    [message]="messageToast"
-    [labelClose]="t().comun.cerrar"
-    (closed)="toast.set(null)"
-  />
+  <app-toast [message]="messageToast" [labelClose]="t().comun.cerrar" (closed)="toast.set(null)" />
 }
 
 <main class="mx-auto flex max-w-3xl flex-col gap-6">
@@ -48,23 +44,52 @@
     -->
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); create()">
       @if (canChooseType()) {
-        <app-select
-          identificador="ticket-tipo"
-          [label]="t().tickets.tipoSolicitud"
-          [options]="optionsOfType()"
-          [value]="typeChosen()"
-          (valueChange)="chooseType($event)"
-        />
+        <fieldset class="flex flex-col gap-2">
+          <legend class="text-sm font-medium text-texto">{{ t().tickets.tipoSolicitud }}</legend>
+          <div class="grid gap-2 sm:grid-cols-2" role="radiogroup">
+            @for (type of typesAvailable(); track type.code) {
+              <button
+                type="button"
+                role="radio"
+                class="rounded-lg border p-3 text-left transition-colors"
+                [class]="
+                  typeChosen() === type.code
+                    ? 'border-primario bg-primario/5'
+                    : 'border-borde-fuerte hover:bg-superficie-suave'
+                "
+                [attr.aria-checked]="typeChosen() === type.code"
+                (click)="chooseType(type.code)"
+              >
+                <span class="block text-sm font-semibold text-texto">{{
+                  type.code === 'development'
+                    ? t().tickets.tipoDesarrollo
+                    : t().tickets.tipoIncidente
+                }}</span>
+                <span class="mt-1 block text-xs text-apagado">{{
+                  type.code === 'development'
+                    ? t().tickets.tipoDesarrolloInfo
+                    : t().tickets.tipoIncidenteInfo
+                }}</span>
+              </button>
+            }
+          </div>
+        </fieldset>
       } @else if (typesAvailable().length === 1) {
         <p class="text-sm text-apagado">
           {{ t().tickets.tipoSolicitud }}:
-          <strong>{{ typeChosen() === 'development' ? t().tickets.tipoDesarrollo : t().tickets.tipoIncidente }}</strong>
+          <strong>{{
+            typeChosen() === 'development' ? t().tickets.tipoDesarrollo : t().tickets.tipoIncidente
+          }}</strong>
         </p>
       }
 
       <app-notice
         variant="informacion"
-        [text]="typeChosen() === 'development' ? t().tickets.tipoDesarrolloInfo : t().tickets.tipoIncidenteInfo"
+        [text]="
+          typeChosen() === 'development'
+            ? t().tickets.tipoDesarrolloInfo
+            : t().tickets.tipoIncidenteInfo
+        "
       />
 
       <app-field
@@ -137,7 +162,11 @@
       <app-editor-with-attachments
         #descriptionEditor
         identificador="ticket-descripcion"
-        [label]="typeChosen() === 'development' ? t().tickets.campoDescripcionJustificacion : t().tickets.campoDescripcion"
+        [label]="
+          typeChosen() === 'development'
+            ? t().tickets.campoDescripcionJustificacion
+            : t().tickets.campoDescripcion
+        "
         [texts]="editorTexts()"
         [disabled]="working()"
         [value]="description()"
@@ -179,7 +208,9 @@
         />
       }
 
-      <div>
+      <div
+        class="sticky bottom-0 -mx-1 flex flex-wrap items-center gap-3 border-t border-borde bg-superficie px-1 py-3"
+      >
         <app-button
           type="submit"
           [text]="t().tickets.crear"
@@ -187,10 +218,17 @@
           [working]="working()"
           [disabled]="
             !canCreateTicket() ||
+            !subject().trim() ||
             (isDevelopment() ? loadingSystemList() || !systemChosen() : loadingCategories()) ||
             (!isDevelopment() && subcategoryRequired() && !subcategoryChosen())
           "
         />
+        <a
+          routerLink="/my-tickets"
+          class="inline-flex min-h-11 items-center rounded-md border border-borde-fuerte px-4 text-sm text-texto hover:bg-superficie-suave"
+        >
+          {{ t().tickets.cancelar }}
+        </a>
       </div>
     </form>
   </app-card>

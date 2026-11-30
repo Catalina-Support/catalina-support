@@ -26,7 +26,7 @@
       <app-icon name="menu" />
     </button>
 
-    <app-logo size="menu" />
+    <app-logo size="menu" [withoutFrame]="true" />
     <span class="truncate text-sm font-medium text-texto">{{ installationName() }}</span>
   </header>
 
@@ -58,7 +58,7 @@
     "
   >
     <!-- Area 1: the product. It is the only part that never moves. -->
-    <div class="relative flex flex-col items-center gap-2 border-b border-borde py-3">
+    <div class="relative flex flex-col items-center gap-1 border-b border-borde py-3">
       @if (collapsedEffective()) {
         <button
           type="button"
@@ -69,9 +69,9 @@
           <app-icon name="plegar" />
         </button>
 
-        <app-logo size="menu" />
+        <app-logo size="menu" [withoutFrame]="true" />
       } @else {
-        <app-logo size="menu-grande" />
+        <app-logo size="menu-grande" [withoutFrame]="true" />
 
         <span class="w-full break-words text-center text-sm font-semibold text-texto">{{
           installationName()
@@ -117,9 +117,7 @@
         >
           <app-icon [name]="entry.icon" />
           <!-- When collapsed, the text leaves the view but remains available to anyone who cannot see the screen. -->
-          <span [class]="collapsedEffective() ? 'sr-only' : 'truncate'">{{
-            labelOf(entry)
-          }}</span>
+          <span [class]="collapsedEffective() ? 'sr-only' : 'truncate'">{{ labelOf(entry) }}</span>
         </a>
       }
     </nav>
@@ -179,7 +177,9 @@
           (click)="askByTheExit()"
         >
           <app-icon name="salir" />
-          <span [class]="collapsedEffective() ? 'sr-only' : 'truncate'">{{ t().sesion.salir }}</span>
+          <span [class]="collapsedEffective() ? 'sr-only' : 'truncate'">{{
+            t().sesion.salir
+          }}</span>
         </button>
 
         @if (!collapsedEffective() && versionOfSystem(); as version) {
@@ -244,4 +244,56 @@
 
     <router-outlet />
   </main>
+  <app-dialog
+    [title]="t().menu.atajosTitulo"
+    [open]="shortcutsOpen()"
+    (closed)="shortcutsOpen.set(false)"
+  >
+    <div class="flex flex-col gap-2 text-sm text-texto">
+      <p>
+        <kbd class="rounded border border-borde-fuerte px-1">Ctrl/Cmd + K</kbd> ·
+        {{ t().menu.atajoBuscar }}
+      </p>
+      <p>
+        <kbd class="rounded border border-borde-fuerte px-1">/</kbd> · {{ t().menu.atajoBuscar }}
+      </p>
+      <p>
+        <kbd class="rounded border border-borde-fuerte px-1">n</kbd> · {{ t().menu.atajoNuevo }}
+      </p>
+      <p>
+        <kbd class="rounded border border-borde-fuerte px-1">g d</kbd> ·
+        {{ t().menu.atajoDashboard }}
+      </p>
+      <p>
+        <kbd class="rounded border border-borde-fuerte px-1">g t</kbd> · {{ t().menu.atajoTickets }}
+      </p>
+      <p>
+        <kbd class="rounded border border-borde-fuerte px-1">?</kbd> · {{ t().menu.atajoAyuda }}
+      </p>
+    </div>
+  </app-dialog>
+
+  <app-dialog
+    [title]="t().comun.cambiosTitulo"
+    [open]="pendingChanges.asking()"
+    (closed)="pendingChanges.answer(false)"
+  >
+    <div class="flex flex-col gap-4">
+      <p class="text-sm text-apagado">{{ t().comun.cambiosTexto }}</p>
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().comun.seguirEditando"
+          (clicked)="pendingChanges.answer(false)"
+        />
+        <app-button [text]="t().comun.descartarCambios" (clicked)="pendingChanges.answer(true)" />
+      </div>
+    </div>
+  </app-dialog>
+
+  <app-command-palette
+    [open]="paletteOpen()"
+    [links]="paletteLinks()"
+    (close)="paletteOpen.set(false)"
+  />
 </div>

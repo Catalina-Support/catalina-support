@@ -59,6 +59,10 @@
       it moved to the beginning of the row, to the left of the number, and it is only an icon.
     -->
     <div class="flex flex-wrap items-center gap-3">
+      @if (detailUnique()?.ticket?.sla; as sla) {
+        <app-sla-account class="ml-auto" [sla]="sla" />
+      }
+
       @if (thereAreInternal()) {
         <app-switch
           [label]="t().tickets.vistaEtiqueta"
@@ -76,12 +80,11 @@
         />
       }
 
-      @if (isAdministrator() && detailUnique(); as detail) {
-        <app-button
-          variant="secundario"
-          [text]="t().tickets.reclasificar"
-          [disabled]="reclassifying()"
-          (clicked)="openReclassification()"
+      @if (isAdministrator() && detailUnique()) {
+        <app-action-menu
+          [label]="t().tickets.moreActions"
+          [items]="reclassifyActions()"
+          (chosen)="openReclassification()"
         />
       }
     </div>
@@ -191,7 +194,10 @@
             <app-button
               [text]="t().tickets.confirmarReclasificacion"
               [working]="reclassifying()"
-              [disabled]="!reclassifyReason().trim() || (reclassifyType() === 'development' ? !reclassifySystem() : !reclassifyCategory())"
+              [disabled]="
+                !reclassifyReason().trim() ||
+                (reclassifyType() === 'development' ? !reclassifySystem() : !reclassifyCategory())
+              "
               (clicked)="confirmReclassification()"
             />
           </div>

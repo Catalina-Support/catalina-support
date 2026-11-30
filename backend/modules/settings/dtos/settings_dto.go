@@ -182,19 +182,21 @@ type BrandResponse struct {
 	// Version is the software version, **without the `v`**: the interface adds the `v`. It goes here because
 	// the brand is what the application requests at startup, and that way the menu and the login screen
 	// have it without a second call (docs/modules/settings.md, section 5.9).
-	Version           string    `json:"version"`
-	License           string    `json:"license"`
-	SourceURL         string    `json:"sourceUrl"`
-	Development       bool      `json:"development"`
-	Language          string    `json:"language"`
-	SettingsVersion   int64     `json:"settingsVersion"`
-	PrimaryColor      string    `json:"primaryColor"`
-	Colors            ColorsDto `json:"colors"`
-	Logo              BrandDto  `json:"logo"`
-	LogoVersion       string    `json:"logoVersion"`
-	SharedEnvironment bool      `json:"sharedEnvironment"`
-	SharedNotice      string    `json:"sharedNotice"`
-	SharedReset       string    `json:"sharedReset"`
+	Version                string    `json:"version"`
+	License                string    `json:"license"`
+	SourceURL              string    `json:"sourceUrl"`
+	Development            bool      `json:"development"`
+	EnvironmentDevelopment bool      `json:"environmentDevelopment"`
+	Language               string    `json:"language"`
+	SettingsVersion        int64     `json:"settingsVersion"`
+	PrimaryColor           string    `json:"primaryColor"`
+	Colors                 ColorsDto `json:"colors"`
+	Logo                   BrandDto  `json:"logo"`
+	SiteIconRaster         bool      `json:"siteIconRaster"`
+	LogoVersion            string    `json:"logoVersion"`
+	SharedEnvironment      bool      `json:"sharedEnvironment"`
+	SharedNotice           string    `json:"sharedNotice"`
+	SharedReset            string    `json:"sharedReset"`
 }
 
 // ColorsDto are the four values of the institutional color, already resolved.
@@ -272,15 +274,16 @@ func NewSettingsResponse(config services.Config) SettingsResponse {
 // NewBrandResponse builds what is shown on the login screen.
 func NewBrandResponse(public services.Public) BrandResponse {
 	return BrandResponse{
-		Name:            public.Name,
-		Version:         public.Version,
-		License:         public.License,
-		SourceURL:       public.SourceURL,
-		Development:     public.Development,
-		Language:        public.Language,
-		SettingsVersion: public.SettingsVersion,
-		TimeZone:        public.TimeZone,
-		PrimaryColor:    public.Colors.Light,
+		Name:                   public.Name,
+		Version:                public.Version,
+		License:                public.License,
+		SourceURL:              public.SourceURL,
+		Development:            public.Development,
+		EnvironmentDevelopment: public.EnvironmentDevelopment,
+		Language:               public.Language,
+		SettingsVersion:        public.SettingsVersion,
+		TimeZone:               public.TimeZone,
+		PrimaryColor:           public.Colors.Light,
 		Colors: ColorsDto{
 			Light:     public.Colors.Light,
 			Dark:      public.Colors.Dark,
@@ -293,6 +296,7 @@ func NewBrandResponse(public services.Public) BrandResponse {
 			Dark:     LogoDto{Filled: public.HasDark},
 			SiteIcon: LogoDto{Filled: public.HasSiteIcon},
 		},
+		SiteIconRaster:    public.SiteIconRaster,
 		LogoVersion:       public.LogoVersion,
 		SharedEnvironment: public.SharedEnvironment,
 		SharedNotice:      public.SharedNotice,

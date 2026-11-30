@@ -63,7 +63,7 @@
 
                     <span class="flex flex-wrap items-center gap-2 text-xs">
                       <span class="text-apagado">
-                        {{ category.tickets }} {{ t().tickets.total }}
+                        {{ ticketsCount(category.tickets) }}
                       </span>
 
                       <!-- A retired one is still shown: it classifies tickets, and that must be visible. -->
@@ -85,35 +85,11 @@
 
                   <div class="flex flex-wrap gap-2">
                     @if (isAdministrator()) {
-                      <app-button
-                        variant="secundario"
-                        [text]="t().tickets.renombrarCategoria"
-                        [disabled]="working()"
-                        (clicked)="startRenamed(category)"
+                      <app-action-menu
+                        [label]="t().tickets.moreActions"
+                        [items]="categoryActions(category)"
+                        (chosen)="runCategoryAction(category, $event)"
                       />
-                    }
-
-                    <!--
-                      **The catalog is maintained only by the Administrator** (decision 83, which corrects 64 and
-                      73): create, rename and retire. They are not shown to Support —who does see the catalog, to
-                      use it—: the interface does not offer what the backend would reject.
-                    -->
-                    @if (isAdministrator()) {
-                      @if (category.active) {
-                        <app-button
-                          variant="secundario"
-                          [text]="t().tickets.retirarCategoria"
-                          [disabled]="working()"
-                          (clicked)="remove(category)"
-                        />
-                      } @else {
-                        <app-button
-                          variant="secundario"
-                          [text]="t().tickets.reactivarCategoria"
-                          [disabled]="working()"
-                          (clicked)="reactivate(category)"
-                        />
-                      }
                     }
                   </div>
                 }
@@ -158,14 +134,18 @@
                             <span class="text-sm text-texto">{{ subcategory.name }}</span>
                             <span class="flex flex-wrap items-center gap-2 text-xs">
                               <span class="text-apagado">
-                                {{ subcategory.tickets }} {{ t().tickets.total }}
+                                {{ ticketsCount(subcategory.tickets) }}
                               </span>
                               @if (subcategory.active) {
-                                <span class="inline-flex items-center rounded border border-exito px-1.5 py-0.5 text-exito">
+                                <span
+                                  class="inline-flex items-center rounded border border-exito px-1.5 py-0.5 text-exito"
+                                >
                                   {{ t().tickets.subcategoriaActiva }}
                                 </span>
                               } @else {
-                                <span class="inline-flex items-center rounded border border-borde px-1.5 py-0.5 text-apagado">
+                                <span
+                                  class="inline-flex items-center rounded border border-borde px-1.5 py-0.5 text-apagado"
+                                >
                                   {{ t().tickets.subcategoriaRetirada }}
                                 </span>
                               }
@@ -174,27 +154,11 @@
 
                           <div class="flex flex-wrap gap-2">
                             @if (isAdministrator()) {
-                              <app-button
-                                variant="secundario"
-                                [text]="t().tickets.renombrarSubcategoria"
-                                [disabled]="working()"
-                                (clicked)="startRenamedOfSubcategory(subcategory)"
+                              <app-action-menu
+                                [label]="t().tickets.moreActions"
+                                [items]="subcategoryActions(subcategory)"
+                                (chosen)="runSubcategoryAction(subcategory, $event)"
                               />
-                              @if (subcategory.active) {
-                                <app-button
-                                  variant="secundario"
-                                  [text]="t().tickets.retirarSubcategoria"
-                                  [disabled]="working()"
-                                  (clicked)="removeSubcategory(subcategory)"
-                                />
-                              } @else {
-                                <app-button
-                                  variant="secundario"
-                                  [text]="t().tickets.reactivarSubcategoria"
-                                  [disabled]="working()"
-                                  (clicked)="reactivateSubcategory(subcategory)"
-                                />
-                              }
                             }
                           </div>
                         }
@@ -275,7 +239,7 @@
                   <span class="flex flex-wrap items-center gap-2 text-xs">
                     @if (label.tickets) {
                       <span class="text-apagado">
-                        {{ label.tickets }} {{ t().tickets.total }}
+                        {{ tagsCount(label.tickets) }}
                       </span>
                     } @else {
                       <span class="text-apagado">{{ t().tickets.etiquetaSinTickets }}</span>
@@ -285,24 +249,10 @@
 
                 <div class="flex flex-wrap gap-2">
                   @if (isAdministrator()) {
-                    <app-button
-                      variant="secundario"
-                      [text]="t().tickets.renombrarEtiqueta"
-                      [disabled]="working()"
-                      (clicked)="startRenamedOfLabel(label)"
-                    />
-                  }
-
-                  <!--
-                    **Retiring a tag is only for the Administrator** (decision 83): it removes it from all
-                    tickets that carry it, and the button is not shown to Support.
-                  -->
-                  @if (isAdministrator()) {
-                    <app-button
-                      variant="secundario"
-                      [text]="t().tickets.retirarEtiqueta"
-                      [disabled]="working()"
-                      (clicked)="openRemovalOfLabel(label)"
+                    <app-action-menu
+                      [label]="t().tickets.moreActions"
+                      [items]="labelActions()"
+                      (chosen)="runLabelAction(label, $event)"
                     />
                   }
                 </div>
