@@ -17,7 +17,7 @@ collects what I proposed.
 | | Development | Production |
 | --- | --- | --- |
 | **Domain** | `dev.catalina-support.com` | `support.example.com` |
-| **Ports** | frontend 11001, backend 11002, database 11003 | frontend 31001, backend 31002, database 31003 |
+| **Ports** | frontend 11001, backend 11002, database 11003 | static `FRONTEND_STATIC_PATH`, backend 31002, database 31003 |
 | **Code** | Mounted as a volume: it is edited and the container reloads | **Built artifacts** in `/srv/catalina-support` |
 | **Reload** | Angular and `air` reload on save | It has to be deployed |
 | **Database** | Compose volume, it can be wiped without thinking | Real data: **the migration is applied only once**, when 1.0.0 closes |
@@ -194,8 +194,11 @@ docker compose -f ai.yml down       # el volumen del modelo se queda
 **Why separate**: the administrator downloads, activates and supervises `llama-server` without accessing the Docker
 socket. `dev.yml` creates `catalina-support-ai-dev` and `prod.yml` creates
 `catalina-support-ai-prod`; `ai.yml` joins the corresponding network through `AI_NETWORK_NAME`.
-Its projects and volumes also carry a name per environment (`AI_PROJECT_NAME` and
-`AI_MODELS_VOLUME`), so development and production do not share models or secrets. The
+Its projects, volumes and container name also carry a name per environment
+(`AI_PROJECT_NAME`, `AI_MODELS_VOLUME` and `AI_CONTAINER_NAME`), so development and production
+do not share models or secrets. Development keeps `dev_catalina_ai`; the production script sets
+`prod_catalina_ai`, and `config/env/prod.env.example` carries the same production names for a
+direct `ai.yml` run. The
 backend reaches it by service name and the administrator does not publish ports to the
 machine.
 
@@ -221,26 +224,27 @@ entering the container.
 
 ## 4. Production
 
-> **Note (2026-09-30):** this flow **changed** —the volume paths in `prod.yml` became
-> relative to the file itself, `scripts/prod-build.sh` publishes the compose and `config/` into the
-> deployment folder and the deployment is run from there, and the ports are no longer bound to `127.0.0.1`—, but
-> **the section is not brought up to date yet**: the production deployment **remains parked** until the
-> product is finished. What is read below describes the deployment **already done** on 2026-09-25, not the
-> state of today. It will be brought up to date when the deployment is resumed.
+> **Current production shape (2026-11-30):** the volume paths in `prod.yml` are relative to the
+> file itself and the deployment is run from the deployment folder. The build contexts are the
+> repository, injected through a temporary override; only artifacts and configuration are published.
+> The frontend is static and served by the host web server from `FRONTEND_STATIC_PATH`; it has no
+> container. Backend and database ports bind to `127.0.0.1`, and the PostgreSQL volume is external
+> and stable. The deployment remains a deliberate, separate operation; the historical notes below
+> describe the 2026-09-25 run and are kept as context.
 
 ### 4.1 How it is put together
 
-«Thin» containers: the runtime lives in base images and **the code is built artifacts** in
-`/srv/catalina-support` (frontend, backend, `_logs`, `_files`). The `builder_*` of `prod.yml`
-exist to build and publish, and **they are not brought up with `up`**: they are under the `build` profile.
+«Thin» containers: the backend runtime lives in a base image and the frontend is **static files**
+in `FRONTEND_STATIC_PATH`. The `builder_*` of `prod.yml` build and publish and **are not brought up
+with `up`**: they are under the `build` profile. The host web server (nginx or equivalent) serves
+the static path and proxies `/api/` to `127.0.0.1:31002`.
 
 ### 4.2 The deployment, step by step
 
-> **Finding of 2026-10-02:** the following steps keep the record of the historical deployment;
-> they are not today a reproducible walkthrough from scratch. `prod-build.sh` uses the compose published in the
-> artifacts folder to build, but it does not copy there the sources the Dockerfiles ask for.
-> The output path remains fixed at `/srv/catalina-support`. The behavior fix
-> requires an approved proposal and production remains parked.
+> **Build context:** the script writes a temporary `$OUT_DIR/.prod-build.override.yml` that points
+> `builder_frontend`, `builder_backend` and `backend` at the repository, while their output volumes
+> remain in `$OUT_DIR`. The override is deleted by a trap on exit. The deployment folder does not
+> contain source code.
 
 
 A script, `scripts/prod-build.sh`, with the same script as Calibyou's. **It is written and tested**
@@ -251,15 +255,17 @@ A script, `scripts/prod-build.sh`, with the same script as Calibyou's. **It is w
 2. **Rotates the previous artifact** of each component to `<name>_prev`, **by copy and not by
    move**, because the directory is mounted in the containers: renaming it would leave them
    pointing to the old inode.
-3. **Builds the builder image and publishes** with
-   `docker compose -f prod.yml --profile build build builder_<name>` and then
-   `… --profile build run --rm builder_<name>`.
+3. **Builds the builder image and publishes** with the deployment compose plus the temporary
+   override: `docker compose -f "$OUT_DIR/prod.yml" -f "$OUT_DIR/.prod-build.override.yml"
+   --profile build build builder_<name>`, then `run --rm builder_<name>`. The build
+   context is the repository; the frontend output is `FRONTEND_STATIC_PATH` and the backend output
+   is the deployment folder.
    - **Both steps are mandatory, and the first is the one that gets forgotten**: `run` only builds the
      image if it **does not exist**, so from the second deployment on it would reuse the one from the previous
      time and **would publish the old artifact without saying anything**. It was discovered on 2026-09-26, when
      replacing the factory logos: the published artifact still brought the old ones, and the
      closed domain (503) was what prevented it from being noticed in production.
-4. **Verifies that the artifact exists** before continuing: `frontend/index.html` and
+4. **Verifies that the artifact exists** before continuing: `FRONTEND_STATIC_PATH/index.html` and
    `backend/catalina-support` executable. If missing, it stops without deploying.
 5. **Copies the third-party notices**: `THIRD_PARTY_NOTICES.md` and `third_party_licenses/` are left
    inside each built artifact. This copy is implemented and its real check remains
@@ -267,8 +273,11 @@ A script, `scripts/prod-build.sh`, with the same script as Calibyou's. **It is w
 6. **Writes `BUILD_INFO`** in `/srv/catalina-support` with the commit, the branch, whether the tree
    was dirty, the date and which artifacts were built. It is the answer to "what is deployed
    right now?" without guessing.
-7. **Deploys**: `docker compose -f prod.yml up -d` and **restarts the backend**. The frontend is not
-   restarted: the nginx container reads the static files from disk on every request.
+7. **Deploys**: creates the external `catalina_support_prod_database` volume if it does not exist,
+   runs the migration, then `docker compose -f prod.yml up -d` and **restarts the backend**.
+   There is no frontend container; the host web server reads the static files from
+   `FRONTEND_STATIC_PATH`. Reload that server if it caches the directory listing. The external
+   volume survives `docker compose down -v`.
 
 ```bash
 ./scripts/prod-build.sh                 # construye, publica y despliega
@@ -276,13 +285,44 @@ A script, `scripts/prod-build.sh`, with the same script as Calibyou's. **It is w
 ./scripts/prod-build.sh --only backend  # un solo componente
 ```
 
+### 4.2.1 Serve the static frontend
+
+`FRONTEND_STATIC_PATH` is the contract between the build and the web server. The default is
+`/srv/catalina-support/frontend`; it can be set in `config/env/prod.env` or exported before running
+the script. It must be the **same directory** used by the `root` directive of the server.
+
+With nginx on the host:
+
+```nginx
+root /srv/catalina-support/frontend;
+index index.html;
+
+location / {
+    try_files $uri $uri/ /index.html;
+}
+
+location /api/ {
+    proxy_pass http://127.0.0.1:31002;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+The complete vhost is `config/nginx/catalina-support-prod.conf`; adjust its `root` if the variable
+points to another directory. Another server (Caddy, Apache, a CDN origin) must do the same: serve
+the files, fall back to `index.html` for SPA routes, and reverse-proxy `/api/` to the backend.
+The backend must be running; nginx does not connect to the database.
+
 - **An artifact built from a dirty tree does not correspond to any commit**, and that is why the
   script warns **and writes it in `BUILD_INFO`**: the first deployment was done that way, with the tree
   uncommitted, and that is stated there so that nobody confuses it with the published version.
 - **The `prod.yml` and the production environment live in the repository**, and what is in
-  `/srv/catalina-support` is the built code. That is what `prod.yml` mounts, and it is what
-  any script that talks to production has to know (it was fixed that way in
-  `scripts/backup-db.sh`, section 6).
+  the deployment folder is the backend artifact and its configuration; the frontend is static at
+  `FRONTEND_STATIC_PATH`. Any script that talks to production has to know both locations (it was
+  fixed that way in `scripts/backup-db.sh`, section 6).
 
 ### 4.3 After deploying
 
@@ -293,6 +333,8 @@ A script, `scripts/prod-build.sh`, with the same script as Calibyou's. **It is w
 docker compose -f prod.yml ps                                  # los tres arriba y la base sana
 curl -s https://support.example.com/api/health       # {"database":"ok","status":"ok"}
 curl -sI https://support.example.com/ | head -1      # 200 y la CSP de producción
+# If nginx is being validated before opening the domain:
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
 3. **Look at the logs** of the backend, which is where `go-logs` tells what has happened:
@@ -318,6 +360,12 @@ writing another one that reverts it. That is why the migration is applied **afte
 code starts, and not before.
 
 ### 4.5 The first time: done on 2026-09-25, and what is missing
+
+> **Migration note (2026-11-30):** the old production frontend container is no longer part of
+> `prod.yml`. On an installation coming from that shape, stop and remove the old
+> `prod_catalina_frontend` container once, install the host vhost pointing at
+> `FRONTEND_STATIC_PATH`, and keep only backend, database and the external AI engine in Compose.
+> Do not leave the old container serving port 31001.
 
 It is a normal deployment, with three things that only happen once. **Two are done and verified**:
 
@@ -797,7 +845,7 @@ The matrix combines Spanish and English, factory light and dark, and 1440×900, 
 
 The inventory is obtained first, without fixing while walking a screen. Then it is fixed by priority and the affected matrix is repeated. The stable checks enter the component or Playwright tests; the manual review records what cannot be expressed with a reliable assertion. Closing requires frontend unit tests, Playwright on the approved matrix, `git diff --check` and zero open visual or accessibility findings.
 
-The final cleanup uses the explicit names of the disposable project and removes containers, network, database, attachments, logs and caches. No deployment is run, the domain is not opened and the known finding of `prod-build.sh` is not fixed in this block.
+The final cleanup uses the explicit names of the disposable project and removes containers, network, database, attachments, logs and caches. No deployment is run and the domain is not opened; the production build context, loopback ports and external volume are covered by the production procedure and its documentation.
 
 The real run used the Compose project `catalina-support-block6`. It first walked `/setup` on an empty database and then applied the official seeder: 11 accounts, 25 tickets and 5 attachments. The reproducible audit found and allowed fixing a single overflow in `/users`; the affected repeat and the 220 unit tests passed. The canonical run ended with **180 E2E cases passed and 38 expected skips**. The isolated project was removed with its volumes and production remained untouched.
 
@@ -1281,9 +1329,8 @@ settings when changing the set. The resolved Compose configuration contains only
 > finished, so **this runbook is not rewritten now**: section 4 carries a **note** saying that its flow
 > **changed on 2026-09-30** —the paths in `prod.yml` became relative to the file itself,
 > `scripts/prod-build.sh` publishes the compose and `config/` into the deployment folder and runs the
-> compose from there, and the ports are no longer bound to `127.0.0.1`— and that **it will be brought
-> up to date when the deployment is resumed**. What is in the section describes the deployment
-> **already done** on 2026-09-25.
+> compose from there; the build contexts come from the repository, the ports are bound to
+> `127.0.0.1` and the database volume is external.
 >
 > **Amended on 2026-09-30 (fifth time, and corrected the same day)**: **the network shared with the AI
 > engine is created by the environment**, and the engine **joins it**. The containers of `dev.yml`, `prod.yml` and

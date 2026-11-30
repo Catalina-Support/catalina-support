@@ -45,14 +45,14 @@ Notes on the versions:
 
 ```text
 navegador
-  -> nginx (vhost; enruta /api/ al backend y el resto al frontend)
-      -> contenedor frontend: Angular 22 (SPA)
-          -> /api/<módulo>/...
-      -> contenedor backend: Go (net/http) + GORM
-          -> contenedor database: PostgreSQL 18
+  -> nginx del host (sirve la SPA y enruta /api/ al backend)
+      -> FRONTEND_STATIC_PATH: build estático de Angular 22
+      -> backend: Go (net/http) + GORM, contenedor
+          -> database: PostgreSQL 18, contenedor
 ```
 
-A single backend, a single database and a frontend, each in its container. There are no
+El frontend es estático y no tiene contenedor; nginx u otro servidor web del host publica
+`FRONTEND_STATIC_PATH` y hace de proxy para `/api/`. Hay un solo backend y una sola base.
 microservices, no queues and no cache in this version: if they were needed, they are proposed in
 their corresponding document.
 
@@ -393,7 +393,6 @@ Go and Node do not need to be installed on the machine: only Docker and nginx.
 │   └── nginx
 │       ├── catalina-support-dev.conf    # vhost de desarrollo
 │       ├── catalina-support-prod.conf   # vhost de producción
-│       └── frontend.prod.conf           # nginx del contenedor de frontend
 ├── backend
 ├── frontend
 ├── scripts                          # lo que se ejecuta en el servidor: las copias de la base
@@ -488,7 +487,7 @@ sudo nginx -t && sudo systemctl reload nginx
 | Environment | Domain | Vhost | Containers behind |
 | --- | --- | --- | --- |
 | Development | `dev.catalina-support.com` | `catalina-support-dev.conf` | frontend `11001`, backend `11002` |
-| Production | `support.example.com` | `catalina-support-prod.conf` | frontend `31001`, backend `31002` |
+| Production | `support.example.com` | `catalina-support-prod.conf` | static `FRONTEND_STATIC_PATH`, backend `127.0.0.1:31002` |
 
 - The frontend calls `/api/**` **relatively** and never to a host: the same code serves in development
   and in production without changes and without CORS.
@@ -530,20 +529,18 @@ sudo nginx -t && sudo systemctl reload nginx
 - Images **built** with two-stage Dockerfiles (compile and then run), not with the code mounted:
   - backend: `golang:1.27-alpine` compiles a static binary and the final image is `postgres:18-alpine` with the
     binary (no Go, no `air`, no source code).
-  - frontend: `node:24-alpine` compiles with `npm ci && npm run build` and the static result is served
-    by nginx inside the `frontend` container (port 31001).
-- The production vhost is already installed and with a certificate. While the postponement lasts the
-  domain responds **503 with a notice** («this version is still in development») instead of the 502
-  that nginx gives when there is nothing behind: a 502 looks like a broken website. The response keeps
-  the security headers and the strict CSP because the block does not declare its own `add_header` (if
-  it did, nginx would stop inheriting those of the server). `/api/` still points to the backend that
-  does not exist, so it returns 502: nobody consumes it during the pause and that way on deployment
-  day only one block has to be restored, which is commented in the vhost itself.
-- **The production deployment was done on 2026-09-25** with `prod.yml`, its Dockerfiles and
-  `frontend.prod.conf`, and remained **verified from the inside**; today it is **postponed** until the
-  product is finished (owner's decision, 2026-09-30). The deployment runbook is in
-  `docs/ambientes.md`, section 4. What is not touched is the nginx and TLS part of the previous
-  section: the certificates renew themselves and the vhost is already in place.
+  - frontend: `node:24-alpine` compiles with `npm ci && npm run build`; the static result is published
+    to `FRONTEND_STATIC_PATH` and served by nginx or an equivalent server on the host. There is
+    **no frontend container** in production.
+- The production vhost is the host nginx configuration: it serves the static build from
+  `FRONTEND_STATIC_PATH` with SPA fallback and proxies `/api/` to `127.0.0.1:31002`. The domain
+  remains deliberately unavailable until production is opened; installing the vhost is a separate
+  operation.
+- **The production deployment was done on 2026-09-25** with the containers and the frontend
+  vhost of that time; today it is **postponed** until the product is finished (owner's decision,
+  2026-09-30). The current procedure, with static `FRONTEND_STATIC_PATH` and the host web server,
+  is in `docs/ambientes.md`, section 4. The certificates renew themselves and the host vhost is
+  already prepared for that shape.
 
 ### Commands
 
@@ -734,17 +731,21 @@ postponed and is not part of this evidence.
 
 ### Exists but is NOT verified
 
-- **Reproducing the current deployment from scratch is blocked**: the script publishes the compose in
-  `/srv/catalina-support` and uses that folder as the build context, but the Dockerfiles need
-  `frontend/package*.json`, the frontend sources and the backend sources. The script does not publish
-  those sources. Finding by reading on 2026-10-02; it has not been run against production. A proposal
-  and approval are required before correcting its behavior.
+- **The deployment build context is the repository**: `scripts/prod-build.sh` publishes the compose
+  and `config/` into `/srv/catalina-support`, but builds through a temporary compose override whose
+  contexts point at the repository. Only artifacts and the deployment configuration live in the
+  deployment folder. The override is removed on exit, including when a build fails.
+- **Production ports are loopback-only**: `prod.yml` publishes `31002` and `31003` on
+  `127.0.0.1`; the frontend is static and has no port. Docker cannot bypass the host firewall and
+  expose PostgreSQL or the backend.
+- **The production database volume is external**: `catalina_support_prod_database` must exist before
+  `up`; `scripts/prod-build.sh` creates it idempotently. Compose never creates or deletes it, so
+  `docker compose down -v` does not destroy production data.
 
 
-- **The public production path, postponed**: the frontend container is up with its nginx, but **the
-  domain still responds 503 on purpose** and **the deployment is not resumed until the product is
-  finished** (owner's decision, 2026-09-30), so the public vhost and `config/nginx/frontend.prod.conf`
-  serving the application have not been tested.
+- **The public production path, postponed**: the host vhost is prepared for the static build and the
+  backend proxy, but **the domain is not opened until production is resumed** (owner's decision,
+  2026-09-30), so the public vhost has not been tested against a live production pair.
 
 ### Limitations and postponed work
 

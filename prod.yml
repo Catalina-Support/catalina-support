@@ -1,16 +1,18 @@
 name: catalina-support-prod
 
-# Production, shaped like Calibyou: "thin" containers (the runtime lives in
-# base images and the code is built artifacts) and the builders under the
-# "build" profile, which are NOT started with "up".
+# Production: "thin" containers for the backend and database, external nginx
+# (or equivalent) for the static frontend, and builders under the "build"
+# profile that are NOT started with "up".
 #
-#   docker compose -f prod.yml --profile build run --rm builder_backend
-#   docker compose -f prod.yml --profile build run --rm builder_frontend
-#   docker compose -f prod.yml up -d
+#   scripts/prod-build.sh --no-deploy   # builds from the repository and publishes here
+#   docker compose -f prod.yml up -d    # requires the external database volume
 #
-# PENDING: ports 31001-31003, the domain, TLS and the artifact paths
-# (/srv/catalina-support) must be confirmed in docs/ambientes.md before the
-# first deployment. This file has not been tested on a server yet.
+# The frontend is not a service: prod-build.sh publishes its static files to
+# FRONTEND_STATIC_PATH and the host web server serves them.
+#
+# Ports 31002 and 31003 bind to loopback; the host web server proxies /api/.
+# The frontend path is configured with FRONTEND_STATIC_PATH and documented in
+# docs/ambientes.md.
 #
 # Production deployment is POSTPONED until version 1.0 is closed (decision of the
 # maintainer, 2026-09-22): during development only the development environment
@@ -21,22 +23,9 @@ name: catalina-support-prod
 # 2026-09-30): thus deployment works from any folder and on any system, and there is
 # no machine path written in the repository. For that, **this file is copied to the deployment
 # folder** and deployment is run from there: `scripts/prod-build.sh` publishes it next to the
-# artifacts and `config/`, and brings the compose up **from that folder**. `./frontend` is then
-# `/srv/catalina-support/frontend`, which is exactly what it was before.
+# artifacts and `config/`, and brings the compose up **from that folder**. The frontend builder
+# writes to FRONTEND_STATIC_PATH; backend and database run from this compose.
 services:
-  frontend:
-    restart: always
-    container_name: prod_catalina_frontend
-    image: nginx:1.27-alpine
-    ports:
-      - 31001:31001
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-      - ./config/nginx/frontend.prod.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-
   backend:
     restart: always
     container_name: prod_catalina_backend
@@ -52,7 +41,7 @@ services:
       migrate:
         condition: service_completed_successfully
     ports:
-      - 31002:31002
+      - 127.0.0.1:31002:31002
     volumes:
       - ./backend:/app:ro
       - ./_logs:/logs
@@ -69,7 +58,7 @@ services:
     env_file:
       - ./config/env/prod.env
     ports:
-      - 31003:31003
+      - 127.0.0.1:31003:31003
     volumes:
       - database:/var/lib/postgresql
     healthcheck:
@@ -155,4 +144,7 @@ networks:
 
 volumes:
   database:
+    # The production database is never created or deleted by Compose: it is an external
+    # volume with a stable name, so `docker compose down -v` cannot remove real data.
+    external: true
     name: catalina_support_prod_database
