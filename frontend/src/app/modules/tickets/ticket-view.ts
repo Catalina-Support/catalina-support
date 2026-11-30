@@ -39,11 +39,7 @@ import { Select, type SelectOption } from '../../shared/components/select';
 import { Card } from '../../shared/components/card';
 import { ToastService } from '../../shared/components/toast';
 import { errorKey } from '../../shared/errors';
-import {
-  ActionsOfTicket,
-  actionsAvailable,
-  type ContextOfActions,
-} from './ticket-actions';
+import { ActionsOfTicket, actionsAvailable, type ContextOfActions } from './ticket-actions';
 import {
   labelOfState,
   dateHour,
@@ -58,6 +54,7 @@ import {
 } from './tags';
 import { ModalLabels } from './tags-modal';
 import { SlaAccount } from './sla-account';
+import { PendingAttachments, type PendingAttachment } from './pending-attachments';
 import { ImproveWriting } from './improve-writing';
 import {
   TicketsService,
@@ -205,6 +202,7 @@ export class TicketView implements OnDestroy {
 
   private readonly tickets = inject(TicketsService);
   private readonly texts = inject(TranslationService);
+  private readonly pendingAttachments = inject(PendingAttachments);
   private readonly brand = inject(BrandService);
   private readonly session = inject(SessionService);
   private readonly sanitizer = inject(DomSanitizer);
@@ -343,6 +341,10 @@ export class TicketView implements OnDestroy {
     // fetched: without this, the text would keep its slot instead of its image.
     effect(() => {
       this.detail();
+      const pending = this.pendingAttachments.of(this.detail().ticket.number);
+      if (pending.length && !this.attachmentsThatMissing().length) {
+        this.attachmentsThatMissing.set(pending);
+      }
       this.requestTheThatNamesTheText();
     });
 
@@ -451,9 +453,10 @@ export class TicketView implements OnDestroy {
   protected readonly bodyOfTheDescription = computed(() => this.render(this.ticket().description));
 
   protected readonly listOfOwners = computed<readonly SelectOption[]>(() => {
-    const people = this.ticket().internal || this.ticket().requestType === 'development'
-      ? this.owners().internal
-      : this.owners().main;
+    const people =
+      this.ticket().internal || this.ticket().requestType === 'development'
+        ? this.owners().internal
+        : this.owners().main;
 
     return people.map((person) => ({
       value: String(person.id),
@@ -673,12 +676,16 @@ export class TicketView implements OnDestroy {
   }
 
   protected showSelectorOfVisibility(): boolean {
-    const isDevelopmentDirect = !this.ticket().internal && this.ticket().requestType === 'development';
-    return !this.ticket().internal && (this.isSupport() || (this.isDevelopment() && isDevelopmentDirect));
+    const isDevelopmentDirect =
+      !this.ticket().internal && this.ticket().requestType === 'development';
+    return (
+      !this.ticket().internal && (this.isSupport() || (this.isDevelopment() && isDevelopmentDirect))
+    );
   }
 
   protected labelOfComment(): string {
-    const isDevelopmentDirect = !this.ticket().internal && this.ticket().requestType === 'development';
+    const isDevelopmentDirect =
+      !this.ticket().internal && this.ticket().requestType === 'development';
     return this.isDevelopment() && !this.ticket().internal && !isDevelopmentDirect
       ? this.t().tickets.comentarioInterno
       : this.t().tickets.escribirComentario;
@@ -784,9 +791,7 @@ export class TicketView implements OnDestroy {
    */
   protected thereAreActions(): boolean {
     return (
-      this.canAssign() ||
-      this.canEdit() ||
-      actionsAvailable(this.contextOfActions()).length > 0
+      this.canAssign() || this.canEdit() || actionsAvailable(this.contextOfActions()).length > 0
     );
   }
 
@@ -968,7 +973,8 @@ export class TicketView implements OnDestroy {
     }
 
     await this.act(async () => {
-      const isDevelopmentDirect = !this.ticket().internal && this.ticket().requestType === 'development';
+      const isDevelopmentDirect =
+        !this.ticket().internal && this.ticket().requestType === 'development';
       const visibility =
         this.isDevelopment() && !this.ticket().internal && !isDevelopmentDirect
           ? 'private'
@@ -980,6 +986,7 @@ export class TicketView implements OnDestroy {
       this.comment.set('');
       this.visibilityComment.set('public');
       this.attachmentsThatMissing.set(failed);
+      this.pendingAttachments.set(this.ticket().number, failed);
 
       // With files that did not upload **nothing is said above**: it is said by the notice next to the
       // comment box, with the file name and its button. Two messages for the same thing are too many.
@@ -1007,15 +1014,14 @@ export class TicketView implements OnDestroy {
       const failed: { file: File; commentID: number | undefined }[] = [];
 
       for (const pending of pendingList) {
-        const [remaining] = await this.uploadCommentAttachments(pending.commentID, [
-          pending.file,
-        ]);
+        const [remaining] = await this.uploadCommentAttachments(pending.commentID, [pending.file]);
         if (remaining) {
           failed.push(remaining);
         }
       }
 
       this.attachmentsThatMissing.set(failed);
+      this.pendingAttachments.set(this.ticket().number, failed);
 
       if (failed.length) {
         return null;
@@ -1158,6 +1164,7 @@ export class TicketView implements OnDestroy {
         // The comment is already saved and what is missing is the file: it is said which one and it can be
         // retried, just as when a new one is published (decision 44).
         this.attachmentsThatMissing.set(failed);
+        this.pendingAttachments.set(this.ticket().number, failed);
         this.editing.set(null);
         return null;
       }
@@ -1391,7 +1398,9 @@ export class TicketView implements OnDestroy {
     await this.act(async () => {
       await this.tickets.edit(
         this.ticket().number,
-        categoryPending ? { categoryId: category, subcategoryId: subcategory } : { subcategoryId: subcategory },
+        categoryPending
+          ? { categoryId: category, subcategoryId: subcategory }
+          : { subcategoryId: subcategory },
       );
       return {
         variant: 'exito',
@@ -1423,7 +1432,9 @@ export class TicketView implements OnDestroy {
   }
 
   protected async savePriority(value?: string): Promise<void> {
-    const selected = document.getElementById(`prioridad-${this.ticket().number}`) as HTMLSelectElement | null;
+    const selected = document.getElementById(
+      `prioridad-${this.ticket().number}`,
+    ) as HTMLSelectElement | null;
     const effective = selected?.value || value;
     if (effective) {
       this.priorityChosen.set(effective as Priority);
@@ -1568,7 +1579,9 @@ export class TicketView implements OnDestroy {
     const container = document.createElement('div');
     container.innerHTML = html ?? '';
 
-    for (const link of Array.from(container.querySelectorAll<HTMLAnchorElement>('a[href^="/tickets/"]'))) {
+    for (const link of Array.from(
+      container.querySelectorAll<HTMLAnchorElement>('a[href^="/tickets/"]'),
+    )) {
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
     }
@@ -1709,7 +1722,12 @@ export class TicketView implements OnDestroy {
     // how to play it.
     const isVideo = target.tagName === 'VIDEO' || Boolean(target.querySelector('video'));
 
-    if (target.tagName === 'IMG' || isImage(attachment.filename) || this.isPdf(attachment) || isVideo) {
+    if (
+      target.tagName === 'IMG' ||
+      isImage(attachment.filename) ||
+      this.isPdf(attachment) ||
+      isVideo
+    ) {
       void this.fetch(attachment, true);
       return;
     }
@@ -1719,7 +1737,8 @@ export class TicketView implements OnDestroy {
 
   private isPdf(attachment: TicketAttachment): boolean {
     return (
-      attachment.contentType === 'application/pdf' || attachment.filename.toLowerCase().endsWith('.pdf')
+      attachment.contentType === 'application/pdf' ||
+      attachment.filename.toLowerCase().endsWith('.pdf')
     );
   }
 

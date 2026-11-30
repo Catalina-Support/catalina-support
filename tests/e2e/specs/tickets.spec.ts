@@ -40,7 +40,16 @@ import {
  * be checked with a real file: that the image **is seen** (a `naturalWidth` greater than zero) and
  * that the viewer shows the PDF instead of downloading it.
  */
+// The dev service worker would bypass Playwright's route interception in this file.
+test.use({ serviceWorkers: 'block' });
+
 const CAPTURA = readFileSync('archivos/captura.png');
+/** Opens the row's overflow menu and chooses one of its options. */
+async function accionDeLaFila(row: Locator, accion: string): Promise<void> {
+  await row.getByRole('button', { name: 'Más acciones' }).first().click();
+  await row.getByRole('menuitem', { name: accion, exact: true }).click();
+}
+
 const INFORME = readFileSync('archivos/informe.pdf');
 
 /** The same PNG, in base64, for what has to be built inside the page: paste and drag. */
@@ -2148,7 +2157,7 @@ test.describe('Categories and tags', () => {
     await expect(fila).toBeVisible();
 
     // **And renames it**, in the row.
-    await fila.getByRole('button', { name: 'Renombrar' }).click();
+    await accionDeLaFila(fila, 'Renombrar');
     await page.getByRole('textbox', { name: 'Nombre' }).last().fill(renombrada);
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText('Categoría renombrada.')).toBeVisible();
@@ -2156,17 +2165,15 @@ test.describe('Categories and tags', () => {
 
     // **And removes it**: it stops being offered on creation, and tickets that have it keep it.
     const suya = page.locator('li').filter({ hasText: renombrada }).last();
-    await suya.getByRole('button', { name: 'Retirar' }).click();
+    await accionDeLaFila(suya, 'Retirar');
     await expect(page.getByText('Categoría retirada. Los tickets que la tienen la conservan.')).toBeVisible();
     await expect(page.locator('li').filter({ hasText: renombrada })).toContainText('Retirada');
 
     // It is left as it was: put back, so the catalog does not end up without it because of a test.
-    await page
-      .locator('li')
-      .filter({ hasText: renombrada })
-      .last()
-      .getByRole('button', { name: 'Volver a poner' })
-      .click();
+    await accionDeLaFila(
+      page.locator('li').filter({ hasText: renombrada }).last(),
+      'Volver a poner',
+    );
     await expect(page.getByText('Categoría puesta otra vez.')).toBeVisible();
 
     await salir(page);
@@ -2256,16 +2263,14 @@ test.describe('Categories and tags', () => {
 
     const hija = page.locator('li').filter({ hasText: subcategoria }).last();
     await expect(hija).toBeVisible();
-    await hija.getByRole('button', { name: 'Retirar' }).click();
+    await accionDeLaFila(hija, 'Retirar');
     await expect(page.getByText('Subcategoría retirada. Los tickets que la tienen la conservan.')).toBeVisible();
     await expect(page.locator('li').filter({ hasText: subcategoria }).last()).toContainText('Retirada');
 
-    await page
-      .locator('li')
-      .filter({ hasText: subcategoria })
-      .last()
-      .getByRole('button', { name: 'Volver a poner' })
-      .click();
+    await accionDeLaFila(
+      page.locator('li').filter({ hasText: subcategoria }).last(),
+      'Volver a poner',
+    );
     await expect(page.getByText('Subcategoría puesta otra vez.')).toBeVisible();
 
     // The category was created through the API for this test and is left in place: there is no catalog deletion.
@@ -2580,11 +2585,10 @@ test.describe('Categories and tags', () => {
     await expect(mitadDeEtiquetas.getByText(nacida).locator('..')).toContainText('1');
 
     // **The Administrator renames it**, and the change has to work for the ticket.
-    await mitadDeEtiquetas
-      .locator('li')
-      .filter({ hasText: nacida })
-      .getByRole('button', { name: 'Renombrar' })
-      .click();
+    await accionDeLaFila(
+      mitadDeEtiquetas.locator('li').filter({ hasText: nacida }).last(),
+      'Renombrar',
+    );
     await page.getByRole('textbox', { name: 'Etiqueta' }).last().fill(renombrada);
     await page.getByRole('button', { name: 'Guardar', exact: true }).click();
     await expect(page.getByText('Etiqueta renombrada en todos los tickets que la llevan.')).toBeVisible();
@@ -2594,7 +2598,7 @@ test.describe('Categories and tags', () => {
     expect(trasRenombrar.ticket.tags).not.toContain(nacida);
 
     const suya = page.getByRole('heading', { name: 'Etiquetas' }).locator('../..');
-    await suya.locator('li').filter({ hasText: renombrada }).getByRole('button', { name: 'Retirar' }).click();
+    await accionDeLaFila(suya.locator('li').filter({ hasText: renombrada }).last(), 'Retirar');
 
     // **It asks first, and says how many it touches**: removing a tag removes it from its tickets.
     await expect(page.getByText(`Se va a retirar «${renombrada}»`)).toBeVisible();
@@ -2867,7 +2871,7 @@ test.describe('The SLA countdown', () => {
 
     const cuenta = page.locator('app-sla-account');
     await expect(cuenta).toBeVisible();
-    await expect(cuenta).toContainText('SLA restante');
+    await expect(cuenta).toContainText(/\d+m/);
     await expect(cuenta.locator('[role="status"]')).toHaveClass(/border-exito/);
 
     const caja = await cuenta.boundingBox();

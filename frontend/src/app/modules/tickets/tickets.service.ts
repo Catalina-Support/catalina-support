@@ -118,6 +118,8 @@ export interface SLAStatus {
   readonly notice1Sent: boolean;
   readonly notice2Sent: boolean;
   readonly paused: boolean;
+  readonly finalized?: boolean;
+  readonly pausedReason?: 'waiting' | 'resolved' | 'closed';
 }
 
 export interface Ticket {
@@ -298,6 +300,9 @@ export interface FiltersOfInbox {
    * (`docs/modules/tickets.md`, decision 62).
    */
   readonly view?: string;
+  readonly unassigned?: boolean;
+  readonly hasAttachments?: boolean;
+  readonly sla?: 'risk' | 'expired';
 }
 
 /** The starting filters. */
@@ -366,11 +371,11 @@ export class TicketsService {
   private readonly http = inject(HttpClient);
 
   /** The inbox, with its filters and its pagination. */
-  list(filters: FiltersOfInbox): Promise<PageOfTickets> {
+  list(filters: FiltersOfInbox, perPage = 20): Promise<PageOfTickets> {
     let params = new HttpParams()
       .set('page', String(filters.page))
       // The screen loads small, stable blocks as it approaches the end of what is already visible.
-      .set('perPage', '20');
+      .set('perPage', String(perPage));
 
     if (filters.type) {
       params = params.set('type', filters.type);
@@ -410,8 +415,39 @@ export class TicketsService {
     if (filters.order) {
       params = params.set('order', filters.order);
     }
+    if (filters.unassigned) {
+      params = params.set('unassigned', '1');
+    }
+    if (filters.hasAttachments) {
+      params = params.set('hasAttachments', '1');
+    }
+    if (filters.sla) {
+      params = params.set('sla', filters.sla);
+    }
 
     return firstValueFrom(this.http.get<PageOfTickets>('/api/tickets', { params: params }));
+  }
+
+  /** The number of tickets matching a set of filters, without loading tickets. */
+  async count(filters: FiltersOfInbox): Promise<number> {
+    let params = new HttpParams();
+    if (filters.type) params = params.set('type', filters.type);
+    if (filters.state) params = params.set('state', filters.state);
+    if (filters.q.trim()) params = params.set('q', filters.q.trim());
+    if (filters.category) params = params.set('category', filters.category);
+    if (filters.system) params = params.set('systemId', filters.system);
+    if (filters.subcategory) params = params.set('subcategory', filters.subcategory);
+    if (filters.tag?.trim()) params = params.set('tag', filters.tag.trim());
+    if (filters.mine) params = params.set('mine', '1');
+    if (filters.view) params = params.set('view', filters.view);
+    if (filters.unassigned) params = params.set('unassigned', '1');
+    if (filters.hasAttachments) params = params.set('hasAttachments', '1');
+    if (filters.sla) params = params.set('sla', filters.sla);
+    for (const priority of filters.priorities ?? []) params = params.append('priority', priority);
+    const response = await firstValueFrom(
+      this.http.get<{ total: number }>('/api/tickets/count', { params }),
+    );
+    return response.total;
   }
 
   improveWriting(
@@ -421,14 +457,11 @@ export class TicketsService {
     previousSuggestion?: string,
   ): Promise<{ text: string }> {
     return firstValueFrom(
-      this.http.post<{ text: string }>(
-        `/api/tickets/${number}/writing/improve`,
-        {
-          editor,
-          draft,
-          ...(previousSuggestion ? { previousSuggestion } : {}),
-        },
-      ),
+      this.http.post<{ text: string }>(`/api/tickets/${number}/writing/improve`, {
+        editor,
+        draft,
+        ...(previousSuggestion ? { previousSuggestion } : {}),
+      }),
     );
   }
 
@@ -442,7 +475,9 @@ export class TicketsService {
    */
   addObserver(number: string, account: number): Promise<{ ticket: Ticket }> {
     return firstValueFrom(
-      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/observers`, { accountId: account }),
+      this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/observers`, {
+        accountId: account,
+      }),
     );
   }
 
@@ -487,9 +522,7 @@ export class TicketsService {
     );
   }
 
-  create(
-    creation: CreationOfTicket,
-  ): Promise<{
+  create(creation: CreationOfTicket): Promise<{
     ticket: Ticket;
     warning?: string;
     requesterCreated?: boolean;
@@ -743,16 +776,28 @@ export class TicketsService {
   }
 
   /** Writes a comment. */
-  comment(number: string, body: string, visibility: 'public' | 'private' = 'public'): Promise<{ comment: Comment }> {
+  comment(
+    number: string,
+    body: string,
+    visibility: 'public' | 'private' = 'public',
+  ): Promise<{ comment: Comment }> {
     return firstValueFrom(
       this.http.post<{ comment: Comment }>(`/api/tickets/${number}/comments`, { body, visibility }),
     );
   }
 
   /** Changes a comment's text: only its author. */
-  editComment(number: string, id: number, body: string, visibility?: 'public' | 'private'): Promise<{ comment: Comment }> {
+  editComment(
+    number: string,
+    id: number,
+    body: string,
+    visibility?: 'public' | 'private',
+  ): Promise<{ comment: Comment }> {
     return firstValueFrom(
-      this.http.patch<{ comment: Comment }>(`/api/tickets/${number}/comments/${id}`, { body, visibility }),
+      this.http.patch<{ comment: Comment }>(`/api/tickets/${number}/comments/${id}`, {
+        body,
+        visibility,
+      }),
     );
   }
 

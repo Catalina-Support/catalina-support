@@ -15,7 +15,14 @@ import { ToastService } from '../../shared/components/toast';
 import { ActionsOfTicket } from './ticket-actions';
 import { labelOfState } from './tags';
 import { TicketView, type Owners } from './ticket-view';
-import { TicketsService, type Category, type DetailOfTicket, type TicketType } from './tickets.service';
+import { SlaAccount } from './sla-account';
+import { ActionMenu, type ActionMenuItem } from '../../shared/components/action-menu';
+import {
+  TicketsService,
+  type Category,
+  type DetailOfTicket,
+  type TicketType,
+} from './tickets.service';
 import { SystemsService, type System } from '../../shared/services/systems.service';
 
 /** The three ways to look at a detail with an internal ticket. */
@@ -35,7 +42,18 @@ type VariantOfView = 'principal' | 'losdos' | 'interno';
  */
 @Component({
   selector: 'app-ticket-page',
-  imports: [ActionsOfTicket, TextArea, Button, Switch, Dialog, Status, Select, TicketView],
+  imports: [
+    ActionsOfTicket,
+    TextArea,
+    Button,
+    Switch,
+    Dialog,
+    Status,
+    Select,
+    TicketView,
+    SlaAccount,
+    ActionMenu,
+  ],
   templateUrl: './ticket-page.html',
 })
 export class TicketPage implements OnInit, OnDestroy {
@@ -280,6 +298,16 @@ export class TicketPage implements OnInit, OnDestroy {
   }
 
   /** Reads the ticket and its internal one again, after any change. */
+  protected reclassifyActions(): readonly ActionMenuItem[] {
+    return [
+      {
+        id: 'reclassify',
+        label: this.t().tickets.reclasificar,
+        disabled: this.reclassifying(),
+      },
+    ];
+  }
+
   protected async openReclassification(): Promise<void> {
     try {
       const [response, categories, systemList] = await Promise.all([
@@ -305,22 +333,37 @@ export class TicketPage implements OnInit, OnDestroy {
   protected optionsOfReclassification(): readonly SelectOption[] {
     return this.reclassifyTypes().map((t) => ({
       value: t.code,
-      label: t.code === 'incident' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
+      label:
+        t.code === 'incident' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
       group: this.t().tickets.tipoSolicitud,
     }));
   }
 
   protected optionsOfSystemReclassification(): readonly SelectOption[] {
     return [
-      { value: '', label: this.t().tickets.elegirSistema, group: this.t().tickets.sistema, disabled: true },
-      ...this.systemList().filter((s) => s.active !== false).map((s) => ({ value: String(s.id), label: s.name, group: this.t().tickets.sistema })),
+      {
+        value: '',
+        label: this.t().tickets.elegirSistema,
+        group: this.t().tickets.sistema,
+        disabled: true,
+      },
+      ...this.systemList()
+        .filter((s) => s.active !== false)
+        .map((s) => ({ value: String(s.id), label: s.name, group: this.t().tickets.sistema })),
     ];
   }
 
   protected optionsOfCategoryReclassification(): readonly SelectOption[] {
     return [
-      { value: '', label: this.t().tickets.elegirCategoria, group: this.t().tickets.categoria, disabled: true },
-      ...this.categories().filter((c) => c.active).map((c) => ({ value: String(c.id), label: c.name, group: this.t().tickets.categoria })),
+      {
+        value: '',
+        label: this.t().tickets.elegirCategoria,
+        group: this.t().tickets.categoria,
+        disabled: true,
+      },
+      ...this.categories()
+        .filter((c) => c.active)
+        .map((c) => ({ value: String(c.id), label: c.name, group: this.t().tickets.categoria })),
     ];
   }
 

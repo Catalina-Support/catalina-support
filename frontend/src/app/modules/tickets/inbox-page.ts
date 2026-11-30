@@ -22,6 +22,7 @@ import { Field } from '../../shared/components/field';
 import { Switch, type SwitchOption } from '../../shared/components/switch';
 import { Dialog } from '../../shared/components/dialog';
 import { Status } from '../../shared/components/status';
+import { Icon } from '../../shared/components/icon';
 import { errorKey } from '../../shared/errors';
 import { queryOfWidth, isScreenWide } from '../../shared/screen';
 import {
@@ -33,6 +34,7 @@ import {
   optionsOfState,
   textOfSummary,
 } from './tags';
+import { colorOfSla, formatSlaTime, iconOfSla, remainingOfSla, stateOfSla } from './sla-clock';
 import {
   FILTERS_EMPTY,
   TYPE_INTERNAL,
@@ -42,6 +44,7 @@ import {
   type FiltersOfInbox,
   type PageOfTickets,
   type Priority,
+  type Person,
   type Ticket,
 } from './tickets.service';
 
@@ -87,7 +90,7 @@ const STATES_OF_NAVIGATION = new Map<string, StateOfNavigation>();
  */
 @Component({
   selector: 'app-inbox-page',
-  imports: [Notice, Button, Field, Switch, Dialog, Status],
+  imports: [Notice, Button, Field, Switch, Dialog, Status, Icon],
   templateUrl: './inbox-page.html',
 })
 export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
@@ -107,6 +110,21 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected readonly filters = signal<FiltersOfInbox>(FILTERS_EMPTY);
 
+  /** Bulk selection: only tickets from the current page and never both types at once. */
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly bulkOwners = signal<readonly Person[]>([]);
+  protected readonly bulkAction = signal<'assign' | 'progress' | 'resolve' | 'close' | null>(null);
+  protected readonly bulkComment = signal('');
+  protected readonly bulkAssignee = signal('');
+  protected readonly bulkWorking = signal(false);
+  protected readonly canBulk = computed(() => this.isSupport() || this.isDevelopment());
+  protected readonly selectedTickets = computed(() =>
+    this.page().tickets.filter((ticket) => this.selected().has(ticket.number)),
+  );
+  protected readonly selectionKind = computed(() =>
+    this.selectedTickets()[0]?.internal ? 'internal' : 'main',
+  );
+
   /**
    * Whether the search modal is open.
    *
@@ -115,6 +133,14 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
    * grew—, and this way the list looks clean and all criteria fit, today's and tomorrow's.
    */
   protected readonly searching = signal(false);
+
+  /** Locally saved combinations of filters, one per browser. */
+  protected readonly savedViews = signal<readonly { name: string; filters: FiltersOfInbox }[]>(
+    this.readSavedViews(),
+  );
+  protected readonly viewName = signal('');
+  protected readonly matches = signal<number | null>(null);
+  private countTimer: ReturnType<typeof setTimeout> | null = null;
 
   /**
    * What is being written in the modal, **before applying it**.
@@ -139,6 +165,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
   /** The re-reads the engine watch has done and the one it has scheduled, if any. */
   private attemptsOfEngine = 0;
   private timerOfEngine: ReturnType<typeof setTimeout> | null = null;
+  private timerOfSla: ReturnType<typeof setInterval> | null = null;
 
   /**
    * Which of the four lists it is. The route brings it (`data.listado`), so the screen is the same
@@ -250,13 +277,14 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
    * and one of the two "all" ones would request the wrong type.
    */
   ngOnInit(): void {
+    this.timerOfSla = setInterval(() => this.nowTick.set(Date.now()), 1000);
+
     // The ticket type: the one the list sets when it is one of the "all" ones, and otherwise the usual one —the
     // user and Support, main ones; Development, internal ones; the Administrator, main ones,
     // which can be changed with their chip—.
     const query = this.route.snapshot.queryParamMap;
     const priorities = query.getAll('priority').filter(isPriority);
-    const view =
-      query.get('view') === 'all' ? '' : (query.get('view') ?? this.viewInitial().view);
+    const view = query.get('view') === 'all' ? '' : (query.get('view') ?? this.viewInitial().view);
     this.filters.set({
       ...FILTERS_EMPTY,
       ...this.viewInitial(),
@@ -280,6 +308,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
       STATES_OF_NAVIGATION.delete(this.keyOfNavigation());
       this.filters.set({ ...saved.filters });
       this.page.set(saved.page);
+      this.rememberSlaMoment(saved.page);
       this.loading.set(false);
       this.watchTheEngine();
       // The router first restores its own position (top); this inbox's memory is applied
@@ -311,6 +340,58 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
 
   protected t() {
     return this.texts.texts();
+  }
+
+  /** A one-second clock so the SLA countdown in the list keeps moving. */
+  private readonly nowTick = signal(Date.now());
+  private readonly initialMoment = Date.now();
+  private readonly slaObservedAt = new Map<string, number>();
+
+  /** SLA state for the countdown shown in the last column. */
+  protected slaState(ticket: Ticket): 'on_track' | 'notice1' | 'notice2' | 'expired' {
+    const remaining = this.slaRemainingSeconds(ticket);
+    return remaining !== null && ticket.sla ? stateOfSla(ticket.sla, remaining) : 'on_track';
+  }
+
+  protected slaTextColor(ticket: Ticket): string {
+    return colorOfSla(this.slaState(ticket));
+  }
+
+  protected slaCountdown(ticket: Ticket): string {
+    const remaining = this.slaRemainingSeconds(ticket);
+    return remaining === null ? '' : formatSlaTime(remaining);
+  }
+
+  protected isSlaPaused(ticket: Ticket): boolean {
+    return ticket.sla?.paused === true;
+  }
+
+  protected isSlaFinished(ticket: Ticket): boolean {
+    return ticket.sla !== undefined && iconOfSla(ticket.sla) === 'completed';
+  }
+
+  protected slaIconLabel(ticket: Ticket): string {
+    return this.isSlaFinished(ticket)
+      ? this.t().tickets.slaFinalizado
+      : this.t().tickets.slaEnPausa;
+  }
+
+  private slaRemainingSeconds(ticket: Ticket): number | null {
+    const sla = ticket.sla;
+    if (!sla) return null;
+    return remainingOfSla(
+      sla,
+      this.slaObservedAt.get(ticket.number) ?? this.initialMoment,
+      this.nowTick(),
+    );
+  }
+
+  /** Records when each SLA arrived so pagination does not shift older rows. */
+  private rememberSlaMoment(page: PageOfTickets): void {
+    const moment = Date.now();
+    for (const ticket of page.tickets) {
+      if (ticket.sla) this.slaObservedAt.set(ticket.number, moment);
+    }
   }
 
   /** Opens the ticket detail, keeping filters, page and position for the return. */
@@ -462,13 +543,25 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected togglePriority(priority: Priority, active: boolean): void {
+    this.scheduleCount();
     const current = this.draft().priorities ?? [];
     this.draft.update((filters) => ({
       ...filters,
-      priorities: active
-        ? [...current, priority]
-        : current.filter((value) => value !== priority),
+      priorities: active ? [...current, priority] : current.filter((value) => value !== priority),
     }));
+  }
+
+  protected setSLA(value: string): void {
+    this.scheduleCount();
+    this.draft.update((draft) => ({
+      ...draft,
+      sla: value === 'risk' || value === 'expired' ? value : undefined,
+    }));
+  }
+
+  protected toggleDraft(key: 'unassigned' | 'hasAttachments', value: boolean): void {
+    this.scheduleCount();
+    this.draft.update((draft) => ({ ...draft, [key]: value }));
   }
 
   protected thereAreFilters(): boolean {
@@ -480,11 +573,17 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
       filters.subcategory ||
       filters.tag ||
       filters.priorities?.length ||
+      filters.unassigned ||
+      filters.hasAttachments ||
+      filters.sla ||
       (this.withChipOfType() && filters.type !== this.typeInitial()),
     );
   }
 
-  protected filter(key: 'type' | 'state' | 'view' | 'category' | 'subcategory', value: string): void {
+  protected filter(
+    key: 'type' | 'state' | 'view' | 'category' | 'subcategory',
+    value: string,
+  ): void {
     this.filters.update((filters) => ({
       ...filters,
       [key]: value,
@@ -495,10 +594,183 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     void this.restartYLoad();
   }
 
+  protected saveCurrentView(): void {
+    const name = this.viewName().trim();
+    if (!name) return;
+    const views = [...this.savedViews(), { name, filters: { ...this.filters() } }];
+    this.savedViews.set(views);
+    this.viewName.set('');
+    try {
+      localStorage.setItem('catalina.savedViews', JSON.stringify(views));
+    } catch {
+      // Storage can be unavailable; the view still applies during this session.
+    }
+  }
+
+  protected applyView(view: { name: string; filters: FiltersOfInbox }): void {
+    this.filters.set({ ...view.filters, page: 1 });
+    this.searching.set(false);
+    void this.restartYLoad();
+  }
+
+  protected removeSavedView(name: string): void {
+    const views = this.savedViews().filter((view) => view.name !== name);
+    this.savedViews.set(views);
+    try {
+      localStorage.setItem('catalina.savedViews', JSON.stringify(views));
+    } catch {
+      // Nothing else to do.
+    }
+  }
+
+  private readSavedViews(): readonly { name: string; filters: FiltersOfInbox }[] {
+    try {
+      const raw = localStorage.getItem('catalina.savedViews');
+      return raw ? (JSON.parse(raw) as { name: string; filters: FiltersOfInbox }[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  protected toggleTicket(ticket: Ticket, checked: boolean): void {
+    if (
+      checked &&
+      this.selected().size &&
+      ticket.internal !== this.selectedTickets()[0]?.internal
+    ) {
+      this.message.set({ variant: 'error', text: this.t().tickets.seleccionMismoTipo });
+      return;
+    }
+    this.selected.update((current) => {
+      const next = new Set(current);
+      if (checked) next.add(ticket.number);
+      else next.delete(ticket.number);
+      return next;
+    });
+    if (checked) void this.loadBulkOwners();
+  }
+
+  protected togglePage(): void {
+    const numbers = this.page().tickets.map((ticket) => ticket.number);
+    const all = numbers.length > 0 && numbers.every((number) => this.selected().has(number));
+    this.selected.set(all ? new Set() : new Set(numbers));
+    if (!all) void this.loadBulkOwners();
+  }
+
+  protected pageSelected(): boolean {
+    const numbers = this.page().tickets.map((ticket) => ticket.number);
+    return numbers.length > 0 && numbers.every((number) => this.selected().has(number));
+  }
+
+  protected pageIndeterminate(): boolean {
+    const numbers = this.page().tickets;
+    const selected = numbers.filter((ticket) => this.selected().has(ticket.number)).length;
+    return selected > 0 && selected < numbers.length;
+  }
+
+  protected clearSelection(): void {
+    this.selected.set(new Set());
+    this.bulkAction.set(null);
+    this.bulkComment.set('');
+    this.bulkAssignee.set('');
+  }
+
+  protected openBulk(action: 'assign' | 'progress' | 'resolve' | 'close'): void {
+    this.bulkComment.set('');
+    this.bulkAction.set(action);
+  }
+
+  protected bulkLabel(): string {
+    const labels = this.t().tickets;
+    switch (this.bulkAction()) {
+      case 'assign':
+        return labels.asignar;
+      case 'progress':
+        return labels.enProgreso;
+      case 'resolve':
+        return labels.resolver;
+      case 'close':
+        return labels.cerrar;
+      default:
+        return '';
+    }
+  }
+
+  protected async confirmBulk(): Promise<void> {
+    const action = this.bulkAction();
+    const tickets = this.selectedTickets();
+    if (!action || !tickets.length || this.bulkWorking()) return;
+    const comment = this.bulkComment().trim();
+    if ((action === 'resolve' || action === 'close') && !comment) {
+      this.message.set({ variant: 'error', text: this.t().tickets.comentarioObligatorio });
+      return;
+    }
+    const owner = Number(this.bulkAssignee());
+    if (action === 'assign' && !owner) return;
+
+    this.bulkWorking.set(true);
+    const failed: string[] = [];
+    let done = 0;
+    for (const ticket of tickets) {
+      try {
+        if (action === 'assign') await this.tickets.assign(ticket.number, owner);
+        if (action === 'progress')
+          await this.tickets.moveState(ticket.number, { to: 'in_progress' });
+        if (action === 'resolve') {
+          await this.tickets.moveState(ticket.number, {
+            to: 'resolved',
+            comment,
+            ...(ticket.internal ? { resolutionKind: 'work' as const } : {}),
+          });
+        }
+        if (action === 'close')
+          await this.tickets.moveState(ticket.number, { to: 'closed', comment });
+        done += 1;
+      } catch {
+        failed.push(ticket.number);
+      }
+    }
+    this.bulkWorking.set(false);
+    this.bulkAction.set(null);
+    this.clearSelection();
+    this.message.set({
+      variant: failed.length ? 'atencion' : 'exito',
+      text:
+        interpolate(this.t().tickets.resultadoMasivo, {
+          done: String(done),
+          failed: String(failed.length),
+        }) + (failed.length ? `: ${failed.join(', ')}` : ''),
+    });
+    await this.restartYLoad();
+  }
+
+  private async loadBulkOwners(): Promise<void> {
+    if (this.bulkOwners().length) return;
+    try {
+      const owners = await this.tickets.owners();
+      this.bulkOwners.set(this.selectionKind() === 'internal' ? owners.internal : owners.main);
+    } catch {
+      this.bulkOwners.set([]);
+    }
+  }
+
   /** Opens the modal with what is already filtered, to correct it instead of starting from scratch. */
   protected openSearch(): void {
     this.draft.set({ ...this.filters() });
     this.searching.set(true);
+    this.scheduleCount();
+  }
+
+  /** Counts the draft with a small debounce, so typing does not send one request per key. */
+  private scheduleCount(): void {
+    if (this.countTimer) clearTimeout(this.countTimer);
+    this.countTimer = setTimeout(() => {
+      const draft = { ...this.draft(), page: 1 };
+      void this.tickets
+        .count(draft)
+        .then((total) => this.matches.set(total))
+        .catch(() => this.matches.set(null));
+    }, 250);
   }
 
   /** Closes the modal **without applying**: whatever was written in it is discarded. */
@@ -521,6 +793,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     // The tag is normalized **when applying it**, which is how it is stored: lowercase and hyphens.
     const clean = key === 'tag' ? normalizeLabel(value) : value;
 
+    this.scheduleCount();
     this.draft.update((draft) => ({
       ...draft,
       [key]: clean,
@@ -579,8 +852,101 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     if (filters.priorities?.length) {
       placed.push(this.t().tickets.filtroPrioridad);
     }
+    if (filters.unassigned) {
+      placed.push(this.t().tickets.filtroSinAsignar);
+    }
+    if (filters.hasAttachments) {
+      placed.push(this.t().tickets.filtroConAdjuntos);
+    }
+    if (filters.sla) {
+      placed.push(
+        filters.sla === 'expired' ? this.t().tickets.slaVencido : this.t().tickets.slaEnRiesgo,
+      );
+    }
 
     return placed;
+  }
+
+  protected filterChips(): readonly {
+    key:
+      | 'q'
+      | 'type'
+      | 'state'
+      | 'category'
+      | 'subcategory'
+      | 'tag'
+      | 'priorities'
+      | 'unassigned'
+      | 'hasAttachments'
+      | 'sla';
+    label: string;
+  }[] {
+    const filters = this.filters();
+    const chips: {
+      key:
+        | 'q'
+        | 'type'
+        | 'state'
+        | 'category'
+        | 'subcategory'
+        | 'tag'
+        | 'priorities'
+        | 'unassigned'
+        | 'hasAttachments'
+        | 'sla';
+      label: string;
+    }[] = [];
+    if (filters.q) chips.push({ key: 'q', label: this.t().tickets.buscarEtiqueta });
+    if (this.withChipOfType() && filters.type !== this.typeInitial())
+      chips.push({ key: 'type', label: this.t().tickets.filtroTipo });
+    if (filters.state) chips.push({ key: 'state', label: this.t().tickets.filtroEstado });
+    if (filters.category) chips.push({ key: 'category', label: this.t().tickets.filtroCategoria });
+    if (filters.subcategory)
+      chips.push({ key: 'subcategory', label: this.t().tickets.filtroSubcategoria });
+    if (filters.tag) chips.push({ key: 'tag', label: this.t().tickets.filtroEtiqueta });
+    if (filters.priorities?.length)
+      chips.push({ key: 'priorities', label: this.t().tickets.filtroPrioridad });
+    if (filters.unassigned)
+      chips.push({ key: 'unassigned', label: this.t().tickets.filtroSinAsignar });
+    if (filters.hasAttachments)
+      chips.push({ key: 'hasAttachments', label: this.t().tickets.filtroConAdjuntos });
+    if (filters.sla)
+      chips.push({
+        key: 'sla',
+        label:
+          filters.sla === 'expired' ? this.t().tickets.slaVencido : this.t().tickets.slaEnRiesgo,
+      });
+    return chips;
+  }
+
+  protected removeFilter(
+    key:
+      | 'q'
+      | 'type'
+      | 'state'
+      | 'category'
+      | 'subcategory'
+      | 'tag'
+      | 'priorities'
+      | 'unassigned'
+      | 'hasAttachments'
+      | 'sla',
+  ): void {
+    this.filters.update((filters) => ({
+      ...filters,
+      [key]:
+        key === 'priorities'
+          ? []
+          : key === 'unassigned' || key === 'hasAttachments'
+            ? false
+            : key === 'sla'
+              ? undefined
+              : '',
+      ...(key === 'category' ? { subcategory: '' } : {}),
+      ...(key === 'type' ? { type: this.typeInitial() } : {}),
+      page: 1,
+    }));
+    void this.restartYLoad();
   }
 
   /** Removes all filters and reloads: it is the summary button, and the modal's. */
@@ -645,6 +1011,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
 
   private async restartYLoad(): Promise<void> {
     this.versionOfQuery += 1;
+    this.clearSelection();
     this.filters.update((filters) => ({ ...filters, page: 1 }));
     this.page.set({ tickets: [], total: 0, page: 1, perPage: 20 });
     this.loadingMore.set(false);
@@ -665,11 +1032,12 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
       relativeTo: this.route,
       replaceUrl: true,
       queryParams: {
-        type: this.isListGeneral() && !this.isAdministratorPure()
-          ? null
-          : this.withChipOfType() && f.type !== this.typeInitial(f.view)
-            ? f.type || 'all'
-            : null,
+        type:
+          this.isListGeneral() && !this.isAdministratorPure()
+            ? null
+            : this.withChipOfType() && f.type !== this.typeInitial(f.view)
+              ? f.type || 'all'
+              : null,
         state: f.state || null,
         q: f.q || null,
         category: f.category || null,
@@ -692,6 +1060,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
       const page = await this.tickets.list(this.filtersOfTheList());
       if (version !== this.versionOfQuery) return;
       this.page.set(page);
+      this.rememberSlaMoment(page);
     } catch (error) {
       if (version !== this.versionOfQuery) return;
       this.page.set({ tickets: [], total: 0, page: 1, perPage: 0 });
@@ -701,7 +1070,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  private async loadMoreTickets(): Promise<void> {
+  protected async loadMoreTickets(): Promise<void> {
     if (this.loading() || this.loadingMore() || !this.thereAreMore()) return;
 
     this.loadingMore.set(true);
@@ -721,6 +1090,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
         ...received,
         tickets: [...current.tickets, ...newValue],
       }));
+      this.rememberSlaMoment(received);
       this.announcementLoad.set(
         interpolate(this.t().tickets.cargaMasAnuncio, { n: String(newValue.length) }),
       );
@@ -785,7 +1155,10 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
       }
       const tickets = pages.flatMap((page) => page.tickets);
       const last = pages.at(-1);
-      if (last) this.page.set({ ...last, tickets });
+      if (last) {
+        this.page.set({ ...last, tickets });
+        this.rememberSlaMoment({ ...last, tickets });
+      }
     } catch {
       // The AI refresh neither replaces nor empties what the person is already reading.
     }
@@ -813,6 +1186,10 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     if (this.timerOfEngine !== null) {
       clearTimeout(this.timerOfEngine);
       this.timerOfEngine = null;
+    }
+    if (this.timerOfSla !== null) {
+      clearInterval(this.timerOfSla);
+      this.timerOfSla = null;
     }
   }
 }

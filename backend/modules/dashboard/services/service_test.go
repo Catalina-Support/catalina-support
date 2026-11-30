@@ -101,6 +101,43 @@ func TestXLSXContainsSixLocalizedAggregateSheets(t *testing.T) {
 	}
 }
 
+func TestSummaryCountsSlaMilestonesAndAverages(t *testing.T) {
+	now := time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC)
+	resolved := now.Add(-2 * time.Hour)
+	closed := now.Add(-time.Hour)
+	firstActive := int64(4 * 3600)
+	firstSla := int64(8 * 3600)
+	firstOvertime := int64(0)
+	closureActive := int64(9 * 3600)
+	closureSla := int64(8 * 3600)
+	closureOvertime := int64(3600)
+	firstMet := true
+	closureMet := false
+	rows := []Row{
+		{Number: "CS-1", State: "closed", Priority: "high", CreatedAt: now.Add(-5 * time.Hour), UpdatedAt: now, FirstResolutionAt: &resolved, ClosedAt: &closed,
+			FirstSLASeconds: &firstSla, FirstSLAActiveSeconds: &firstActive, FirstSLAOvertimeSeconds: &firstOvertime, FirstSLAMet: &firstMet,
+			ClosureSLASeconds: &closureSla, ClosureSLAActiveSeconds: &closureActive, ClosureSLAOvertimeSeconds: &closureOvertime, ClosureSLAMet: &closureMet},
+	}
+	service := NewService(&sourceStub{rows: rows})
+	service.now = func() time.Time { return now }
+	summary, err := service.Summary(Filters{From: now.Add(-24 * time.Hour), To: now}, auth.Identity{Role: auth.RoleSupport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.SlaFirstResolution.Within != 1 || summary.SlaFirstResolution.Outside != 0 || summary.SlaFirstResolution.Percent != 100 {
+		t.Fatalf("primer hito = %+v", summary.SlaFirstResolution)
+	}
+	if summary.SlaClosure.Within != 0 || summary.SlaClosure.Outside != 1 {
+		t.Fatalf("cierre = %+v", summary.SlaClosure)
+	}
+	if summary.SlaFirstResolution.AverageActiveMinutes.Value != 240 {
+		t.Fatalf("tiempo activo medio = %+v", summary.SlaFirstResolution.AverageActiveMinutes)
+	}
+	if summary.SlaClosure.AverageOvertimeMinutes.Value != 60 {
+		t.Fatalf("exceso medio = %+v", summary.SlaClosure.AverageOvertimeMinutes)
+	}
+}
+
 func TestTimelineUsesDaysThroughThirtyOneDaysAndWeeksAfter(t *testing.T) {
 	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if got := aggregate(nil, Thresholds{}, from, from.AddDate(0, 0, 31), from).Grouping; got != "day" {

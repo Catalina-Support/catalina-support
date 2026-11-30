@@ -10,12 +10,7 @@ import { Dialog } from '../../shared/components/dialog';
 import { Switch, type SwitchOption } from '../../shared/components/switch';
 import { Select, type SelectOption } from '../../shared/components/select';
 import { errorKey } from '../../shared/errors';
-import {
-  STATES_OF_INTERNAL,
-  STATES_OF_MAIN,
-  labelOfState,
-  interpolate,
-} from './tags';
+import { STATES_OF_INTERNAL, STATES_OF_MAIN, labelOfState, interpolate } from './tags';
 import { TicketsService, type Ticket } from './tickets.service';
 
 /**
@@ -94,8 +89,10 @@ export function actionsAvailable(context: ContextOfActions): readonly ActionOfSt
   // Starting to work on it: `nuevo → en progreso`, and on the internal one also Support's answer.
   if (
     internal
-      ? (isDevelopment && (state === 'new' || state === 'resolved')) || (isSupport && state === 'waiting')
-      : (isSupport || isDevelopment) && (state === 'new' || state === 'waiting' || state === 'resolved')
+      ? (isDevelopment && (state === 'new' || state === 'resolved')) ||
+        (isSupport && state === 'waiting')
+      : (isSupport || isDevelopment) &&
+        (state === 'new' || state === 'waiting' || state === 'resolved')
   ) {
     actions.push('empezar');
   }
@@ -172,9 +169,7 @@ const STATE_OF_THE_ACTION: Readonly<Record<ActionOfState, string>> = {
  * in which the actions were gathered.
  */
 export function statesAvailable(context: ContextOfActions): readonly string[] {
-  const reachable = new Set(
-    actionsAvailable(context).map((action) => STATE_OF_THE_ACTION[action]),
-  );
+  const reachable = new Set(actionsAvailable(context).map((action) => STATE_OF_THE_ACTION[action]));
   const order = context.ticket.internal ? STATES_OF_INTERNAL : STATES_OF_MAIN;
 
   return order.filter((state) => reachable.has(state));
@@ -285,9 +280,23 @@ export class ActionsOfTicket {
   }));
 
   /** **Only reachable statuses**: neither those already past nor those this role cannot move. */
-  protected readonly states = computed<readonly string[]>(() =>
-    statesAvailable(this.context()),
-  );
+  protected readonly states = computed<readonly string[]>(() => statesAvailable(this.context()));
+
+  /** The next action worth offering as a primary button. */
+  protected readonly primaryAction = computed<ActionOfState | null>(() => {
+    const actions = actionsAvailable(this.context());
+    const order: ActionOfState[] = [
+      'reabrir',
+      'resolver',
+      'cerrar',
+      'escalar',
+      'empezar',
+      'preguntarAlUsuario',
+      'pedirAlgo',
+      'devolver',
+    ];
+    return order.find((action) => actions.includes(action)) ?? null;
+  });
 
   /**
    * The value of **the current status option**, which is the first and cannot be chosen.
@@ -354,6 +363,34 @@ export class ActionsOfTicket {
    * that confirms the change and, if needed, asks for the text—. Everything goes through here, including `in_progress`:
    * there are no changes that are made without confirming.
    */
+  protected primaryLabel(action: ActionOfState): string {
+    const texts = this.t().tickets;
+    switch (action) {
+      case 'empezar':
+        return texts.empezar;
+      case 'preguntarAlUsuario':
+        return texts.preguntarAlUsuario;
+      case 'pedirAlgo':
+        return texts.pedirAlgo;
+      case 'escalar':
+        return texts.escalar;
+      case 'devolver':
+        return texts.devolver;
+      case 'resolver':
+        return texts.resolver;
+      case 'cerrar':
+        return texts.cerrar;
+      case 'reabrir':
+        return texts.reabrir;
+      default:
+        return '';
+    }
+  }
+
+  protected startPrimary(action: ActionOfState): void {
+    this.choose(STATE_OF_THE_ACTION[action]);
+  }
+
   protected choose(value: string): void {
     this.toast.close();
     this.errorOfTheWindow.set(null);
@@ -423,7 +460,8 @@ export class ActionsOfTicket {
         // window says so, so that it does not look like it can consider Development's work finished.
         return {
           title,
-          explanation: internal && this.isSupport() ? texts.devolverConsecuencia : texts.resolverAyuda,
+          explanation:
+            internal && this.isSupport() ? texts.devolverConsecuencia : texts.resolverAyuda,
           consequence: '',
           field: texts.queSeHizo,
           required: true,
@@ -465,7 +503,10 @@ export class ActionsOfTicket {
           title,
           // Reopening and starting explain their own thing: both leave the ticket in progress, and they do not
           // mean the same.
-          explanation: fromValue === 'closed' || fromValue === 'resolved' ? texts.reabrirAyuda : texts.empezarConsecuencia,
+          explanation:
+            fromValue === 'closed' || fromValue === 'resolved'
+              ? texts.reabrirAyuda
+              : texts.empezarConsecuencia,
           consequence: '',
           field: '',
           required: false,
@@ -554,7 +595,10 @@ export class ActionsOfTicket {
    * because those do not show a field, but it is the rule— and **when closing it always goes**, which is what the
    * backend requires (decision 81).
    */
-  private changeTO(state: string, text: string): {
+  private changeTO(
+    state: string,
+    text: string,
+  ): {
     to: string;
     comment?: string;
     resolutionKind?: 'work' | 'returned';

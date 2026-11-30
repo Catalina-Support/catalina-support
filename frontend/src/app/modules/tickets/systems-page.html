@@ -20,7 +20,11 @@
         [value]="newTagGlobal()"
         (valueChange)="newTagGlobal.set($event)"
       />
-      <app-button [text]="t().tickets.nuevaEtiqueta" [working]="working()" (clicked)="createTagGlobal()" />
+      <app-button
+        [text]="t().tickets.nuevaEtiqueta"
+        [working]="working()"
+        (clicked)="createTagGlobal()"
+      />
     </div>
 
     @if (!labelsGlobal().length) {
@@ -37,15 +41,27 @@
                   [value]="nameTagGlobalEdited()"
                   (valueChange)="nameTagGlobalEdited.set($event)"
                 />
-                <app-button [text]="t().tickets.guardar" [working]="working()" (clicked)="saveRenamedOfTagGlobal(label)" />
-                <app-button variant="secundario" [text]="t().tickets.cancelar" [disabled]="working()" (clicked)="cancelRenamedOfTagGlobal()" />
+                <app-button
+                  [text]="t().tickets.guardar"
+                  [working]="working()"
+                  (clicked)="saveRenamedOfTagGlobal(label)"
+                />
+                <app-button
+                  variant="secundario"
+                  [text]="t().tickets.cancelar"
+                  [disabled]="working()"
+                  (clicked)="cancelRenamedOfTagGlobal()"
+                />
               </div>
             } @else {
               <span class="font-medium text-texto">{{ label.name }}</span>
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs text-apagado">{{ label.tickets ?? 0 }} {{ t().tickets.total }}</span>
-                <app-button variant="secundario" [text]="t().tickets.renombrarEtiqueta" [disabled]="working()" (clicked)="startRenamedOfTagGlobal(label)" />
-                <app-button variant="secundario" [text]="t().tickets.retirarEtiqueta" [disabled]="working()" (clicked)="removeTagGlobal(label)" />
+                <span class="text-xs text-apagado">{{ ticketsCount(label.tickets ?? 0) }}</span>
+                <app-action-menu
+                  [label]="t().tickets.moreActions"
+                  [items]="tagActions()"
+                  (chosen)="runTagAction(label, $event)"
+                />
               </div>
             }
           </li>
@@ -54,7 +70,11 @@
     }
   </app-card>
 
-  <app-card level="h2" [title]="t().tickets.sistemasLista" [description]="t().tickets.sistemasAyuda">
+  <app-card
+    level="h2"
+    [title]="t().tickets.sistemasLista"
+    [description]="t().tickets.sistemasAyuda"
+  >
     <div class="mb-4 flex flex-wrap items-end gap-2">
       <app-field
         identificador="nuevo-sistema"
@@ -62,7 +82,11 @@
         [value]="newSystem()"
         (valueChange)="newSystem.set($event)"
       />
-      <app-button [text]="t().tickets.nuevoSistema" [working]="working()" (clicked)="createSystem()" />
+      <app-button
+        [text]="t().tickets.nuevoSistema"
+        [working]="working()"
+        (clicked)="createSystem()"
+      />
     </div>
 
     @if (loading()) {
@@ -82,8 +106,17 @@
                     [value]="nameEdited()"
                     (valueChange)="nameEdited.set($event)"
                   />
-                  <app-button [text]="t().tickets.guardar" [working]="working()" (clicked)="saveRenamed(system)" />
-                  <app-button variant="secundario" [text]="t().tickets.cancelar" [disabled]="working()" (clicked)="cancelRenamed()" />
+                  <app-button
+                    [text]="t().tickets.guardar"
+                    [working]="working()"
+                    (clicked)="saveRenamed(system)"
+                  />
+                  <app-button
+                    variant="secundario"
+                    [text]="t().tickets.cancelar"
+                    [disabled]="working()"
+                    (clicked)="cancelRenamed()"
+                  />
                 </div>
               } @else {
                 <button
@@ -98,18 +131,20 @@
                   <span class="min-w-0 flex-1">
                     <span class="block font-medium text-texto">{{ system.name }}</span>
                     <span class="mt-1 block text-xs text-apagado">
-                      {{ system.tickets ?? 0 }} {{ t().tickets.total }} · {{ system.tags ?? 0 }} {{ t().tickets.etiquetas }}
+                      {{ ticketsCount(system.tickets ?? 0) }} · {{ tagsCount(system.tags ?? 0) }}
                     </span>
                   </span>
                 </button>
                 <div class="flex flex-wrap gap-2">
-                  <span class="text-xs text-apagado">{{ system.active === false ? t().tickets.categoriaRetirada : t().tickets.categoriaActiva }}</span>
-                  <app-button variant="secundario" [text]="t().tickets.renombrarSistema" [disabled]="working()" (clicked)="startRenamed(system)" />
-                  <app-button
-                    variant="secundario"
-                    [text]="system.active === false ? t().tickets.activarSistema : t().tickets.retirarSistema"
-                    [disabled]="working()"
-                    (clicked)="toggle(system)"
+                  <span class="text-xs text-apagado">{{
+                    system.active === false
+                      ? t().tickets.categoriaRetirada
+                      : t().tickets.categoriaActiva
+                  }}</span>
+                  <app-action-menu
+                    [label]="t().tickets.moreActions"
+                    [items]="systemActions(system)"
+                    (chosen)="runSystemAction(system, $event)"
                   />
                 </div>
               }
@@ -118,8 +153,12 @@
             @if (selected() === system.id && renaming() !== system.id) {
               <div class="mt-3 rounded-md border border-borde bg-superficie p-4">
                 <div class="mb-3">
-                  <h3 class="text-sm font-semibold text-texto">{{ t().tickets.etiquetasDelSistema }}</h3>
-                  <p class="mt-1 text-xs text-apagado">{{ t().tickets.etiquetasDelSistemaAyuda }}</p>
+                  <h3 class="text-sm font-semibold text-texto">
+                    {{ t().tickets.etiquetasDelSistema }}
+                  </h3>
+                  <p class="mt-1 text-xs text-apagado">
+                    {{ t().tickets.etiquetasDelSistemaAyuda }}
+                  </p>
                 </div>
 
                 <div class="mb-3 flex flex-wrap items-end gap-2">
@@ -129,7 +168,11 @@
                     [value]="newTag()"
                     (valueChange)="newTag.set($event)"
                   />
-                  <app-button [text]="t().tickets.nuevaEtiqueta" [working]="working()" (clicked)="createTag()" />
+                  <app-button
+                    [text]="t().tickets.nuevaEtiqueta"
+                    [working]="working()"
+                    (clicked)="createTag()"
+                  />
                 </div>
 
                 @if (!labels().length) {
@@ -146,19 +189,28 @@
                               [value]="nameTagEdited()"
                               (valueChange)="nameTagEdited.set($event)"
                             />
-                            <app-button [text]="t().tickets.guardar" [working]="working()" (clicked)="saveRenamedOfTag(label)" />
-                            <app-button variant="secundario" [text]="t().tickets.cancelar" [disabled]="working()" (clicked)="cancelRenamedOfTag()" />
+                            <app-button
+                              [text]="t().tickets.guardar"
+                              [working]="working()"
+                              (clicked)="saveRenamedOfTag(label)"
+                            />
+                            <app-button
+                              variant="secundario"
+                              [text]="t().tickets.cancelar"
+                              [disabled]="working()"
+                              (clicked)="cancelRenamedOfTag()"
+                            />
                           </div>
                         } @else {
                           <span class="font-medium text-texto">{{ label.name }}</span>
                           <div class="flex items-center gap-2">
-                            <span class="text-xs text-apagado">{{ label.tickets ?? 0 }} {{ t().tickets.total }}</span>
-                            <app-button variant="secundario" [text]="t().tickets.renombrarEtiqueta" [disabled]="working()" (clicked)="startRenamedOfTag(label)" />
-                            <app-button
-                              variant="secundario"
-                              [text]="t().tickets.retirarEtiqueta"
-                              [disabled]="working()"
-                              (clicked)="removeTag(label)"
+                            <span class="text-xs text-apagado">{{
+                              ticketsCount(label.tickets ?? 0)
+                            }}</span>
+                            <app-action-menu
+                              [label]="t().tickets.moreActions"
+                              [items]="tagActions()"
+                              (chosen)="runSystemTagAction(label, $event)"
                             />
                           </div>
                         }
