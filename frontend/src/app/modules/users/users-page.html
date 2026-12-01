@@ -329,6 +329,51 @@
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); create()">
       <p class="text-sm text-apagado">{{ t().usuarios.altaAyuda }}</p>
 
+      <app-select
+        identificador="alta-origen"
+        [label]="t().usuarios.origen"
+        [options]="optionsOfOriginOfCreation()"
+        [help]="t().usuarios.origenNota"
+        [value]="creation().origin"
+        (valueChange)="fieldOfCreationChosen('origin', $event)"
+      />
+
+      @if (creation().origin === 'ad') {
+        <app-field
+          identificador="alta-directorio"
+          [label]="t().usuarios.directorioBuscar"
+          [help]="t().usuarios.directorioBuscarAyuda"
+          [value]="queryDirectory()"
+          (valueChange)="searchInDirectory($event)"
+        />
+        @if (searchingDirectory()) {
+          <p class="text-sm text-apagado">{{ t().usuarios.directorioBuscando }}</p>
+        } @else if (queryDirectory().trim().length >= 3 && !resultsDirectory().length) {
+          <p class="text-sm text-apagado">{{ t().usuarios.directorioSinResultados }}</p>
+        }
+        @if (resultsDirectory().length) {
+          <ul class="max-h-64 overflow-auto rounded-md border border-borde">
+            @for (person of resultsDirectory(); track person.username) {
+              <li class="border-b border-borde last:border-0">
+                <button
+                  type="button"
+                  class="w-full px-3 py-3 text-left hover:bg-superficie-suave"
+                  [class.bg-superficie-suave]="personDirectory()?.username === person.username"
+                  (click)="selectPerson(person)"
+                >
+                  <span class="block font-medium text-texto"
+                    >{{ person.name }} {{ person.lastName }}</span
+                  >
+                  <span class="block text-sm text-apagado"
+                    >{{ person.username }} · {{ person.email }}</span
+                  >
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+
       @if (creation().origin === 'local') {
         <app-field
           identificador="alta-nombre"
@@ -373,51 +418,6 @@
           />
           {{ t().papeles.administrator }}
         </label>
-      }
-
-      <app-select
-        identificador="alta-origen"
-        [label]="t().usuarios.origen"
-        [options]="optionsOfOriginOfCreation()"
-        [help]="t().usuarios.origenNota"
-        [value]="creation().origin"
-        (valueChange)="fieldOfCreationChosen('origin', $event)"
-      />
-
-      @if (creation().origin === 'ad') {
-        <app-field
-          identificador="alta-directorio"
-          [label]="t().usuarios.directorioBuscar"
-          [help]="t().usuarios.directorioBuscarAyuda"
-          [value]="queryDirectory()"
-          (valueChange)="searchInDirectory($event)"
-        />
-        @if (searchingDirectory()) {
-          <p class="text-sm text-apagado">{{ t().usuarios.directorioBuscando }}</p>
-        } @else if (queryDirectory().trim().length >= 3 && !resultsDirectory().length) {
-          <p class="text-sm text-apagado">{{ t().usuarios.directorioSinResultados }}</p>
-        }
-        @if (resultsDirectory().length) {
-          <ul class="max-h-64 overflow-auto rounded-md border border-borde">
-            @for (person of resultsDirectory(); track person.username) {
-              <li class="border-b border-borde last:border-0">
-                <button
-                  type="button"
-                  class="w-full px-3 py-3 text-left hover:bg-superficie-suave"
-                  [class.bg-superficie-suave]="personDirectory()?.username === person.username"
-                  (click)="selectPerson(person)"
-                >
-                  <span class="block font-medium text-texto"
-                    >{{ person.name }} {{ person.lastName }}</span
-                  >
-                  <span class="block text-sm text-apagado"
-                    >{{ person.username }} · {{ person.email }}</span
-                  >
-                </button>
-              </li>
-            }
-          </ul>
-        }
       }
 
       <div class="flex flex-wrap justify-end gap-2">
