@@ -229,7 +229,17 @@ func (c *TemplateController) fail(w http.ResponseWriter, r *http.Request, err er
 	key := keyOf(err)
 
 	if code, ok := statuses[key]; ok {
-		httpx.WriteError(w, code, key)
+		// The marker that failed travels with the key, so the editor can say which one it is
+		// instead of a notice that only says something is missing.
+		body := map[string]string{"error": key}
+		var missing services.ErrMissingMarker
+		var unknown services.ErrUnknownMarker
+		if errors.As(err, &missing) {
+			body["marker"] = missing.Marker
+		} else if errors.As(err, &unknown) {
+			body["marker"] = unknown.Marker
+		}
+		httpx.WriteJSON(w, code, body)
 		return
 	}
 
