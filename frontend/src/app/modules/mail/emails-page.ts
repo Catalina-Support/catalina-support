@@ -9,7 +9,7 @@ import { Button } from '../../shared/components/button';
 import { Field } from '../../shared/components/field';
 import { Dialog } from '../../shared/components/dialog';
 import { Editor, type Insertion, type EditorTexts } from '../../shared/components/editor';
-import { errorKey } from '../../shared/errors';
+import { errorKey, markerOfError } from '../../shared/errors';
 import { MailService, type Template, type ViewPreview } from './mail.service';
 import { PendingChanges } from '../../core/services/pending-changes.service';
 
@@ -234,7 +234,7 @@ export class EmailsPage implements OnDestroy {
       this.toast.show({ variant: 'exito', text: this.t().correos.guardado });
       await this.requestView(language);
     } catch (error) {
-      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
+      this.toast.show({ variant: 'error', text: this.errorText(error) });
     } finally {
       this.working.set(false);
     }
@@ -257,7 +257,7 @@ export class EmailsPage implements OnDestroy {
       this.toast.show({ variant: 'exito', text: this.t().correos.restaurarHecho });
       await this.requestView(language);
     } catch (error) {
-      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
+      this.toast.show({ variant: 'error', text: this.errorText(error) });
     } finally {
       this.working.set(false);
     }
@@ -275,7 +275,7 @@ export class EmailsPage implements OnDestroy {
         text: this.t().correos.pruebaEnviada.replace('{correo}', response.sentTo),
       });
     } catch (error) {
-      this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
+      this.toast.show({ variant: 'error', text: this.errorText(error) });
     } finally {
       this.working.set(false);
     }
@@ -340,7 +340,7 @@ export class EmailsPage implements OnDestroy {
       this.views.update((views) => ({ ...views, [language]: view }));
     } catch (error) {
       this.views.update((views) => ({ ...views, [language]: null }));
-      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     }
   }
 
@@ -352,9 +352,17 @@ export class EmailsPage implements OnDestroy {
       this.putDrafts();
       await this.requestViews();
     } catch (error) {
-      this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
+      this.message.set({ variant: 'error', text: this.errorText(error) });
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** The error notice, naming the marker when the backend says which one failed. */
+  private errorText(error: unknown): string {
+    const text = this.texts.error(errorKey(error));
+    const marker = markerOfError(error);
+
+    return marker ? `${text} (${marker})` : text;
   }
 }
