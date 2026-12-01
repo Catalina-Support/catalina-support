@@ -367,6 +367,10 @@ func ExampleData(key, link string) map[string]string {
 		"expiry":    "24 horas",
 		"when":      time.Now().Format("2006-01-02 15:04"),
 		"ip":        "10.0.0.1",
+		// The priority and SLA notices use these two: without a value the preview and the test
+		// fail with `mail.marker.missing`, even with the factory text.
+		"priority":  "Alta",
+		"remaining": "2 horas",
 	}
 }
 
