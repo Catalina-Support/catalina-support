@@ -371,6 +371,7 @@ func ExampleData(key, link string) map[string]string {
 		// fail with `mail.marker.missing`, even with the factory text.
 		"priority":  "Alta",
 		"remaining": "2 horas",
+		"author":    "Ana Pérez",
 	}
 }
 
