@@ -72,6 +72,40 @@ func TestTheSMTPDetailIsNotLeakedInTheResponse(t *testing.T) {
 	}
 }
 
+// The marker that failed leaves in the response, so the editor can name it instead of a notice
+// that only says something is missing (docs/modules/mail.md, section 8).
+func TestTheMarkerThatFailedTravelsInTheResponse(t *testing.T) {
+	cases := []struct {
+		name   string
+		err    error
+		marker string
+	}{
+		{"falta el valor", services.ErrMissingMarker{Key: "ticket.created", Marker: "number"}, "number"},
+		{"no se admite", services.ErrUnknownMarker{Key: "ticket.created", Marker: "inventado"}, "inventado"},
+	}
+
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			controlador := &TemplateController{}
+			response := httptest.NewRecorder()
+			peticion := httptest.NewRequest(http.MethodPost, "/api/mail/templates/ticket.created/es/preview", nil)
+
+			controlador.fail(response, peticion, caso.err)
+
+			var body map[string]string
+			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+				t.Fatalf("la respuesta no es JSON: %v", err)
+			}
+			if body["marker"] != caso.marker {
+				t.Fatalf("el marcador es %q y se esperaba %q", body["marker"], caso.marker)
+			}
+			if body["error"] == "" {
+				t.Fatal("la respuesta debe llevar también la clave")
+			}
+		})
+	}
+}
+
 // The status codes of each key, one by one.
 func TestCodesOfTheKeys(t *testing.T) {
 	cases := map[string]int{

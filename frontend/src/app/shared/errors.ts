@@ -19,6 +19,20 @@ export function errorKey(error: unknown): string {
   return 'error interno';
 }
 
+/**
+ * The marker the backend could not resolve, when the answer names it.
+ *
+ * The mail editor uses it to say **which** marker is missing or not accepted, instead of a
+ * notice that only says that one of them failed.
+ */
+export function markerOfError(error: unknown): string | null {
+  if (error instanceof HttpErrorResponse && typeof error.error?.marker === 'string') {
+    return error.error.marker;
+  }
+
+  return null;
+}
+
 export function memoryOfError(error: unknown): { requiredBytes: number; availableBytes: number } | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   const requiredBytes = error.error?.requiredBytes;
