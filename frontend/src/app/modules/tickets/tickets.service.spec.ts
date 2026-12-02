@@ -16,7 +16,7 @@ const TICKET = {
 
 /**
  * The module service, which is **the only thing that calls `/api/tickets/**`**
- * (`docs/arquitectura.md`, section 4): here it is checked that each thing goes to its route, and that what the
+ * (`docs/architecture.md`, section 4): here it is checked that each thing goes to its route, and that what the
  * screen needs —the list of assignees— is **not** requested from `/api/users`.
  */
 describe('TicketsService', () => {
@@ -62,7 +62,7 @@ describe('TicketsService', () => {
 
   it('the category and the tag travel in the request, and do not stay on the screen', async () => {
     // It is the same bug `view` had: if the filter stays on the screen and not in the URL, the list
-    // shows the same as always and the filter does nothing (docs/interfaz-y-experiencia.md, section 3.3).
+    // shows the same as always and the filter does nothing (docs/interface-and-experience.md, section 3.3).
     const request = tickets.list({
       type: '',
       state: '',

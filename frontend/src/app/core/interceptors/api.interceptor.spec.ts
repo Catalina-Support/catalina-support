@@ -134,15 +134,14 @@ describe('apiInterceptor', () => {
   });
 
   it('does not mistake a down AI dependency for a backend outage', async () => {
-    for (const url of [
-      '/api/setup/ai/models',
-      '/api/settings/ai/models',
-      '/api/mail/language/drafts',
-    ]) {
+    for (const url of ['/api/setup/ai/models', '/api/settings/ai/models']) {
       const llamada = firstValueFrom(http.get(url));
       control
         .expectOne(url)
-        .flush({ error: 'settings.ai.managerUnavailable' }, { status: 503, statusText: 'Unavailable' });
+        .flush(
+          { error: 'settings.ai.managerUnavailable' },
+          { status: 503, statusText: 'Unavailable' },
+        );
       await expect(llamada).rejects.toBeTruthy();
       expect(availability.withoutServer()).toBe(false);
     }

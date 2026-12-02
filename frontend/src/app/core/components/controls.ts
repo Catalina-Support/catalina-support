@@ -8,7 +8,7 @@ import { Select, type SelectOption } from '../../shared/components/select';
  * The controls each person can change: **language and theme**.
  *
  * They belong to the shell, not to any screen: **entry** uses them in a row, before signing in, and
- * the **side menu** uses them in a column, in its controls area (`docs/interfaz-y-experiencia.md`,
+ * the **side menu** uses them in a column, in its controls area (`docs/interface-and-experience.md`,
  * sections 3.1 and 6.2). They sit together because they are the same thing: settings of the viewer,
  * not of the view.
  */

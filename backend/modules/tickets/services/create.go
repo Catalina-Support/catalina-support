@@ -52,7 +52,7 @@ type CreateResult struct {
 // The number and the ticket are born **in the same transaction**: a ticket without a number cannot exist, and
 // two tickets created at once cannot take the same one (docs/modules/tickets.md, section 2.2).
 func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, error) {
-	// The Administrator watches tickets, does not create them (docs/usuarios-y-permisos.md, section 3).
+	// The Administrator watches tickets, does not create them (docs/users-and-permissions.md, section 3).
 	if actor.Role == auth.RoleAdministrator {
 		return CreateResult{}, ErrForbidden
 	}
@@ -97,25 +97,17 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 		subcategory *repositories.TicketSubcategory
 		system      *repositories.System
 	)
-	if kind.Code == "development" {
-		// Development does not use a category: it requires an active system.
-		if input.SystemID == nil {
-			return CreateResult{}, ErrSystemRequired
-		}
-		elegido, err := s.systemActive(*input.SystemID)
-		if err != nil {
-			return CreateResult{}, err
-		}
-		system = &elegido
-	} else {
-		category, err = s.categoryToTicket(input.CategoryID)
-		if err != nil {
-			return CreateResult{}, err
-		}
-		subcategory, err = s.subcategoryToTicket(category, input.SubcategoryID)
-		if err != nil {
-			return CreateResult{}, err
-		}
+	var categoryID *int64
+	if input.CategoryID > 0 {
+		categoryID = &input.CategoryID
+	}
+	category, system, err = s.categoryForRequest(kind.Code, categoryID, input.SystemID)
+	if err != nil {
+		return CreateResult{}, err
+	}
+	subcategory, err = s.subcategoryToTicket(category, input.SubcategoryID)
+	if err != nil {
+		return CreateResult{}, err
 	}
 
 	tags, err := NormalizeTags(input.Tags)
@@ -179,7 +171,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 			Description:   description,
 			State:         repositories.StateNew,
 			Priority:      priority,
-			CategoryID:    idOfCategoryPtr(category, kind.Code == "incident"),
+			CategoryID:    idOfCategoryPtr(category, true),
 			SystemID:      idOfSystem(system),
 			SubcategoryID: idOfSubcategory(subcategory),
 			RequesterID:   requester.ID,
@@ -302,7 +294,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 
 // requester decides whose ticket it is: whoever creates it, or whoever Support says.
 //
-// **Creating on behalf of someone else is Support's job** (docs/usuarios-y-permisos.md, section 3), and the
+// **Creating on behalf of someone else is Support's job** (docs/users-and-permissions.md, section 3), and the
 // Administrator does not create tickets, so only the user and Development are left to create their own.
 func (s *Service) requester(pedido *int64, email, name, last_names string, actor auth.Identity) (auth.Account, bool, error) {
 	// With nothing, or with oneself: the ticket belongs to whoever creates it.
@@ -317,7 +309,7 @@ func (s *Service) requester(pedido *int64, email, name, last_names string, actor
 		return account, false, nil
 	}
 
-	// Creating on behalf of someone else is Support's job (docs/usuarios-y-permisos.md, section 3).
+	// Creating on behalf of someone else is Support's job (docs/users-and-permissions.md, section 3).
 	if actor.Role != auth.RoleSupport {
 		return auth.Account{}, false, ErrRequesterNotYours
 	}
@@ -367,7 +359,7 @@ func translateErrorOfRequester(err error) error {
 // Assignees are the people who can be responsible for each ticket type.
 //
 // It lives here, and not in `users`, because **the frontend screen can only talk to its own API**
-// (docs/arquitectura.md, section 4): the module already asks `users` for active technicians for the
+// (docs/architecture.md, section 4): the module already asks `users` for active technicians for the
 // shift, and this is the same question.
 func (s *Service) Assignees(actor auth.Identity) (map[string][]auth.Account, error) {
 	if actor.Role == auth.RoleUser {
@@ -460,4 +452,40 @@ func idOf(account *auth.Account) *int64 {
 	}
 
 	return &account.ID
+}
+
+// categoryForRequest resolves the category chosen by the requester and, for Development,
+// the system it belongs to. The old systemId-only payload remains accepted as a fallback.
+func (s *Service) categoryForRequest(kind string, categoryID, systemID *int64) (repositories.TicketCategory, *repositories.System, error) {
+	var category repositories.TicketCategory
+	if categoryID != nil {
+		found, err := s.categoryToTicket(*categoryID)
+		if err != nil {
+			return repositories.TicketCategory{}, nil, err
+		}
+		category = found
+	} else if kind == "development" && systemID != nil {
+		var found repositories.TicketCategory
+		if err := s.tickets.DB().Where("system_id = ?", *systemID).First(&found).Error; err != nil {
+			return repositories.TicketCategory{}, nil, ErrCategoryRequired
+		}
+		if !found.Active {
+			return repositories.TicketCategory{}, nil, ErrCategoryInactive
+		}
+		category = found
+	} else {
+		return repositories.TicketCategory{}, nil, ErrCategoryRequired
+	}
+
+	if kind != "development" {
+		return category, nil, nil
+	}
+	if category.SystemID == nil {
+		return repositories.TicketCategory{}, nil, ErrSystemRequired
+	}
+	system, err := s.systemActive(*category.SystemID)
+	if err != nil {
+		return repositories.TicketCategory{}, nil, err
+	}
+	return category, &system, nil
 }

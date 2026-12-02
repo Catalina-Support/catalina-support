@@ -9,7 +9,7 @@ import { FABRICA, tokenDeFabrica } from '../ayudas';
  * installation path cannot be walked here**: that is tested by hand. What can be done —and is the
  * most important part of the guard— is checking that a finished installation **does not show the
  * wizard again** and that its API answers that it is installed
- * (`docs/primer-arranque.md`, sections 2, 6 and 7).
+ * (`docs/first-start.md`, sections 2, 6 and 7).
  */
 test.describe('The first start, on an already finished installation', () => {
   test('the status says it is installed and /setup leads to the sign-in screen, with its notice', async ({

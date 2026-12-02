@@ -76,7 +76,7 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 
 	// **The category and subcategory are changed with the same rules as at creation**, and they are changed by
 	// whoever can edit the ticket: the requester on their own and Support. Development does not write on the
-	// main ticket (docs/usuarios-y-permisos.md, rule 2 of section 3).
+	// main ticket (docs/users-and-permissions.md, rule 2 of section 3).
 	category := detail.Ticket.Category
 	categoryCambia := false
 	var categoryElegida *repositories.TicketCategory
@@ -776,7 +776,7 @@ func (s *Service) synchronizeWithTheMain(tx *gorm.DB, main repositories.Ticket, 
 
 // Escalate escalates a main ticket: it creates the internal ticket or reopens it, and leaves the main ticket in `escalated`.
 func (s *Service) Escalate(number, reason string, actor auth.Identity) (Ticket, error) {
-	// Escalating is Support's job (docs/usuarios-y-permisos.md, section 3): Development receives what is escalated and
+	// Escalating is Support's job (docs/users-and-permissions.md, section 3): Development receives what is escalated and
 	// the Administrator watches.
 	if actor.Role != auth.RoleSupport {
 		return Ticket{}, ErrForbidden

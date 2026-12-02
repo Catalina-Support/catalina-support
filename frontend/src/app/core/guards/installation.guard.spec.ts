@@ -12,7 +12,7 @@ import { installationChecked, installationWithoutSeal } from './installation.gua
  * What is tested here is the whole rule, in both directions and with the case that matters most: a
  * network failure **must not leave the application without a door**. That is the test that prevents
  * a downed backend from turning the application into a setup screen that leads nowhere
- * (`docs/primer-arranque.md`, sections 2 and 6).
+ * (`docs/first-start.md`, sections 2 and 6).
  */
 describe('Installation guards', () => {
   let http: HttpTestingController;

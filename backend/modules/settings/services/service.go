@@ -33,6 +33,7 @@ const (
 var (
 	ErrLanguageUnknown        = errors.New("settings.language.unknown")
 	ErrLanguageReviewRequired = errors.New("settings.language.reviewRequired")
+	ErrLanguageLocked         = errors.New("settings.language.locked")
 	ErrPrimaryColorInvalid    = errors.New("settings.primaryColor.invalid")
 	// ErrTimeZoneUnknown: the time zone written is not a name that exists. The IANA
 	// name is stored, not an offset, and it is checked against the system zone database
@@ -85,7 +86,7 @@ var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 var prefixPattern = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
 
 // The brand folder inside the files folder, which already exists for attachments and is included
-// in the backup (docs/ambientes.md).
+// in the backup (docs/environments.md).
 const folderBrand = "brand"
 
 // The three entry methods live in `shared/auth`, which is also where the entry path reads them:
@@ -129,6 +130,8 @@ type Service struct {
 	aiManagerURL      string
 	aiManagerToken    string
 	publicEnvironment PublicEnvironment
+	// retainMailLanguage is wired by main to the mail module; it keeps one template version.
+	retainMailLanguage func(string) error
 }
 
 // PublicEnvironment contains only data that is safe to show before signing in.
@@ -150,6 +153,11 @@ func (s *Service) SetPublicEnvironment(environment PublicEnvironment) {
 
 // SetEmailInicial sets the editable suggestions for the mail step in an empty installation.
 func (s *Service) SetEmailInicial(email MailInput) { s.emailInicial = email }
+
+// SetMailLanguageFinalizer wires the mail cleanup without importing another module here.
+func (s *Service) SetMailLanguageFinalizer(finalizer func(string) error) {
+	s.retainMailLanguage = finalizer
+}
 
 // UpdateInput is what arrives to save the configuration. Everything is included: it is a `PUT`, and
 // whoever saves sends the whole configuration, not a piece.
@@ -347,7 +355,7 @@ func (s *Service) Access() (config.Access, error) {
 //
 // It is declared here, in the consumer, and the `auth` module implements it, which is the one that knows how
 // to talk to a directory and to Keycloak: testing a connection means speaking the protocol, and that is not duplicated
-// (docs/arquitectura.md, section 4).
+// (docs/architecture.md, section 4).
 type Prober interface {
 	// ProbeDirectory opens the connection and validates the service account.
 	ProbeDirectory(config.Directory) error
@@ -704,7 +712,7 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		return Config{}, translate(err)
 	}
 	if language != current.Language {
-		return Config{}, ErrLanguageReviewRequired
+		return Config{}, ErrLanguageLocked
 	}
 
 	cambiosInstallation := map[string]any{
@@ -1291,7 +1299,7 @@ func timeZoneOf(guardada string) string {
 // spaces and without the trailing slash, which is what gets appended to /set-password/...
 // validateAddressPublic checks that an address serves for a link: http or https, with its
 // host. Empty is valid: it is "not configured". It is used by the Settings screen and the wizard's
-// address step, so both say the same (docs/primer-arranque.md, section 3).
+// address step, so both say the same (docs/first-start.md, section 3).
 func validateAddressPublic(address string) error {
 	if address == "" {
 		return nil

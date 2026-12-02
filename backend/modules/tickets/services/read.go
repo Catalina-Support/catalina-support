@@ -18,7 +18,7 @@ const (
 //
 // The type filter comes from the screen —the Administrator has their chip, and Support and Development see
 // theirs— and **for a user there is no choice**: they see their main tickets and nothing more
-// (docs/usuarios-y-permisos.md, rule 1 of section 3).
+// (docs/users-and-permissions.md, rule 1 of section 3).
 //
 // `View` is the “My tickets” chip (docs/modules/tickets.md, decision 62): `assigned`, `watching`, or
 // empty. **It only qualifies “mine”**, so without `Mine` it does nothing: “Main tickets” and “Internal
@@ -375,7 +375,7 @@ func (s *Service) recordOfInternal(number string, actor auth.Identity) (Detail, 
 	}
 
 	// **The user never sees the internal ticket**: for them, that ticket does not exist
-	// (docs/usuarios-y-permisos.md, rule 1 of section 3).
+	// (docs/users-and-permissions.md, rule 1 of section 3).
 	if actor.Role == auth.RoleUser {
 		return Detail{}, ErrTicketNotFound
 	}

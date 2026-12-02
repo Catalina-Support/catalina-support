@@ -116,7 +116,7 @@ services:
   #
   # It is **a container that runs and exits**, with the same image as the database —`psql` and `bash`
   # are already included—, and it runs **the shared runner through the explicit language script**: a single source of truth about
-  # how seeding works, and the same command on Linux, macOS and Windows (docs/ambientes.md, section 3.3).
+  # how seeding works, and the same command on Linux, macOS and Windows (docs/environments.md, section 3.3).
   # The script applies the schema (idempotent) and the samples, and copies the attachments from `config/seed/` to
   # `_files/`, into their ticket's folder.
   #

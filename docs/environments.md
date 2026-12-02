@@ -5,7 +5,7 @@
 It tells **how it is deployed and how it is tested**: the production runbook, the migrations, the backups
 and the three test layers.
 
-**It does not describe the architecture or the containers**: that is in `docs/arquitectura.md` (sections
+**It does not describe the architecture or the containers**: that is in `docs/architecture.md` (sections
 2, 10 and 11, with the ports, the images and the vhosts). It is not repeated here, and when something
 changes in one place it is changed there.
 
@@ -21,7 +21,7 @@ collects what I proposed.
 | **Code** | Mounted as a volume: it is edited and the container reloads | **Built artifacts** in `/srv/catalina-support` |
 | **Reload** | Angular and `air` reload on save | It has to be deployed |
 | **Database** | Compose volume, it can be wiped without thinking | Real data: **the migration is applied only once**, when 1.0.0 closes |
-| **Status today** | **Up and verified** | **Postponed** until 1.0.0 closes (see `docs/arquitectura.md`, section 13) |
+| **Status today** | **Up and verified** | **Postponed** until 1.0.0 closes (see `docs/architecture.md`, section 13) |
 
 While the deployment is postponed, the production domain responds 503 with a notice that it is
 under development. It is not a failure: it is what was decided.
@@ -55,7 +55,7 @@ example data also applies the schema in its first step, but it is still optional
 ### 3.2 The database
 
 - The schema is applied **repeatedly** without fear: `v1.0.sql` is transactional and idempotent
-  (`docs/arquitectura.md`, section 7). **The file exists, is applied and creates 18 tables.**
+  (`docs/architecture.md`, section 7). **The file exists, is applied and creates 18 tables.**
 - `docker compose -f dev.yml up -d --build` runs the single-use service automatically:
   it waits for PostgreSQL's health, uses its client in Docker and ends with an error if the SQL fails.
   `backend` depends on it finishing correctly.
@@ -372,7 +372,7 @@ It is a normal deployment, with three things that only happen once. **Two are do
 | Step | Status |
 | --- | --- |
 | **1. The migration `v1.0.sql`, only once** | **Done**: 13 tables, the 20 mail templates and the settings row with the sign-in method in `local`, and **zero accounts** —in production none are seeded—. In development it has been applied many times; in production, that one and no more |
-| **2. The `admin` account logs in** with the password from `config/env/prod.env` | **Done and checked**: it logs in with the `administrador` role, and with the wrong password it answers `auth.invalidCredentials`. The password lives **only** in that file, which is not versioned (`docs/usuarios-y-permisos.md`, section 8) |
+| **2. The `admin` account logs in** with the password from `config/env/prod.env` | **Done and checked**: it logs in with the `administrador` role, and with the wrong password it answers `auth.invalidCredentials`. The password lives **only** in that file, which is not versioned (`docs/users-and-permissions.md`, section 8) |
 | **3. Create Support and Development accounts** from the application | **Pending, and it depends on mail**: account creation sends a link by email, and **production mail is unconfigured**. While it stays that way, **nobody can set their password** and the only account that logs in is the factory one |
 
 **Outgoing mail is configured from the application**, not in `config/env/prod.env`: in step 4
@@ -557,11 +557,11 @@ Each group is documented by whoever uses it, and here it is only said where it l
 
 | Group | Who documents it |
 | --- | --- |
-| `ENVIRONMENT`, `PROJECT_NAME`, `LOGS_FOLDER`, `TIMEZONE` (the `go-logs` ones) | `docs/arquitectura.md`, section 8 |
-| `APP_PORT`, `POSTGRES_HOST`, `PGPORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docs/arquitectura.md`, section 10 |
+| `ENVIRONMENT`, `PROJECT_NAME`, `LOGS_FOLDER`, `TIMEZONE` (the `go-logs` ones) | `docs/architecture.md`, section 8 |
+| `APP_PORT`, `POSTGRES_HOST`, `PGPORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `docs/architecture.md`, section 10 |
 | `FILES_PATH` | `docs/modules/tickets.md`, section 2.3 |
-| `ADMIN_PASSWORD` | `docs/usuarios-y-permisos.md`, section 8 |
-| `TOKEN_SECRET` | `docs/usuarios-y-permisos.md`, section 6 |
+| `ADMIN_PASSWORD` | `docs/users-and-permissions.md`, section 8 |
+| `TOKEN_SECRET` | `docs/users-and-permissions.md`, section 6 |
 | `KEYCLOAK_ADMIN_PASSWORD` | The password of the **development Keycloak** administrator (only `dev.yml` reads it, not the backend) |
 
 **And two things that stopped being environment variables on 2026-09-25**: the **organization
@@ -574,7 +574,7 @@ go inside the database backup**, so that backup is one more secret (section 6).
 
 **And outgoing mail is not an environment variable either**: it lives in `installation_settings.smtp_*` and
 is configured in the first-start view or in Settings; the `SMTP_*` variables were removed
-(`docs/arquitectura.md`, section 9). In development it is left set by
+(`docs/architecture.md`, section 9). In development it is left set by
 `backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`, pointing to the test mailbox of `dev.yml` (`mail`, web at
 `127.0.0.1:11004`).
 
@@ -633,7 +633,7 @@ Three layers, from the cheapest to the slowest. All three run **in the container
 What is tested, in order of importance:
 
 1. **The ticket state machine**: which transitions exist, who can do each one and, above
-   all, **the eight synchronization rules** (`docs/propósito-y-alcance.md`). It is the most
+   all, **the eight synchronization rules** (`docs/purpose-and-scope.md`). It is the most
    delicate logic in the system and the one that is hardest to see at a glance: a ticket that stays in `escalado` or
    a main ticket that does not return to Support does not jump out until someone looks at it.
 2. **The numbering**: that two tickets created at the same time do not get the same number, and that the number is
@@ -641,7 +641,7 @@ What is tested, in order of importance:
 3. **The permissions**: that each role can only do its own, tested in the services and not only in the
    interface.
 4. **The resolution of the origin of an account** on login: `local` against the database, `ad` against the
-   directory, and the coexistence rules (`docs/usuarios-y-permisos.md`, section 5).
+   directory, and the coexistence rules (`docs/users-and-permissions.md`, section 5).
 
 ```bash
 docker compose -f dev.yml exec backend cargo test --all-targets
@@ -697,7 +697,7 @@ These checks have not been run on Windows or macOS.
 
 ### 9.4 Isolated backend startup without nested mount
 
-The as-built amendment of `docs/prueba-local.md`, section 13, keeps the commands of this section.
+The as-built amendment of `docs/local-testing.md`, section 13, keeps the commands of this section.
 Only how the `backend` service of `tests.yml` starts internally changes: `cargo run --bin catalina-support`
 with the source read-only and the Rust target/cache in named volumes. This avoids writing inside the read-only code bind
 and does not change the preparation, the profiles, the reports or the cleanup.
@@ -740,7 +740,7 @@ removed containers, network and volumes. `docker compose -f tests.yml ps -a` was
 
 ## 12. What this document enables
 
-With `ambientes.md` approved, **the document chain is complete** and implementation can begin, in the order fixed by `docs/modules/tickets.md`: `auth`, `users` and `tickets`, with their tests. The
+With `environments.md` approved, **the document chain is complete** and implementation can begin, in the order fixed by `docs/modules/tickets.md`: `auth`, `users` and `tickets`, with their tests. The
 `scripts/prod-build.sh` and the backup one are written then, not before.
 
 ## 13. Implemented operation for mandatory AI
@@ -878,7 +878,7 @@ The PostgreSQL healthchecks in `dev.yml`, `tests.yml` and `prod.yml` will check 
 
 The third pass tested from `main` an empty installation, Mailpit, the real 1.5B model, summary and
 writing, seeder, AD, Keycloak and return to local. The final review found the false errors
-described in `docs/arquitectura.md`; by the zero-findings rule it is not considered closed.
+described in `docs/architecture.md`; by the zero-findings rule it is not considered closed.
 
 All its containers, networks, volumes, model, own images, clone and temporary files were
 removed. The final inventory kept only the three production containers that already
@@ -914,7 +914,7 @@ The public commit `b0898922f6d584d9b3349f2de82adc6046e82315` correctly brought u
 `ai.yml`, `active-directory.yml` and `keycloak.yml` from a new clone. Development applied the
 migration automatically; AI downloaded and ran the 1.5B model; AD and Keycloak authenticated and
 provisioned accounts; and the return to the local method was checked. The detailed counts and times
-live in `docs/prueba-local.md`, section 20.
+live in `docs/local-testing.md`, section 20.
 
 The final log review was empty for SQL errors, expected absences, panics and fatal errors. The cleanup
 took down the four projects by their Compose files and removed their volumes and
@@ -1188,7 +1188,7 @@ settings when changing the set. The resolved Compose configuration contains only
 >
 > **Block 8 proposal, 2026-10-12: clean public environment.** Section 18 defines the approved removal
 > of development data, the temporary clone of `main`, the evidence and the final cleanup of the
-> walkthrough defined in `docs/prueba-local.md`, section 16. The owner closed 1A–15B and explicitly
+> walkthrough defined in `docs/local-testing.md`, section 16. The owner closed 1A–15B and explicitly
 > approved the proposal on 2026-10-12; production is out.
 >
 > **Amendment implemented and verified on 2026-10-08 (block 6).** Section 17 defines the environment and the matrix of
@@ -1227,12 +1227,12 @@ settings when changing the set. The resolved Compose configuration contains only
 > `backend_tmp:/app/tmp` mount. The canonical walkthrough ended with exit 0 and the cleanup removed
 > all the resources of the instance.
 >
-> **Amended on 2026-10-04**, in accordance with the approved section 12 of `docs/prueba-local.md`:
+> **Amended on 2026-10-04**, in accordance with the approved section 12 of `docs/local-testing.md`:
 > `dev.yml` runs the migration automatically and `backend` waits for it to finish correctly. A new
 > local installation is ready with a single `up -d --build`, without example data; the seeder remains
 > separate and optional. The mail step receives Mailpit's editable suggestions.
 >
-> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: The current
+> **Amended on 2026-10-03**, in accordance with the approved `docs/local-testing.md`: The current
 > walkthrough is an empty installation with `docker compose -f dev.yml up -d --build` and `docker
 > compose -f dev.yml run --rm migrate`, the wizard and admin/admin. The seeder is optional: it keeps
 > the five settings tables of a sealed installation; an unsealed installation receives the local demo
@@ -1353,7 +1353,7 @@ settings when changing the set. The resolved Compose configuration contains only
 > enters the mail once** in the installation view or in Settings. **The seal is filled in automatically only in
 > installations that already existed** —and only the first time the column is born—, so a running installation
 > **does not see the wizard** because of updating, and a freshly created database **is born unsealed**, which is
-> "not installed": opening it shows `/setup` (`docs/primer-arranque.md`). In development **the example file
+> "not installed": opening it shows `/setup` (`docs/first-start.md`). In development **the example file
 > seals the installation**, so the wizard does not appear on every start or in the tests.
 >
 > **Amended on 2026-09-29 (third time)**: **`PUBLIC_APP_URL` stops being mandatory**: the public address

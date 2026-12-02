@@ -132,6 +132,9 @@
                     <span class="block font-medium text-texto">{{ system.name }}</span>
                     <span class="mt-1 block text-xs text-apagado">
                       {{ ticketsCount(system.tickets ?? 0) }} · {{ tagsCount(system.tags ?? 0) }}
+                      @if (system.categoryName) {
+                        · {{ t().tickets.categoria }}: {{ system.categoryName }}
+                      }
                     </span>
                   </span>
                 </button>

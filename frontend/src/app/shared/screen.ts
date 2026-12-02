@@ -2,7 +2,7 @@
  * Whether the screen is wide, measured with the browser query.
  *
  * The shell uses it —to decide whether the menu can be collapsed— and the user list, which on mobile is
- * painted as cards rather than a table (`docs/interfaz-y-experiencia.md`, sections 3.1 and 7).
+ * painted as cards rather than a table (`docs/interface-and-experience.md`, sections 3.1 and 7).
  *
  * **It is decided with a query and not with CSS classes** so the screen that does not apply **does not
  * exist in the document**: a table and hidden cards at the same time duplicate identifiers, and a field

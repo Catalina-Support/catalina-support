@@ -19,7 +19,7 @@ import (
 // **It carries no session, and it cannot**: the door is configured here, so there is still no door
 // to enter through. What protects these routes is not a permission, it is **the seal**: as soon as the
 // installation is sealed, they all answer **409** and there is no way to rewrite it from here
-// (docs/primer-arranque.md, sections 2 and 6).
+// (docs/first-start.md, sections 2 and 6).
 type SetupController struct {
 	service *services.Service
 }
@@ -343,7 +343,7 @@ func (c *SetupController) save(w http.ResponseWriter, r *http.Request, paso int)
 }
 
 // fail translates the service error into the key and status code it belongs to
-// (docs/primer-arranque.md, section 6).
+// (docs/first-start.md, section 6).
 func (c *SetupController) fail(w http.ResponseWriter, err error) {
 	var memory *services.AIInsufficientMemoryError
 	switch {

@@ -16,14 +16,20 @@ import { Card } from '../../shared/components/card';
 import { Toast, ToastService } from '../../shared/components/toast';
 import { errorKey } from '../../shared/errors';
 import { interpolate, optionsOfCategory, optionsOfSubcategory } from './tags';
-import { TicketsService, type Category, type Priority, type Subcategory, type TicketType } from './tickets.service';
+import {
+  TicketsService,
+  type Category,
+  type Priority,
+  type Subcategory,
+  type TicketType,
+} from './tickets.service';
 import { SystemsService, type System } from '../../shared/services/systems.service';
 
 /**
  * Ticket creation: **subject, category and description, with the attachments inside**.
  *
  * It is a screen and not a dialog, unlike account creation: here a long text is written
- * and files are attached, and that needs room (`docs/interfaz-y-experiencia.md`, section 3.7).
+ * and files are attached, and that needs room (`docs/interface-and-experience.md`, section 3.7).
  *
  * **Support can create the ticket on behalf of someone else** —the case of someone calling by
  * phone— and that is why their form carries a field with **the requester's email**: the email is the
@@ -86,30 +92,31 @@ export class NewTicketPage implements OnInit {
   protected readonly created = signal('');
 
   /** Only Support creates a ticket for someone else. */
-  protected readonly canChooseRequester = computed(
-    () => this.session.user()?.role === 'support',
-  );
+  protected readonly canChooseRequester = computed(() => this.session.user()?.role === 'support');
 
   /** The categories offered: **only the active ones** —retired ones are not offered when creating—. */
   protected readonly categoriesActive = computed(() =>
     this.categories().filter((category) => category.active),
   );
 
+  /** Development only accepts categories owned by a system; Incident accepts all active ones. */
+  protected readonly categoriesForCreation = computed(() =>
+    this.categoriesActive().filter(
+      (category) => !this.isDevelopment() || category.systemId !== undefined,
+    ),
+  );
+
   /** The chosen category, if it is still in the catalog. */
   private readonly categorySelected = computed(() =>
-    this.categoriesActive().find((category) => String(category.id) === this.categoryChosen()),
+    this.categoriesForCreation().find((category) => String(category.id) === this.categoryChosen()),
   );
 
   /** The active subcategories of the chosen category: if there is any, choosing one is required. */
   protected readonly subcategoriesAvailable = computed<readonly Subcategory[]>(() =>
-    (this.categorySelected()?.subcategories ?? []).filter(
-      (subcategory) => subcategory.active,
-    ),
+    (this.categorySelected()?.subcategories ?? []).filter((subcategory) => subcategory.active),
   );
 
-  protected readonly subcategoryRequired = computed(
-    () => this.subcategoriesAvailable().length > 0,
-  );
+  protected readonly subcategoryRequired = computed(() => this.subcategoriesAvailable().length > 0);
 
   /** Whether a ticket can be created: **without any active category, no** (decision 65). */
   protected readonly isDevelopment = computed(() => this.typeChosen() === 'development');
@@ -118,9 +125,7 @@ export class NewTicketPage implements OnInit {
     this.systemList().filter((system) => system.active !== false),
   );
 
-  protected readonly canCreateTicket = computed(() =>
-    this.isDevelopment() ? this.systemListActive().length > 0 : this.categoriesActive().length > 0,
-  );
+  protected readonly canCreateTicket = computed(() => this.categoriesForCreation().length > 0);
 
   ngOnInit(): void {
     void this.loadCategories();
@@ -143,20 +148,28 @@ export class NewTicketPage implements OnInit {
   protected optionsOfType(): readonly SelectOption[] {
     return this.typesAvailable().map((type) => ({
       value: type.code,
-      label: type.code === 'incident' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
+      label:
+        type.code === 'incident' ? this.t().tickets.tipoIncidente : this.t().tickets.tipoDesarrollo,
       group: this.t().tickets.tipoSolicitud,
     }));
   }
 
   protected chooseType(value: string): void {
     this.typeChosen.set(value === 'development' ? 'development' : 'incident');
+    this.categoryChosen.set('');
+    this.subcategoryChosen.set('');
     this.message.set(null);
   }
 
   protected optionsOfSystem(): readonly SelectOption[] {
     const texts = this.t();
     return [
-      { value: '', label: texts.tickets.elegirSistema, group: texts.tickets.sistema, disabled: true },
+      {
+        value: '',
+        label: texts.tickets.elegirSistema,
+        group: texts.tickets.sistema,
+        disabled: true,
+      },
       ...this.systemListActive().map((system) => ({
         value: String(system.id),
         label: system.name,
@@ -204,7 +217,7 @@ export class NewTicketPage implements OnInit {
   protected optionsOfCategory(): readonly SelectOption[] {
     const texts = this.t();
 
-    return optionsOfCategory(texts, this.categoriesActive(), {
+    return optionsOfCategory(texts, this.categoriesForCreation(), {
       value: '',
       label: texts.tickets.elegirCategoria,
       group: texts.tickets.categoria,
@@ -262,47 +275,40 @@ export class NewTicketPage implements OnInit {
       return;
     }
 
-    const system = Number(this.systemChosen());
-    if (this.isDevelopment()) {
-      if (!system) {
-        this.message.set({ variant: 'error', text: this.texts.error('tickets.system.required') });
-        return;
-      }
-    } else {
-      // **The category is required** and the backend requires it too.
-      if (!category) {
-        this.message.set({
-          variant: 'error',
-          text: this.canCreateTicket()
-            ? this.texts.error('tickets.category.required')
-            : this.t().tickets.sinCategoriasActivas,
-        });
-        return;
-      }
+    if (!category) {
+      this.message.set({
+        variant: 'error',
+        text: this.canCreateTicket()
+          ? this.texts.error('tickets.category.required')
+          : this.t().tickets.sinCategoriasActivas,
+      });
+      return;
     }
 
-    if (!this.isDevelopment() && this.subcategoryRequired() && !subcategory) {
-      this.message.set({ variant: 'error', text: this.texts.error('tickets.subcategory.required') });
+    if (this.subcategoryRequired() && !subcategory) {
+      this.message.set({
+        variant: 'error',
+        text: this.texts.error('tickets.subcategory.required'),
+      });
       return;
     }
 
     this.working.set(true);
     this.message.set(null);
 
-    const type = this.typesAvailable().find((t) => t.code === this.typeChosen()) ?? this.typesAvailable()[0];
+    const type =
+      this.typesAvailable().find((t) => t.code === this.typeChosen()) ?? this.typesAvailable()[0];
     try {
       const response = await this.tickets.create({
         requestType: type?.code,
         subject: subject,
         description: description,
         priority: this.priority(),
-        ...(this.isDevelopment() ? { systemId: system } : { categoryId: category }),
-        ...(!this.isDevelopment() && subcategory ? { subcategoryId: subcategory } : {}),
+        categoryId: category,
+        ...(subcategory ? { subcategoryId: subcategory } : {}),
         requesterEmail: this.canChooseRequester() ? this.requester().trim() : undefined,
         requesterName: this.canChooseRequester() ? this.requesterName().trim() : undefined,
-        requesterLastName: this.canChooseRequester()
-          ? this.requesterLastNames().trim()
-          : undefined,
+        requesterLastName: this.canChooseRequester() ? this.requesterLastNames().trim() : undefined,
       });
 
       const number = response.ticket.number;

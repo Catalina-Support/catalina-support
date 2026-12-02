@@ -32,7 +32,7 @@ import { UsersService, type AdminEvent, type ChangesOfAccount, type Account } fr
  * list, which is what they need to find whoever reports, and edits the names from there.
  *
  * The two actions that can leave someone unable to sign in —deactivating and changing the origin— **say
- * what is going to happen before doing it** (`docs/interfaz-y-experiencia.md`, section 4.4): deactivating
+ * what is going to happen before doing it** (`docs/interface-and-experience.md`, section 4.4): deactivating
  * asks, and the origin change carries its explanation next to it.
  */
 @Component({

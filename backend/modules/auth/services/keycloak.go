@@ -19,7 +19,7 @@ import (
 //
 // The declaration lives in the consumer —here— and is implemented by whoever talks to Keycloak, as
 // with the directory: that way the service can be tested with a double and nobody imports anybody
-// (docs/arquitectura.md, section 4).
+// (docs/architecture.md, section 4).
 type Keycloak interface {
 	// Configured says whether there is a Keycloak to go to.
 	Configured() bool

@@ -176,12 +176,12 @@ The specific amendments are recorded in the affected documents and describe the 
 
 | Updated document | What it decides or reflects | Affected files |
 | --- | --- | --- |
-| `docs/ambientes.md` | Schema with one command, seeder preserving configuration and disposable suite | `dev.yml`, `tests.yml`, `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`, migrations and `tests/e2e/**` |
-| `docs/arquitectura.md` | Isolated network and volumes, allowed hosts and OIDC separation | Compose, `frontend/angular.json`, backend wiring |
+| `docs/environments.md` | Schema with one command, seeder preserving configuration and disposable suite | `dev.yml`, `tests.yml`, `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`, migrations and `tests/e2e/**` |
+| `docs/architecture.md` | Isolated network and volumes, allowed hosts and OIDC separation | Compose, `frontend/angular.json`, backend wiring |
 | `docs/modules/auth.md` | Discovery, public issuer and internal connection of Keycloak | `backend/modules/auth/**`, `backend/shared/config/**`, `keycloak.yml`, `config/keycloak/**` |
 | `docs/modules/settings.md` | New internal field, reading, writing and connection test | `backend/modules/settings/**`, migration of `keycloak_settings`, Settings screen |
-| `docs/primer-arranque.md` | Optional internal field in the entry step and coverage from scratch | Setup DTO and services, `setup-page.*`, Playwright case |
-| `docs/interfaz-y-experiencia.md` | Keycloak field and helps on both screens, texts in both languages | Settings, wizard and i18n dictionaries |
+| `docs/first-start.md` | Optional internal field in the entry step and coverage from scratch | Setup DTO and services, `setup-page.*`, Playwright case |
+| `docs/interface-and-experience.md` | Keycloak field and helps on both screens, texts in both languages | Settings, wizard and i18n dictionaries |
 | `README.md` | Empty path, optional examples and reproducible local tests | Instructions and command examples |
 | `docs/README.md` and `AGENTS.md` | as-built status and documentary correspondence | Index and coverage table |
 
@@ -337,10 +337,10 @@ initial ones.
 
 | Document | Change on closing as `as-built` |
 | --- | --- |
-| `docs/prueba-local.md` | A single start command, optional seeders and initial local values |
-| `docs/ambientes.md` and `docs/arquitectura.md` | Real order of services and migration failure |
-| `docs/primer-arranque.md` | Initial English, immediate translation and editable Mailpit values |
-| `docs/interfaz-y-experiencia.md` | Behavior of the language selector during `/setup` |
+| `docs/local-testing.md` | A single start command, optional seeders and initial local values |
+| `docs/environments.md` and `docs/architecture.md` | Real order of services and migration failure |
+| `docs/first-start.md` | Initial English, immediate translation and editable Mailpit values |
+| `docs/interface-and-experience.md` | Behavior of the language selector during `/setup` |
 | `README.md` | Remove the second mandatory command and explain that Mailpit already appears preloaded |
 | `docs/README.md` and `AGENTS.md` | Status and count of the affected amendments |
 
@@ -440,8 +440,8 @@ completed migration and the runner continues to wait for its health before insta
 
 ### 13.3 Scope
 
-`tests.yml` and the description of the suite change in `docs/prueba-local.md`, `docs/ambientes.md`,
-`docs/arquitectura.md`, `docs/README.md` and `AGENTS.md`.
+`tests.yml` and the description of the suite change in `docs/local-testing.md`, `docs/environments.md`,
+`docs/architecture.md`, `docs/README.md` and `AGENTS.md`.
 
 Out are `dev.yml`, `.air.toml`, the images, production, the Go code, the tests and their data.
 Development continues to use Air to reload; the isolated suite starts the backend only once.
@@ -704,7 +704,7 @@ The second public execution tested commit `80e01a75c7bc3b284778bcd214850efb06907
 
 The failure is attributed to the socket healthcheck during the transition between PostgreSQL's temporary initialization server and the final server. It stopped in accordance with 16.6 and containers, networks, volumes, own images and clone were removed; production was neither queried nor modified.
 
-After implementing and verifying the new sections of `docs/ambientes.md` and `docs/arquitectura.md`, the correction will be published first in `main`. Then the whole block 8 will be repeated again from new resources and clone; one does not continue from the failure. In addition to the existing criteria, the pass will check that a new database does not present the race, that development and tests migrate automatically, and that health distinguishes in an isolated check the pending schema from an inaccessible database.
+After implementing and verifying the new sections of `docs/environments.md` and `docs/architecture.md`, the correction will be published first in `main`. Then the whole block 8 will be repeated again from new resources and clone; one does not continue from the failure. In addition to the existing criteria, the pass will check that a new database does not present the race, that development and tests migrate automatically, and that health distinguishes in an isolated check the pending schema from an inaccessible database.
 
 Before the public repetition, the automated tests of the three health states pass and a
 disposable execution of the manual production service. In the review the project owner chose 14A–18A:

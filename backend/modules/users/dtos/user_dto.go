@@ -61,7 +61,7 @@ type UserEnvelope struct {
 	User UserResponse `json:"user"`
 	// Invited says whether the link email has been launched. It is useful information for whoever
 	// creates the account: if it is `false` and the account is local, it has to be launched again.
-	Invited bool `json:"invited,omitempty"`
+	Invited bool `json:"invited"`
 	// Warnings are notices about something that **has been done**, but is worth knowing. They travel
 	// as keys, like errors, and the frontend translates them.
 	Warnings        []string             `json:"warnings,omitempty"`

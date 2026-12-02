@@ -18,7 +18,7 @@ import { TicketsService, type Category, type Tag, type Subcategory } from './tic
  * **Categories and tags**: the catalog with which each ticket is classified.
  *
  * It is a `tickets` screen and **not a Settings section** (decision 64): they are ticket data,
- * and a frontend module only talks to its own API (`docs/arquitectura.md`, section 4).
+ * and a frontend module only talks to its own API (`docs/architecture.md`, section 4).
  *
  * **Two halves with the same weight** (decision 72): categories and tags, each with its
  * card, its description, its ticket count and its buttons. Before, tags were a read-only

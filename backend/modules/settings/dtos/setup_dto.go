@@ -4,7 +4,7 @@ import "catalina-support/backend/modules/settings/services"
 
 // SetupRequest is what arrives in **one step** of the first-run wizard. The five steps
 // share a body because they share a shape: each one brings its own part and leaves the rest empty
-// (docs/primer-arranque.md, section 3).
+// (docs/first-start.md, section 3).
 type SetupRequest struct {
 	// Step 1: the installation.
 	Name         string `json:"name"`

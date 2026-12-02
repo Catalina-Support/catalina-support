@@ -4,14 +4,14 @@
 
 It sets **who can do what**, **how one signs in**, **how accounts are managed** and the **coexistence
 rules** among the three access methods. It does not define the ticket data model
-(`modules/tickets.md`) nor the step-by-step flows (`flujo_incidente.md`).
+(`modules/tickets.md`) nor the step-by-step flows (`incident-flow.md`).
 
 It is **approved**, so it enables writing code (Rule 0 of `AGENTS.md`).
 Section 11 lists the decisions I proposed, all of them confirmed.
 
 ## 2. The four roles
 
-They come from `docs/propósito-y-alcance.md`. Here only how each one signs in is added:
+They come from `docs/purpose-and-scope.md`. Here only how each one signs in is added:
 
 | Role | What it is | How it signs in |
 | --- | --- | --- |
@@ -205,7 +205,7 @@ They are the ones that prevent the same person from ending up with two accounts,
 - If the origin is AD or Keycloak, **nothing is sent**: the password belongs to the domain (rule 5).
 - The account emails —**creation, recovery and the notice that the password has changed**—
   are **something different from the ticket notices**: those are **seven** and are listed in
-  `docs/propósito-y-alcance.md`. The detail of the three is in `docs/modules/auth.md`, section 7.
+  `docs/purpose-and-scope.md`. The detail of the three is in `docs/modules/auth.md`, section 7.
 - Neither passwords, nor tokens, nor recovery links are written to the logs.
 
 ## 8. The factory administrator account
@@ -273,7 +273,7 @@ That is why the accounts table **does not have `deleted_at`**: it would be a col
 - Modules involved: **`auth`** (signing in, signing out, passwords) and **`users`** (accounts, roles,
   deactivation). In the frontend, the session lives in `core` —guards, interceptor and sign-out—,
   because it is the shell and not a module screen; it is the exception already foreseen in
-  `docs/arquitectura.md`.
+  `docs/architecture.md`.
 
 ## 11. What this document enables
 
@@ -282,9 +282,9 @@ unblocks:
 
 1. `modules/tickets.md` — data model, transitions and closed list of modules, which can now say who
    sees and who moves each thing.
-2. `flujo_incidente.md` — the step-by-step flows, with the email notices.
+2. `incident-flow.md` — the step-by-step flows, with the email notices.
 
-With `modules/tickets.md` and `flujo_incidente.md` approved, **`auth` and `users` are the first modules that can be
+With `modules/tickets.md` and `incident-flow.md` approved, **`auth` and `users` are the first modules that can be
 implemented**, because they do not depend on any pending product decision.
 
 ## 12. Language is not a permission or a personal preference
@@ -529,7 +529,7 @@ order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
 > escalating again— and here it was not seen.
 >
 > Approved by the owner on 2026-09-22, with the seven decisions of the former section 10
-> confirmed as they were proposed. It unblocks `modules/tickets.md` and `flujo_incidente.md`, and with them the
+> confirmed as they were proposed. It unblocks `modules/tickets.md` and `incident-flow.md`, and with them the
 > `auth` and `users` modules, which are the first that can be implemented. **It does not enable writing
 > code on its own** (Rule 0 of `AGENTS.md`).
 >

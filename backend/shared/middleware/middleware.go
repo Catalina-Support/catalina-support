@@ -14,7 +14,7 @@ import (
 // (the first to see the request).
 //
 // net/http has no "Use()": the chain is assembled by hand here, in a single place, instead
-// of wrapping loose handlers throughout the code (docs/arquitectura.md, section 5).
+// of wrapping loose handlers throughout the code (docs/architecture.md, section 5).
 func Chain(handler http.Handler, middlewares ...func(http.Handler) http.Handler) http.Handler {
 	for i := len(middlewares) - 1; i >= 0; i-- {
 		handler = middlewares[i](handler)

@@ -16,7 +16,7 @@ import {
 
 /**
  * The user screens: the list, the record and the profile
- * (`docs/interfaz-y-experiencia.md`, section 3.6).
+ * (`docs/interface-and-experience.md`, section 3.6).
  *
  * They are complete journeys: an account is really signed up, the email is read from the test mailbox
  * and the person signs in with the password they set from their link. Nothing is taken for granted
@@ -288,7 +288,7 @@ test.describe('Users, by role', () => {
     // 2026-09-28), and that is why it asks.
     //
     // Another account's record is seen by **the Administrator** (the distribution in section 8 of
-    // `docs/usuarios-y-permisos.md`), so here sign-in is with the factory account.
+    // `docs/users-and-permissions.md`), so here sign-in is with the factory account.
     const cuenta = await crearCuentaLista(request, { name: 'Usuario', lastName: 'Uno' });
 
     await entrar(page, FABRICA.email, FABRICA.password);

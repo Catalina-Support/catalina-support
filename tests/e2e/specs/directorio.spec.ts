@@ -122,12 +122,12 @@ test.describe('The AD path', () => {
     test.skip(
       antes.length > 0,
       `Queda la cuenta de ${LUIS.email} de otra ejecución: limpia los datos de desarrollo ` +
-        '(docs/ambientes.md, sección 9.3) y vuelve a correr',
+        '(docs/environments.md, sección 9.3) y vuelve a correr',
     );
 
     await entrar(page, LUIS.email, LUIS.password);
 
-    // Inside: the root routes, and a `usuario` goes to their inbox (docs/interfaz-y-experiencia, 4.4).
+    // Inside: the root routes, and a `usuario` goes to their inbox (docs/interface-and-experience, 4.4).
     await expect(page).toHaveURL(/\/my-tickets$/);
     await expect(page.getByRole('heading', { name: 'Mis tickets' })).toBeVisible();
 
@@ -181,7 +181,7 @@ test.describe('The AD path', () => {
     test.skip(
       antes.length > 0,
       `Queda la cuenta de ${MARTA.email} de otra ejecución: limpia los datos de desarrollo ` +
-        '(docs/ambientes.md, sección 9.3) y vuelve a correr',
+        '(docs/environments.md, sección 9.3) y vuelve a correr',
     );
 
     // A local account with that email, with its password set from the email link.

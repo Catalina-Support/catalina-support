@@ -10,7 +10,7 @@ import { Card } from '../../shared/components/card';
  * "No permission" screen: the fifth screen of the shell.
  *
  * It exists because reaching something that is not yours must **be said**, not left blank
- * (`docs/interfaz-y-experiencia.md`, section 9). It is reached from a guard —when the role does not
+ * (`docs/interface-and-experience.md`, section 9). It is reached from a guard —when the role does not
  * allow it— or from a screen that receives a 403 from the backend.
  */
 @Component({

@@ -507,7 +507,7 @@ describe('TicketView', () => {
   });
 
   it('Support with Admin capability works as Support: keeps reassigning', () => {
-    // **In tickets the operational role rules** (section 14 of `usuarios-y-permisos.md`): the administrative
+    // **In tickets the operational role rules** (section 14 of `users-and-permissions.md`): the administrative
     // capability does not turn the record into read-only.
     isAdministrator.set(true);
     const fixture = montar('support');

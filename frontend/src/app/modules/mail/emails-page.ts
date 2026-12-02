@@ -35,7 +35,7 @@ const WAIT_OF_VIEW_PREVIEW = 700;
  *
  * The fourteen emails on the left, and the chosen one on the right **with its two languages side by side** —on desktop—
  * or stacked on mobile: it is the same letter told twice, and seeing them together is what lets you
- * check that they say the same thing (`docs/interfaz-y-experiencia.md`, section 3.8).
+ * check that they say the same thing (`docs/interface-and-experience.md`, section 3.8).
  *
  * **The backend renders the preview** with the sample data from the test, and it is requested with the
  * draft being written: this way it warns about the made-up marker **while it is being written**, and not
@@ -80,9 +80,10 @@ export class EmailsPage implements OnDestroy {
     en: null,
   };
 
-  protected readonly languages = LANGUAGES;
+  /** The installation has one active language: the editor shows only that version. */
+  protected readonly languages = [this.texts.language()] as const;
 
-  /** The fourteen emails, without duplicates: the templates come in two languages. */
+  /** The templates, one per key in the active language. */
   protected readonly emails = computed(() => {
     const seen = new Set<string>();
     const query = this.filterText().trim().toLowerCase();

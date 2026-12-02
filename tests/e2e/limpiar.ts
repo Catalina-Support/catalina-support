@@ -19,7 +19,7 @@ import { FABRICA } from './ayudas';
  * The test **tickets** are not touched: a ticket is not deleted (product decision), and the
  * environment is left as new with `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh`, which
  * deletes the tickets and test accounts and puts the eleven sample ones back
- * (`docs/ambientes.md`, section 9).
+ * (`docs/environments.md`, section 9).
  */
 export default async function limpiar(): Promise<void> {
   const base = process.env['BASE_URL'] ?? 'http://frontend.localhost:11001';

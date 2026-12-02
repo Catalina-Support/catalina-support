@@ -12,7 +12,7 @@ name: catalina-support-prod
 #
 # Ports 31002 and 31003 bind to loopback; the host web server proxies /api/.
 # The frontend path is configured with FRONTEND_STATIC_PATH and documented in
-# docs/ambientes.md.
+# docs/environments.md.
 #
 # Production deployment is POSTPONED until version 1.0 is closed (decision of the
 # maintainer, 2026-09-22): during development only the development environment

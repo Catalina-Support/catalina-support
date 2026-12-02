@@ -91,7 +91,7 @@ func keyOfTheResponse(t *testing.T, response *httptest.ResponseRecorder) string 
 }
 
 // With the installation sealed, both tests answer **409** with their key, like the rest of the
-// wizard (docs/primer-arranque.md, sections 2 and 6).
+// wizard (docs/first-start.md, sections 2 and 6).
 func TestTheWizardTestsAreSealed(t *testing.T) {
 	cases := []struct {
 		name    string

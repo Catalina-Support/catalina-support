@@ -359,7 +359,7 @@ describe('mentions inside the text', () => {
 
 describe('the mention written with an at sign', () => {
   // It is the rule that decides when the mention list appears while typing
-  // (docs/interfaz-y-experiencia.md, decision 74).
+  // (docs/interface-and-experience.md, decision 74).
   it('with a half-typed at sign, returns what has been written', () => {
     expect(mentionWritten('Por favor @sop')).toBe('sop');
     expect(mentionWritten('Por favor @')).toBe('');

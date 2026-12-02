@@ -14,7 +14,7 @@ import (
 
 // ErrAlreadyInstalada: the installation already has its seal, so **the wizard cannot be run
 // again** from the screen or from the API. It is what prevents someone from rewriting the configuration
-// of a running installation (docs/primer-arranque.md, section 2).
+// of a running installation (docs/first-start.md, section 2).
 var ErrAlreadyInstalled = errors.New("setup.alreadyInstalled")
 
 // ErrPasoIncompleto: the step is missing something of its own. Each step checks **only its own part**, because the
@@ -45,7 +45,7 @@ type ProberOfIA interface {
 // ProberOfEmail is what this module needs to **test outgoing mail without sending any
 // email**: it opens the connection and validates authentication —host, port, TLS, user and password— and
 // delivers no message. It is declared by the consumer and implemented by the `mail` module, which is the one that knows
-// how to talk to a mail server (docs/primer-arranque.md, section 3).
+// how to talk to a mail server (docs/first-start.md, section 3).
 type ProberOfEmail interface {
 	ProbarEmail(email EmailSaliente, recipient, language, installation string) error
 }
@@ -93,7 +93,7 @@ type StateOfInstallation struct {
 	MailFromEmail        string
 
 	// AiAvailable is the current state of the engine. A later outage does not undo the valid saved
-	// activation or prevent sealing the installation (docs/primer-arranque.md, section 11).
+	// activation or prevent sealing the installation (docs/first-start.md, section 11).
 	AiAvailable bool
 	AI          AIConfigurationView
 }
@@ -515,6 +515,11 @@ func (s *Service) FinishInstallation() (StateOfInstallation, error) {
 		return StateOfInstallation{}, ErrPasoIncompleto
 	}
 
+	if s.retainMailLanguage != nil {
+		if err := s.retainMailLanguage(installation.Language); err != nil {
+			return StateOfInstallation{}, err
+		}
+	}
 	if err := s.repo.UpdateInstallation(map[string]any{"installed_at": time.Now()}, nil); err != nil {
 		return StateOfInstallation{}, translate(err)
 	}
@@ -628,7 +633,7 @@ func (s *Service) savePasoOfEmail(input PasoOfInstallation) error {
 
 // SMTP is outgoing mail already resolved, for the mail module: the configuration and, if there is
 // none, **the environment fallback**. Declared here and consumed by whoever needs it
-// (docs/primer-arranque.md, section 5).
+// (docs/first-start.md, section 5).
 func (s *Service) SMTP() (SMTPResolved, error) {
 	installation, err := s.repo.Installation()
 	if err != nil {
@@ -667,5 +672,5 @@ type SMTPResolved struct {
 
 // The seal is set by the wizard, and **with no one's identity**: there is no session yet. The
 // actor is marked empty on purpose, and it is stated here so it does not surprise anyone: it is the only write in the
-// application that does not have an account behind it (docs/primer-arranque.md, section 6).
+// application that does not have an account behind it (docs/first-start.md, section 6).
 var _ = auth.Identity{}

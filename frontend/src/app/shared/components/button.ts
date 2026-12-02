@@ -3,7 +3,7 @@ import { Component, input, output } from '@angular/core';
 import { Icon, type IconName } from './icon';
 
 /**
- * Button: one from the inventory of custom components (docs/interfaz-y-experiencia.md, section 6.3).
+ * Button: one from the inventory of custom components (docs/interface-and-experience.md, section 6.3).
  *
  * Four shapes —primary, secondary, danger and **the confirmation one**, which is green and says "it
  * worked" without a separate notice— plus a "working" state that **disables** the button: this prevents

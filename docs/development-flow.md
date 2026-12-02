@@ -1,6 +1,6 @@
 # Development flow
 
-[Incident flow](flujo_incidente.md) · [State diagram](flujo_desarrollo.drawio)
+[Incident flow](incident-flow.md) · [State diagram](flujo_desarrollo.drawio)
 
 ## 1. Purpose
 

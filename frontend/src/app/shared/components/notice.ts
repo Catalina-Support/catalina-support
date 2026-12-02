@@ -18,7 +18,7 @@ export interface ScreenMessage {
 }
 
 /**
- * Notice: success, error or information (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * Notice: success, error or information (`docs/interface-and-experience.md`, section 6.3).
  *
  * **It never says anything with color alone**: each form carries its icon and its text, because color
  * is not seen the same by everyone (section 8). Error and warning announce themselves with

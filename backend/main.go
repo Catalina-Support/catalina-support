@@ -58,7 +58,7 @@ const shutdownTimeout = 15 * time.Second
 //
 // The prefix and assignment live in `settings` —they belong to the installation, not to tickets— and
 // `tickets` reads them for every new ticket. The adapter lives here, in the only place where the two
-// modules know each other, so neither imports the other (docs/arquitectura.md, section 4).
+// modules know each other, so neither imports the other (docs/architecture.md, section 4).
 type ticketSettings struct {
 	settings *settingsservices.Service
 }
@@ -87,7 +87,7 @@ func (a ticketSettings) TicketSettings() (ticketservices.TicketSettings, error) 
 
 // proberOfEmail translates the outgoing-mail test requested by the settings module into what
 // the mail module offers. It lives here, in the only place where the two modules know each other,
-// so **neither imports the other** (docs/arquitectura.md, section 4).
+// so **neither imports the other** (docs/architecture.md, section 4).
 type proberOfEmail struct {
 	mail *services.Service
 }
@@ -109,7 +109,7 @@ func (p proberOfEmail) ProbarEmail(email settingsservices.EmailSaliente, recipie
 // aiSummarizer translates what `tickets` requests into what the `ai` module offers.
 //
 // It lives here, in the only place where the two modules know each other, so **neither imports
-// the other** —the same shape as `ticketSettings`— (docs/arquitectura.md, section 4 and
+// the other** —the same shape as `ticketSettings`— (docs/architecture.md, section 4 and
 // docs/modules/ai.md, section 5).
 type aiSummarizer struct {
 	ai *aiservices.Service
@@ -159,7 +159,7 @@ func (r aiSummarizer) Of(numbers []string) (map[string]ticketservices.Summaries,
 // ticketTexts gives the `ai` module the text of a ticket, which `tickets` builds.
 //
 // It is the return path of the adapter: `ai` declares that it needs a text and here it is provided,
-// without the two modules knowing each other (docs/arquitectura.md, section 4).
+// without the two modules knowing each other (docs/architecture.md, section 4).
 type ticketTexts struct {
 	tickets *ticketservices.Service
 }
@@ -248,7 +248,7 @@ func run() error {
 	// link, and `auth` asks `users` for the account—, so the cycle is broken **here**, in a single
 	// place and in plain sight: the accounts one is built and the passwords one is wired to it afterwards. It
 	// is broken with an interface declared by the consumer, so neither module
-	// imports the other (docs/arquitectura.md, section 4).
+	// imports the other (docs/architecture.md, section 4).
 	mailService := services.NewService(repositories.NewTemplateRepository(db), services.NewSender(), cfg.PublicAppURL)
 
 	settingsService := settingsservices.NewService(settingsrepositories.NewSettingsRepository(db), cfg.FilesPath)
@@ -285,6 +285,7 @@ func run() error {
 	// **The links, the Keycloak callback and the time zone come from the settings** (decisions 14
 	// and 15), with the environment variable as fallback: changing them in Settings takes effect without restarting anything.
 	mailService.SetInstallation(installationsOfTheSettings{settings: settingsService})
+	settingsService.SetMailLanguageFinalizer(mailService.RetainOnly)
 	authService.SetEnlaces(installationsOfTheSettings{settings: settingsService})
 	authService.SetLanguageGlobal(installationsOfTheSettings{settings: settingsService})
 
@@ -300,7 +301,7 @@ func run() error {
 
 	// And the outgoing-mail test is answered by `mail`, with the same transaction it uses to send
 	// the technical message to the ephemeral recipient written on the screen.
-	// (docs/primer-arranque.md, section 3).
+	// (docs/first-start.md, section 3).
 	settingsService.SetProberOfEmail(proberOfEmail{mail: mailService})
 
 	// Reactivating an AD account asks the directory whether that person is still there, and the question is
@@ -315,7 +316,7 @@ func run() error {
 
 	// Tickets: the shift and the names come from `users`, the settings from `settings` and the notices
 	// from `mail`. All three are wired here, which is the only place where the modules know each other
-	// (docs/arquitectura.md, section 4).
+	// (docs/architecture.md, section 4).
 	ticketsService := ticketservices.NewService(
 		ticketrepositories.NewTicketRepository(db),
 		ticketrepositories.NewConversationRepository(db),
@@ -416,14 +417,12 @@ func run() error {
 	mailController.SetTranslator(aiService)
 
 	mux.Handle("GET /api/mail/templates", admin(http.HandlerFunc(mailController.List)))
-	mux.Handle("PUT /api/mail/templates/{key}/{language}", admin(http.HandlerFunc(mailController.Update)))
-	mux.Handle("POST /api/mail/templates/{key}/{language}/reset", admin(http.HandlerFunc(mailController.Reset)))
-	mux.Handle("POST /api/mail/templates/{key}/{language}/test", admin(http.HandlerFunc(mailController.Test)))
+	mux.Handle("PUT /api/mail/templates/{key}", admin(http.HandlerFunc(mailController.Update)))
+	mux.Handle("POST /api/mail/templates/{key}/reset", admin(http.HandlerFunc(mailController.Reset)))
+	mux.Handle("POST /api/mail/templates/{key}/test", admin(http.HandlerFunc(mailController.Test)))
 	// The preview is rendered by the backend, with the same sample data as the test
 	// (docs/modules/mail.md, decision 17).
-	mux.Handle("POST /api/mail/templates/{key}/{language}/preview", admin(http.HandlerFunc(mailController.Preview)))
-	mux.Handle("POST /api/mail/language/drafts", admin(http.HandlerFunc(mailController.LanguageDrafts)))
-	mux.Handle("POST /api/mail/language/apply", admin(http.HandlerFunc(mailController.ApplyLanguage)))
+	mux.Handle("POST /api/mail/templates/{key}/preview", admin(http.HandlerFunc(mailController.Preview)))
 
 	usersController := usercontrollers.NewUserController(usersService)
 	authController := authcontrollers.NewAuthController(authService)
@@ -451,7 +450,7 @@ func run() error {
 
 	// **The first-run view**: it carries no session —there is no door to enter through yet— and what
 	// protects it is the seal: once the installation is sealed, they all answer 409
-	// (docs/primer-arranque.md, section 6).
+	// (docs/first-start.md, section 6).
 	mux.HandleFunc("GET /api/setup", setupController.Show)
 	mux.HandleFunc("POST /api/setup/installation", setupController.SaveInstallation)
 	mux.HandleFunc("POST /api/setup/entry", setupController.SaveEntry)
@@ -473,7 +472,7 @@ func run() error {
 	// The wizard's two connection tests: **what is on screen** is tested, before
 	// saving it, which is why they use `POST` with the data in the body and do not touch the database. The lock is
 	// the same as the rest of the wizard: once the installation is sealed, they answer **409**
-	// (docs/primer-arranque.md, section 6).
+	// (docs/first-start.md, section 6).
 	mux.HandleFunc("POST /api/setup/entry/test", setupController.TestEntry)
 	mux.HandleFunc("POST /api/setup/mail/test", setupController.TestMail)
 	mux.HandleFunc("POST /api/setup/finish", setupController.Finish)
@@ -503,7 +502,7 @@ func run() error {
 
 	// Tickets. Here the route only requires having signed in: **who can do what depends on the ticket** —a
 	// user sees their own and not someone else's, and sees no internal ticket—, and that is decided by the service,
-	// which sees the ticket and who is asking for it (docs/usuarios-y-permisos.md, section 3).
+	// which sees the ticket and who is asking for it (docs/users-and-permissions.md, section 3).
 	ticketsController := ticketcontrollers.NewTicketController(ticketsService)
 
 	mux.Handle("GET /api/tickets", authenticated(http.HandlerFunc(ticketsController.List)))
@@ -512,7 +511,7 @@ func run() error {
 	mux.Handle("GET /api/dashboard/export", rateLimiter.Middleware("export", int64(cfg.ExportsPerHour), time.Hour, middleware.IPKey, nil)(authenticated(http.HandlerFunc(dashboardController.Export))))
 	mux.Handle("POST /api/tickets", authenticated(http.HandlerFunc(ticketsController.Create)))
 	// The list of possible assignees: provided by `tickets` so the screen does not have to call
-	// `/api/users` (docs/arquitectura.md, section 4).
+	// `/api/users` (docs/architecture.md, section 4).
 	mux.Handle("GET /api/tickets/assignees", authenticated(http.HandlerFunc(ticketsController.Assignees)))
 	mux.Handle("GET /api/systems/global-tags", authenticated(http.HandlerFunc(ticketsController.GlobalDevelopmentTags)))
 	mux.Handle("POST /api/systems/global-tags", authenticated(http.HandlerFunc(ticketsController.CreateGlobalDevelopmentTag)))
@@ -681,10 +680,10 @@ func aiConfigurationRoute(path string) bool {
 //
 // The account is read **on every request**, which is what makes deactivating someone or changing their
 // role take effect immediately, without waiting for their token to expire
-// (docs/usuarios-y-permisos.md, section 6).
+// (docs/users-and-permissions.md, section 6).
 //
 // The factory account is not looked up in the database: it is not there. Its token carries the subject `admin` and its
-// identity comes from the settings (docs/usuarios-y-permisos.md, section 8).
+// identity comes from the settings (docs/users-and-permissions.md, section 8).
 func loadIdentity(users *userservices.Service) auth.IdentityLoader {
 	return func(_ context.Context, subject string) (auth.Identity, error) {
 		if subject == auth.FactorySubject {
@@ -774,7 +773,7 @@ func health(db databasePinger, schema schemaProbe) http.HandlerFunc {
 // installationsOfTheSettings is the wiring between the settings module and the modules that
 // need to know **what this installation is like**: its public address and its time zone. Each module
 // declares what it needs (`Installation`, `Enlaces`) and here it is provided, without any of them importing the
-// other (docs/arquitectura.md, section 4).
+// other (docs/architecture.md, section 4).
 type installationsOfTheSettings struct {
 	settings *settingsservices.Service
 }

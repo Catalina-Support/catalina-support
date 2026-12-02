@@ -4,7 +4,7 @@ import { crearCuentaLista, entrarComo, esperarMensaje, vaciarBuzon } from '../ay
 
 /**
  * The email editor: the `mail` module screen that Configuración links to
- * (`docs/modules/mail.md`, decision 15, and `docs/interfaz-y-experiencia.md`, section 3.8).
+ * (`docs/modules/mail.md`, decision 15, and `docs/interface-and-experience.md`, section 3.8).
  *
  * The journey is the real one: sign in as Administrator, arrive from Configuración, change the text,
  * **see the preview rendered by the backend** and send a test that is read in the mailbox. And the
@@ -56,8 +56,7 @@ test.describe('The email editor', () => {
     await page.getByRole('link', { name: 'Editar los correos' }).click();
     await expect(page).toHaveURL(/\/mail$/);
 
-    // The **seventeen** emails, including the private comments template, and both languages of the
-    // chosen one.
+    // The **seventeen** emails, including the private comments template, in the active language.
     await expect(page.getByRole('navigation', { name: 'Qué correo' }).getByRole('button')).toHaveCount(17);
 
     const texto = marca();
@@ -72,8 +71,7 @@ test.describe('The email editor', () => {
     // Markers are inserted **when pressed**, at the point where the cursor is.
     await page.getByRole('button', { name: '{{link}}' }).first().click();
 
-    // The preview is on its own tab, still rendered by the backend.
-    await page.getByRole('tab', { name: 'Vista previa' }).first().click();
+    // The preview is still rendered by the backend, below the editor.
     await expect(page.getByText(`esto es una prueba ${texto}`)).toBeVisible();
     await expect(page.getByText('Ana', { exact: false }).first()).toBeVisible();
 
@@ -95,18 +93,6 @@ test.describe('The email editor', () => {
     await page.getByRole('button', { name: 'Sí, volver' }).click();
     await expect(page.getByText('Este correo ha vuelto al texto de fábrica.')).toBeVisible();
 
-    // The two columns: side by side on PC and stacked on mobile, which is what section 3.8 says.
-    const espanol = await page.getByRole('region', { name: 'Español' }).boundingBox();
-    const ingles = await page.getByRole('region', { name: 'English' }).boundingBox();
-
-    expect(espanol).not.toBeNull();
-    expect(ingles).not.toBeNull();
-
-    if (info.project.name === 'pc') {
-      expect(ingles!.x).toBeGreaterThan(espanol!.x + espanol!.width - 1);
-    } else {
-      expect(ingles!.y).toBeGreaterThan(espanol!.y + espanol!.height - 1);
-    }
   });
 
   test('a marker that email does not support is reported **before** saving', async ({
@@ -132,7 +118,7 @@ test.describe('The email editor', () => {
     const { templates } = (await plantilla.json()) as {
       templates: readonly { key: string; language: string; body: string }[];
     };
-    const original = templates.find((t) => t.key === 'ticket.resolved' && t.language === 'es');
+    const original = templates.find((t) => t.key === 'ticket.resolved');
 
     expect(original?.body).not.toContain('inventado');
   });

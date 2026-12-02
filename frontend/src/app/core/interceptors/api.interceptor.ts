@@ -13,7 +13,7 @@ import { TranslationService } from '../i18n/translation.service';
  * Three things, none of them in the screens:
  *
  * 1. **Adds the `Authorization` header** with the token. The browser sends nothing on its own: the
- *    session travels in an explicit header (docs/usuarios-y-permisos.md, section 6).
+ *    session travels in an explicit header (docs/users-and-permissions.md, section 6).
  * 2. **Handles 401**: clears the session and leads to the entry screen. Only when the request
  *    carried a token —otherwise the 401 means "those credentials are invalid" and the screen that
  *    owns the form must report it—.
@@ -21,7 +21,7 @@ import { TranslationService } from '../i18n/translation.service';
  *    "server down" state.
  *
  * It is registered as a functional interceptor, Angular's modern form: no classes and no `NgModule`
- * (docs/arquitectura.md, section 6).
+ * (docs/architecture.md, section 6).
  */
 /**
  * Requests that may answer 401 without the session being involved.

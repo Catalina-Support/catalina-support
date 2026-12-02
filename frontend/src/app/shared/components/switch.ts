@@ -8,7 +8,7 @@ export interface SwitchOption {
 
 /**
  * Segmented switch: one from the inventory of custom components
- * (`docs/interfaz-y-experiencia.md`, section 6.3). It is what the double view, the filters and —today—
+ * (`docs/interface-and-experience.md`, section 6.3). It is what the double view, the filters and —today—
  * the language and theme use.
  *
  * **It is a group of buttons, not a list of tabs**: it is navigated with Tab, activated with Enter or

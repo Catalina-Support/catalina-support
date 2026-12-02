@@ -2,7 +2,7 @@ import { Component, input, model } from '@angular/core';
 
 /**
  * Text area: one from the inventory of custom components
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * It is for what is written over several lines —a ticket description, a comment, the reason for an
  * escalation— and comes with a **real label**: a placeholder that disappears when typing does not say

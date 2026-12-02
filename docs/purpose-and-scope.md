@@ -51,7 +51,7 @@ From that come two rules that will be applied in the ticket and flow documents:
 ## 4. The ticket model
 
 This is the part with the most consequences, and that is why it is written here even though its
-detail (transition table, endpoints and screens) belongs to `modules/tickets.md` and `flujo_incidente.md`.
+detail (transition table, endpoints and screens) belongs to `modules/tickets.md` and `incident-flow.md`.
 
 ### Two types of ticket, one single number
 
@@ -150,7 +150,7 @@ the notices Support decides to write to them.
 - **Authentication and permissions** for the **four** roles, checked in the backend.
 - **A new installation is born with the `admin` account**, which is the one that gets the system
   running: create Support and Development. Its password comes from configuration, so there is no
-  need to create the first account by hand. Detail is in `docs/usuarios-y-permisos.md`.
+  need to create the first account by hand. Detail is in `docs/users-and-permissions.md`.
 
 The email notices are these, and no others:
 
@@ -209,17 +209,17 @@ rule applies, which is the owner's rule and is worth more than any aesthetic pre
 When a real need travels the complete path without leaving the application: a user creates the
 ticket, Support handles it, escalates it if needed, Development resolves it, Support closes it and
 the history can be read in full months later. That, and not a task list, is the criterion for
-deploying to production (postponed until then, see `docs/arquitectura.md`).
+deploying to production (postponed until then, see `docs/architecture.md`).
 
 ## 9. What this document enables
 
 This document, already approved, fixes **what problem is solved, for whom, how tickets are numbered
 and moved, and what is left out**, and unblocks the three that depend on it:
 
-1. `usuarios-y-permisos.md` — the four roles, the two teams and what each can do.
+1. `users-and-permissions.md` — the four roles, the two teams and what each can do.
 2. `modules/tickets.md` — data model, transition table for the two lifecycles and the closed list of
    modules.
-3. `flujo_incidente.md` — creation, triage, escalation, resolution, closure and reopening, with the email
+3. `incident-flow.md` — creation, triage, escalation, resolution, closure and reopening, with the email
    notices.
 
 None of the three enables writing code on its own: each area needs its approved document before
@@ -283,7 +283,7 @@ and detail views of the tickets module.
 > numbering and statuses— **is implemented** in the `tickets` module, backend and screens, and
 > verified end to end. The state changes, not the content: what it says is still what the code does.
 >
-> **Amended on 2026-09-22**, when writing `docs/flujo_incidente.md`: **rule 5** changes
+> **Amended on 2026-09-22**, when writing `docs/incident-flow.md`: **rule 5** changes
 > —when Development resolves the internal ticket, the main ticket **returns to Support** instead of
 > remaining resolved— and **rule 8** is added, the return to Support, along with the **seventh
 > notice** (the ticket returns to the Support inbox), which prevents a case resolved by Development
@@ -299,6 +299,6 @@ and detail views of the tickets module.
 > Approved by the owner on 2026-09-22, **amended three times that same day** —the three entries
 > above— after reviewing it in the form of questions.
 >
-> It is the first document in the chain and **unblocks** `usuarios-y-permisos.md`,
-> `modules/tickets.md` and `flujo_incidente.md`. **It does not enable writing code**: each area needs its
+> It is the first document in the chain and **unblocks** `users-and-permissions.md`,
+> `modules/tickets.md` and `incident-flow.md`. **It does not enable writing code**: each area needs its
 > approved document first (Rule 0 of `AGENTS.md`).

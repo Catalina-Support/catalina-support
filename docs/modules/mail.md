@@ -6,9 +6,9 @@ It tells **how the `mail` module is built**: the template table, the markers, th
 default emails with their texts, the sending, the endpoints and the editor of the Settings
 screen.
 
-**It does not repeat**: the permissions (`docs/usuarios-y-permisos.md`), which email is sent at each moment
-(`docs/propósito-y-alcance.md` and `docs/flujo_incidente.md`) or the design of the screen
-(`docs/interfaz-y-experiencia.md`).
+**It does not repeat**: the permissions (`docs/users-and-permissions.md`), which email is sent at each moment
+(`docs/purpose-and-scope.md` and `docs/incident-flow.md`) or the design of the screen
+(`docs/interface-and-experience.md`).
 
 It is **approved**, so it enables writing code (Rule 0). Section 9
 collects what I proposed.
@@ -19,6 +19,12 @@ collects what I proposed.
 administrator edit them, preview them and send a test to themselves. The settings test delivers
 a technical message to the ephemeral address written to also check the sender, the recipient and the
 SMTP content (§17).
+
+**Amended 2026-12-02:** a sealed installation has one active language. The mail table keeps
+seventeen active rows (one per key); the `language` column remains only as an internal transition
+detail. `GET /api/mail/templates` returns one row per key, the editor has one column, and the
+`POST /api/mail/language/*` routes were removed. The setup keeps the chosen language version and
+deletes the other; the migration does the same for an already sealed installation.
 
 **It does not do**: decide **who** is notified. Whoever requests the send —`auth` or `tickets`— resolves the
 recipients and passes them on. That is what keeps `mail` knowing nothing about roles, distributions or
@@ -32,7 +38,7 @@ tickets: **it receives a template, a language, some recipients and some data, an
 | --- | --- | --- |
 | `id` | `bigserial` | |
 | `key` | `text` | Which of the seventeen emails: `ticket.created`, `auth.recovery`… |
-| `language` | `text` | `es` or `en` |
+| `language` | `text` | Internal transition value; after setup only the installation language remains |
 | `subject` | `text` | The current subject, with its markers |
 | `body` | `text` | The current **HTML** of the body, with its markers |
 | `default_subject` | `text` | The **factory** subject. It is never edited |
@@ -40,7 +46,8 @@ tickets: **it receives a template, a language, some recipients and some data, an
 | `updated_at` | `timestamptz` | When it was last edited |
 | `updated_by_id` | `bigint` | Who edited it. Null while the factory text remains, and also when the factory account `admin` edits it, which is not in the accounts table |
 
-**Unique per (`key`, `language`)**: thirty-four rows, not one more —seventeen emails in two languages—.
+**Unique per (`key`, `language`)**: seventeen active rows after setup, one per email, in the
+installation language. Before sealing, the factory seed keeps both languages temporarily.
 
 - **The thirty-four texts are seeded in the migration**, with `INSERT ... ON CONFLICT DO NOTHING`. That
   matters: being idempotent, **reapplying the migration does not overwrite what an administrator has
@@ -207,7 +214,7 @@ fixed: it is sent once when active SLA time reaches zero.
 
 - **`net/smtp` from the standard library**, with no dependencies (like Calibyou), with the
   outgoing mail settings that live in `installation_settings.smtp_*`
-  (`docs/arquitectura.md`, section 9).
+  (`docs/architecture.md`, section 9).
 - **HTML with an automatic text version**: a two-part email is sent, and the text part is
   taken from the HTML by stripping the tags. A client that does not render HTML shows something readable instead of
   nothing.
@@ -215,15 +222,15 @@ fixed: it is sent once when active SLA time reaches zero.
   No external images, no third-party fonts and no style sheets: mail clients do not
   load anything from outside, and loading it would leave a trace of who opens the email.
 - **In the background**: the send does not block the request that triggered it
-  (`docs/arquitectura.md`, section 9). An email takes as long as the SMTP server takes, and whoever creates
+  (`docs/architecture.md`, section 9). An email takes as long as the SMTP server takes, and whoever creates
   a ticket does not have to wait for it.
 - **A mail failure does not bring down the action**: if the ticket is created and the notice does not go out, the ticket
   exists. The failure goes to the log with `go-logs`, with the template key and the recipient.
 - **Every send is logged** —key, language, recipient and result— and **in no
   table**; the recipient address is written, by decision of the project owner of 2026-09-23
   (`AGENTS.md`, rules for agents). Never the email content or the link it carries: same as the sign-in attempts (`docs/modules/auth.md`, section 12).
-- **The language is decided by the recipient**, not by whoever triggers the email: if a team is notified
-  to three people and one reads in English, that one receives the text in English. It is three sends, not one.
+- **The language is the installation's active language**, not a per-recipient preference. The
+  sender resolves it on every send; after setup only one template version remains.
 - **The settings test really sends**: it opens the same connection as the normal send, authenticates
   and completes `MAIL FROM`, `RCPT TO` and `DATA` with the sender and the recipient written. The message
   is fixed and does not belong to `mail_templates`; the password is never logged.
@@ -232,11 +239,11 @@ fixed: it is sent once when active SLA time reaches zero.
 
 | Method and path | What it does | Who |
 | --- | --- | --- |
-| `GET /api/mail/templates` | The thirty-four templates: key, language, subject and body | Administrator |
-| `POST /api/mail/templates/{key}/{language}/preview` | The subject and the body **already rendered**, with sample data. Accepts the **draft** being written | Administrator |
-| `PUT /api/mail/templates/{key}/{language}` | Saves a template. Validates the markers | Administrator |
-| `POST /api/mail/templates/{key}/{language}/reset` | Restores the factory text | Administrator |
-| `POST /api/mail/templates/{key}/{language}/test` | Sends a test **to the email of whoever requests it** | Administrator |
+| `GET /api/mail/templates` | The active templates: key, subject and body, one per key | Administrator |
+| `POST /api/mail/templates/{key}/preview` | The subject and the body **already rendered**, with sample data. Accepts the **draft** being written | Administrator |
+| `PUT /api/mail/templates/{key}` | Saves a template. Validates the markers | Administrator |
+| `POST /api/mail/templates/{key}/reset` | Restores the factory text | Administrator |
+| `POST /api/mail/templates/{key}/test` | Sends a test **to the email of whoever requests it** | Administrator |
 
 - **The test goes to your own email**, not to an address that is written: that way the endpoint cannot be used
   to send emails to third parties with the institution's template.
@@ -275,7 +282,7 @@ the editor does not have to request it again or duplicate rules:
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/mail/templates` | `{"templates": [ … ]}` with the thirty-four |
+| `GET /api/mail/templates` | `{"templates": [ … ]}` with one row per active key |
 | `PUT /api/mail/templates/{key}/{language}` | `{"template": { … }}` and, if an essential marker is missing, `"missing": ["enlace"]` next to it |
 | `POST /api/mail/templates/{key}/{language}/reset` | `{"template": { … }}` with the factory text already in place |
 | `POST /api/mail/templates/{key}/{language}/test` | `{"sentTo": "quien@demo.com"}` |
@@ -310,14 +317,14 @@ And **what each template carries**, which is what the editor needs to paint itse
 | 8 | **The recipients** | They are resolved by **whoever requests the send**, not `mail`. Ticket distribution is a matter of `docs/modules/tickets.md` |
 | 9 | **The missing warning** | When a template is missing an essential marker —the link, the number—, **it warns without preventing saving** |
 | 10 | **The test email** | It carries sample data and the subject starts with `[prueba]`, so it is not confused with a real one |
-| 11 | **`PUBLIC_APP_URL`** | It is the variable all the links come from, and it goes in the envs and in `docs/arquitectura.md` (section 9) |
+| 11 | **`PUBLIC_APP_URL`** | It is the variable all the links come from, and it goes in the envs and in `docs/architecture.md` (section 9) |
 | 12 | **The error keys** | Documented in section 8, with their code: 404 for what does not exist, 422 for what is not valid and 503 for the mail server |
 | 13 | **What the endpoints return** | Always the affected template, so the editor does not make a second call |
 | 14 | **The warning on save** | The backend returns it in `missing`: the rule of which marker is essential is not duplicated in the frontend |
 | 15 | **The editor screen** | It belongs to the frontend `mail` module and Settings links to it: that way the hard modularity rule is respected without exceptions |
 | 16 | **The test from the factory account** | It cannot be done: that account has no email and 422 is returned with `mail.test.noEmail`. The destination is still always that of whoever requests the test |
 | 17 | **The preview** | **It is rendered by the backend**, with a fifth endpoint and the same sample data as the test: a single version of marker substitution and escaping |
-| 18 | **The two languages** | **Two columns on PC** —the same email in Spanish and English, side by side— **and stacked on mobile**: two columns do not fit on a phone |
+| 18 | **One active language** | The editor shows one column, in the installation language. The two-language side-by-side editor belonged to the superseded change flow |
 | 20 | **An email that does not go out stays in the log** | **Finding and correction of 2026-09-27**: notices are sent in the background, and the `Send` error **nobody was looking at** —the action that triggered it had already finished—, so a badly placed template or a downed mail server **did not warn anyone, not even the log**. It really happened: the tagging template existed in the migration, the closed list in `markers.go` did not know it, `Send` rejected it and **the email did not go out without leaving a trace**. Now the failure is logged, with the key, the language and **the recipients** —the address is logged, the email content never—. The closed list stays in sync with the catalog. |
 | 19 | **The markers** | The ones for that email are shown, with the essential ones marked, and **they are inserted when clicked** at the point where the cursor is: nobody has to memorize `{{solicitante}}` or write it correctly |
 
@@ -338,11 +345,11 @@ needs it to send the invitation email. The work order I propose:
 `ticket.slaNotice1`, `ticket.slaNotice2` and `ticket.slaExpired` are sent by the internal SLA worker. They use the same
 mail service and global language as the other notices.
 
-## 11. Implementation: templates translated when the global language changes
+## 11. Implementation: language fixed at setup (superseded)
 
-The thirty-four rows are kept —seventeen per language— as editable memory of both languages, but
-the sends always choose the version of the global language. `Send` and `SendAsync` stop receiving the
-recipient's language and resolve it from the installation on every send.
+The active rows are the installation language only. `Send` and `SendAsync` resolve the language from
+the installation on every send. The former template-translation and atomic language-change flow was
+removed with the 2026-12-02 amendment.
 
 When a global change is requested, `mail` takes as source the seventeen customized templates of the active
 language. Before sending them to `ai`, it replaces HTML tags and `{{…}}` markers with protected
@@ -374,10 +381,9 @@ rejecting it keeps the manual path. No open decisions remain; correction explici
 
 ### 11.1 Verified implementation
 
-`POST /api/mail/language/drafts` returns the seventeen comparisons without persisting; it protects tags and
-markers and requires confirmation before the 22 calls of a provider. Manual mode returns the
-editable destination without calling the AI. `POST /api/mail/language/apply` validates the eleven and, in a single
-transaction, saves templates, language and global version. The manual walkthrough was verified on PC and mobile.
+The language-change flow described here was removed on 2026-12-02: the language is fixed by
+`/setup`, the editor has one column, and `/api/mail/language/*` no longer exists. The historical
+verification of the removed flow is kept below only as decision memory.
 
 ## 12. Implementation: language validated in each template draft
 
@@ -582,13 +588,13 @@ bounded technical logs.
 > TLS, user and password—, validates the credentials and closes. **There is no `MAIL FROM`, no `RCPT TO`, no
 > `DATA`.** It uses **the same connection as the send** —the one that resolves direct encryption and STARTTLS—, so
 > what is tested is what will be used when sending. It is consumed by the first-start wizard
-> for step 4, where there is still no recipient (`docs/primer-arranque.md`, section 3.1).
+> for step 4, where there is still no recipient (`docs/first-start.md`, section 3.1).
 >
 > **Amended on 2026-09-30**: **outgoing mail is read from the installation settings**
 > —the first-start view asks for it— and **the `SMTP_*` environment variables were removed**: a value that lives in
 > the database is not configured in two places (correction of the project owner, 2026-09-30). The
 > sender is resolved **on every send**, so changing it on the screen works without restarting anything
-> (`docs/primer-arranque.md`, section 5).
+> (`docs/first-start.md`, section 5).
 >
 > **Amended on 2026-09-27**, when **ticket mentions** came in (`docs/modules/tickets.md`,
 > decision 58): **template number eleven** is born, `ticket.mentioned` —«Te han etiquetado en {{numero}}:

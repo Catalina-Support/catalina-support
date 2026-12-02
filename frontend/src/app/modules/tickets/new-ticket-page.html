@@ -36,7 +36,7 @@
 
   <app-card>
     <!--
-      **Attachments go inside the description** (`docs/interfaz-y-experiencia.md`, section 6.5): the
+      **Attachments go inside the description** (`docs/interface-and-experience.md`, section 6.5): the
       separate file box disappeared, because having two places where the same thing is done was the
       noise this product avoids. The three doors —paste, drag and the button— live in the editor,
       which is what knows where the cursor is, so **pasting only works there** and not in the
@@ -105,19 +105,7 @@
         and does not come with one set that nobody decided. Only the **active** ones are offered: a retired one stops
         being offered, but tickets that have it keep it.
       -->
-      @if (typeChosen() === 'development') {
-        <app-select
-          identificador="ticket-sistema"
-          [label]="t().tickets.sistema"
-          [help]="t().tickets.sistemaAyuda"
-          [options]="optionsOfSystem()"
-          [value]="systemChosen()"
-          (valueChange)="systemChosen.set($event)"
-        />
-        @if (!loadingSystemList() && !systemListActive().length) {
-          <app-notice variant="atencion" [text]="t().tickets.sinSistemasActivos" />
-        }
-      } @else if (canCreateTicket()) {
+      @if (canCreateTicket()) {
         <app-select
           identificador="ticket-categoria"
           [label]="t().tickets.categoria"
@@ -126,10 +114,6 @@
           (valueChange)="chooseCategory($event)"
         />
 
-        <!--
-          **The subcategory only appears if the category has an active one** (the backend decides the
-          rule, here it is shown). If it has one, it is required; if not, there is nothing to choose.
-        -->
         @if (subcategoryRequired()) {
           <app-select
             identificador="ticket-subcategoria"
@@ -141,7 +125,6 @@
           />
         }
       } @else if (!loadingCategories()) {
-        <!-- Without any active category it cannot be created: it is said, instead of letting the form be filled and failing. -->
         <app-notice variant="atencion" [text]="t().tickets.sinCategoriasActivas" />
       }
 
@@ -219,8 +202,8 @@
           [disabled]="
             !canCreateTicket() ||
             !subject().trim() ||
-            (isDevelopment() ? loadingSystemList() || !systemChosen() : loadingCategories()) ||
-            (!isDevelopment() && subcategoryRequired() && !subcategoryChosen())
+            loadingCategories() ||
+            (subcategoryRequired() && !subcategoryChosen())
           "
         />
         <a

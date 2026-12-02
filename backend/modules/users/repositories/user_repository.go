@@ -64,7 +64,7 @@ func (User) TableName() string { return "users" }
 // Account translates the row into what the rest of the system understands as an account.
 //
 // It is the module boundary: outside, neither `*string` nor a column name is visible
-// (docs/arquitectura.md, section 4).
+// (docs/architecture.md, section 4).
 func (u User) Account() auth.Account {
 	account := auth.Account{
 		ID:          u.ID,
