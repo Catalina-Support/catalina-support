@@ -23,6 +23,7 @@ export interface Person {
  */
 export interface Category {
   readonly id: number;
+  readonly systemId?: number;
   readonly name: string;
   /** Whether it is still offered when creating a ticket. **Retiring is deactivating** (decision 66). */
   readonly active: boolean;
@@ -278,7 +279,7 @@ export interface FiltersOfInbox {
   readonly order?: 'priority' | 'updated';
   /**
    * **The category** being filtered by, with its identifier as text (filters travel as
-   * strings). Empty is "all" (`docs/interfaz-y-experiencia.md`, section 3.3).
+   * strings). Empty is "all" (`docs/interface-and-experience.md`, section 3.3).
    */
   readonly category?: string;
   readonly system?: string;
@@ -360,11 +361,11 @@ export type EditorOfWriting = 'description' | 'comment';
  * The only service of the frontend `tickets` module.
  *
  * **All module calls go through here**, and they all go to `/api/tickets/**`: it is the hard modularity
- * rule (`docs/arquitectura.md`, section 4). Components do not use `HttpClient`
+ * rule (`docs/architecture.md`, section 4). Components do not use `HttpClient`
  * directly, so the API shape is changed in a single place.
  *
  * Errors are **not translated here**: they travel as keys and the screen translates them
- * (`docs/interfaz-y-experiencia.md`, section 8).
+ * (`docs/interface-and-experience.md`, section 8).
  */
 @Injectable({ providedIn: 'root' })
 export class TicketsService {
@@ -388,7 +389,7 @@ export class TicketsService {
     }
     // **The two new filters really travel**, like the view: when a filter stays on the
     // screen and not in the request, the list shows the same as always and nobody notices
-    // (`docs/interfaz-y-experiencia.md`, section 3.3).
+    // (`docs/interface-and-experience.md`, section 3.3).
     if (filters.category) {
       params = params.set('category', filters.category);
     }
@@ -574,7 +575,7 @@ export class TicketsService {
    * Who can be the assignee, by ticket type.
    *
    * It is provided by **this module** and not by `users`: the screen can only talk to its own API
-   * (`docs/arquitectura.md`, section 4).
+   * (`docs/architecture.md`, section 4).
    */
   owners(): Promise<{ main: readonly Person[]; internal: readonly Person[] }> {
     return firstValueFrom(

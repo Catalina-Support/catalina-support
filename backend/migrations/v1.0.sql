@@ -15,7 +15,7 @@
 -- Catalina-Support — version 1.0 schema
 --
 -- This file is the ONLY way to create the schema, **in development and in production**
--- (docs/ambientes.md, section 27). It is idempotent and the migration runner owns the
+-- (docs/environments.md, section 27). It is idempotent and the migration runner owns the
 -- transaction that includes both this content and its record in `schema_migrations`.
 -- It is not applied directly: `cmd/migrate` discovers it, backs up the database and runs it
 -- atomically.
@@ -265,7 +265,7 @@ CREATE TABLE IF NOT EXISTS users (
     CONSTRAINT users_admin_operational_role_check CHECK (NOT is_admin OR role IN ('support', 'development')),
     CONSTRAINT users_origin_check CHECK (origin IN ('local', 'ad', 'keycloak')),
     -- If the origin is a directory, there is no local password: the rule lives in the database, not just in
-    -- the code (docs/usuarios-y-permisos.md, section 5).
+    -- the code (docs/users-and-permissions.md, section 5).
     CONSTRAINT users_directory_has_no_password CHECK (origin = 'local' OR password_hash IS NULL)
 );
 
@@ -386,9 +386,9 @@ CREATE TABLE IF NOT EXISTS installation_settings (
     ai_model      text        NOT NULL DEFAULT '',
     -- **The installation seal**: null until someone has completed the first-run wizard.
     -- It is what makes the setup view appear **only** on an unconfigured installation and
-    -- makes its API refuse to configure it twice (docs/primer-arranque.md, section 2).
+    -- makes its API refuse to configure it twice (docs/first-start.md, section 2).
     installed_at  timestamptz,
-    -- **Outgoing mail** (docs/primer-arranque.md, section 5): it lives here, like the directory and
+    -- **Outgoing mail** (docs/first-start.md, section 5): it lives here, like the directory and
     -- Keycloak. The wizard's suggestions do not configure sending. The password **never leaves
     -- through the API**.
     smtp_host      text NOT NULL DEFAULT '',
@@ -613,7 +613,7 @@ ALTER TABLE installation_settings
 
 -- **The installation seal, with its backfill, in a single block**: we must know whether the column
 -- **has just been created**, because only then were the rows that already existed configured and get sealed.
--- This works in all three cases (docs/primer-arranque.md, section 2):
+-- This works in all three cases (docs/first-start.md, section 2):
 --   · **newly created** database: the column is created and **the row does not exist yet** —it is inserted at the end of the
 --     file—, so nothing is sealed and the installation remains **uninstalled**;
 --   · **already existing** database (production): the column is created and **its row is sealed**, so the wizard
@@ -964,13 +964,13 @@ CREATE INDEX IF NOT EXISTS ticket_attachments_internal_idx ON ticket_attachments
 --
 -- What the condition leaves out, and it is stated: an old text that **carried a `<` or an `&` by hand** is not
 -- touched, and reads as what it is, without formatting. That is the price of making the conversion safe to apply
--- as many times as needed, which is what `docs/ambientes.md`, section 5 requires.
+-- as many times as needed, which is what `docs/environments.md`, section 5 requires.
 --
 -- **The `<p>` stays**, even though it is no longer what sustains idempotency: it is how a text
 -- reads as a paragraph.
 --
 -- **In production it touches no rows**, because there are no tickets there yet
--- (docs/ambientes.md, section 5). What must be known is that **backups from before that day
+-- (docs/environments.md, section 5). What must be known is that **backups from before that day
 -- contain plain text**: an old restore looks the same, without formatting, and this file must be applied again
 -- to bring it up to date.
 
@@ -1021,7 +1021,7 @@ ALTER TABLE ticket_comments ADD CONSTRAINT ticket_comments_visibility_check
 -- is not closed, so opening a version for one table would be inventing a migration for
 -- something that has not shipped yet (docs/modules/ai.md, section 4). `CREATE TABLE IF NOT EXISTS` creates it
 -- on a new database and **touches nothing** on one that already has it, which is what makes this file
--- still serve both purposes (docs/ambientes.md, section 5).
+-- still serve both purposes (docs/environments.md, section 5).
 --
 -- One row per ticket and per field, and **the row is rewritten**: what matters is the latest, and
 -- storing every version would fill the database with texts nobody reads.
@@ -1142,9 +1142,21 @@ ON CONFLICT (normalized) DO NOTHING;
 -- a Development ticket uses a system, not a category. The base migration no longer enforces `NOT NULL`.
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS category_id bigint;
 
-UPDATE tickets
-SET category_id = (SELECT id FROM ticket_categories WHERE normalized = 'general')
-WHERE category_id IS NULL;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name = 'tickets' AND column_name = 'request_type') THEN
+        -- On an existing database, Development rows keep their null category until
+        -- the systems section below links them; the old constraint forbids changing it here.
+        UPDATE tickets
+        SET category_id = (SELECT id FROM ticket_categories WHERE normalized = 'general')
+        WHERE category_id IS NULL AND request_type = 'incident';
+    ELSE
+        UPDATE tickets
+        SET category_id = (SELECT id FROM ticket_categories WHERE normalized = 'general')
+        WHERE category_id IS NULL;
+    END IF;
+END $$;
 
 -- The foreign key, with the name PostgreSQL gives it and looked up first: there is no
 -- `ADD CONSTRAINT IF NOT EXISTS`, so without this check the file could not be applied
@@ -1520,7 +1532,7 @@ ALTER TABLE ticket_history
 -- Reclassifying a ticket creates another row linked through previous_ticket_id; the old ticket
 -- keeps its number and is closed as reclassified.
 --
--- docs/flujo_incidente.md, docs/flujo_desarrollo.md and docs/modules/tickets.md.
+-- docs/incident-flow.md, docs/development-flow.md and docs/modules/tickets.md.
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS ticket_types (
@@ -1702,17 +1714,6 @@ WHERE tt.ticket_id = t.id
   AND clone.system_id = t.system_id
   AND clone.normalized = original.normalized;
 
-UPDATE tickets
-SET category_id = NULL, subcategory_id = NULL
-WHERE request_type = 'development';
-
-ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_classification_check;
-ALTER TABLE tickets
-    ADD CONSTRAINT tickets_classification_check CHECK (
-        (request_type = 'incident' AND category_id IS NOT NULL AND system_id IS NULL)
-        OR (request_type = 'development' AND category_id IS NULL AND system_id IS NOT NULL AND subcategory_id IS NULL)
-    );
-
 -- ============================================================================
 -- Development global tags
 -- ============================================================================
@@ -1844,3 +1845,128 @@ INSERT INTO mail_templates (key, language, subject, body, default_subject, defau
  'The SLA for {{number}} has expired',
  '<p>Ticket <strong>{{number}}</strong> ({{subject}}) has exceeded its SLA and is still open.</p><p><a href="{{link}}">Open the ticket</a></p>')
 ON CONFLICT (key, language) DO NOTHING;
+
+-- ============================================================================
+-- Systems become the category the requester chooses
+-- ============================================================================
+-- Drop the old exclusivity rule before moving Development tickets to their
+-- system's category. It is added again, with the new shape, at the end.
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_classification_check;
+
+-- A system owns one category. The category remains the single classification
+-- dimension used by creation, filters and reports; the system is the technical
+-- scope used by Development tags. `system_id` is unique when present: two
+-- categories cannot represent the same system, and a linked category is never
+-- maintained as an independent catalog row.
+
+ALTER TABLE ticket_categories ADD COLUMN IF NOT EXISTS system_id bigint;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ticket_categories_system_id_fkey') THEN
+        ALTER TABLE ticket_categories
+            ADD CONSTRAINT ticket_categories_system_id_fkey
+            FOREIGN KEY (system_id) REFERENCES systems (id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ticket_categories_system_id_key
+    ON ticket_categories (system_id)
+    WHERE system_id IS NOT NULL;
+
+COMMENT ON COLUMN ticket_categories.system_id IS
+    'Sistema vinculado. NULL para una categoría normal; único cuando existe.';
+
+-- Create or adopt the category for every existing system. The transaction is the
+-- migration itself: a collision rolls the whole file back.
+DO $$
+DECLARE
+    sistema RECORD;
+    categoria RECORD;
+    nueva_id bigint;
+BEGIN
+    FOR sistema IN SELECT id, name, normalized, active, created_by_id FROM systems ORDER BY id LOOP
+        SELECT * INTO categoria
+        FROM ticket_categories
+        WHERE normalized = sistema.normalized
+        LIMIT 1;
+
+        IF categoria.id IS NULL THEN
+            INSERT INTO ticket_categories (name, normalized, active, created_by_id)
+            VALUES (sistema.name, sistema.normalized, sistema.active, sistema.created_by_id)
+            RETURNING id INTO nueva_id;
+
+            UPDATE ticket_categories SET system_id = sistema.id WHERE id = nueva_id;
+        ELSE
+            IF categoria.system_id IS NOT NULL AND categoria.system_id <> sistema.id THEN
+                RAISE EXCEPTION 'system % shares normalized name with category % already linked to system %',
+                    sistema.id, categoria.id, categoria.system_id;
+            END IF;
+
+            UPDATE ticket_categories
+            SET system_id = sistema.id,
+                name = sistema.name,
+                normalized = sistema.normalized,
+                active = sistema.active,
+                deactivated_at = CASE WHEN sistema.active THEN NULL ELSE COALESCE(deactivated_at, now()) END
+            WHERE id = categoria.id;
+        END IF;
+    END LOOP;
+END $$;
+
+-- Development tickets now carry the category of their system. Incidents keep
+-- their existing category: their system_id stays NULL.
+UPDATE tickets t
+SET category_id = c.id
+FROM systems s
+JOIN ticket_categories c ON c.system_id = s.id
+WHERE t.request_type = 'development'
+  AND t.system_id = s.id
+  AND (t.category_id IS NULL OR t.category_id <> c.id);
+
+-- Normalize rows written under the old exclusivity rule before changing it.
+UPDATE tickets SET system_id = NULL WHERE request_type = 'incident' AND system_id IS NOT NULL;
+UPDATE tickets
+SET category_id = (SELECT id FROM ticket_categories WHERE normalized = 'general')
+WHERE category_id IS NULL;
+
+UPDATE tickets t
+SET system_id = c.system_id
+FROM ticket_categories c
+WHERE t.request_type = 'development'
+  AND t.category_id = c.id
+  AND c.system_id IS NOT NULL
+  AND t.system_id IS NULL;
+
+UPDATE tickets
+SET system_id = (SELECT id FROM systems WHERE normalized = 'general')
+WHERE request_type = 'development' AND system_id IS NULL;
+
+UPDATE tickets
+SET category_id = (SELECT c.id FROM ticket_categories c WHERE c.system_id = tickets.system_id)
+WHERE request_type = 'development'
+  AND category_id IS NULL;
+
+-- Last safety net for rows that did not match a system category.
+UPDATE tickets
+SET category_id = (SELECT id FROM ticket_categories WHERE normalized = 'general')
+WHERE request_type = 'development' AND category_id IS NULL;
+UPDATE tickets
+SET system_id = (SELECT id FROM systems WHERE normalized = 'general')
+WHERE request_type = 'development' AND system_id IS NULL;
+
+-- Development tickets keep the category of their system. The old constraint
+-- required category_id to be NULL for Development; that rule is superseded.
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_classification_check;
+ALTER TABLE tickets
+    ADD CONSTRAINT tickets_classification_check CHECK (
+        (request_type = 'incident' AND category_id IS NOT NULL AND system_id IS NULL)
+        OR (request_type = 'development' AND category_id IS NOT NULL AND system_id IS NOT NULL)
+    );
+
+-- A sealed installation has one language: keep only its mail template version.
+DELETE FROM mail_templates mt
+WHERE EXISTS (
+    SELECT 1 FROM installation_settings i
+    WHERE i.installed_at IS NOT NULL AND mt.language <> i.language
+);

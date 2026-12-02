@@ -44,9 +44,9 @@ DELETE FROM ai_insights;
 DELETE FROM ticket_tags;
 DELETE FROM tickets;
 DELETE FROM ticket_tag_names;
-DELETE FROM systems;
 DELETE FROM ticket_subcategories;
 DELETE FROM ticket_categories;
+DELETE FROM systems;
 DELETE FROM ticket_number_counters;
 
 -- The sample accounts, with their password links. **All are deleted**: the seeder leaves the
@@ -122,6 +122,18 @@ INSERT INTO systems (name, normalized, active, created_by_id) VALUES
     ('Aplicación móvil', 'aplicacion-movil', true, (SELECT id FROM users WHERE email = 'dev1@demo.com')),
     ('Facturación', 'facturacion', true, (SELECT id FROM users WHERE email = 'dev2@demo.com'))
 ON CONFLICT DO NOTHING;
+
+-- Cada sistema tiene su categoría: el usuario elige la categoría y el sistema
+-- se deriva de ella.
+INSERT INTO ticket_categories (name, normalized, active, created_by_id, system_id)
+SELECT s.name, s.normalized, s.active, s.created_by_id, s.id
+FROM systems s
+WHERE NOT EXISTS (SELECT 1 FROM ticket_categories c WHERE c.normalized = s.normalized);
+
+UPDATE ticket_categories c
+SET system_id = s.id
+FROM systems s
+WHERE c.normalized = s.normalized AND c.system_id IS NULL;
 
 -- System tags do not share a namespace with Support global tags: the same name can
 -- exist once per system.
@@ -786,28 +798,32 @@ VALUES ('DEV-2026-0001', 'development', 2026, 1, 'Mejorar la accesibilidad del c
         (SELECT id FROM users WHERE email = 'user5@demo.com'), (SELECT id FROM users WHERE email = 'user5@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
         NULL, NULL,
         (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'),
-        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'portal-de-clientes'));
+        (SELECT id FROM ticket_categories WHERE system_id = (SELECT id FROM systems WHERE normalized = 'portal-de-clientes')), NULL,
+        (SELECT id FROM systems WHERE normalized = 'portal-de-clientes'));
 
 INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
 VALUES ('DEV-2026-0002', 'development', 2026, 2, 'Notificaciones push al cambiar el estado', '<p>Nos gustaría recibir una notificación push cuando un envío cambie de estado, sin abrir la aplicación.</p>', 'in_progress',
         (SELECT id FROM users WHERE email = 'user2@demo.com'), (SELECT id FROM users WHERE email = 'user2@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
         NULL, NULL,
         (date_trunc('day', now()) - interval '6 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '1 days' + interval '16 hours 0 minutes'),
-        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'aplicacion-movil'));
+        (SELECT id FROM ticket_categories WHERE system_id = (SELECT id FROM systems WHERE normalized = 'aplicacion-movil')), NULL,
+        (SELECT id FROM systems WHERE normalized = 'aplicacion-movil'));
 
 INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
 VALUES ('DEV-2026-0003', 'development', 2026, 3, 'Nueva exportación de facturas', '<p>Contabilidad necesita una exportación mensual de facturas en CSV con el desglose de impuestos.</p>', 'resolved',
         (SELECT id FROM users WHERE email = 'user4@demo.com'), (SELECT id FROM users WHERE email = 'user4@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
         (date_trunc('day', now()) - interval '4 days' + interval '15 hours 0 minutes'), NULL,
         (date_trunc('day', now()) - interval '12 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '4 days' + interval '15 hours 0 minutes'),
-        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'facturacion'));
+        (SELECT id FROM ticket_categories WHERE system_id = (SELECT id FROM systems WHERE normalized = 'facturacion')), NULL,
+        (SELECT id FROM systems WHERE normalized = 'facturacion'));
 
 INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id, system_id)
 VALUES ('DEV-2026-0004', 'development', 2026, 4, 'Recuperar contraseña desde el portal', '<p>Los usuarios no pueden recuperar su contraseña desde el portal de clientes; tienen que llamar a Soporte.</p>', 'closed',
         (SELECT id FROM users WHERE email = 'user1@demo.com'), (SELECT id FROM users WHERE email = 'user1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
         (date_trunc('day', now()) - interval '18 days' + interval '15 hours 0 minutes'), (date_trunc('day', now()) - interval '17 days' + interval '11 hours 0 minutes'),
         (date_trunc('day', now()) - interval '20 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '17 days' + interval '11 hours 0 minutes'),
-        NULL, NULL, (SELECT id FROM systems WHERE normalized = 'portal-de-clientes'));
+        (SELECT id FROM ticket_categories WHERE system_id = (SELECT id FROM systems WHERE normalized = 'portal-de-clientes')), NULL,
+        (SELECT id FROM systems WHERE normalized = 'portal-de-clientes'));
 
 -- Minimal history for each Development ticket.
 INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
@@ -987,7 +1003,7 @@ ON CONFLICT DO NOTHING;
 
 -- Both configurations remain in place and **the method stays `local`**: the environment starts
 -- by signing in with the eleven sample accounts, and changing the method is done from Settings, which is
--- exactly what must be testable by hand (docs/ambientes.md, section 3.3).
+-- exactly what must be testable by hand (docs/environments.md, section 3.3).
 --
 -- Both services live **each in their own file** (`active-directory.yml` and `keycloak.yml`) and are
 -- started with their own command. With them running, «Test the connection» answers yes and the

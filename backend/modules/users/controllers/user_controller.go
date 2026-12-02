@@ -63,7 +63,11 @@ func (c *UserController) Create(w http.ResponseWriter, r *http.Request) {
 		// leaving whoever creates it believing nothing was created and trying again.
 		if account.ID != 0 && account.Origin == auth.OriginLocal {
 			logs.LogWarning("la cuenta se creó pero el enlace de alta no salió: " + err.Error())
-			httpx.WriteJSON(w, http.StatusCreated, dtos.UserEnvelope{User: dtos.NewUserResponse(account)})
+			httpx.WriteJSON(w, http.StatusCreated, dtos.UserEnvelope{
+				User:     dtos.NewUserResponse(account),
+				Invited:  false,
+				Warnings: []string{"users.invite.failed"},
+			})
 			return
 		}
 

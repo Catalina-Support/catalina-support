@@ -6,6 +6,8 @@ export interface System {
   readonly id: number;
   readonly name: string;
   readonly active?: boolean;
+  readonly categoryId?: number;
+  readonly categoryName?: string;
   readonly tickets?: number;
   readonly tags?: number;
 }
@@ -39,9 +41,7 @@ export class SystemsService {
   }
 
   createLabelGlobalDevelopment(name: string): Promise<SystemTag> {
-    return firstValueFrom(
-      this.http.post<SystemTag>('/api/systems/global-tags', { name }),
-    );
+    return firstValueFrom(this.http.post<SystemTag>('/api/systems/global-tags', { name }));
   }
 
   renameLabelGlobalDevelopment(tagId: number, name: string): Promise<void> {
@@ -53,15 +53,11 @@ export class SystemsService {
   }
 
   labelsOfSystem(id: number): Promise<{ tags: readonly SystemTag[] }> {
-    return firstValueFrom(
-      this.http.get<{ tags: readonly SystemTag[] }>(`/api/systems/${id}/tags`),
-    );
+    return firstValueFrom(this.http.get<{ tags: readonly SystemTag[] }>(`/api/systems/${id}/tags`));
   }
 
   createLabelOfSystem(id: number, name: string): Promise<SystemTag> {
-    return firstValueFrom(
-      this.http.post<SystemTag>(`/api/systems/${id}/tags`, { name }),
-    );
+    return firstValueFrom(this.http.post<SystemTag>(`/api/systems/${id}/tags`, { name }));
   }
 
   renameLabelOfSystem(tagId: number, name: string): Promise<void> {

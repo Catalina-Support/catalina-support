@@ -103,12 +103,12 @@ docker compose -f ai.yml -f ai-nvidia.yml up -d --build
 Linux needs the NVIDIA Container Toolkit; Windows needs Docker Desktop with the WSL2 backend. CPU
 works without a GPU.
 
-More detail: [first start](docs/primer-arranque.md) and [local testing](docs/prueba-local.md).
+More detail: [first start](docs/first-start.md) and [local testing](docs/local-testing.md).
 
 ## Production
 
 Production is an operator-managed deployment, not the development stack exposed to the internet.
-Read the complete **[deployment runbook](docs/ambientes.md)** first. At minimum, you need a dedicated
+Read the complete **[deployment runbook](docs/environments.md)** first. At minimum, you need a dedicated
 host, `config/env/prod.env`, HTTPS, persistent storage, real SMTP and tested backups of the database
 **and** attachments.
 
@@ -123,7 +123,7 @@ server assumptions, ports, nginx/TLS and recovery details.
 ## Tests
 
 Unit tests run inside the development containers; the browser suite uses an isolated, disposable
-stack. Commands and coverage are in the **[local testing guide](docs/prueba-local.md)**.
+stack. Commands and coverage are in the **[local testing guide](docs/local-testing.md)**.
 
 ## Contributing and security
 

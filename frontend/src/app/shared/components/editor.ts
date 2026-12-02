@@ -21,7 +21,7 @@ export interface EditorTexts {
 
 /**
  * Rich text editor: one from the inventory of custom components
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * **It is a text field with buttons that wrap the selection**, not an editor that paints the result as
  * you type (decision 1 of `docs/modules/mail.md`). There are three reasons, all product-related: what

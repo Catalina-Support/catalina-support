@@ -13,7 +13,7 @@ export interface TicketAttachment {
 
 /**
  * Attachment: one from the inventory of custom components, **with its preview**
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * It shows **the name and size before downloading** (section 8): nobody should have to download 20 MB
  * to find out what it was. And it offers **to view** what can be viewed —images and PDFs— because

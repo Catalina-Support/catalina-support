@@ -33,7 +33,7 @@ func OriginIsValid(origin string) bool {
 // declare interfaces that speak about it** (`Accounts` in `auth`, `PasswordLinks` in
 // `users`). If it lived in one of them, the other would have to import it and the two modules would
 // end up looking at each other in a circle, which does not compile in Go. `shared` is exactly the place for what belongs
-// to no one (docs/arquitectura.md, section 4).
+// to no one (docs/architecture.md, section 4).
 type Account struct {
 	ID       int64
 	Name     string
@@ -77,7 +77,7 @@ func (a Account) IsDirectory() bool {
 //
 // It lives in `shared` for the same reason as `Account`: it is produced by the AD path in `auth` and
 // consumed by `users` to create or update the account, and neither can import the other
-// (docs/arquitectura.md, section 4). **The directory data wins**: name, last name and email
+// (docs/architecture.md, section 4). **The directory data wins**: name, last name and email
 // are updated on every sign-in (docs/modules/auth.md, section 5.4).
 type DirectoryAccount struct {
 	// Origin is `ad` or `keycloak`, depending on where the person signed in.

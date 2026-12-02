@@ -944,6 +944,8 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	case errors.Is(err, services.ErrCategoryDuplicate):
 		// Renaming (or creating) to a name that already exists is a collision, not a typo.
 		httpx.WriteError(w, http.StatusConflict, "tickets.category.duplicate")
+	case errors.Is(err, services.ErrCategoryLinkedToSystem):
+		httpx.WriteError(w, http.StatusConflict, "tickets.category.linkedToSystem")
 	case errors.Is(err, services.ErrTagDuplicate), errors.Is(err, repositories.ErrTagDuplicate):
 		// The same in tags: the collision is compared by normalized name, so `Red-Wifi`
 		// collides with `red-wifi`.
@@ -1034,15 +1036,17 @@ func (c *TicketController) Systems(w http.ResponseWriter, r *http.Request) {
 	}
 	// Include active/tickets/tags in a parallel map so as not to bloat the shared ticket DTO.
 	type item struct {
-		ID      int64  `json:"id"`
-		Name    string `json:"name"`
-		Active  bool   `json:"active"`
-		Tickets int64  `json:"tickets"`
-		Tags    int64  `json:"tags"`
+		ID           int64  `json:"id"`
+		Name         string `json:"name"`
+		Active       bool   `json:"active"`
+		CategoryID   *int64 `json:"categoryId,omitempty"`
+		CategoryName string `json:"categoryName,omitempty"`
+		Tickets      int64  `json:"tickets"`
+		Tags         int64  `json:"tags"`
 	}
 	items := make([]item, 0, len(systems))
 	for _, s := range systems {
-		items = append(items, item{s.ID, s.Name, s.Active, s.Tickets, s.Tags})
+		items = append(items, item{s.ID, s.Name, s.Active, s.CategoryID, s.CategoryName, s.Tickets, s.Tags})
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"systems": items})
 }
@@ -1058,7 +1062,7 @@ func (c *TicketController) CreateSystem(w http.ResponseWriter, r *http.Request) 
 		c.fail(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, dtos.SystemResponse{ID: s.ID, Name: s.Name})
+	httpx.WriteJSON(w, http.StatusCreated, dtos.SystemResponse{ID: s.ID, Name: s.Name, CategoryID: s.CategoryID, CategoryName: s.CategoryName})
 }
 
 func (c *TicketController) UpdateSystem(w http.ResponseWriter, r *http.Request) {
@@ -1077,7 +1081,7 @@ func (c *TicketController) UpdateSystem(w http.ResponseWriter, r *http.Request) 
 		c.fail(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, dtos.SystemResponse{ID: s.ID, Name: s.Name})
+	httpx.WriteJSON(w, http.StatusOK, dtos.SystemResponse{ID: s.ID, Name: s.Name, CategoryID: s.CategoryID, CategoryName: s.CategoryName})
 }
 
 func (c *TicketController) SystemTags(w http.ResponseWriter, r *http.Request) {

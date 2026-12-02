@@ -9,9 +9,9 @@ response shapes, the creation rules, the role change, deactivation and the own p
 
 | What | Where it is |
 | --- | --- |
-| What each role can do | `docs/usuarios-y-permisos.md` (the matrix) |
-| How entry works, session and passwords | `docs/usuarios-y-permisos.md` and, in detail, `docs/modules/auth.md` |
-| The module's screens | `docs/interfaz-y-experiencia.md` |
+| What each role can do | `docs/users-and-permissions.md` (the matrix) |
+| How entry works, session and passwords | `docs/users-and-permissions.md` and, in detail, `docs/modules/auth.md` |
+| The module's screens | `docs/interface-and-experience.md` |
 | The endpoint list, in summary | `docs/modules/tickets.md`, section 5 |
 
 It is **approved**, so it enables writing code (Rule 0). Section 11
@@ -47,11 +47,11 @@ criterion the ticket states already follow.
 - **`external_id` unique per origin** when it is not null: two accounts cannot point to the same
   directory user.
 
-**There is no `deleted_at`**: deletion does not exist (`docs/usuarios-y-permisos.md`, section 9). An account
+**There is no `deleted_at`**: deletion does not exist (`docs/users-and-permissions.md`, section 9). An account
 is deactivated and remains readable by the tickets it has.
 
 **The factory administrator is not here.** It is the only account that has no row: it lives in the
-configuration (`docs/usuarios-y-permisos.md`, section 8). That is why this table **does not need a
+configuration (`docs/users-and-permissions.md`, section 8). That is why this table **does not need a
 username column**: everyone enters with their email.
 
 ## 3. How someone is identified
@@ -130,11 +130,12 @@ These are the module's, and they are the only ones: the `auth` list lives in `do
    a password to continue without being able to enter. It is reactivated first.
 6. **Who can create what**: Support only creates accounts with role `usuario`; handing out `soporte`,
    `desarrollo` or `administrador` is an Administrator's business
-   (`docs/usuarios-y-permisos.md`, section 3).
+   (`docs/users-and-permissions.md`, section 3).
 7. **Creation and email are done by two modules.** `users` creates the account; the link and the email are
    issued by `auth`, which is the one that knows about passwords and tokens. `users` does not touch `auth`'s tables:
    it asks its service.
-8. **If the creation email does not go out**, the account exists and another can be launched:
+8. **If the creation email does not go out**, the account exists, the API answers `invited: false`
+   and another can be launched:
    `POST /api/users/{id}/reset-password` sends the same link. It is the way out for whoever did not receive the
    first one, and there is no need to delete and create anything again.
 
@@ -150,7 +151,7 @@ These are the module's, and they are the only ones: the `auth` list lives in `do
 - **Support and Administrator** do it. Deactivating deletes nothing: the account stops being able to enter and
   the tickets it has keep telling its history with its name.
 - **A directory account is not deprived of access from here** (rule 6 of
-  `docs/usuarios-y-permisos.md`): if it is still active in AD or Keycloak, it enters again and is reactivated
+  `docs/users-and-permissions.md`): if it is still active in AD or Keycloak, it enters again and is reactivated
   on its own. The interface says so when deactivating, so that nobody is left with the feeling of having done it.
 - **Reactivating an AD account checks with the directory first**: if it is no longer there, it is not
   reactivated, because its password is from there and it could not enter. **The Keycloak one is not reactivated by
@@ -174,7 +175,7 @@ These are the module's, and they are the only ones: the `auth` list lives in `do
   server needs to know, and that is why it lives in the account and not in the browser. The theme, on the other hand, stays
   in the browser, because the server does not care.
 - The profile is opened from the sidebar, with the other controls
-  (`docs/interfaz-y-experiencia.md`, section 3.1).
+  (`docs/interface-and-experience.md`, section 3.1).
 - **The factory account has no profile**: it is not in the accounts table, so there is no row to
   change and **404 `users.notFound`** is answered (owner's decision, 2026-09-24). Its name and
   its password live in the installation configuration, and the profile screen is not shown
@@ -182,7 +183,7 @@ These are the module's, and they are the only ones: the `auth` list lives in `do
 
 ## 9. The module's errors
 
-With keys, which the frontend translates (`docs/interfaz-y-experiencia.md`, section 8):
+With keys, which the frontend translates (`docs/interface-and-experience.md`, section 8):
 
 | Key | When | Code |
 | --- | --- | --- |
@@ -489,7 +490,7 @@ solves the case without touching any of that.
 > The three remain **decided and not done**, to implement them together as soon as the module is resumed
 > (owner's decision: Keycloak is closed first). With this **the doubt is closed** in
 > section 7 about whether the `users.directoryMayReturn` notice could be exercised: it is exercised, and there is an interface test
-> in `docs/ambientes.md`, section 9.3.
+> in `docs/environments.md`, section 9.3.
 >
 > **Amended on 2026-09-24**, when finishing the module: section 9 debuts **`users.selfDeactivation`**
 > (nobody deactivates themselves), section 8 fixes that **the factory account has no profile** and
@@ -504,7 +505,7 @@ solves the case without touching any of that.
 > **creation is a dialog** over the list (16); **origin is offered with its three values, and `ad` and
 > `keycloak` disabled** with their note (17); **the list is a table on PC and cards on mobile, with filter
 > chips** (18); and **the record and the profile are two routes**, `/users/{id}` and `/profile` (19). The
-> five are written where they belong, in `docs/interfaz-y-experiencia.md`, section 3.6: **this
+> five are written where they belong, in `docs/interface-and-experience.md`, section 3.6: **this
 > document tells the module, not how it looks**. What does hold here is that **decision 2 does not
 > change** —Support still does not see anyone's record— and that its editing limit is now exercised in the
 > list.
@@ -513,7 +514,7 @@ solves the case without touching any of that.
 > resending of the link, **the list** with filters and pagination, **the record**, **the changes** (with
 > Support's limit), **the own profile**, **deactivate**, **reactivate** and **the change of origin**,
 > tested end to end, plus **its three screens** —the list, the record and the profile—, which
-> `docs/interfaz-y-experiencia.md`, section 3.6, fixes. What depends on the directory is rejected while that
+> `docs/interface-and-experience.md`, section 3.6, fixes. What depends on the directory is rejected while that
 > path does not exist (section 5, point 4). **That path already exists and that point is done** (fifth
 > amendment, above).
 >

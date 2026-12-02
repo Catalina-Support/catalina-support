@@ -53,7 +53,7 @@ var (
 //
 // It is declared **here, in the consumer**, and `auth` implements it without knowing this interface
 // exists: that way neither of the two modules imports the other and there is no cycle that does not
-// compile. What joins them is `main.go` (docs/arquitectura.md, section 4).
+// compile. What joins them is `main.go` (docs/architecture.md, section 4).
 type PasswordLinks interface {
 	// Invite issues the invitation link (24 hours) and sends the email.
 	Invite(account auth.Account, requestedBy *int64) error
@@ -63,7 +63,7 @@ type PasswordLinks interface {
 
 // Directory is what this module needs from the organization directory, and **it is declared here**,
 // in the consumer, like `PasswordLinks`: that way `users` does not import `auth` and it is `auth` that
-// implements this interface without knowing it exists (docs/arquitectura.md, section 4).
+// implements this interface without knowing it exists (docs/architecture.md, section 4).
 type Directory interface {
 	// Knows says whether the directory still knows someone with that email. It is what is needed to
 	// reactivate an AD account without giving back access it could not use
@@ -99,7 +99,7 @@ type Service struct {
 //
 // The links are connected later with `SetPasswordLinks`, because `auth` in turn needs the accounts to
 // sign in: the two modules need each other and someone has to break the cycle. It is broken here, in
-// the only place where there is no other option (docs/arquitectura.md, section 4).
+// the only place where there is no other option (docs/architecture.md, section 4).
 func NewService(repo *repositories.UserRepository) *Service {
 	return &Service{repo: repo}
 }
@@ -457,7 +457,7 @@ func (s *Service) AcknowledgeAdminEvent(eventID int64, actor auth.Identity) erro
 
 // CanAssignRole says whether whoever creates the account can hand out that role: Support only creates
 // users, and handing out support, development or administrator is an Administrator's job
-// (docs/usuarios-y-permisos.md, section 3).
+// (docs/users-and-permissions.md, section 3).
 func CanAssignRole(actor auth.Identity, role string) bool {
 	if actor.IsAdministrator() {
 		return true

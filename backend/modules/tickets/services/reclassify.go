@@ -44,23 +44,9 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 	}
 	var system *repositories.System
 	var category repositories.TicketCategory
-	if kind.Code == "development" {
-		if input.SystemID == nil {
-			return Ticket{}, ErrSystemRequired
-		}
-		elegido, err := s.systemActive(*input.SystemID)
-		if err != nil {
-			return Ticket{}, err
-		}
-		system = &elegido
-	} else {
-		if input.CategoryID == nil {
-			return Ticket{}, ErrCategoryRequired
-		}
-		category, err = s.categoryToTicket(*input.CategoryID)
-		if err != nil {
-			return Ticket{}, err
-		}
+	category, system, err = s.categoryForRequest(kind.Code, input.CategoryID, input.SystemID)
+	if err != nil {
+		return Ticket{}, err
 	}
 
 	var nuevo repositories.Ticket
@@ -148,7 +134,7 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 			Description:      previous.Description,
 			State:            repositories.StateNew,
 			Priority:         previous.Priority,
-			CategoryID:       idOfCategoryPtr(category, kind.Code == "incident"),
+			CategoryID:       idOfCategoryPtr(category, true),
 			SystemID:         idOfSystem(system),
 			SubcategoryID:    input.SubcategoryID,
 			RequesterID:      previous.RequesterID,

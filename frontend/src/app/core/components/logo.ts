@@ -11,7 +11,7 @@ export type SizeLogo = 'entrada' | 'menu' | 'menu-grande' | 'cabecera';
  * The installation logo.
  *
  * **It works with any logo**, and that is handled by how it is shown, not by requesting a specific
- * file (`docs/interfaz-y-experiencia.md`, section 6.4):
+ * file (`docs/interface-and-experience.md`, section 6.4):
  *
  * - **It is not cropped or stretched**: it is shown whole, at its own proportion, within the maximum
  *   height.

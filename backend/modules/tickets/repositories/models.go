@@ -155,6 +155,8 @@ func (TicketObserver) TableName() string { return "ticket_observers" }
 type TicketCategory struct {
 	ID   int64  `gorm:"primaryKey"`
 	Name string `gorm:"column:name"`
+	// SystemID links a category owned by a Development system. Nil means a normal category.
+	SystemID *int64 `gorm:"column:system_id"`
 	// The name in lowercase and without accents: unique, and what prevents “Red” and “red” in the same catalog.
 	Normalized string `gorm:"column:normalized"`
 	// Retired means it stops being offered; the tickets that have it still show it.

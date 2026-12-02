@@ -31,14 +31,14 @@ type VariantOfView = 'principal' | 'losdos' | 'interno';
 /**
  * The ticket detail: **the central piece**, and a single screen for the four roles.
  *
- * Here lives **the dual view** (`docs/interfaz-y-experiencia.md`, section 5): when the ticket has an
+ * Here lives **the dual view** (`docs/interface-and-experience.md`, section 5): when the ticket has an
  * internal one and the viewer can see it, the switch appears —Main · Both · Internal— and by
  * default both are seen, because whoever is there wants both things. **On mobile and portrait tablet
  * "Both" is not offered**: two columns do not fit and it switches between Main and Internal. **If there is no
  * internal one, nothing appears**: there is nothing to compare.
  *
  * The user **never sees the internal one** —neither the switch nor the column—: what they see is their main ticket with
- * what Support has written to them (`docs/usuarios-y-permisos.md`, rule 1 of section 3).
+ * what Support has written to them (`docs/users-and-permissions.md`, rule 1 of section 3).
  */
 @Component({
   selector: 'app-ticket-page',
@@ -258,7 +258,7 @@ export class TicketPage implements OnInit, OnDestroy {
     }
 
     // **With the same language as the rest of the screen**: if the user reads "Received" below, they cannot
-    // read "New" above (docs/interfaz-y-experiencia.md, section 3.5). The appearance test found it,
+    // read "New" above (docs/interface-and-experience.md, section 3.5). The appearance test found it,
     // looking for "Received" and finding "New".
     return {
       state: detail.ticket.state,
@@ -320,10 +320,8 @@ export class TicketPage implements OnInit, OnDestroy {
       this.reclassifyTypes.set(others);
       this.reclassifyType.set(others[0]?.code ?? '');
       this.reclassifyReason.set('');
-      this.reclassifySystem.set('');
       this.reclassifyCategory.set('');
       this.categories.set(categories.categories);
-      this.systemList.set(systemList.systems);
       this.reclassifyOpen.set(true);
     } catch (error) {
       this.toast.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
@@ -339,20 +337,6 @@ export class TicketPage implements OnInit, OnDestroy {
     }));
   }
 
-  protected optionsOfSystemReclassification(): readonly SelectOption[] {
-    return [
-      {
-        value: '',
-        label: this.t().tickets.elegirSistema,
-        group: this.t().tickets.sistema,
-        disabled: true,
-      },
-      ...this.systemList()
-        .filter((s) => s.active !== false)
-        .map((s) => ({ value: String(s.id), label: s.name, group: this.t().tickets.sistema })),
-    ];
-  }
-
   protected optionsOfCategoryReclassification(): readonly SelectOption[] {
     return [
       {
@@ -362,34 +346,31 @@ export class TicketPage implements OnInit, OnDestroy {
         disabled: true,
       },
       ...this.categories()
-        .filter((c) => c.active)
+        .filter(
+          (c) => c.active && (this.reclassifyType() !== 'development' || c.systemId !== undefined),
+        )
         .map((c) => ({ value: String(c.id), label: c.name, group: this.t().tickets.categoria })),
     ];
   }
 
   protected changeTypeOfReclassification(value: string): void {
     this.reclassifyType.set(value);
-    this.reclassifySystem.set('');
     this.reclassifyCategory.set('');
   }
 
   protected async confirmReclassification(): Promise<void> {
     const current = this.main();
-    const isDevelopment = this.reclassifyType() === 'development';
     if (!current || !this.reclassifyType() || !this.reclassifyReason().trim()) {
       return;
     }
-    if (isDevelopment && !this.reclassifySystem()) return;
-    if (!isDevelopment && !this.reclassifyCategory()) return;
+    if (!this.reclassifyCategory()) return;
     this.reclassifying.set(true);
     try {
       const response = await this.tickets.reclassify(
         current.ticket.number,
         this.reclassifyType() as 'incident' | 'development',
         this.reclassifyReason().trim(),
-        isDevelopment
-          ? { systemId: Number(this.reclassifySystem()) }
-          : { categoryId: Number(this.reclassifyCategory()) },
+        { categoryId: Number(this.reclassifyCategory()) },
       );
       this.reclassifyOpen.set(false);
       this.toast.show({ variant: 'exito', text: this.t().tickets.reclasificado });

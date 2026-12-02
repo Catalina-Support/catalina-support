@@ -3,7 +3,7 @@
 // Authorization lives here and not in each module: controllers do not decide permissions on their own,
 // they are applied as middleware on the routes, and the same check serves inside services
 // for what cannot be expressed as a route
-// (docs/usuarios-y-permisos.md, section 10).
+// (docs/users-and-permissions.md, section 10).
 package authz
 
 import (

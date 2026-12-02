@@ -9,7 +9,7 @@ import { SetupService } from '../services/setup.service';
  * The installation has **a seal**: until it is set, the application has no door —there is no account
  * to sign in with and no configuration to show— and the only sensible thing to do is configure it.
  * Once the seal is set, the wizard never returns: configuration is changed from Settings, not by
- * repeating first start (`docs/primer-arranque.md`, sections 2 and 6).
+ * repeating first start (`docs/first-start.md`, sections 2 and 6).
  *
  * Both ask **the same question** —whether the installation is sealed— through `SetupService`, which
  * asks the backend **once and remembers it**. A normal navigation therefore does not fire a request

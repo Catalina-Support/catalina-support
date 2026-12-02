@@ -16,7 +16,7 @@ const (
 	// PasswordMinLength is the only rule of the policy, besides existing: **minimum 8 characters**,
 	// with no expiry and no security questions. Every added rule makes the password people end up
 	// choosing worse, and in an internal help desk the password is not what protects the system: what
-	// protects it is who has an account (docs/usuarios-y-permisos.md, section 7, decision of the
+	// protects it is who has an account (docs/users-and-permissions.md, section 7, decision of the
 	// person in charge, 2026-09-25, who lowered the minimum from 12 to 8).
 	PasswordMinLength = 8
 

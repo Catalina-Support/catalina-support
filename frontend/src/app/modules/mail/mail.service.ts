@@ -40,7 +40,7 @@ interface ResponseOfTemplate {
  * The only service of the frontend `mail` module.
  *
  * **All module calls go through here**, and they all go to `/api/mail/**`: it is the hard modularity
- * rule (`docs/arquitectura.md`, section 4). That is why the editor screen lives in this module
+ * rule (`docs/architecture.md`, section 4). That is why the editor screen lives in this module
  * and Settings only links to it (`docs/modules/mail.md`, decision 15).
  */
 @Injectable({ providedIn: 'root' })
@@ -57,14 +57,9 @@ export class MailService {
   }
 
   /** Saves the text of a template. The backend validates the markers. */
-  save(
-    key: string,
-    language: string,
-    subject: string,
-    body: string,
-  ): Promise<ResponseOfTemplate> {
+  save(key: string, language: string, subject: string, body: string): Promise<ResponseOfTemplate> {
     return firstValueFrom(
-      this.http.put<ResponseOfTemplate>(`/api/mail/templates/${key}/${language}`, {
+      this.http.put<ResponseOfTemplate>(`/api/mail/templates/${key}`, {
         subject,
         body,
       }),
@@ -74,7 +69,7 @@ export class MailService {
   /** Returns the template to its factory text. */
   restore(key: string, language: string): Promise<ResponseOfTemplate> {
     return firstValueFrom(
-      this.http.post<ResponseOfTemplate>(`/api/mail/templates/${key}/${language}/reset`, {}),
+      this.http.post<ResponseOfTemplate>(`/api/mail/templates/${key}/reset`, {}),
     );
   }
 
@@ -84,14 +79,9 @@ export class MailService {
    * **The draft** being written is sent, not what is saved: the preview is there to
    * decide before saving, and it also warns about a made-up marker at the moment it is written.
    */
-  preview(
-    key: string,
-    language: string,
-    subject: string,
-    body: string,
-  ): Promise<ViewPreview> {
+  preview(key: string, language: string, subject: string, body: string): Promise<ViewPreview> {
     return firstValueFrom(
-      this.http.post<ViewPreview>(`/api/mail/templates/${key}/${language}/preview`, {
+      this.http.post<ViewPreview>(`/api/mail/templates/${key}/preview`, {
         subject,
         body,
       }),
@@ -101,7 +91,7 @@ export class MailService {
   /** Sends a test **to the requester's email**, which is the only thing the endpoint accepts. */
   sendTest(key: string, language: string): Promise<{ sentTo: string }> {
     return firstValueFrom(
-      this.http.post<{ sentTo: string }>(`/api/mail/templates/${key}/${language}/test`, {}),
+      this.http.post<{ sentTo: string }>(`/api/mail/templates/${key}/test`, {}),
     );
   }
 }

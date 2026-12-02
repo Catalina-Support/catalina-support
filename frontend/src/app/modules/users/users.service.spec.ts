@@ -17,7 +17,7 @@ const ACCOUNT = {
 
 /**
  * The module service, which is **the only thing that calls `/api/users/**`**
- * (`docs/arquitectura.md`, section 4): here it is checked that each thing goes to its route and that the filters
+ * (`docs/architecture.md`, section 4): here it is checked that each thing goes to its route and that the filters
  * travel as the backend expects them.
  */
 describe('UsersService', () => {

@@ -53,6 +53,18 @@ navegador
 
 El frontend es estático y no tiene contenedor; nginx u otro servidor web del host publica
 `FRONTEND_STATIC_PATH` y hace de proxy para `/api/`. Hay un solo backend y una sola base.
+
+**Idioma fijo y correos de una sola versión (2026-12-02):** `installation_settings.language`
+se elige en `/setup` y queda sellado. La API de Settings rechaza cambios y el editor de correos
+trabaja con una sola versión por plantilla; la limpieza de las filas del otro idioma ocurre al
+sellar la instalación y, para instalaciones ya selladas, en la migración. Las invitaciones y
+recuperaciones se envían de forma síncrona para que un fallo de SMTP se informe en vez de simular
+un envío correcto.
+
+**Una sola clasificación para el solicitante (2026-12-02):** la categoría es la dimensión
+canónica de filtros y reportes. Cada sistema puede estar vinculado a una única categoría mediante
+`ticket_categories.system_id`; crear o renombrar un sistema mantiene sincronizada esa categoría y
+los tickets de Desarrollo heredan su sistema desde la categoría elegida.
 microservices, no queues and no cache in this version: if they were needed, they are proposed in
 their corresponding document.
 
@@ -222,7 +234,7 @@ frontend
   compile**. The backend error texts go in the same dictionary (`docs/modules/auth.md`, decision 26).
 - **Colors come from the theme variables** of `src/styles.css`, exposed to Tailwind with
   `@theme inline`: a component never carries a hand-written color, and changing the theme touches no
-  component (`docs/interfaz-y-experiencia.md`, section 6.2). The palettes are written **once** with
+  component (`docs/interface-and-experience.md`, section 6.2). The palettes are written **once** with
   `light-dark()`, and the theme is chosen with an attribute on `html` (`data-theme`), or none to
   follow the system. **The theme is applied by `main.ts`, not by a script embedded in
   `index.html`**: the production CSP is `script-src 'self'`.
@@ -231,7 +243,7 @@ frontend
   pasted and shared, and in code it is not convenient to mix languages.
 
 What once remained to be decided here **is already decided in other documents**: the styles and the
-own components, in `docs/interfaz-y-experiencia.md` (Tailwind v4, closed inventory of twenty pieces);
+own components, in `docs/interface-and-experience.md` (Tailwind v4, closed inventory of twenty pieces);
 session and permission management on the client, in `docs/modules/auth.md`, section 9 (the session
 lives in `core`: service, interceptor, guard and six screens); and **SSR is not used**, which is a
 decision and not an absence.
@@ -262,7 +274,7 @@ Administrator to the users, the rest to their inbox—.
   **While the project remains at 1.0 there is a single stable `v1.0.sql`**; a new file is created only when the responsible authorizes a version change **plus one
   example data file per version with the `_dev` suffix** (`v1.0_dev_en.sql` or
   `v1.0_dev_es.sql`), which **is never applied in production**, applied in order: the full policy is
-  in `docs/ambientes.md`, section 5.
+  in `docs/environments.md`, section 5.
 - Table names in plural and in English, consistent with the module name (`users`, `tickets`); primary
   keys `id`; timestamps `created_at`, `updated_at`.
 - The data lives in a **Docker volume**, never inside the container.
@@ -323,7 +335,7 @@ send, with the data inside, and `mail` puts the text.
 
 | Who asks | What it asks for |
 | --- | --- |
-| `tickets` module | The **eight ticket notices** (`docs/propósito-y-alcance.md`) |
+| `tickets` module | The **eight ticket notices** (`docs/purpose-and-scope.md`) |
 | `auth` module | The **three account mails**: sign-up, recovery and change notice (`docs/modules/auth.md`) |
 
 **The texts are not in the code**: they are **editable templates** that live in the database, and an
@@ -419,14 +431,14 @@ Go and Node do not need to be installed on the machine: only Docker and nginx.
 **The AI engine is not in the table above on purpose**: it lives in `ai.yml`, **shared by the two
 environments** —two models do not fit on this machine— and the two backends enter its network
 (`catalina-support-ai`). Its why, its arguments and its memory are in `docs/modules/ai.md`, section 2,
-and how it is started in `docs/ambientes.md`, section 3.4.
+and how it is started in `docs/environments.md`, section 3.4.
 
 **The test directory and Keycloak are not in `dev.yml` either**: each lives in its file
 (`active-directory.yml` and `keycloak.yml`), they are started with their command **after** the
 environment and they enter the **`catalina-support-dev`** network, which **`dev.yml` owns** with a
 fixed name (no `external`): that way the backend reaches them by their service name (`ldap`,
 `keycloak`) without them being in the compose of the environment. Their why and how they are started,
-in `docs/ambientes.md`, section 9.3.
+in `docs/environments.md`, section 9.3.
 
 Details that matter:
 
@@ -539,7 +551,7 @@ sudo nginx -t && sudo systemctl reload nginx
 - **The production deployment was done on 2026-09-25** with the containers and the frontend
   vhost of that time; today it is **postponed** until the product is finished (owner's decision,
   2026-09-30). The current procedure, with static `FRONTEND_STATIC_PATH` and the host web server,
-  is in `docs/ambientes.md`, section 4. The certificates renew themselves and the host vhost is
+  is in `docs/environments.md`, section 4. The certificates renew themselves and the host vhost is
   already prepared for that shape.
 
 ### Commands
@@ -621,13 +633,13 @@ only needed to test the domain and the certificate—, and the versions are fixe
 
 | What | Where it was decided |
 | --- | --- |
-| Styles, component library and screens | `docs/interfaz-y-experiencia.md` (Tailwind v4 and twenty own components) |
-| Authentication, session, roles and permissions | `docs/usuarios-y-permisos.md` and `docs/modules/auth.md` |
+| Styles, component library and screens | `docs/interface-and-experience.md` (Tailwind v4 and twenty own components) |
+| Authentication, session, roles and permissions | `docs/users-and-permissions.md` and `docs/modules/auth.md` |
 | Data model and ticket states | `docs/modules/tickets.md` |
 | Closed list of modules and their endpoints | `docs/modules/tickets.md`: six modules, in the order `mail` → `auth` → `users` → `tickets`, and `settings` |
-| Notifications and mail | `docs/modules/mail.md` and, for what is sent at each moment, `docs/flujo_incidente.md` |
-| Deployment runbook, migrations and backups | `docs/ambientes.md` |
-| What is tested and with what | `docs/ambientes.md`, section 9: three layers (`go test`, `npm test` and Playwright) |
+| Notifications and mail | `docs/modules/mail.md` and, for what is sent at each moment, `docs/incident-flow.md` |
+| Deployment runbook, migrations and backups | `docs/environments.md` |
+| What is tested and with what | `docs/environments.md`, section 9: three layers (`go test`, `npm test` and Playwright) |
 **Closed in block 7** (section 18):
 
 - **Frontend logs**: a logging system is not added. The browser only keeps the report of the fatal
@@ -658,7 +670,7 @@ postponed and is not part of this evidence.
 | `go mod tidy` | Generates `go.sum`; the `go.mod` only carries the real dependencies |
 | Angular 22 frontend | The development server serves `index.html` and the bundle on 11001, and **forwards `/api` to the backend** (`frontend/proxy.conf.json` → `http://backend:11002`): `GET /api/auth/methods`, `GET /api/health` and `POST /api/auth/login` with `admin`/`admin` respond **200 through 11001** (no nginx), and the enter and exit walkthrough passes **in a real browser** |
 | The session shell in the browser | The six routes are served by nginx (200) and the Tailwind CSS arrives compiled. And **tested in a real browser** with Playwright, on PC and on mobile: you enter with the factory account, it is recognized, you change screens and you leave |
-| Interface tests with Playwright | `docker compose -f tests.yml run --rm e2e`, with the `directory` profile when appropriate, walks the disposable instance on PC and mobile. The last full matrix finished correctly on **2026-10-08** and cleaned its resources; `docs/ambientes.md` keeps the scope and `docs/prueba-local.md` the historical evidence of each walkthrough. It includes installation from an empty database, session, brand, settings, users, tickets, mail, AD and Keycloak |
+| Interface tests with Playwright | `docker compose -f tests.yml run --rm e2e`, with the `directory` profile when appropriate, walks the disposable instance on PC and mobile. The last full matrix finished correctly on **2026-10-08** and cleaned its resources; `docs/environments.md` keeps the scope and `docs/local-testing.md` the historical evidence of each walkthrough. It includes installation from an empty database, session, brand, settings, users, tickets, mail, AD and Keycloak |
 | Frontend tests | `npm test -- --watch=false` runs the boundary checker and its isolated cases first, and then the whole Angular suite. It finished correctly on **2026-10-08**. It covers global language, session, themes, shell, settings, first start, users, tickets, mail, attachments, toasts and writing help |
 | Tailwind v4 and the themes | Installed and compiling: the served CSS carries **the generated utilities** and the theme variables, and **no component writes a color by hand**. The sources are declared by hand in `styles.css` (`@source './app'`), and there is a Playwright case that **fails if the sheet arrives without utilities** |
 | The theme | **Eight themes** (two factory ones with `light-dark()` and the institutional color, and six fixed ones with their palette and their accent), chosen with an attribute on `html` and the chosen theme with an attribute on `html`. **Factory follows the system** —which is not having chosen, and that is why **«automatic» is not shown or chosen**—, the system rules live while nobody has chosen, the choice is remembered in the browser and is applied **before starting** from `main.ts` (not with an embedded script: the production CSP does not allow it). Tested in a browser **measuring the background color**, in light, in dark and with the choice beating the system |
@@ -704,9 +716,9 @@ postponed and is not part of this evidence.
 | Authentication method, from the screen | The **entry method** is changed in Settings and **takes effect without restarting anything** (the entry path reads the database on every attempt): with `ad` the entry screen shows the notice that the password is the organization's and removes the link to recover it, and with `keycloak` there is no form and only the button remains, plus the **factory account door**. Checked in the browser, and **the suite leaves the method where it was**. **The secrets never leave**: `GET /api/settings` returns `passwordSet` and `secretSet` and no value, and saving with the empty field **keeps** the one that was there |
 | The two connection tests | The «Test the connection» button of the two cards, against the real directory and realm: it answers yes when the service is there and **with its key when it is not** —tested by pointing the server to one that does not exist—. **It saves nothing**: on reloading, the configuration is as it was. It skips itself if the service is not started, and the whole suite runs without it |
 | The time zone and the public address | In **Settings**, since 2026-09-29: **the time zone** is chosen from a list of zones (IANA) with a search engine —and the time it is there and its offset are shown— and **the public address** (scheme, host and port, `localhost` included), with the notice that **if it is not https the session and the password travel unencrypted**. **The zone decides how all dates are read**, in the interface and in the mails, and **the stored ones remain in UTC**: changing it moves no ticket. **The address is the basis of the mail links and of the Keycloak return**; `PUBLIC_APP_URL` remains as a fallback (`docs/modules/settings.md`, decisions 14 and 15) |
-| The outgoing mail, in the database | The `SMTP_*` variables **were removed from the environment**: the SMTP lives in `installation_settings.smtp_*` and is configured in **step 4 of the first-start view** or, later, in **Settings**. Checked in development: the example data file leaves the test mailbox set (`smtp_host='mail'`, `smtp_port='1025'`) and the mail goes out through it (`docs/primer-arranque.md`, section 5) |
+| The outgoing mail, in the database | The `SMTP_*` variables **were removed from the environment**: the SMTP lives in `installation_settings.smtp_*` and is configured in **step 4 of the first-start view** or, later, in **Settings**. Checked in development: the example data file leaves the test mailbox set (`smtp_host='mail'`, `smtp_port='1025'`) and the mail goes out through it (`docs/first-start.md`, section 5) |
 | The AI engine, configurable from the screen | **Its address and its model are configured in Settings**, with **its card and its «Test the connection» button** (it tests `<address>/health` with a short time and **saves nothing**): the `ai` module reads them **on every request**, and `AI_URL`/`AI_MODEL` remain **as a fallback**. The test skips itself if the engine is not started (`docs/modules/settings.md`, decision 16, section 5.13) |
-| The first-start view (`/setup`) and the seal | In an **unsealed** installation —`installation_settings.installed_at` null— the application takes you to **`/setup`**, which asks in **five steps** for installation, entry, location, mail and AI, and at the end **seals** the installation: the view does not return and its API responds **409 `setup.alreadyInstalled`**. **An installation that was already configured is sealed on updating**, and in development **the examples file seals**, so that the wizard does not appear on every start. Checked in the browser and through the API, including the 409. `docs/primer-arranque.md` |
+| The first-start view (`/setup`) and the seal | In an **unsealed** installation —`installation_settings.installed_at` null— the application takes you to **`/setup`**, which asks in **five steps** for installation, entry, location, mail and AI, and at the end **seals** the installation: the view does not return and its API responds **409 `setup.alreadyInstalled`**. **An installation that was already configured is sealed on updating**, and in development **the examples file seals**, so that the wizard does not appear on every start. Checked in the browser and through the API, including the 409. `docs/first-start.md` |
 | The `users` endpoints | Tested end to end: the list with filters and search, the record, the changes, the own profile, deactivating and reactivating. And the limits: Support does not change the role or the mail of another (**403**) nor sees anyone's record, nobody deactivates themselves (**403 `users.selfDeactivation`**), the state is not changed by the `PATCH` (**422**), the invented origin (**422**) and moving to directory is rejected while its query does not exist (**422**) |
 | The mail editor | The screen of the `mail` module: the fourteen mails on the left, **the two languages alongside** —stacked on mobile, measured by the test—, the body with its format buttons **wrapping the selection**, the markers that **are inserted when pressed**, the **preview that the backend renders** with the example data of the test, and the buttons to save, return to the factory one and **send me a test**, which is read in the mailbox. Tested end to end |
 | The installation language | It is global for interface, mails and new summaries; the accounts do not keep their own language |
@@ -751,7 +763,7 @@ postponed and is not part of this evidence.
 
 - **Postponed on purpose** (owner's decision, 2026-09-30): **the production deployment and opening the
   domain are not resumed until the product is finished**. The deployment of 2026-09-25 is done and
-  verified from the inside, and the domain remains at 503 on purpose (`docs/ambientes.md`, section 4).
+  verified from the inside, and the domain remains at 503 on purpose (`docs/environments.md`, section 4).
 - **A real Active Directory and Keycloak**: what is tested is OpenLDAP —which is spoken to the same
   way— and a development Keycloak, so the code is really tested, but what is specific to an AD —its
   cross-domain references, its particular attributes, its password rules— is not covered, nor the
@@ -773,7 +785,7 @@ data, attachments, logs and dependencies have project volumes; the code enters r
 published ports or shared AI network. LDAP and Keycloak enter only with the `directory` profile. The
 Playwright reports are written to `tests/e2e/resultados/`, which is kept after
 `docker compose -f tests.yml --profile directory down -v`.
-The preparation, execution and cleanup walkthrough is in `docs/ambientes.md`, section 9.3.
+The preparation, execution and cleanup walkthrough is in `docs/environments.md`, section 9.3.
 
 ### Corrected backend process (2026-10-06)
 
@@ -1069,7 +1081,7 @@ recorded in 18.1. `git diff --check` finished clean. No decisions remain open.
 The opening is prepared on the complete repository, not as an export without history. Before
 changing its visibility, the current tree and every Git revision are audited to detect secrets, personal
 data, real infrastructure, binaries and third-party notices. The known findings and the stopping
-procedure are in `docs/proyecto-abierto.md`, section 6.
+procedure are in `docs/open-project.md`, section 6.
 
 The approved cleanup rewrites the commits with personal mail a single time and replaces real
 infrastructure references with examples or unversioned configuration. As the rewrite changes
@@ -1094,17 +1106,20 @@ The visible traceability uses the public brand as the single source: the backend
 links the repository and identifies itself as such. These metadata belong to the compilation, not to the
 database or the administrative configuration.
 
-The community files and the CLA automation form a maintenance boundary at the root and `.github`; they
-introduce no runtime dependencies. The actions are fixed by hash and their minimum permissions are
-reviewed. The repository is public and GitHub recognizes AGPL-3.0. Production, the public domain of the
+The community files and the GitHub workflows form a maintenance boundary at the root and `.github`;
+they introduce no runtime dependencies. The actions are fixed by hash and their minimum permissions are
+reviewed. The CLA workflow and its `signatures/` ledger were removed on 2026-12-02. `main` and `dev`
+remain protected. A branch-policy workflow is ready to restrict promotions to `main` to pull requests
+from `dev`; it becomes an enforced required check once that workflow is on `main`. The repository is
+public and GitHub recognizes AGPL-3.0. Production, the public domain of the
 application and any version tag remain outside this implementation.
 
 The coordinated verification of 2026-10-10 passed settings in the backend, the boundaries and the 227
-frontend tests and the 12 isolated brand cases on PC and mobile. The independent test of the CLA had
-confirmed its fourth check in green before. The E2E environment was removed with its volumes at the
-end. On 2026-10-12 the description, the themes, Issues, Discussions, private vulnerability reports,
-squash only, automatic cleanup and the effective ruleset of `main` and `dev` were also verified;
-`cla-signatures` remained outside and writable by the action.
+frontend tests and the 12 isolated brand cases on PC and mobile. The former CLA check and
+`cla-signatures` branch were removed on 2026-12-02. The E2E environment was removed with its volumes
+at the end. The description, the themes, Issues, Discussions, private vulnerability reports, squash
+only, automatic cleanup and the rulesets of `main` and `dev` remain part of the verified community
+configuration.
 
 ## 20. Implementation: boundary of the language validator
 

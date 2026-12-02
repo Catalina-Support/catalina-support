@@ -11,7 +11,7 @@ import (
 // CreateTicketRequest is what arrives to create a ticket.
 //
 // `requesterId` is only used by Support: it is the way to create a ticket on behalf of whoever calls by
-// phone (docs/flujo_incidente.md, section 3.2).
+// phone (docs/incident-flow.md, section 3.2).
 type CreateTicketRequest struct {
 	RequestType string `json:"requestType"`
 	SystemID    *int64 `json:"systemId"`
@@ -150,7 +150,7 @@ func NewAssigneesResponse(byKind map[string][]auth.Account) AssigneesResponse {
 // PersonResponse is an account reduced to what is shown inside a ticket.
 //
 // It carries no one's email except the requester's and the assignee's: whoever writes in a ticket has no
-// reason to hand out their address (docs/arquitectura.md, logging and data rule).
+// reason to hand out their address (docs/architecture.md, logging and data rule).
 type PersonResponse struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
@@ -327,9 +327,10 @@ type CategoryStateRequest struct {
 
 // CategoryResponse is a category as it travels inside a ticket.
 type CategoryResponse struct {
-	ID     int64  `json:"id"`
-	Name   string `json:"name"`
-	Active bool   `json:"active"`
+	ID       int64  `json:"id"`
+	SystemID *int64 `json:"systemId,omitempty"`
+	Name     string `json:"name"`
+	Active   bool   `json:"active"`
 }
 
 // CategoryCatalogResponse is a catalog category, with how many tickets use it: it is the count
@@ -637,7 +638,7 @@ func NewCategoryResponse(category *services.Category) *CategoryResponse {
 		return nil
 	}
 
-	return &CategoryResponse{ID: category.ID, Name: category.Name, Active: category.Active}
+	return &CategoryResponse{ID: category.ID, SystemID: category.SystemID, Name: category.Name, Active: category.Active}
 }
 
 // NewCategoryCatalogResponse translates a catalog category with its ticket count.
@@ -649,9 +650,10 @@ func NewCategoryCatalogResponse(category services.CategoryWithCount) CategoryCat
 
 	return CategoryCatalogResponse{
 		CategoryResponse: CategoryResponse{
-			ID:     category.ID,
-			Name:   category.Name,
-			Active: category.Active,
+			ID:       category.ID,
+			SystemID: category.SystemID,
+			Name:     category.Name,
+			Active:   category.Active,
 		},
 		Tickets:       category.Tickets,
 		Subcategories: subcategories,
@@ -732,8 +734,10 @@ func NewTicketTypeResponse(t services.TicketTypeInfo) TicketTypeResponse {
 }
 
 type SystemResponse struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	CategoryID   *int64 `json:"categoryId,omitempty"`
+	CategoryName string `json:"categoryName,omitempty"`
 }
 
 func NewSystemResponse(s *services.System) *SystemResponse {

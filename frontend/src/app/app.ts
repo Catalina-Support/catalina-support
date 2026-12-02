@@ -11,7 +11,7 @@ import { Toast, ToastService } from './shared/components/toast';
  *
  * There is **no business rule here**: this is where the banner saying the server is not
  * responding goes, which can happen on any screen and therefore belongs to none
- * (`docs/interfaz-y-experiencia.md`, section 9), and **the only toast host** of the product.
+ * (`docs/interface-and-experience.md`, section 9), and **the only toast host** of the product.
  * Screens ask `ToastService` for their result and do not create their own window.
  */
 @Component({

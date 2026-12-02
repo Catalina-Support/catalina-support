@@ -182,7 +182,7 @@ export async function entrar(
   await page.goto('/login');
 
   // **With the method set to Keycloak there is no form**, and the factory account has its discreet
-  // door: it is the only one that always gets in, whatever the method (docs/usuarios-y-permisos.md,
+  // door: it is the only one that always gets in, whatever the method (docs/users-and-permissions.md,
   // section 8).
   //
   // **It waits for one of the two things to be there**, and does not ask right after arriving: the

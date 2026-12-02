@@ -15,7 +15,7 @@ import { UsersService, type ChangesOfProfile } from './users.service';
  * The own profile: your first and last names.
  *
  * It belongs to **anyone who has signed in**, and opens from your name in the menu
- * (`docs/interfaz-y-experiencia.md`, section 3.6). It is changed with `PATCH /api/users/me`, which accepts
+ * (`docs/interface-and-experience.md`, section 3.6). It is changed with `PATCH /api/users/me`, which accepts
  * those two fields and no more: not the email, not the role, not the origin, which are someone else's
  * decisions (`docs/modules/users.md`, section 8).
  *

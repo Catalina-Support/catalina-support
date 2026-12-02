@@ -167,7 +167,7 @@ test.describe('The Keycloak path', () => {
     test.skip(
       antes.length > 0,
       `Queda la cuenta de ${SARA.email} de otra ejecución: limpia los datos de desarrollo ` +
-        '(docs/ambientes.md, sección 9.3) y vuelve a correr',
+        '(docs/environments.md, sección 9.3) y vuelve a correr',
     );
 
     await entrarPorKeycloak(page, SARA);
@@ -228,7 +228,7 @@ test.describe('The Keycloak path', () => {
     test.skip(
       antes.length > 0,
       `Queda la cuenta de ${NURIA.email} de otra ejecución: limpia los datos de desarrollo ` +
-        '(docs/ambientes.md, sección 9.3) y vuelve a correr',
+        '(docs/environments.md, sección 9.3) y vuelve a correr',
     );
 
     // A local account with that email, with its password set from the email link.

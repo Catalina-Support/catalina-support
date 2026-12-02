@@ -24,7 +24,7 @@ func SchemaReady(ctx context.Context, db *gorm.DB) (bool, error) {
 
 // Connect opens the connection, configures it and checks that the database responds.
 //
-// The schema is NOT created here: the only path is backend/migrations (docs/arquitectura.md,
+// The schema is NOT created here: the only path is backend/migrations (docs/architecture.md,
 // section 7). That is why AutoMigrate is not used anywhere.
 func Connect(cfg config.Config) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(cfg.DSN()), &gorm.Config{

@@ -27,7 +27,7 @@ export class ToastService {
  * A transient result that stays visible even when the action happens at the end of a screen.
  *
  * All results can be closed manually and disappear after ten seconds at most
- * (`docs/interfaz-y-experiencia.md`, sections 15 and 24).
+ * (`docs/interface-and-experience.md`, sections 15 and 24).
  */
 @Component({
   selector: 'app-toast',

@@ -1,6 +1,6 @@
 // Package controllers is the HTTP layer of the auth module: it reads the request, calls the service
 // and responds. Permissions are set by the middleware on the route
-// (docs/usuarios-y-permisos.md, section 10).
+// (docs/users-and-permissions.md, section 10).
 package controllers
 
 import (

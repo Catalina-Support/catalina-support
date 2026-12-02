@@ -8,7 +8,7 @@ and the containers with which it is tested.
 > section 10 had no key for the **session token** —only for the email
 > links—, so the middleware could not explain why it rejects a request. `auth.session.invalid`
 > and `auth.session.expired` are added, `auth.forbidden` is added for the 403 of
-> permissions (which had no key in any document: `docs/usuarios-y-permisos.md`, section 10, says
+> permissions (which had no key in any document: `docs/users-and-permissions.md`, section 10, says
 > where the permission is checked, but not with which key it is answered), and the HTTP status code
 > that accompanies each key is fixed. The owner approved the decisions on 2026-09-23.
 >
@@ -61,13 +61,13 @@ emails, the endpoints, the shell screens and the containers with which it is tes
 
 | What | Where it is |
 | --- | --- |
-| What each role can do | `docs/usuarios-y-permisos.md`, section 3 |
-| The coexistence rules of the three accesses | `docs/usuarios-y-permisos.md`, section 5 |
-| How the session travels and what it implies | `docs/usuarios-y-permisos.md`, section 6 |
-| The password policy and its three ways of changing them | `docs/usuarios-y-permisos.md`, section 7 |
-| The factory account and why it is not in the database | `docs/usuarios-y-permisos.md`, section 8 |
+| What each role can do | `docs/users-and-permissions.md`, section 3 |
+| The coexistence rules of the three accesses | `docs/users-and-permissions.md`, section 5 |
+| How the session travels and what it implies | `docs/users-and-permissions.md`, section 6 |
+| The password policy and its three ways of changing them | `docs/users-and-permissions.md`, section 7 |
+| The factory account and why it is not in the database | `docs/users-and-permissions.md`, section 8 |
 | The accounts table | `docs/modules/users.md`, section 2 |
-| The screens and the visual language | `docs/interfaz-y-experiencia.md` |
+| The screens and the visual language | `docs/interface-and-experience.md` |
 
 It is **approved**, so it enables writing code (Rule 0). Section 12
 records what I proposed.
@@ -110,7 +110,7 @@ Decisions that go with the table:
   production**: the backend does not start without it, as with `ADMIN_PASSWORD` and `PUBLIC_APP_URL`.
 - **Content**: `sub` —the account identifier, or `admin` for the factory account—, `iat` and `exp`.
   **Nothing else**: not the role, not the name, not the language. All of that is read from the account on every
-  request (`docs/usuarios-y-permisos.md`, section 6).
+  request (`docs/users-and-permissions.md`, section 6).
 - **A 10-hour lifetime**, with no sliding renewal: `exp` is set when signing and is not touched again.
 - **It travels in `Authorization: Bearer …`**, and is stored in the browser's `localStorage`.
 - **Where the code lives**: signing and validating belongs to `backend/shared/auth`, **not** to the module. The reason
@@ -134,7 +134,7 @@ Decisions that go with the table:
 - **Hashed with `bcrypt`**, with cost 12. A password is never stored or logged in plain text, neither in
   the log nor in an email.
 - **Policy**: minimum **8 characters** —lowered from 12 by the owner on 2026-09-25—, with no
-  expiration and no security questions (`docs/usuarios-y-permisos.md`, section 7). **Nothing else**: no
+  expiration and no security questions (`docs/users-and-permissions.md`, section 7). **Nothing else**: no
   uppercase, no numbers, no mandatory symbols. Every added rule makes the password people end up choosing worse.
 - **The password is checked before spending the link** (2026-09-25): a single-use link that
   is spent when the password is not valid leaves the person in a loop —they request another one and start over—,
@@ -147,7 +147,7 @@ Decisions that go with the table:
   truth and this prevents response time from revealing partial matches.
 - **Changing one's own password requires the current one**, except when arriving from a recovery
   or creation link, which is precisely the case in which it is not known.
-- **A password is never given over the phone or by email** (`docs/usuarios-y-permisos.md`,
+- **A password is never given over the phone or by email** (`docs/users-and-permissions.md`,
   section 7): both paths end in a link, and the user chooses.
 
 ## 5. The three sign-in paths
@@ -176,7 +176,7 @@ served even if they are configured (`docs/modules/settings.md`, section 5.8).
 
 **And with the method set to `ad` or `keycloak`, local accounts do not get in.** It is not a side effect
 that can be avoided: it is what «one method at a time» means, and that is why it is stated here and in
-`docs/usuarios-y-permisos.md`, section 5. Returning to `local` brings them all back.
+`docs/users-and-permissions.md`, section 5. Returning to `local` brings them all back.
 
 ### 5.1 Email and password (local)
 
@@ -243,7 +243,7 @@ department.
   `settings.method.notConfigured` before leaving the installation without a door.
 - **Each method shows its configuration and only its own** (owner's decision, 2026-09-27): in
   Settings, «Application accounts» shows no panel, the directory appears when choosing the
-  organization and the realm when choosing Keycloak (`docs/interfaz-y-experiencia.md`, section 3.8).
+  organization and the realm when choosing Keycloak (`docs/interface-and-experience.md`, section 3.8).
 - **The configuration is tested before saving it**: the «Test connection» button in Settings
   asks `auth` to open the connection with the service account and close it. **It does not validate anyone's
   password** —that is only known when someone signs in— and it does not touch the database.
@@ -381,7 +381,7 @@ noticed the next day:
 ## 6. The factory account
 
 `admin` **is not a row**: it lives in the configuration
-(`docs/usuarios-y-permisos.md`, section 8). Here is its mechanics:
+(`docs/users-and-permissions.md`, section 8). Here is its mechanics:
 
 - When signing in with `admin`, **the table is not searched**: the password is compared with `ADMIN_PASSWORD`
   in constant time. If it matches, a token is signed with `sub = "admin"`.
@@ -397,7 +397,7 @@ noticed the next day:
 when they are requested and what they carry; the text, the placeholders and the sending belong to `docs/modules/mail.md`.
 
 Three, and no more. They are **something different from the seven ticket notices**
-(`docs/propósito-y-alcance.md`):
+(`docs/purpose-and-scope.md`):
 
 | Email | When | Link expiry |
 | --- | --- | --- |
@@ -415,8 +415,10 @@ Three, and no more. They are **something different from the seven ticket notices
   passes the real address of the caller: inside the container, `RemoteAddr` is the proxy's.
 - **The change notice says when and from where** it was changed, and ends with «if it wasn't you,
   tell Support». It is the only way for someone to find out that their account has been accessed.
-- They are sent **in the background** and **an email failure does not bring down the action**
-  (`docs/arquitectura.md`, section 9). If the change notice does not go out, the password is already changed.
+- Invitations and recovery links are sent **synchronously**. An email failure returns its key;
+  account creation keeps the account and reports `invited: false` so the link can be resent.
+  `ForgotPassword` keeps its neutral response even when delivery fails.
+  (`docs/architecture.md`, section 9). If the change notice does not go out, the password is already changed.
 
 ## 8. The endpoints
 
@@ -491,7 +493,7 @@ All of this lives in `frontend/src/app/core`, which is the exception already for
   `/api/auth/keycloak/start`, because the one that authenticates is Keycloak and you have to leave with real
   navigation. It is named the same in the inventory —a secondary button, with its text in both languages— and
   since it sends nothing, it cannot be triggered with the form's Enter key.
-- The token is stored in `localStorage` (`docs/usuarios-y-permisos.md`, section 6) and **it is not shown
+- The token is stored in `localStorage` (`docs/users-and-permissions.md`, section 6) and **it is not shown
   on any screen**.
 - The texts of these six screens are in **Spanish and English**, like everything else, and **the
   startup language comes from the browser**: if the browser requests `es` or `en` —or any of their
@@ -517,7 +519,7 @@ All of this lives in `frontend/src/app/core`, which is the exception already for
 | 6 | **Server down** | The application cannot talk to its backend: a clear notice, without technical jargon |
 
 - **The last two are not «auth screens»**, they are shell states
-  (`docs/interfaz-y-experiencia.md`, section 9): they live in `core` and all modules use them. The 5th
+  (`docs/interface-and-experience.md`, section 9): they live in `core` and all modules use them. The 5th
   is triggered by a 403 and also by a guard; the 6th, by any response saying the server is not there
   (or no response, which is what happens when it goes down completely).
 
@@ -574,7 +576,7 @@ And with what HTTP status code each one travels, so that the frontend does not h
 | `auth.oidc.state`, `auth.oidc.rejected`, `auth.oidc.noEmail` | **In the Keycloak return there is no HTTP status code that applies**: the browser has to end up somewhere, so they travel in the URL fragment and the sign-in screen translates them |
 
 - **`auth.forbidden` is cross-cutting**: the check lives in `backend/shared/authz`
-  (`docs/usuarios-y-permisos.md`, section 10) and all modules use it, but the key is a single one
+  (`docs/users-and-permissions.md`, section 10) and all modules use it, but the key is a single one
   and the frontend translates it once. It is the only key in this table that is not born in the `auth` module.
 - **If reading the account fails** —the database does not respond—, the request is not rejected because of the
   session: it is logged with `go-logs` and **503 with `error interno`** is returned, just like the
@@ -702,7 +704,7 @@ of those accounts is rejected by saying that they return on their own when signi
 | 40 | **PKCE, proposed and not done** | With a confidential client and the exchange in the backend, the secret already protects the exchange; PKCE would additionally protect against interception of the code. **It remains proposed**: if it is done, the `code_verifier` would travel inside the signed `state`, which already exists. It has not been done because it was not in the approved document and it changes nothing that is visible |
 | 44 | **With the method set to AD, recovering the password is not offered** | **Confirmed by the owner on 2026-09-25**: with the method set to AD the link disappears, because that password is not from here and an email with a link to set it would be a lie —signing in with it would not work—. With the local method it stays as it was, and with the Keycloak one it is not offered either |
 | 45 | **The factory account door is discreet** | **Confirmed by the owner on 2026-09-25**: a text link in the footer of the sign-in screen, which brings up the form when the method does not have it. It is not offered to those who sign in every day, but it is where it has to be looked for, and it is what prevents choosing the wrong method from closing the installation |
-| 41 | **One sign-in method at a time** | **Owner's decision, 2026-09-25**: the three paths **do not coexist**; the one that is set is the only one served, and it can be changed whenever desired. **The factory account always signs in**, on its own and with its discreet door on the sign-in screen when the method has no form. Consequence stated and accepted: with the method set to `ad` or `keycloak` **local accounts do not get in**, and that amends section 5 of `docs/usuarios-y-permisos.md`, which described the three paths coexisting |
+| 41 | **One sign-in method at a time** | **Owner's decision, 2026-09-25**: the three paths **do not coexist**; the one that is set is the only one served, and it can be changed whenever desired. **The factory account always signs in**, on its own and with its discreet door on the sign-in screen when the method has no form. Consequence stated and accepted: with the method set to `ad` or `keycloak` **local accounts do not get in**, and that amends section 5 of `docs/users-and-permissions.md`, which described the three paths coexisting |
 | 42 | **The directory and the realm are read on every attempt** | **A consequence of the previous decision, and its price**: changing the method or the directory takes effect on the next attempt, without restarting anything, in exchange for three primary-key reads on every sign-in. The Keycloak client is built per attempt with the current configuration; the document is remembered only during that attempt |
 | 43 | **An account belongs to one path, and not two** | A Keycloak account **does not sign in through the directory** even if the method set is the AD one, and an AD account does not sign in with a local password with the method set to `local`. What the method changes is **where sign-in happens**, not the nature of each account |
 | 35 | **An account disabled here returns through the directory** | It also applies to linking: if the local account was disabled, it is reactivated when linked. It is rule 6, and it is what makes the notice `users.directoryMayReturn` true. With this **the doubt that remained open** in `docs/modules/users.md` about whether that notice could be exercised **is closed**: it is exercised, and there is an interface test |
@@ -830,7 +832,7 @@ expiry, API, passwords and emails do not change.
 > account responses no longer carry a personal language. The three account emails consult the global
 > language when they are sent, without changing any of the three sign-in paths.
 >
-> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: Keycloak distinguishes a public
+> **Amended on 2026-10-03**, in accordance with the approved `docs/local-testing.md`: Keycloak distinguishes a public
 > issuer and an optional `internalIssuer`. Discovery, token and UserInfo use the internal address;
 > authorization remains public. The advertised issuer is required to match the configured one, and endpoints must belong to the
 > same origin and realm, and HTTP redirects are rejected. The configuration is read on every attempt.

@@ -162,23 +162,13 @@
             [value]="reclassifyType()"
             (valueChange)="changeTypeOfReclassification($event)"
           />
-          @if (reclassifyType() === 'development') {
-            <app-select
-              identificador="reclasificar-sistema"
-              [label]="t().tickets.sistema"
-              [options]="optionsOfSystemReclassification()"
-              [value]="reclassifySystem()"
-              (valueChange)="reclassifySystem.set($event)"
-            />
-          } @else if (reclassifyType() === 'incident') {
-            <app-select
-              identificador="reclasificar-categoria"
-              [label]="t().tickets.categoria"
-              [options]="optionsOfCategoryReclassification()"
-              [value]="reclassifyCategory()"
-              (valueChange)="reclassifyCategory.set($event)"
-            />
-          }
+          <app-select
+            identificador="reclasificar-categoria"
+            [label]="t().tickets.categoria"
+            [options]="optionsOfCategoryReclassification()"
+            [value]="reclassifyCategory()"
+            (valueChange)="reclassifyCategory.set($event)"
+          />
           <app-text-area
             identificador="reclasificar-motivo"
             [label]="t().tickets.motivoReclasificacion"
@@ -194,10 +184,7 @@
             <app-button
               [text]="t().tickets.confirmarReclasificacion"
               [working]="reclassifying()"
-              [disabled]="
-                !reclassifyReason().trim() ||
-                (reclassifyType() === 'development' ? !reclassifySystem() : !reclassifyCategory())
-              "
+              [disabled]="!reclassifyReason().trim() || !reclassifyCategory()"
               (clicked)="confirmReclassification()"
             />
           </div>

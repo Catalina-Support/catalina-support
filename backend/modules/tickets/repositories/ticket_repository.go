@@ -338,7 +338,7 @@ func (r *TicketRepository) List(filters Filters) ([]Ticket, int64, error) {
 	}
 
 	// **What has been waiting the longest, first**, and closed ones at the end: a closed ticket does not
-	// get in the way of what must be handled (docs/interfaz-y-experiencia.md, section 3.3).
+	// get in the way of what must be handled (docs/interface-and-experience.md, section 3.3).
 	var tickets []Ticket
 	consulta := withFiltersOfTicket(r.db.Model(&Ticket{}), filters)
 	if filters.Order == "updated" {

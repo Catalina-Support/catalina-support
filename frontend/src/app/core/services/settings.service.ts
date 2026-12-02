@@ -178,19 +178,6 @@ export interface GreetingOfIA {
   readonly fallbackReason?: string;
 }
 
-export interface DraftOfLanguage {
-  readonly key: string;
-  readonly sourceLanguage: string;
-  readonly targetLanguage: string;
-  readonly sourceSubject: string;
-  readonly sourceBody: string;
-  readonly draftSubject: string;
-  readonly draftBody: string;
-  readonly existingSubject: string;
-  readonly existingBody: string;
-  readonly destinationCustomized: boolean;
-}
-
 /** What was written for the directory, without the fields the API does not accept back. */
 export type DirectoryWritten = Partial<Directory> & { bindPassword?: string };
 
@@ -201,7 +188,7 @@ export type KeycloakWritten = Partial<Keycloak> & { clientSecret?: string };
  * The installation configuration: **a single service that centralizes its HTTP calls**.
  *
  * It lives in `core/services` because configuration **belongs to the installation, not to a module**:
- * it is the exception recorded in `docs/arquitectura.md`, section 4. It follows the house pattern
+ * it is the exception recorded in `docs/architecture.md`, section 4. It follows the house pattern
  * (`SetupService`): standalone, with **relative** routes and **only** to `/api/settings/**`, and one
  * method per endpoint.
  *
@@ -234,9 +221,7 @@ export class SettingsService {
   }
 
   async typesOfRequest(): Promise<{ types: readonly TypeOfRequest[] }> {
-    return firstValueFrom(
-      this.http.get<{ types: readonly TypeOfRequest[] }>('/api/tickets/types'),
-    );
+    return firstValueFrom(this.http.get<{ types: readonly TypeOfRequest[] }>('/api/tickets/types'));
   }
 
   async saveTypesOfRequest(
@@ -245,26 +230,6 @@ export class SettingsService {
     return firstValueFrom(
       this.http.put<{ types: readonly TypeOfRequest[] }>('/api/tickets/types', { types }),
     );
-  }
-
-  async draftsOfLanguage(
-    language: string,
-    options: { manual?: boolean; confirmCommercialCost?: boolean } = {},
-  ): Promise<readonly DraftOfLanguage[]> {
-    const response = await firstValueFrom(
-      this.http.post<{ drafts: readonly DraftOfLanguage[] }>('/api/mail/language/drafts', {
-        language,
-        ...options,
-      }),
-    );
-    return response.drafts;
-  }
-
-  async applyLanguage(
-    language: string,
-    templates: readonly { key: string; subject: string; body: string }[],
-  ): Promise<void> {
-    await firstValueFrom(this.http.post('/api/mail/language/apply', { language, templates }));
   }
 
   /**

@@ -12,6 +12,7 @@ import (
 // (docs/modules/tickets.md, decision 66).
 type CategoryWithAccount struct {
 	ID            int64
+	SystemID      *int64
 	Name          string
 	Normalized    string
 	Active        bool
@@ -74,7 +75,7 @@ func (r *CategoryRepository) DB() *gorm.DB { return r.db }
 // (docs/modules/tickets.md, section 5).
 func (r *CategoryRepository) ListCategories(onlyActive bool) ([]CategoryWithAccount, error) {
 	consulta := `
-		SELECT c.id, c.name, c.normalized, c.active, c.created_by_id, c.created_at, c.deactivated_at,
+		SELECT c.id, c.system_id, c.name, c.normalized, c.active, c.created_by_id, c.created_at, c.deactivated_at,
 		       COUNT(t.id) AS tickets
 		FROM ticket_categories c
 		LEFT JOIN tickets t ON t.category_id = c.id`
@@ -100,7 +101,7 @@ func (r *CategoryRepository) CategoryWithCount(id int64) (CategoryWithAccount, e
 	var fila CategoryWithAccount
 
 	err := r.db.Raw(`
-		SELECT c.id, c.name, c.normalized, c.active, c.created_by_id, c.created_at, c.deactivated_at,
+		SELECT c.id, c.system_id, c.name, c.normalized, c.active, c.created_by_id, c.created_at, c.deactivated_at,
 		       COUNT(t.id) AS tickets
 		FROM ticket_categories c
 		LEFT JOIN tickets t ON t.category_id = c.id
@@ -128,6 +129,19 @@ func (r *CategoryRepository) CategoryByID(id int64) (TicketCategory, error) {
 		return TicketCategory{}, ErrCategoryNotFound
 	}
 
+	return category, nil
+}
+
+// CategoryBySystemID returns the category linked to a system, if any.
+func (r *CategoryRepository) CategoryBySystemID(systemID int64) (TicketCategory, error) {
+	var category TicketCategory
+	result := r.db.Where("system_id = ?", systemID).Limit(1).Find(&category)
+	if result.Error != nil {
+		return TicketCategory{}, result.Error
+	}
+	if result.RowsAffected == 0 {
+		return TicketCategory{}, ErrCategoryNotFound
+	}
 	return category, nil
 }
 

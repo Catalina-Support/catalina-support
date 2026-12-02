@@ -117,7 +117,7 @@ func (a Settings) Configurado() bool { return strings.TrimSpace(a.URL) != "" }
 //
 // It is a type of this module on purpose: the configuration is declared by `settings` and is not
 // imported here, because one module does not import another. The wiring translates from one to the
-// other (docs/arquitectura.md, section 4).
+// other (docs/architecture.md, section 4).
 type AIData struct {
 	URL    string
 	Modelo string
@@ -178,7 +178,7 @@ const (
 // it —ticket text is not stored in the summaries table—, so on restart it has to be asked again to
 // whoever assembled it, which is `tickets`. It is declared here, in whoever uses it, and `tickets`
 // implements it without knowing it exists: the same shape as `Accounts`, `Mailer` and `Insights`
-// (docs/arquitectura.md, section 4).
+// (docs/architecture.md, section 4).
 type Fuente interface {
 	TextToEngine(number string) (string, error)
 }

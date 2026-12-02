@@ -13,7 +13,7 @@ import (
 )
 
 // The module's error keys, with the code they get in the controller
-// (docs/interfaz-y-experiencia.md, section 8: errors travel as keys).
+// (docs/interface-and-experience.md, section 8: errors travel as keys).
 var (
 	ErrTicketNotFound           = errors.New("tickets.notFound")
 	ErrSubjectRequired          = errors.New("tickets.subject.required")
@@ -98,7 +98,8 @@ var (
 	ErrCategoryNameRequired = errors.New("tickets.category.name.required")
 	ErrCategoryDuplicate    = errors.New("tickets.category.duplicate")
 	ErrCategoryLastActive   = errors.New("tickets.category.lastActive")
-	ErrCategoryForbidden    = errors.New("tickets.category.forbidden")
+	ErrCategoryForbidden      = errors.New("tickets.category.forbidden")
+	ErrCategoryLinkedToSystem = errors.New("tickets.category.linkedToSystem")
 	// Subcategories (docs/modules/tickets.md, section 2.3.2): `required` is a ticket whose
 	// category has active subcategories and brings none; `notAvailable`, a subcategory that is
 	// sent when the category has none active; `mismatch`, one that belongs to another category.
@@ -176,7 +177,7 @@ var extensionesAdmitidas = map[string]bool{
 //
 // It is declared here, where it is used, and `users` fulfills it without knowing it exists: thus neither of the two
 // imports the other and there is no cycle that does not compile. `main.go` joins them
-// (docs/arquitectura.md, section 4).
+// (docs/architecture.md, section 4).
 type Accounts interface {
 	ByID(id int64) (auth.Account, error)
 	// ByEmail is how whoever Support sets as requester is identified: email is the
@@ -476,7 +477,7 @@ func isSuyo(actor auth.Identity, ticket Ticket) bool {
 	return ticket.Requester != nil && ticket.Requester.ID == actor.ID
 }
 
-// canView applies the matrix (docs/usuarios-y-permisos.md, section 3).
+// canView applies the matrix (docs/users-and-permissions.md, section 3).
 //
 // **The user only sees their own and never an internal ticket**: that is the read rule, and that is why it lives here
 // and not in the route, which does not know whose each ticket is.

@@ -294,7 +294,7 @@ export const ES = {
   },
 
   // The first-start view: what is asked **before the installation has a door**
-  // (`docs/primer-arranque.md`). Most fields reuse the `configuracion` keys:
+  // (`docs/first-start.md`). Most fields reuse the `configuracion` keys:
   // they are the same data, and writing them twice would be the sure way for them to say
   // different things. Only the wizard's own texts live here.
   instalacion: {
@@ -789,7 +789,7 @@ export const ES = {
     vistaObservo: 'Observo',
     vistaTodos: 'Todos',
 
-    // --- the category and the tags (docs/interfaz-y-experiencia.md, section 3.3) ---
+    // --- the category and the tags (docs/interface-and-experience.md, section 3.3) ---
     // The category is a word or two and is read at a glance; the tags add nuance. Both are
     // shown as chips below the number, and both filter and search (docs/modules/tickets.md, 68).
     categoria: 'Categoría',
@@ -936,7 +936,7 @@ export const ES = {
     cerradoEl: 'Cerrado el',
 
     // The record shows the classification and, for whoever can edit the ticket, lets them change it with the
-    // same pattern as assigning the person responsible (docs/interfaz-y-experiencia.md, section 3.4).
+    // same pattern as assigning the person responsible (docs/interface-and-experience.md, section 3.4).
     cambiarCategoria: 'Cambiar la categoría',
     guardarClasificacion: 'Guardar la categoría y las etiquetas',
     clasificacionGuardada: 'Categoría y etiquetas guardadas.',
@@ -1096,7 +1096,7 @@ export const ES = {
     etiquetasDescripcion:
       'Con esto se matiza lo que una categoría no distingue. Nacen solas al escribirlas en un ticket, y aquí se corrigen y se retiran.',
 
-    // --- "Categories and tags": the catalogue (docs/interfaz-y-experiencia.md, section 3.7) ---
+    // --- "Categories and tags": the catalogue (docs/interface-and-experience.md, section 3.7) ---
     // The category list is maintained by Support and the Administrator; **retiring is
     // Administrator-only** (decision 64). Below, the tags currently in use, with their count.
     categoriasTitulo: 'Clasificación',
@@ -1111,6 +1111,7 @@ export const ES = {
     retirarCategoria: 'Retirar',
     reactivarCategoria: 'Volver a poner',
     categoriaActiva: 'Activa',
+    categoriaDeSistema: 'Sistema',
     categoriaRetirada: 'Retirada',
     sinCategorias: 'Todavía no hay ninguna categoría.',
     sinEtiquetasEnUso: 'Todavía no hay ninguna etiqueta en uso.',
@@ -1137,7 +1138,7 @@ export const ES = {
   },
 
   // The rich text editor buttons, which are the writing box for a ticket and a comment
-  // (docs/interfaz-y-experiencia.md, section 6.5). It is a section of its own, like `historial`: the text
+  // (docs/interface-and-experience.md, section 6.5). It is a section of its own, like `historial`: the text
   // type allows only one level of keys.
   editor: {
     barra: 'Formato del texto',
@@ -1199,7 +1200,7 @@ export const ES = {
     soloKeycloak: 'Esta instalación entra con Keycloak: se entra desde su pantalla, no desde aquí.',
     // The factory account door: with the method set to Keycloak there is no form, and **without it the
     // installation would be left with nobody able to change the method back**
-    // (docs/usuarios-y-permisos.md, section 8).
+    // (docs/users-and-permissions.md, section 8).
     comoAdministrador: 'Entrar como administrador',
     cuentaDeFabrica:
       'La contraseña de la cuenta de fábrica vive en la configuración de la instalación.',
@@ -1297,6 +1298,7 @@ export const ES = {
       'La traducción alteró el HTML o un marcador. Corrige esa plantilla manualmente.',
     'settings.language.reviewRequired':
       'Revisa las diecisiete plantillas antes de aplicar el idioma.',
+    'settings.language.locked': 'El idioma se fija al completar la instalación y no se puede cambiar.',
     'tickets.mention.notAllowed': 'No puedes etiquetar a nadie en este ticket.',
 
     'auth.invalidCredentials': 'El correo o la contraseña no son correctos.',
@@ -1390,7 +1392,7 @@ export const ES = {
     'settings.ai.required': 'Configura y prueba el motor de IA antes de entrar al producto.',
     'settings.unavailable': 'No se ha podido leer la configuración de la instalación.',
     'settings.ai.licenseRequired': 'Debes aceptar la licencia antes de descargar el modelo.',
-    // The four keys of the first-start wizard (docs/primer-arranque.md, section 6).
+    // The four keys of the first-start wizard (docs/first-start.md, section 6).
     'setup.alreadyInstalled': 'Esta instalación ya está terminada: no se configura dos veces.',
     'setup.step.incomplete': 'A este paso le falta algún dato. Repásalo y vuelve a intentarlo.',
     'setup.mail.incomplete':
@@ -1469,6 +1471,8 @@ export const ES = {
       'Esa categoría está retirada: elige otra para clasificar el ticket.',
     'tickets.category.name.required': 'Escribe un nombre para la categoría.',
     'tickets.category.duplicate': 'Ya hay una categoría con ese nombre.',
+    'tickets.category.linkedToSystem':
+      'La categoría pertenece a un sistema. Gestiónala desde Sistemas.',
     'tickets.category.lastActive':
       'No se puede retirar la última categoría activa: el catálogo no se puede quedar sin ninguna.',
     'tickets.tag.forbidden': 'Sólo el Administrador puede retirar una etiqueta.',

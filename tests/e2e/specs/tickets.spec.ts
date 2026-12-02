@@ -23,7 +23,7 @@ import {
 
 /**
  * The ticket screens: the inbox, the sign-up and the detail
- * (`docs/interfaz-y-experiencia.md`, sections 3.3, 3.4 and 3.7).
+ * (`docs/interface-and-experience.md`, sections 3.3, 3.4 and 3.7).
  *
  * They are complete and **chained** journeys: the same ticket goes through the user who opens it,
  * Support who asks and escalates, and Development who returns it. It is the case no unit test can
@@ -1653,7 +1653,7 @@ test.describe('Attachments in comments', () => {
    * Pasting text **does not bring its formatting**: the HTML of an email or Word would bring tags
    * that are not on the allowlist, and the comment would be rejected entirely for something the
    * person did not write (docs/modules/tickets.md, section 2.3 and
-   * `docs/interfaz-y-experiencia.md`, section 6.5).
+   * `docs/interface-and-experience.md`, section 6.5).
    */
   test('pasting formatted text goes in as plain text', async ({ page, request }) => {
     const ana = await crearCuentaLista(request);
@@ -2369,7 +2369,7 @@ test.describe('Categories and tags', () => {
     await page.keyboard.type(`Por favor @${marca}`);
 
     // The filtered list appears, **with the email next to it**: it is what distinguishes two people
-    // named the same (`docs/interfaz-y-experiencia.md`, decision 74).
+    // named the same (`docs/interface-and-experience.md`, decision 74).
     const sugerencia = page.getByRole('option').filter({ hasText: desarrollo.email! });
     await expect(sugerencia).toBeVisible();
     await expect(sugerencia).toContainText(`${desarrollo.name} ${desarrollo.lastName}`);

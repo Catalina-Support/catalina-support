@@ -1,7 +1,7 @@
 // Package dtos defines what goes in and out through the `mail` module API.
 //
 // They are their own types and not the repository ones: that way, changing a table column does not change what
-// the frontend sees without saying it here (docs/arquitectura.md, section 5).
+// the frontend sees without saying it here (docs/architecture.md, section 5).
 package dtos
 
 import (

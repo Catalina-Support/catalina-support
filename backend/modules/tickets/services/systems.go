@@ -3,17 +3,22 @@ package services
 import (
 	"errors"
 	"strings"
+	"time"
+
+	"gorm.io/gorm"
 
 	"catalina-support/backend/modules/tickets/repositories"
 	"catalina-support/backend/shared/auth"
 )
 
 type SystemInfo struct {
-	ID      int64
-	Name    string
-	Active  bool
-	Tickets int64
-	Tags    int64
+	ID           int64
+	Name         string
+	Active       bool
+	CategoryID   *int64
+	CategoryName string
+	Tickets      int64
+	Tags         int64
 }
 
 type SystemTag struct {
@@ -34,7 +39,11 @@ func canMantenerSystems(actor auth.Identity) bool {
 }
 
 func systemInfo(s repositories.SystemWithCount) SystemInfo {
-	return SystemInfo{ID: s.ID, Name: s.Name, Active: s.Active, Tickets: s.Tickets, Tags: s.Tags}
+	return SystemInfo{
+		ID: s.ID, Name: s.Name, Active: s.Active,
+		CategoryID: s.CategoryID, CategoryName: s.CategoryName,
+		Tickets: s.Tickets, Tags: s.Tags,
+	}
 }
 
 func (s *Service) Systems(actor auth.Identity) ([]SystemInfo, error) {
@@ -66,13 +75,86 @@ func (s *Service) CreateSystem(name string, actor auth.Identity) (SystemInfo, er
 	} else if !errors.Is(err, repositories.ErrSystemNotFound) {
 		return SystemInfo{}, err
 	}
-	created, err := s.tickets.CreateSystem(s.tickets.DB(), repositories.System{
-		Name: limpio, Normalized: normalizado, Active: true, CreatedByID: &actor.ID,
+
+	var result SystemInfo
+	err := s.tickets.DB().Transaction(func(tx *gorm.DB) error {
+		created, err := s.tickets.CreateSystem(tx, repositories.System{
+			Name: limpio, Normalized: normalizado, Active: true, CreatedByID: creadorOfCatalog(actor),
+		})
+		if err != nil {
+			return err
+		}
+		category, err := s.linkSystemCategory(tx, created, creadorOfCatalog(actor))
+		if err != nil {
+			return err
+		}
+		result = SystemInfo{
+			ID: created.ID, Name: created.Name, Active: created.Active,
+			CategoryID: &category.ID, CategoryName: category.Name,
+		}
+		return nil
 	})
 	if err != nil {
 		return SystemInfo{}, err
 	}
-	return SystemInfo{ID: created.ID, Name: created.Name, Active: created.Active}, nil
+	return result, nil
+}
+
+// linkSystemCategory creates or adopts the only category that represents a system.
+func (s *Service) linkSystemCategory(tx *gorm.DB, system repositories.System, createdByID *int64) (repositories.TicketCategory, error) {
+	var category repositories.TicketCategory
+	err := tx.Where("system_id = ?", system.ID).First(&category).Error
+	if err == nil {
+		category.Name = system.Name
+		category.Normalized = system.Normalized
+		category.Active = system.Active
+		if system.Active {
+			category.DeactivatedAt = nil
+		} else {
+			now := time.Now()
+			category.DeactivatedAt = &now
+		}
+		if err := tx.Save(&category).Error; err != nil {
+			return repositories.TicketCategory{}, err
+		}
+		return category, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return repositories.TicketCategory{}, err
+	}
+
+	err = tx.Where("normalized = ?", system.Normalized).First(&category).Error
+	if err == nil {
+		if category.SystemID != nil && *category.SystemID != system.ID {
+			return repositories.TicketCategory{}, ErrCategoryDuplicate
+		}
+		category.SystemID = &system.ID
+		category.Name = system.Name
+		category.Normalized = system.Normalized
+		category.Active = system.Active
+		if system.Active {
+			category.DeactivatedAt = nil
+		} else {
+			now := time.Now()
+			category.DeactivatedAt = &now
+		}
+		if err := tx.Save(&category).Error; err != nil {
+			return repositories.TicketCategory{}, err
+		}
+		return category, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return repositories.TicketCategory{}, err
+	}
+
+	category = repositories.TicketCategory{
+		SystemID: &system.ID, Name: system.Name, Normalized: system.Normalized,
+		Active: system.Active, CreatedByID: createdByID,
+	}
+	if err := tx.Create(&category).Error; err != nil {
+		return repositories.TicketCategory{}, err
+	}
+	return category, nil
 }
 
 func (s *Service) UpdateSystem(id int64, name string, active bool, actor auth.Identity) (SystemInfo, error) {
@@ -96,10 +178,23 @@ func (s *Service) UpdateSystem(id int64, name string, active bool, actor auth.Id
 	system.Name = limpio
 	system.Normalized = normalizado
 	system.Active = active
-	if err := s.tickets.UpdateSystem(s.tickets.DB(), system); err != nil {
+
+	var category repositories.TicketCategory
+	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
+		if err := s.tickets.UpdateSystem(tx, system); err != nil {
+			return err
+		}
+		var err error
+		category, err = s.linkSystemCategory(tx, system, creadorOfCatalog(actor))
+		return err
+	})
+	if err != nil {
 		return SystemInfo{}, err
 	}
-	return SystemInfo{ID: system.ID, Name: system.Name, Active: system.Active}, nil
+	return SystemInfo{
+		ID: system.ID, Name: system.Name, Active: system.Active,
+		CategoryID: &category.ID, CategoryName: category.Name,
+	}, nil
 }
 
 func (s *Service) SystemTags(systemID int64, actor auth.Identity) ([]SystemTag, error) {

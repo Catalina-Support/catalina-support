@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * **They run against development, not against a fake server**: the address comes from `BASE_URL`, and
  * by default it is the development one through nginx, which is exactly what a person uses
- * (docs/ambientes.md, section 9.3). That way what is tested includes nginx, the backend and the
+ * (docs/environments.md, section 9.3). That way what is tested includes nginx, the backend and the
  * database, not only the browser.
  *
  * They run **inside a container** (`e2e` in `tests.yml`, with the browsers already installed): the
@@ -26,7 +26,7 @@ export default defineConfig({
   // What is done once before starting: **return the installation to local accounts**, so that a run
   // cut halfway does not leave the next one entering through AD (see `preparar.ts`).
   globalSetup: "./preparar.ts",
-  // And at the end, the test accounts are switched off (docs/ambientes.md, section 9).
+  // And at the end, the test accounts are switched off (docs/environments.md, section 9).
   globalTeardown: "./limpiar.ts",
 
   // A complete journey is worth more than twenty detail tests: it is not parallelized too much so
@@ -67,7 +67,7 @@ export default defineConfig({
     video: "retain-on-failure",
     locale: "es-ES",
     timezoneId: "America/Bogota",
-    // The product has to work at all three widths (docs/interfaz-y-experiencia.md, section 7).
+    // The product has to work at all three widths (docs/interface-and-experience.md, section 7).
     viewport: { width: 1280, height: 800 },
   },
 
@@ -79,7 +79,7 @@ export default defineConfig({
     },
     {
       // The same journey on a mobile: the application has to **work** at all three widths, not just
-      // fit (docs/interfaz-y-experiencia.md, section 7). On PC the mouse rules; here, the finger.
+      // fit (docs/interface-and-experience.md, section 7). On PC the mouse rules; here, the finger.
       name: "movil",
       testIgnore: /ui-matrix\.spec\.ts/,
       use: { ...devices["Pixel 7"], ...isolatedChromium },

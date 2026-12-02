@@ -16,11 +16,11 @@ stored, which one is shown in each theme and how to return to the factory one.
 
 | What | Where it is |
 | --- | --- |
-| The themes and the primary color | `docs/interfaz-y-experiencia.md`, section 6.2 |
+| The themes and the primary color | `docs/interface-and-experience.md`, section 6.2 |
 | The numbering prefix and the ticket assignment | `docs/modules/tickets.md`, sections 2.2 and 3.3 |
 | The email templates | `docs/modules/mail.md` (they belong to the `mail` module, not here) |
-| Who can change the configuration | `docs/usuarios-y-permisos.md`, section 3: **only an Administrator** |
-| Where the screen is | `docs/interfaz-y-experiencia.md`, section 5 |
+| Who can change the configuration | `docs/users-and-permissions.md`, section 3: **only an Administrator** |
+| Where the screen is | `docs/interface-and-experience.md`, section 5 |
 | The three entry paths, and how each one signs in | `docs/modules/auth.md`, sections 5.1 to 5.4. **Here it only says where they are configured** |
 
 ## 2. What is configurable, and what is not
@@ -31,7 +31,7 @@ stored, which one is shown in each theme and how to return to the factory one.
 | What | Values | Factory default |
 | --- | --- | --- |
 | **The installation name** | text, **up to 60 characters**; empty returns the factory one | `Catalina Support` |
-| **Installation language** | `es` or `en` | `en` |
+| **Installation language** | `es` or `en`; read-only after `/setup` | `en` |
 | **Institutional primary color** | a color, in hexadecimal | the institutional blue |
 | **The brand**: the logo | up to **two** files: one for light themes and one for dark themes, **both optional** | none: the two factory logos are used, one per theme |
 | **The numbering prefix** | uppercase letters and digits, 2 to 8 characters | `CS` |
@@ -43,18 +43,19 @@ stored, which one is shown in each theme and how to return to the factory one.
 | **The time zone** | an **IANA zone name** (`America/Guayaquil`, `Etc/GMT+5`…), from the list of zones with a search box. It decides **how dates are read** —interface and emails—; stored dates remain in UTC (decision 15) | `UTC` |
 | **The public address** | `http` or `https`, host and optional **port**; **`localhost` is valid**. It is the base for email links and the Keycloak callback (decision 14) | empty, and then `PUBLIC_APP_URL` is used |
 | **The AI engine** | local mode, own server or provider; model, URL and authentication where applicable. It is tested before activation | local with Qwen2.5 1.5B selected; the installation does not finish until a valid option is activated |
-| **The outgoing email** | server, port, encryption, user, **its password**, the sender name and address. **It has no card in Settings**: it is requested in the first-start wizard (`docs/primer-arranque.md`, section 5) and lives in `installation_settings` | empty: no email configured |
+| **The outgoing email** | server, port, encryption, user, **its password**, the sender name and address. **It has no card in Settings**: it is requested in the first-start wizard (`docs/first-start.md`, section 5) and lives in `installation_settings` | empty: no email configured |
 
 - **The prefix and the assignment were already decided** in `docs/modules/tickets.md`; here it only says
   **where they live**, which was what was missing there.
 - **Values travel in English and without spaces** (`por_turnos`, `al_asignado`) even though the interface
   shows them in Spanish: it is a contract value, not a text, and the texts are provided by the
-  frontend dictionary (`docs/interfaz-y-experiencia.md`, section 8).
+  frontend dictionary (`docs/interface-and-experience.md`, section 8).
 - **The installation language is global** and the installation uses it for the interface, emails and
-  new summaries. Accounts do not store their own language.
+  new summaries. Accounts do not store their own language. It is chosen in `/setup` and cannot be
+  changed later; `PUT /api/settings` rejects a different value with `settings.language.locked`.
 - **The institutional color only changes the two factory themes** (Light and Dark), which are the
   customizable ones. The six fixed themes carry their own accent, approved on 2026-09-23
-  (`docs/interfaz-y-experiencia.md`, section 6.2).
+  (`docs/interface-and-experience.md`, section 6.2).
 - **The directory and Keycloak are no longer environment variables** (project owner decision,
   2026-09-25): in a delivered installation, configuring an AD by asking someone to edit a file on
   the server and restart the container is not configuring. **Their secrets are stored in the database** —it is
@@ -69,11 +70,11 @@ stored, which one is shown in each theme and how to return to the factory one.
 
 - **The mail server is not configured from the Settings screen**: its data lives in
   `installation_settings` (`smtp_*`) and is requested in the first-start wizard
-  (`docs/primer-arranque.md`, section 5). **The `SMTP_*` environment variables were removed**
+  (`docs/first-start.md`, section 5). **The `SMTP_*` environment variables were removed**
   (project owner correction, 2026-09-30): what remains of the environment are `AI_URL`/`AI_MODEL` and
   `ADMIN_PASSWORD`, and nothing else.
 - **The email templates**: they belong to the `mail` module, and their editor lives on the same screen.
-- **The roles and their permissions**: the four roles are fixed (`docs/propósito-y-alcance.md`).
+- **The roles and their permissions**: the four roles are fixed (`docs/purpose-and-scope.md`).
 - **Each person's theme**: each person chooses it, and it is remembered in their browser; what the
   installation sets is **the primary color**, which only appears in the two customizable themes.
 - **Ticket statuses, attachment limits and the password policy**: they are
@@ -196,11 +197,11 @@ with the factory values of section 2, so that the application starts without goi
 screen. **The installation name is one more column of that same table**, and the
 accounts and tickets used in development go in `backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`,
 the sample data file applied only in development with `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`
-(`docs/ambientes.md`, sections 3.3 and 5).
+(`docs/environments.md`, sections 3.3 and 5).
 
 ## 4. How whoever needs it reads it
 
-**No one reads another module's tables** (modularity rule, `docs/arquitectura.md`, section 4). What
+**No one reads another module's tables** (modularity rule, `docs/architecture.md`, section 4). What
 exists is **a service function**, which is what `docs/modules/tickets.md` already decided:
 
 | Who | What it asks for | What for |
@@ -222,7 +223,7 @@ exists is **a service function**, which is what `docs/modules/tickets.md` alread
   modules that know how to speak the protocol: **`Prober`** (directory and Keycloak, implemented by `auth`),
   **`ProberDeIA`** (the engine, implemented by `ai`) and **`ProberDeCorreo`** (outgoing email, implemented by
   `mail`). The wiring is connected in `main.go`, which is the only place where the modules know each other
-  (`docs/arquitectura.md`, section 4).
+  (`docs/architecture.md`, section 4).
 
 ## 5. The brand: the logo and the name
 
@@ -284,7 +285,7 @@ and that is done by whoever maintains the application, not by an administrator.
 ### 5.3 Where it is stored
 
 - **On disk**, in `_files/brand/`, which is the folder that already exists for files (ticket
-  attachments) and which **is included in the backup** (`docs/ambientes.md`).
+  attachments) and which **is included in the backup** (`docs/environments.md`).
 - **The application generates the name** (`logo-claro-20260924T181500.png`): thus there are no two files
   with the same name, a path cannot be slipped in, and it is known when each one is from.
 - **The new one is saved before deleting the old one**: if something fails halfway, the previous logo remains and
@@ -374,7 +375,7 @@ work, it is that the installation does not offer them.
   works for it.
 - **With the method set to `ad` or `keycloak`, local accounts —Support and Development included— cannot
   sign in.** That is the consequence of «one at a time» and it is stated where it belongs
-  (`docs/usuarios-y-permisos.md`, section 5): an installation that moves to AD is left with the directory
+  (`docs/users-and-permissions.md`, section 5): an installation that moves to AD is left with the directory
   as its only door, and going back is choosing `local` again.
 - **An empty method can be selected to fill in its fields, but it cannot be activated without being configured**: the backend rejects the save
   (`settings.method.notConfigured`, 422). That is what prevents leaving the installation with the factory
@@ -388,7 +389,7 @@ work, it is that the installation does not offer them.
   saving, **empty means «do not change it»**, not «delete it»: the screen leaves the field blank and
   only whoever wants to change it writes in it.
 - **The secret is in the database, and that has a consequence that must be stated**: it goes inside the database
-  backup (`docs/ambientes.md`, section 6), so **a database backup is one more secret**. That is the price of being able to change it
+  backup (`docs/environments.md`, section 6), so **a database backup is one more secret**. That is the price of being able to change it
   from the screen, and it is what the project owner decided on 2026-09-25.
 - **Changing the method or the directory takes effect on the next attempt**, without restarting anything: the entry
   path reads the database on each attempt (section 4). That is what makes this configuration and not
@@ -401,13 +402,13 @@ work, it is that the installation does not offer them.
   /api/setup/mail/test` calls **`ProberDeCorreo`** for outgoing email. They are public —there is still no
   session— and they are protected by **the installation seal**, like the rest of `/api/setup/**`, not
   by an Administrator permission. The email one sends the technical message to the ephemeral recipient and
-  applies its public limit (`docs/primer-arranque.md`, section 3.1).
+  applies its public limit (`docs/first-start.md`, section 3.1).
 
 ### 5.9 The system version
 
 **The installation says which version it is**, and it is read in two places: **in the exit row of the
 sidebar, aligned to the right**, and **in the footer of the entry screen**
-(`docs/interfaz-y-experiencia.md`, sections 3.1 and 6.4).
+(`docs/interface-and-experience.md`, sections 3.1 and 6.4).
 
 - **It is not configurable, and that is why it is not in the closed list of section 2**: it is a fact about the
   software, not about the institution. **It is written in a single place in the backend** —`shared/version`, a
@@ -479,7 +480,7 @@ assignment**. It was ordered like this, from what the installation **is** to how
 
 | # | Card | What it contains |
 | --- | --- | --- |
-| 1 | **The installation** | **The global language as the first control** and the name. One button: **Save the installation** |
+| 1 | **The installation** | The name and the current language as read-only text. One button: **Save the installation** |
 | 2 | **The brand** | **The logo and the institutional color**, which are the institution's identity and were in two cards for no reason. The logo is saved when uploaded; the **Save the brand** button is for the color |
 | 3 | **Authentication method** | The method and its two configurations, with their connection tests (section 5.8) |
 | 4 | **Numbering and assignment** | The prefix and the assignment of the two ticket types (sections 2.2 and 3.3 of `docs/modules/tickets.md`) |
@@ -495,7 +496,7 @@ prevents it from being misplaced again when a field is added.
 ### 5.12 The installation seal, and the first-start wizard
 
 **The installation is configured before it has a door, and it is done only once**
-(`docs/primer-arranque.md`). What sustains it is **a seal**: `installation_settings.installed_at`,
+(`docs/first-start.md`). What sustains it is **a seal**: `installation_settings.installed_at`,
 **null** while no one has completed the wizard.
 
 - **Null is «not installed»**: the application leads to `/setup` and the API accepts configuration.
@@ -618,13 +619,13 @@ with those two fields without text.
 | 8 | **What enters the Settings screen now** | **The brand and the institutional color**, which are what its users already have. The language arrives with account creation, and the prefix and assignment with tickets |
 | 9 | **The installation name** | It is configured, and it replaces «Catalina Support» in the application. **Project owner decision, 2026-09-25**, with two corrections from him when it was proposed: **emails are not touched** —neither their subjects nor their text— and **the sender still comes from `SMTP_FROM_NAME`**, which was then from the environment (**superseded on 2026-09-30**: the sender moved to `smtp_from_name` and `smtp_from_email` in `installation_settings`, section 5.12). The 60-character limit and empty returning the factory one are my proposals, applied and recorded here (section 5.7) |
 | 10-bis | **Each method shows only its configuration** | **Project owner decision, 2026-09-27**: in «Authentication method», the directory panel appears **only** with the organization method and the Keycloak one **only** with Keycloak; with «Application accounts» neither of the two is shown. **It does not change what is saved** —the `PUT` still sends both configurations and saved secrets are not touched— nor the «unconfigured method» notice, which still follows the view of the chosen method: it changes **what is shown**, which was showing work that was not called for |
-| 10 | **The directory and Keycloak are configured from the screen** | **Project owner decision, 2026-09-25**: both paths leave the environment and enter the closed list of what is configurable, with **two single-row tables** and their section (5.8). **Secrets are stored in the database and never returned by the API** —only `passwordSet` and `secretSet`—, with a «Test connection» button that saves nothing. Accepted consequence and **confirmed by the project owner on 2026-09-25**: **a database backup is one more secret**, with the machine's permissions and without leaving it (`docs/ambientes.md`, section 6) |
+| 10 | **The directory and Keycloak are configured from the screen** | **Project owner decision, 2026-09-25**: both paths leave the environment and enter the closed list of what is configurable, with **two single-row tables** and their section (5.8). **Secrets are stored in the database and never returned by the API** —only `passwordSet` and `secretSet`—, with a «Test connection» button that saves nothing. Accepted consequence and **confirmed by the project owner on 2026-09-25**: **a database backup is one more secret**, with the machine's permissions and without leaving it (`docs/environments.md`, section 6) |
 | 15 | **The installation region decides how dates are read** | **Project owner decision, 2026-09-29**: the installation has **a time zone** —chosen from a **list of zones (IANA) with a search box**, and the screen shows the time there and its offset— and **it decides how all dates are read: those of the interface and those inside emails**. **Stored dates are not touched**: they remain in UTC, so **changing the zone does not move any ticket**, it only changes how they are read. And it is not an ornament: until today dates were painted with the **browser** zone of whoever was looking, so the same action was read at different times depending on where they were. **The zone name is saved**, not an offset: thus daylight saving time, where it exists, is respected on its own. The public brand carries it (`timeZone`), because the entry is painted before signing in |
 | 14 | **The public address: email links and the Keycloak callback** | **Project owner decision, 2026-09-29**: the installation has **a public address** —scheme (`http` or `https`), host and port, **also `localhost`**— and it is **the base of the links that go out in emails** (account creation, password reset, notices) **and the Keycloak redirect address**. The application is still navigated **relatively**, so it works through any address used to reach it: that is what allows testing it locally and using it seriously without touching the server. Until today that was **an environment variable** (`PUBLIC_APP_URL`), mandatory in production; it moves to living in the database, like the directory and Keycloak, and the variable remains **as a fallback** for an installation that already has it set |
 | 13 | **The warning that there is no https, in Settings** | **Project owner decision, 2026-09-29**: if the public address **is not https**, the Settings screen **warns** —the session and the password travel unencrypted— **and blocks nothing**: the installation works the same. The project owner chose that the warning appears **only in Settings** (and not also on the entry screen, which was the proposal): whoever decides how it is exposed is whoever configures it |
 | 12 | **The system version** | **Project owner decision, 2026-09-25**, with **a choice of his that was not my recommendation**: it is **a backend constant** that travels **in the public brand**, and it is read **in the sidebar —in the exit row, on the right— and also in the footer of the entry screen**. I proposed only the menu; he decided that it should also be seen before signing in, which is where it serves to say which version is being viewed. **Only the number, with its `v`, without a build date** |
 | 11 | **Testing a failing connection answers 422** | **Confirmed by the project owner on 2026-09-25**, as implemented: what is being tested is **the data on screen**, so a failure is «that configuration does not work» and not «the service is down». The reason —it does not answer, the bind is invalid, the realm does not exist— is left in the log |
-| 11 | **One entry method at a time** | **Project owner decision, 2026-09-25**, when asked whether the three paths coexisted: **one at a time**, changeable afterwards, and **the factory account can always sign in** —its discreet door on the entry screen is what he approved—. Consequence stated and accepted: with the method set to `ad` or `keycloak`, local accounts cannot sign in, and that amends section 5 of `docs/usuarios-y-permisos.md` |
+| 11 | **One entry method at a time** | **Project owner decision, 2026-09-25**, when asked whether the three paths coexisted: **one at a time**, changeable afterwards, and **the factory account can always sign in** —its discreet door on the entry screen is what he approved—. Consequence stated and accepted: with the method set to `ad` or `keycloak`, local accounts cannot sign in, and that amends section 5 of `docs/users-and-permissions.md` |
 | 16 | **The AI engine is configured from the screen** | **Project owner decision, 2026-09-30**: **the engine address and model move to Settings**, with **their card** and **their «Test connection» button** (section 5.13), instead of living in the environment. The `ai` module **reads the configuration on each request** and, when nothing is set, **uses `AI_URL`/`AI_MODEL` as a fallback**, which is why they remain in the environment files. The test asks `<address>/health` with a short timeout and **saves nothing**; **it tests only the address provided** —empty is «there is nothing to test»— and **the three connection tests answer `{"status":"ok"}`**. The new keys are `settings.aiUrl.invalid` and `settings.ai.unreachable`. Changing `AI_PALABRAS` and `AI_ESPERA_SEGUNDOS`, which remain environment settings, is **out of scope** |
 
 ## 9. The institutional color, resolved
@@ -674,7 +675,7 @@ cards, the result of **Test connection** in the AI engine —and that of any act
 below— can end up outside the window. The answer is not missing: its location hides it.
 
 All transient results that today use that general message move to the shared toast of
-`docs/interfaz-y-experiencia.md`, section 15:
+`docs/interface-and-experience.md`, section 15:
 
 - saving the installation, the brand, authentication, numbering, the region or the AI engine;
 - uploading or restoring a logo;
@@ -704,7 +705,7 @@ order of the cards.
 
 The project owner confirmed on 2026-10-06 that `/settings` and `/setup` should be included in the proposal, and that
 transient results should be distinguished from permanent notices. The common review was closed in
-`docs/interfaz-y-experiencia.md`, section 15.7: all the results described use the toast, there is no
+`docs/interface-and-experience.md`, section 15.7: all the results described use the toast, there is no
 queue and all forms disappear automatically within ten seconds at most. No open decisions remain, nor any
 decisions specific to the backend.
 
@@ -719,7 +720,7 @@ to be read, accepts **Close** and disappears automatically after ten seconds.
 
 ### 12.1 Settings order
 
-The **language is the first control in `/settings`**, before the name. It only offers Español and English and
+The **language is fixed by `/setup`** and Settings shows it as read-only. It only offered Español and English and
 is no longer described as the initial value for new accounts: it governs the interface, dates, emails and AI texts
 of the whole installation. Choosing another language previews the current interface, but does not persist the
 change until the translation and confirmation of the emails are completed (§12.4).
@@ -762,7 +763,12 @@ it was replaced and the existing encryption no longer opens, the application ent
 configuration» and allows the factory account to replace the credential. It never logs or returns
 the unreadable value.
 
-### 12.4 Atomic language change
+### 12.4 Atomic language change (removed in 1.0)
+
+**Amended 2026-12-02:** the language is fixed by setup. The atomic change flow, the template review
+and `POST /api/mail/language/*` no longer exist. Settings shows the language as read-only, and the
+mail editor has one version per template. The historical paragraphs below describe the superseded
+behaviour and are kept only as decision memory.
 
 `settings` coordinates, but does not translate templates. It asks `mail` for drafts of the seventeen templates
 starting from the currently active version. `mail` protects HTML and placeholders, `ai` translates only the text
@@ -834,8 +840,8 @@ contain secrets or information specific to an installation.
 Tests cover both fields, the development indicator, rejection of a non-HTTPS URL and
 frontend compatibility when `sourceUrl` is missing. Correspondence with an exact tag
 will be verified when a version is published, work deferred until 1.0.0 is closed. The policy and
-publication are defined in `docs/proyecto-abierto.md`; the presentation is defined in
-`docs/interfaz-y-experiencia.md`, section 21. Persistence, permissions and the other brand settings
+publication are defined in `docs/open-project.md`; the presentation is defined in
+`docs/interface-and-experience.md`, section 21. Persistence, permissions and the other brand settings
 do not change.
 
 The implementation also delivers `development`, which allows presenting `v1.0 · dev` without inferring it
@@ -1151,7 +1157,7 @@ administrator absent. Endpoints, secrets, permissions, AI mandatory status and e
 >
 > **Amended on 2026-10-06**, with explicit approval from the project owner. The results of
 > Settings actions were drawn in a notice at the top of a long screen. They are now
-> presented in the shared toast of `docs/interfaz-y-experiencia.md`, so that a connection
+> presented in the shared toast of `docs/interface-and-experience.md`, so that a connection
 > test or a save is seen from the card where it ran. Permanent notices remain in
 > place. It was verified on PC and mobile; backend and persistence do not change.
 >
@@ -1161,22 +1167,22 @@ administrator absent. Endpoints, secrets, permissions, AI mandatory status and e
 > `/settings` the read-only field with the exact IANA identifier, before the search box, with
 > immediate update and the time and offset below. It was implemented and verified in unit tests and in Playwright, on PC and mobile. Persistence does not change.
 >
-> **Amended on 2026-10-04**, in accordance with the approved `docs/prueba-local.md`: the initial value of
+> **Amended on 2026-10-04**, in accordance with the approved `docs/local-testing.md`: the initial value of
 > `installation_settings.language` is `en` for new databases. The first-start service accepts
 > `SETUP_MAIL_*` suggestions, but only returns them if the installation is not sealed and has no
 > SMTP saved; they never configure sending.
 >
-> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: `keycloak_settings.internal_issuer` is added,
+> **Amended on 2026-10-03**, in accordance with the approved `docs/local-testing.md`: `keycloak_settings.internal_issuer` is added,
 > exposed as `internalIssuer`, empty by default.
 > Settings and first start show the optional internal address next to the public issuer,
-> with ES/EN texts; saving and testing use both fields. Amendment §5.1.b of `prueba-local.md`
+> with ES/EN texts; saving and testing use both fields. Amendment §5.1.b of `local-testing.md`
 > explicitly approved: choosing AD/Keycloak allows completing empty fields; the current method
 > changes only when valid data is saved, and the backend keeps 422 for incomplete methods.
 >
 > **Amended on 2026-09-30**: the module declares **`ProberDeCorreo`**, its fourth test interface
 > —along with the directory, Keycloak and AI ones—, to **test outgoing email without sending any email**.
 > It is implemented by the `mail` module and **reused by the first-start wizard API** for the test
-> of step 4 (`docs/primer-arranque.md`, section 3.1). It is counted where the interfaces that
+> of step 4 (`docs/first-start.md`, section 3.1). It is counted where the interfaces that
 > this module declares live (section 4) and next to the connection tests (section 5.8).
 >
 > **Amended on 2026-09-30**: **the four configuration tables were reviewed against the real schema**
@@ -1232,7 +1238,7 @@ administrator absent. Endpoints, secrets, permissions, AI mandatory status and e
 > 2), they debut **two single-row tables** —`directory_settings` and `keycloak_settings`— and their section
 > (5.8). **Secrets are stored in the database and never leave through the API**, and the
 > `LDAP_*` and `OIDC_*` variables **disappear from the environment** (decision 10). This amends
-> `docs/usuarios-y-permisos.md` (section 5) and `docs/modules/auth.md` (decision 28), which described the
+> `docs/users-and-permissions.md` (section 5) and `docs/modules/auth.md` (decision 28), which described the
 > three paths as coexisting.
 >
 > **Amended on 2026-09-25**, when the project owner asked that **the name of the institution, company or team be configurable**

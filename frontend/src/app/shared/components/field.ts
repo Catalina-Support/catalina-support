@@ -5,7 +5,7 @@ import { Component, input, model, output } from '@angular/core';
  *
  * **The label is not a placeholder that disappears when typing** (a real `<label>`, bound to the
  * field): it is what makes a screen reader say what is being written, and what allows reviewing the
- * form without losing your place (docs/interfaz-y-experiencia.md, section 8).
+ * form without losing your place (docs/interface-and-experience.md, section 8).
  *
  * The error is announced with `aria-describedby` and `aria-invalid`, so anyone who cannot see the
  * screen learns that something is wrong without leaving the field.

@@ -23,7 +23,7 @@ const (
 // On every request: it validates the token signature and date, extracts the `sub`, **reads the account**
 // and stores its identity. Reading the account every time is what makes deactivating someone or
 // changing their role take effect instantly, without waiting for their token to expire
-// (docs/usuarios-y-permisos.md, section 6).
+// (docs/users-and-permissions.md, section 6).
 //
 // The loader arrives as an argument and is not imported: the middleware lives in `shared` and `shared`
 // cannot import from `modules`, so it is `main.go` that wires it to the `users` service

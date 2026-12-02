@@ -109,7 +109,7 @@ import { Card } from '../../shared/components/card';
               <!--
               Quien llega aquí desde /setup con la instalación ya terminada tiene que saber por qué
               no ve el asistente, en vez de encontrarse la entrada sin explicación
-              (docs/primer-arranque.md, sección 6).
+              (docs/first-start.md, sección 6).
             -->
               @if (alreadyInstalled()) {
                 <app-notice variant="informacion" [text]="t().instalacion.terminada" />
@@ -166,7 +166,7 @@ import { Card } from '../../shared/components/card';
               **The factory-account door.** With the Keycloak method there is no form, and without
               this exit an installation whose method was chosen wrongly would have nobody able to
               change it again. It is intentionally discreet: it is not offered to everyday users,
-              but it sits where it can be found (docs/usuarios-y-permisos.md, section 8).
+              but it sits where it can be found (docs/users-and-permissions.md, section 8).
             -->
               @if (!paths().local && !paths().ad && !doorOfFactory()) {
                 <button
@@ -231,7 +231,7 @@ export class LoginPage implements OnInit {
    * Whether this screen was reached **from `/setup` with the installation already complete**.
    *
    * The first-start guard sets it with `?installed=1`: it explains why this installation no longer
-   * shows the wizard (`docs/primer-arranque.md`, section 6).
+   * shows the wizard (`docs/first-start.md`, section 6).
    */
   protected readonly alreadyInstalled = signal(false);
 
@@ -241,7 +241,7 @@ export class LoginPage implements OnInit {
    * **It is the only door that cannot be closed**: with the Keycloak method there is no form, and
    * without this exit an installation whose method was chosen wrongly would be left with nobody able
    * to change it back. The factory account always signs in, and its password lives in configuration
-   * (docs/usuarios-y-permisos.md, section 8).
+   * (docs/users-and-permissions.md, section 8).
    */
   protected readonly doorOfFactory = signal(false);
 

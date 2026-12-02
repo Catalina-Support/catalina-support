@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 
 /**
  * Card: the container of the record and, on mobile, of each row in a list
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * Its title is a real heading, **and the screen chooses its level**: on session screens the card *is*
  * the screen and its title goes as `h1`; on product screens there is a page title (`Users`, `My

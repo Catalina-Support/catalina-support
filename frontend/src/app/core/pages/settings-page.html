@@ -42,14 +42,12 @@
       [description]="t().configuracion.instalacionAyuda"
     >
       <div class="flex flex-wrap items-end gap-3">
-        <app-select
-          identificador="idioma-instalacion"
-          [label]="t().configuracion.idioma"
-          [help]="t().configuracion.idiomaAyuda"
-          [options]="optionsOfLanguage()"
-          [value]="language()"
-          (valueChange)="language.set($event)"
-        />
+        <div class="flex min-w-48 flex-col gap-1">
+          <span class="text-sm font-medium text-texto">{{ t().configuracion.idioma }}</span>
+          <span class="text-sm text-apagado">{{
+            language() === 'es' ? t().idioma.es : t().idioma.en
+          }}</span>
+        </div>
 
         <div class="min-w-64 flex-1">
           <app-field
@@ -74,102 +72,8 @@
           [disabled]="!changeOfInstallationPending()"
           (clicked)="saveName()"
         />
-        @if (changeOfLanguagePending()) {
-          <app-button
-            variant="secundario"
-            [text]="t().configuracion.editarManualmente"
-            (clicked)="prepareLanguage(true, false)"
-          />
-        }
       </div>
     </app-card>
-
-    @if (confirmationCost()) {
-      <app-card
-        level="h2"
-        [title]="t().configuracion.traduccionTitulo"
-        [description]="t().configuracion.traduccionCosto"
-      >
-        <div class="flex flex-wrap gap-2">
-          <app-button
-            [text]="t().configuracion.traducirConfirmando"
-            (clicked)="prepareLanguage(false, true)"
-          />
-          <app-button
-            variant="secundario"
-            [text]="t().configuracion.editarManualmente"
-            (clicked)="prepareLanguage(true, false)"
-          />
-        </div>
-      </app-card>
-    }
-
-    @if (draftsLanguage().length) {
-      <app-card
-        level="h2"
-        [title]="t().configuracion.traduccionTitulo"
-        [description]="t().configuracion.traduccionAyuda"
-      >
-        <div class="flex flex-col gap-5">
-          @for (draft of draftsLanguage(); track draft.key; let i = $index) {
-            <section
-              [class]="
-                draft.destinationCustomized
-                  ? 'grid gap-3 border-b border-borde pb-5 md:grid-cols-3'
-                  : 'grid gap-3 border-b border-borde pb-5 md:grid-cols-2'
-              "
-            >
-              <div class="min-w-0">
-                <h3 class="font-medium text-texto">{{ draft.key }}</h3>
-                <p class="mt-2 whitespace-pre-wrap text-sm text-apagado">
-                  {{ draft.sourceSubject }}
-                </p>
-                <div class="mt-2 text-sm text-apagado" [innerHTML]="draft.sourceBody"></div>
-              </div>
-              @if (draft.destinationCustomized) {
-                <div class="min-w-0">
-                  <h3 class="font-medium text-texto">{{ t().configuracion.destinoExistente }}</h3>
-                  <p class="mt-2 whitespace-pre-wrap text-sm text-apagado">
-                    {{ draft.existingSubject }}
-                  </p>
-                  <div class="mt-2 text-sm text-apagado" [innerHTML]="draft.existingBody"></div>
-                </div>
-              }
-              <div class="flex min-w-0 flex-col gap-2">
-                <label class="text-sm font-medium text-texto" [for]="'translation-subject-' + i">{{
-                  t().configuracion.asuntoTraducido
-                }}</label>
-                <input
-                  class="rounded-md border border-borde bg-fondo px-3 py-2 text-texto"
-                  [id]="'translation-subject-' + i"
-                  [value]="draft.draftSubject"
-                  (input)="editDraft(i, 'subject', $any($event.target).value)"
-                />
-                <label class="text-sm font-medium text-texto" [for]="'translation-body-' + i">{{
-                  t().configuracion.cuerpoTraducido
-                }}</label>
-                <textarea
-                  class="min-h-32 rounded-md border border-borde bg-fondo px-3 py-2 text-texto"
-                  [id]="'translation-body-' + i"
-                  [value]="draft.draftBody"
-                  (input)="editDraft(i, 'body', $any($event.target).value)"
-                ></textarea>
-              </div>
-            </section>
-          }
-          <div class="flex flex-wrap gap-2">
-            <app-button
-              [text]="t().configuracion.aplicarIdioma"
-              (clicked)="applyChangeOfLanguage()"
-            /><app-button
-              variant="secundario"
-              [text]="t().comun.cancelar"
-              (clicked)="draftsLanguage.set([])"
-            />
-          </div>
-        </div>
-      </app-card>
-    }
 
     <!-- ---------------------------------------------------------------- the brand -->
     <app-card

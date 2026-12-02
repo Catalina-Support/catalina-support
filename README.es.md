@@ -104,12 +104,12 @@ docker compose -f ai.yml -f ai-nvidia.yml up -d --build
 En Linux hace falta NVIDIA Container Toolkit; en Windows, Docker Desktop con backend WSL2. La CPU
 funciona sin GPU.
 
-Más detalle: [primer arranque](docs/primer-arranque.md) y [pruebas locales](docs/prueba-local.md).
+Más detalle: [primer arranque](docs/first-start.md) y [pruebas locales](docs/local-testing.md).
 
 ## Producción
 
 Producción es un despliegue administrado por quien opera el servidor, no el entorno de desarrollo
-expuesto a internet. Lee primero la **[guía de despliegue](docs/ambientes.md)**. Como mínimo
+expuesto a internet. Lee primero la **[guía de despliegue](docs/environments.md)**. Como mínimo
 necesitas un servidor dedicado, `config/env/prod.env`, HTTPS, almacenamiento persistente, SMTP real y
 copias probadas de la base **y** de los adjuntos.
 
@@ -125,7 +125,7 @@ recoge los supuestos del servidor, puertos, nginx/TLS y recuperación.
 
 Las pruebas unitarias se ejecutan en los contenedores de desarrollo; la suite de navegador usa un
 entorno aislado y desechable. Los comandos y la cobertura están en la
-**[guía de pruebas locales](docs/prueba-local.md)**.
+**[guía de pruebas locales](docs/local-testing.md)**.
 
 ## Contribuir y seguridad
 

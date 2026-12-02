@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Builds and publishes Catalina-Support's production artifacts to
 # /srv/catalina-support and, unless told otherwise, starts the containers
-# that consume them (docs/ambientes.md, section 4.2).
+# that consume them (docs/environments.md, section 4.2).
 #
 #   ./scripts/prod-build.sh                 # both artifacts + deploy
 #   ./scripts/prod-build.sh --no-deploy     # build and publish only
@@ -56,7 +56,7 @@ cleanup_build_override() {
 trap cleanup_build_override EXIT
 
 # The three directories mounted by the containers, and the database backups folder already
-# used by scripts/backup-db.sh prod (docs/ambientes.md, section 6).
+# used by scripts/backup-db.sh prod (docs/environments.md, section 6).
 mkdir -p "$FRONTEND_STATIC_PATH" "$OUT_DIR/backend" "$OUT_DIR/_files" "$OUT_DIR/_logs" "$OUT_DIR/backups"
 
 # **The compose file and what it needs go to the deployment folder, before building**: the build

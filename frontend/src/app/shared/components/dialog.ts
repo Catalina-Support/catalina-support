@@ -2,7 +2,7 @@ import { Component, ElementRef, effect, input, output, viewChild } from '@angula
 
 /**
  * Dialog: one from the inventory of custom components
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * It is a **native `<dialog>`**, not a `<div>` styled as a window, because the browser already provides
  * what a dialog must do: it closes with **Escape**, traps focus while open and **returns focus to where

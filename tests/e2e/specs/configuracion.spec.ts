@@ -67,7 +67,7 @@ test.describe('Settings', () => {
     // language**, which goes with it since 2026-09-30.
     await expect(page.getByRole('heading', { name: 'La instalación' })).toBeVisible();
     await expect(page.getByLabel('Nombre', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('El idioma de la instalación')).toBeVisible();
+    await expect(page.getByText('El idioma de la instalación', { exact: true })).toBeVisible();
 
     // The brand: the two slots, each with its labeled file field.
     await expect(page.getByRole('heading', { name: 'La marca' })).toBeVisible();
@@ -187,30 +187,10 @@ test.describe('Settings', () => {
     await expect(page).toHaveTitle('Catalina Support');
   });
 
-  test('the language is applied only after manually reviewing the seventeen templates', async ({ page }) => {
-    await page.locator('#idioma-instalacion').selectOption('en');
-    await page.getByRole('button', { name: /Editar manualmente|Edit manually/ }).first().click();
-    await expect(page.locator('textarea[id^="translation-body-"]')).toHaveCount(17);
-    await page.getByRole('button', { name: /Aplicar idioma|Apply language/ }).click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-
-    // The five role options are longer in English. At 412 px they used to force the document to
-    // measure 424 px; the shared switch must wrap them without creating horizontal scrolling.
-    await page.goto('/users');
-    await expect(page.getByRole('group', { name: 'Role' })).toBeVisible();
-    const ancho = await page.evaluate(() => ({
-      contenido: document.documentElement.scrollWidth,
-      ventana: document.documentElement.clientWidth,
-    }));
-    expect(ancho.contenido).toBeLessThanOrEqual(ancho.ventana);
-
+  test('the installation language is read-only after setup', async ({ page }) => {
     await page.goto('/settings');
-
-    await page.locator('#idioma-instalacion').selectOption('es');
-    await page.getByRole('button', { name: /Editar manualmente|Edit manually/ }).first().click();
-    await expect(page.locator('textarea[id^="translation-body-"]')).toHaveCount(17);
-    await page.getByRole('button', { name: /Aplicar idioma|Apply language/ }).click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page.locator('#installation-language')).toHaveCount(0);
+    await expect(page.getByText(/English|Español|Spanish/).first()).toBeVisible();
   });
 
   /**
@@ -484,7 +464,7 @@ test.describe('Settings', () => {
 
     // **The name and the language, together**: both are what the installation is.
     await expect(tarjetas.nth(0).getByLabel('Nombre')).toBeVisible();
-    await expect(tarjetas.nth(0).getByLabel('El idioma de la instalación')).toBeVisible();
+    await expect(tarjetas.nth(0).getByText('El idioma de la instalación', { exact: true })).toBeVisible();
 
     // **The logo and the color, together**: both are the brand.
     await expect(tarjetas.nth(1).locator('input[type="color"]')).toBeVisible();

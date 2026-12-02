@@ -47,7 +47,7 @@ const WAIT_OF_SEARCH = 300;
  *
  * It shows **a table on desktop and cards on mobile** —a six-column table cannot be read on a phone—,
  * with **filter chips** above (role, origin and status) and search by name or email
- * (`docs/interfaz-y-experiencia.md`, section 3.6).
+ * (`docs/interface-and-experience.md`, section 3.6).
  *
  * **Support edits the first and last names here, inline**: Support does not see anyone's record
  * (`docs/modules/users.md`, decision 2), so the list is the only place where that permission can be

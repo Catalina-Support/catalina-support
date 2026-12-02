@@ -56,7 +56,7 @@ const WIDTH_OF_TABLE = 768;
  *
  * The engine takes, measured, **between 12 and 24 seconds per field**, and more if it has a queue (`docs/modules/ai.md`):
  * with eight attempts of eight seconds it is given a little more than a minute, the same margin the record uses.
- * **It is not an endless poll**: when the limit is reached it stops (`docs/interfaz-y-experiencia.md`, amendment of
+ * **It is not an endless poll**: when the limit is reached it stops (`docs/interface-and-experience.md`, amendment of
  * 2026-09-29).
  */
 const WAIT_OF_ENGINE = 8000;
@@ -83,7 +83,7 @@ const STATES_OF_NAVIGATION = new Map<string, StateOfNavigation>();
  * - **`general`** (`/tickets?type=main|internal`): **everything there is**, for Support and Development,
  *   with both types on a single screen.
  * - **The Administrator** uses `/tickets` as always: both types, with their chip and **read-only**
- *   (`docs/interfaz-y-experiencia.md`, section 4.4).
+ *   (`docs/interface-and-experience.md`, section 4.4).
  *
  * What has been waiting longest goes first, and closed ones do not get in the way: the order is decided by the
  * backend, which is what has the data (section 3.3).
@@ -983,7 +983,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     const filters = this.filters();
 
     // Only the factory identity lacks an operational role. Accumulative Admin keeps the personal
-    // inbox of Support or Development (docs/usuarios-y-permisos.md, section 16).
+    // inbox of Support or Development (docs/users-and-permissions.md, section 16).
     return this.list() === 'mios' && !this.isAdministratorPure()
       ? { ...filters, mine: true }
       : filters;

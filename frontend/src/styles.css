@@ -13,7 +13,7 @@
 
 /*
  * COLORS ARE NOT WRITTEN BY HAND IN COMPONENTS: they come from here
- * (docs/interfaz-y-experiencia.md, section 6.2).
+ * (docs/interface-and-experience.md, section 6.2).
  *
  * Each color is declared **only once** with `light-dark(light, dark)`: which of the two is used is
  * decided by `color-scheme`, and `color-scheme` is decided by the theme. This way there are no two color lists
@@ -86,7 +86,7 @@
 }
 
 /* ============================================================================================
- * The six fixed themes (docs/interfaz-y-experiencia.md, section 6.2)
+ * The six fixed themes (docs/interface-and-experience.md, section 6.2)
  *
  * Each one is **a set of values for the same variables**, and none touches the components:
  * adding a new theme is copying a block and changing the colors. All have **their own accent
@@ -294,7 +294,7 @@ select:not([multiple]) {
 
 /*
  * Focus is always visible: it is an accessibility requirement and is checked when building each
- * component, not at the end (docs/interfaz-y-experiencia.md, section 8).
+ * component, not at the end (docs/interface-and-experience.md, section 8).
  */
 :focus-visible {
   outline: 2px solid var(--foco);
