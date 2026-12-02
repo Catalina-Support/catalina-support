@@ -484,11 +484,15 @@ and force push, require linear history and pull requests, require the branch to 
 require resolved conversations, allow only squash merges, and have zero mandatory approvals while
 there is a single maintainer.
 
-`main` requires `backend`, `frontend`, `third-party-notices` and `main-only-from-dev`. `dev` requires
-`backend`, `frontend` and `third-party-notices`. The `main-only-from-dev` workflow fails unless the
-pull request comes from the repository's `dev` branch. A fork or any other source branch cannot
-promote to `main` even if it passes the other checks. GitHub branch rules alone do not restrict the
-source branch of a pull request; this workflow is the technical enforcement.
+`main` and `dev` require `backend`, `frontend` and `third-party-notices`. The repository also
+contains the `main-only-from-dev` workflow, which fails unless the pull request comes from the
+repository's `dev` branch. It must be added to the required checks of `Protect main` once the
+workflow is present on `main`; until then the source-branch rule is documented but not technically
+enforced. GitHub branch rules alone do not restrict the source branch of a pull request.
+
+After the workflow reaches `main`, add `main-only-from-dev` to the `Protect main` required checks.
+From that moment a fork or any other source branch cannot promote to `main` even if it passes the
+other checks.
 
 The administrator bypass is limited to pull-request recovery or administrative tasks. It is not
 part of the normal flow.
