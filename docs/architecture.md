@@ -1109,8 +1109,9 @@ database or the administrative configuration.
 The community files and the GitHub workflows form a maintenance boundary at the root and `.github`;
 they introduce no runtime dependencies. The actions are fixed by hash and their minimum permissions are
 reviewed. The CLA workflow and its `signatures/` ledger were removed on 2026-12-02. `main` and `dev`
-remain protected. The branch-policy workflow restricts promotions to `main` to pull requests from
-`dev` and is a required check on `main`. The repository is public and GitHub recognizes AGPL-3.0. Production, the public domain of the
+remain protected. A branch-policy workflow is ready to restrict promotions to `main` to pull requests
+from `dev`; it becomes an enforced required check once that workflow is on `main`. The repository is
+public and GitHub recognizes AGPL-3.0. Production, the public domain of the
 application and any version tag remain outside this implementation.
 
 The coordinated verification of 2026-10-10 passed settings in the backend, the boundaries and the 227
