@@ -7,11 +7,11 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// The eight email notices (docs/flujo_incidente.md and docs/propósito-y-alcance.md, section 5).
+// The eight email notices (docs/incident-flow.md and docs/purpose-and-scope.md, section 5).
 //
 // **Email is a notice, not the action**: if a notice does not go out, what the flow records has already happened.
 // That is why they all run in the background and none can bring down the action that triggers them
-// (docs/arquitectura.md, section 9).
+// (docs/architecture.md, section 9).
 //
 // **Observers receive the same staff emails as the assignee** (decision 61): the distribution one,
 // the escalation one, the “Development needs something” one, and the “the ticket returns to Support” one. The

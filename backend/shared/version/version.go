@@ -6,7 +6,7 @@
 //
 // **It changes when a version is closed**, in the same work in which the repository is tagged: the
 // application version and the database schema version are the same thing, and `1.0` is the one that names
-// `backend/migrations/v1.0.sql` (docs/ambientes.md, section 5).
+// `backend/migrations/v1.0.sql` (docs/environments.md, section 5).
 //
 // The format is **FEATURE.PATCH**: the first number identifies a feature and the second a
 // patch. It lives in `shared` because the module that publishes the brand reads it and anyone can read it.

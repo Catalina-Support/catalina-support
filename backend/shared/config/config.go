@@ -2,7 +2,7 @@
 //
 // Only variables that change between environments are read. What is the same in
 // development and production is written as a constant in the code, not as a variable
-// (docs/arquitectura.md, section 8).
+// (docs/architecture.md, section 8).
 //
 // **It also stores the types that travel between modules without any of them importing another**: the
 // organization directory, the Keycloak realm and the `Access` that joins them with the entry method. They do
@@ -75,7 +75,7 @@ func (o OIDC) Configured() bool {
 // directory path configurations, with their secrets.
 //
 // It is what `settings` stores and what `auth` reads to sign in. It lives here, in `shared`, because both
-// use it and neither can import the other (docs/arquitectura.md, section 4). **It is never shown
+// use it and neither can import the other (docs/architecture.md, section 4). **It is never shown
 // as is**: what leaves through the API goes without the secrets (docs/modules/settings.md, section 5.8).
 type Access struct {
 	// Method is `local`, `ad` or `keycloak`.
@@ -113,7 +113,7 @@ type Config struct {
 	AIManagerToken  string
 
 	// AdminPassword is the password of the `admin` factory account, which is not in the database
-	// (docs/usuarios-y-permisos.md, section 8).
+	// (docs/users-and-permissions.md, section 8).
 	AdminPassword string
 
 	// PublicAppURL is the base of the links that go in emails. Mandatory in production:

@@ -48,6 +48,16 @@ pull request `THIRD_PARTY_NOTICES.md` y cualquier cambio de `third_party_license
 Los cambios de recorridos visibles deben ejecutar también la suite desechable de Playwright indicada
 en el README. No uses datos ni credenciales reales en pruebas, capturas o commits.
 
+## Ramas y promoción
+
+- `dev` es la rama de integración: recibe los cambios revisados de las ramas de trabajo.
+- `main` es la rama de producción. **Solo recibe pull requests que vengan de `dev`**.
+- Ninguna rama recibe pushes directos: ambas están protegidas y exigen pull request, revisión de
+  conversaciones, rama actualizada e historial lineal.
+- El flujo es: rama de trabajo → pull request a `dev` → pull request de `dev` a `main`.
+- El check `main-only-from-dev` falla si un pull request intenta entrar a `main` desde otra rama,
+  aunque los demás checks pasen.
+
 ## Pull requests
 
 Mantén cada pull request enfocado. Describe el problema, el comportamiento final, los documentos que
@@ -59,8 +69,5 @@ puede pedir dividir un cambio que mezcle áreas independientes.
 
 ## Acuerdo de contribución
 
-Código, recursos y documentación sustancial requieren aceptar `CLA.md`. El bot lo solicita en el
-pull request y registra la aceptación mínima en `signatures/version1/cla.json`. Las incidencias y las
-correcciones triviales de erratas no requieren CLA.
-
+Este repositorio ya no exige la firma de un CLA ni mantiene un registro automático de aceptaciones.
 Al participar aceptas `CODE_OF_CONDUCT.md` y confirmas que tienes derecho a aportar el contenido.

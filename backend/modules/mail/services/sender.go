@@ -41,7 +41,7 @@ func (s *Sender) SetInstallation(installation Installation) { s.installation = i
 
 // data is the outgoing mail for this send: **the configured one**, which is where it lives. Without it there is
 // nothing to send with, and the send fails with its clear error instead of attempting a connection to nowhere
-// (docs/primer-arranque.md, section 5).
+// (docs/first-start.md, section 5).
 func (s *Sender) data() EmailSaliente {
 	if s.installation == nil {
 		return EmailSaliente{}
@@ -84,7 +84,7 @@ func (s *Sender) Send(to []string, subject, htmlBody string) error {
 
 // Probar opens the connection and **validates authentication, without sending any email**: there is no MAIL FROM,
 // nor RCPT TO, nor DATA. It is what the wizard needs, where there is no recipient and the only question
-// is whether the server answers and the credentials are valid (docs/primer-arranque.md, section 3).
+// is whether the server answers and the credentials are valid (docs/first-start.md, section 3).
 //
 // It uses **the same connection and the same authentication as the send** —`connect`—, so what is
 // tested is exactly what will be used when sending.

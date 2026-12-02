@@ -9,7 +9,7 @@ import { SetupService } from '../services/setup.service';
  *
  * The guard **does not decide permissions**, only whether someone is signed in: hiding a button is
  * not a security measure, and what each role may do is decided by the backend
- * (docs/usuarios-y-permisos.md, section 10).
+ * (docs/users-and-permissions.md, section 10).
  *
  * Before deciding, it checks the session against the backend: an expired token in the browser is not
  * a session, and letting someone through only for the backend to reject them on the first call shows
@@ -85,7 +85,7 @@ export const withRole = (...roles: readonly string[]): CanActivateFn => {
  * Where each role enters: **the root is not a screen, it is a dispatch**.
  *
  * The Administrator lands on the user list, which is what they will work with
- * (`docs/interfaz-y-experiencia.md`, section 4.4), and the other three on their inbox. There used to
+ * (`docs/interface-and-experience.md`, section 4.4), and the other three on their inbox. There used to
  * be a temporary home screen; it disappeared with the product screens, which were what all four
  * roles were missing.
  */

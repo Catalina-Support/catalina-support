@@ -80,6 +80,18 @@ func (r *TemplateRepository) FindAll() ([]Template, error) {
 	return templates, err
 }
 
+// FindAllByLanguage returns one template per key for the active installation language.
+func (r *TemplateRepository) FindAllByLanguage(language string) ([]Template, error) {
+	var templates []Template
+	err := r.db.Where("language = ?", language).Order("key").Find(&templates).Error
+	return templates, err
+}
+
+// DeleteOtherLanguages leaves only the active installation language.
+func (r *TemplateRepository) DeleteOtherLanguages(language string) error {
+	return r.db.Where("language <> ?", language).Delete(&Template{}).Error
+}
+
 // Find returns a specific template.
 func (r *TemplateRepository) Find(key, language string) (Template, error) {
 	var template Template

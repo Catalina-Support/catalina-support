@@ -7,7 +7,7 @@ import { instalar } from './instalar';
  *
  * And it is a single thing, but an important one: **leave the installation entering through
  * application accounts**. Almost all cases sign in with local test accounts, and the installation
- * **enters through one method at a time** (`docs/usuarios-y-permisos.md`): if a previous run was cut
+ * **enters through one method at a time** (`docs/users-and-permissions.md`): if a previous run was cut
  * halfway with the method set to `ad` or `keycloak`, the next one starts with fifty cases failing
  * with «invalid credentials», which says nothing about what really happened. It happened on
  * 2026-09-27, and it cost an hour of confusion.

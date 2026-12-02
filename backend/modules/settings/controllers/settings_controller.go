@@ -512,6 +512,8 @@ func (c *SettingsController) fail(w http.ResponseWriter, r *http.Request, err er
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.language.unknown")
 	case errors.Is(err, services.ErrLanguageReviewRequired):
 		httpx.WriteError(w, http.StatusConflict, "settings.language.reviewRequired")
+	case errors.Is(err, services.ErrLanguageLocked):
+		httpx.WriteError(w, http.StatusConflict, "settings.language.locked")
 	case errors.Is(err, services.ErrPrimaryColorInvalid):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.primaryColor.invalid")
 	case errors.Is(err, services.ErrTimeZoneUnknown):

@@ -49,7 +49,7 @@ const (
 // Accounts is what this module needs from the accounts module.
 //
 // It is declared here, in the consumer, and the `users` service implements it without knowing it
-// exists: that way neither of the two modules imports the other (docs/arquitectura.md, section 4).
+// exists: that way neither of the two modules imports the other (docs/architecture.md, section 4).
 type Accounts interface {
 	ByID(id int64) (auth.Account, error)
 	ByEmail(email string) (auth.Account, error)
@@ -62,6 +62,7 @@ type Accounts interface {
 
 // Mailer is what this module needs from the mail module: sending a notice in the background.
 type Mailer interface {
+	Send(key, language string, to []string, data map[string]string) error
 	SendAsync(key, language string, to []string, data map[string]string)
 }
 
@@ -70,7 +71,7 @@ type Mailer interface {
 //
 // It is declared here, in the consumer, and the `settings` module implements it, which is the one
 // that owns the tables: the type that travels is from `shared` and neither of the two modules imports
-// the other (docs/arquitectura.md, section 4).
+// the other (docs/architecture.md, section 4).
 // ErrWithoutAddressPublic: no public address is configured and the link of an email cannot be built.
 // The screen shows it as a 422 with its key, and it does not send a broken link.
 var ErrWithoutAddressPublic = errors.New("auth.publicUrl.missing")
@@ -94,7 +95,7 @@ type LanguageGlobal interface {
 // Config is what the module needs from the installation settings.
 type Config struct {
 	// AdminPassword is the factory account password. It is compared on every sign-in: the
-	// environment variable is the source of truth (docs/usuarios-y-permisos.md, section 8).
+	// environment variable is the source of truth (docs/users-and-permissions.md, section 8).
 	AdminPassword string
 	// PublicAppURL is the base of the links that go in the emails, and also of the Keycloak callback,
 	// which leaves the person on the login screen.
@@ -193,7 +194,7 @@ func (s *Service) SetKeycloak(keycloak Keycloak) { s.keycloak = keycloak }
 //
 // Without settings connected only the local path exists: that is what keeps a freshly installed
 // installation —which does not yet have a settings row— from being left with no door. The factory
-// account always signs in, on its own (docs/usuarios-y-permisos.md, section 8).
+// account always signs in, on its own (docs/users-and-permissions.md, section 8).
 func (s *Service) acceso() (config.Access, error) {
 	if s.access == nil {
 		return config.Access{Method: auth.MethodLocal}, nil
@@ -283,7 +284,7 @@ func (s *Service) Login(email, password string) (Session, error) {
 	// The factory account is not in the database: its email is `admin` and its password lives in the
 	// settings. **It always signs in**, whatever the method, because it is the only door that cannot
 	// be closed: without it, choosing the wrong method would leave the installation with nobody to
-	// change it (docs/usuarios-y-permisos.md, section 8).
+	// change it (docs/users-and-permissions.md, section 8).
 	if strings.EqualFold(email, auth.FactorySubject) {
 		if !auth.SameSecret(password, s.cfg.AdminPassword) {
 			return Session{}, ErrInvalidCredentials
@@ -758,7 +759,7 @@ func (s *Service) ResetPassword(token, password, ip string) error {
 func (s *Service) ChangePassword(identity auth.Identity, current, password, ip string) error {
 	if identity.Factory {
 		// The factory account password is not changed from here: it lives in the installation
-		// settings and is changed there (docs/usuarios-y-permisos.md, section 8).
+		// settings and is changed there (docs/users-and-permissions.md, section 8).
 		return ErrPasswordNotLocal
 	}
 
@@ -832,11 +833,13 @@ func (s *Service) sendLink(account auth.Account, purpose, template string, durat
 	}
 
 	language := s.languageGlobal()
-	s.mailer.SendAsync(template, language, []string{account.Email}, map[string]string{
+	if err := s.mailer.Send(template, language, []string{account.Email}, map[string]string{
 		"name":   account.Name,
 		"link":   enlace,
 		"expiry": expiryTextFor(language, duration),
-	})
+	}); err != nil {
+		return err
+	}
 
 	return nil
 }

@@ -37,9 +37,9 @@ type InstallationSettings struct {
 	AIModel string `gorm:"column:ai_model"`
 	// InstalledAt is **the installation seal**: null while no one has finished the first-run
 	// wizard. Null means "not installed": only then is the installation view shown and its API
-	// accepts configuration (docs/primer-arranque.md, section 2).
+	// accepts configuration (docs/first-start.md, section 2).
 	InstalledAt *time.Time `gorm:"column:installed_at"`
-	// **Outgoing mail** (docs/primer-arranque.md, section 5): it lives here, like the directory and
+	// **Outgoing mail** (docs/first-start.md, section 5): it lives here, like the directory and
 	// Keycloak, and the environment variable remains as a fallback. The password **never leaves through the API**.
 	SMTPHost         string `gorm:"column:smtp_host"`
 	SMTPPort         string `gorm:"column:smtp_port"`

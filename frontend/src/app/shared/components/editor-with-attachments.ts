@@ -325,7 +325,7 @@ export interface EditorPerson {
    * The email, **so people can be searched by it** and to tell two people with the same name apart.
    *
    * It is optional because someone without one still works; it is shown next to the name in the list of
-   * people to tag, which is where it is needed (`docs/interfaz-y-experiencia.md`, decision 74).
+   * people to tag, which is where it is needed (`docs/interface-and-experience.md`, decision 74).
    */
   readonly email?: string;
 }
@@ -412,7 +412,7 @@ export interface EditorWithAttachmentsTexts {
 
 /**
  * Editor with attachments inside: one from the inventory of custom components
- * (`docs/interfaz-y-experiencia.md`, section 6.5), and the writing box for a ticket and a comment.
+ * (`docs/interface-and-experience.md`, section 6.5), and the writing box for a ticket and a comment.
  *
  * **A normal text box cannot carry an image inside**, and the requirement is that files live where they
  * are placed and **are really visible while writing** (docs/modules/tickets.md, sections 2.3 and 4,

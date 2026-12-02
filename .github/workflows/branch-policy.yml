@@ -1,0 +1,24 @@
+name: Branch policy
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  main-only-from-dev:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only dev can merge into main
+        env:
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          BASE_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPOSITORY" != "$BASE_REPOSITORY" ] || [ "$HEAD_BRANCH" != "dev" ]; then
+            echo "Pull requests into main must come from the repository's dev branch."
+            exit 1
+          fi
+          echo "The pull request comes from dev."

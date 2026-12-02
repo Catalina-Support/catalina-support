@@ -68,7 +68,7 @@ const TOKEN_KEY = 'catalina-support.token';
  *
  * It lives in `core` and not in the `auth` module because everyone needs it: the route guard, the
  * interceptor and the shell. It is the already-planned exception for the session
- * (docs/arquitectura.md, section 4, rule 5; docs/modules/auth.md, section 9).
+ * (docs/architecture.md, section 4, rule 5; docs/modules/auth.md, section 9).
  *
  * **The token is always read from storage, never kept in memory**: this way, signing out in one tab
  * leaves the others without a session as soon as they make a request.

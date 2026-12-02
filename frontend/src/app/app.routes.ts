@@ -20,12 +20,12 @@ import { pendingChangesGuard } from './core/guards/pending-changes.guard';
  *
  * **Routes are in English and lowercase**, even though the product language is Spanish
  * (docs/modules/auth.md, decision 21). Each screen is loaded with `loadComponent`, so the one that
- * is not visited is not downloaded (docs/arquitectura.md, section 6).
+ * is not visited is not downloaded (docs/architecture.md, section 6).
  *
  * And above all is **the first start**: while the installation is not sealed, there is no
  * door to enter through and the only thing that makes sense is to configure it. That is why everything else lives
  * under the `instalacionComprobada` guard, and `/setup` lives outside, with its own guard in the other direction
- * (`docs/primer-arranque.md`, sections 2 and 6).
+ * (`docs/first-start.md`, sections 2 and 6).
  */
 export const routes: Routes = [
   // --- The first-start wizard, without shell: there is nothing to navigate ---
@@ -66,7 +66,7 @@ export const routes: Routes = [
         children: [
           {
             // The root **is not a screen**: it dispatches each role to its own. The provisional
-            // home disappeared with the product screens (docs/interfaz-y-experiencia.md, section 4.4).
+            // home disappeared with the product screens (docs/interface-and-experience.md, section 4.4).
             path: '',
             canActivate: [startAccordingRole],
             children: [],
@@ -129,7 +129,7 @@ export const routes: Routes = [
           },
           {
             // The detail, and **an internal one is the same**: it is read by its number, with the dual
-            // view toggle when the ticket has an internal one (docs/interfaz-y-experiencia.md, sections 3.4 and 5).
+            // view toggle when the ticket has an internal one (docs/interface-and-experience.md, sections 3.4 and 5).
             path: 'tickets/:number',
             loadComponent: () => import('./modules/tickets/ticket-page').then((m) => m.TicketPage),
           },

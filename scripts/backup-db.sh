@@ -13,7 +13,7 @@
 #      which is restored with `pg_restore`— and leaves it in the backups folder with the date in the name.
 #   3. **Checks that the dump can be read** (`pg_restore --list`). A backup that cannot be
 #      restored is not a backup, and that is what must be known today and not on the day it is needed.
-#   4. Deletes backups older than 14 days (docs/ambientes.md, decision 3).
+#   4. Deletes backups older than 14 days (docs/environments.md, decision 3).
 #
 # **It does not copy `_files`**, and that is on purpose (decision of the maintainer, 2026-09-25): ticket
 # attachments and documents uploaded by people are copied by hand when Support asks for it. This script
@@ -43,7 +43,7 @@ case "$ENVIRONMENT" in
     prod)
         # **`prod.yml` and its environment live in the repository**, not with the artifacts: what is
         # in /srv/catalina-support is the built code (frontend, backend, `_logs` and
-        # `_files`), and the compose file mounts them from there (docs/ambientes.md, sections 4.1 and 4.2).
+        # `_files`), and the compose file mounts them from there (docs/environments.md, sections 4.1 and 4.2).
         PROJECT="$(cd "$(dirname "$0")/.." && pwd)"
         COMPOSE="$PROJECT/prod.yml"
         ENV="$PROJECT/config/env/prod.env"

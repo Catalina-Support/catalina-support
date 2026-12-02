@@ -1,6 +1,6 @@
 <!--
   The first-start view: **without the menu shell**, because there is nothing to navigate yet
-  (docs/primer-arranque.md, section 6). It is shown with the factory brand: the installation being
+  (docs/first-start.md, section 6). It is shown with the factory brand: the installation being
   configured does not have its own name or logo yet.
 -->
 <main class="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-6 p-4 py-8">
@@ -14,11 +14,7 @@
   </header>
 
   @if (message(); as notice) {
-    <app-toast
-      [message]="notice"
-      [labelClose]="t().comun.cerrar"
-      (closed)="message.set(null)"
-    />
+    <app-toast [message]="notice" [labelClose]="t().comun.cerrar" (closed)="message.set(null)" />
   }
 
   @if (loading()) {
@@ -155,7 +151,7 @@
           </div>
 
           <app-select
-            identificador="idioma-instalacion"
+            identificador="installation-language"
             [label]="t().configuracion.idioma"
             [help]="t().configuracion.idiomaAyuda"
             [options]="optionsOfLanguage()"
@@ -290,7 +286,7 @@
           <!--
             **The factory account**: the only door that does not depend on this configuration, which is
             why it is mentioned here. Its password **is not requested**: it lives in
-            `ADMIN_PASSWORD`, in the environment (docs/primer-arranque.md, section 4).
+            `ADMIN_PASSWORD`, in the environment (docs/first-start.md, section 4).
           -->
           <app-notice variant="informacion" [text]="t().instalacion.cuentaDeFabrica" />
 
@@ -751,7 +747,9 @@
                 <h3 class="font-medium text-texto">{{ t().configuracion.iaCatalogo }}</h3>
                 <app-button
                   variant="secundario"
-                  [text]="errorCatalogIA() ? t().servidor.reintentar : t().configuracion.iaCargarCatalogo"
+                  [text]="
+                    errorCatalogIA() ? t().servidor.reintentar : t().configuracion.iaCargarCatalogo
+                  "
                   [textWorking]="t().configuracion.iaRefrescandoCatalogo"
                   [working]="refreshingCatalog()"
                   (clicked)="loadCatalogIA()"

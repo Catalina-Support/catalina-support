@@ -293,7 +293,7 @@ export const EN: Texts = {
   },
 
   // The first-start view: what is asked for **before the installation has a door**
-  // (`docs/primer-arranque.md`). Most fields reuse the `configuracion` keys: they are the same data,
+  // (`docs/first-start.md`). Most fields reuse the `configuracion` keys: they are the same data,
   // and writing them twice would be the sure way for the two to say different things.
   instalacion: {
     instalarApp: 'Install the app',
@@ -767,7 +767,7 @@ export const EN: Texts = {
     vistaObservo: 'Watching',
     vistaTodos: 'All',
 
-    // --- the category and the tags (docs/interfaz-y-experiencia.md, section 3.3) ---
+    // --- the category and the tags (docs/interface-and-experience.md, section 3.3) ---
     categoria: 'Category',
     etiquetas: 'Tags',
     filtroCategoria: 'Category',
@@ -909,7 +909,7 @@ export const EN: Texts = {
     cerradoEl: 'Closed on',
 
     // The details panel shows the classification and, for whoever can edit the ticket, lets them
-    // change it with the same pattern as the assignee (docs/interfaz-y-experiencia.md, section 3.4).
+    // change it with the same pattern as the assignee (docs/interface-and-experience.md, section 3.4).
     cambiarCategoria: 'Change the category',
     guardarClasificacion: 'Save the category and the tags',
     clasificacionGuardada: 'Category and tags saved.',
@@ -1027,7 +1027,7 @@ export const EN: Texts = {
     // What is shown while an attachment is being fetched to be painted inside the text.
     trayendoAdjunto: 'Fetching the file…',
 
-    // --- "Categories and tags": the catalogue (docs/interfaz-y-experiencia.md, section 3.7) ---
+    // --- "Categories and tags": the catalogue (docs/interface-and-experience.md, section 3.7) ---
     buscarTitulo: 'Search tickets',
     abrirBusqueda: 'Search',
     buscarAyuda: 'Every criterion can be combined: whatever comes back meets all of them.',
@@ -1074,6 +1074,7 @@ export const EN: Texts = {
     retirarCategoria: 'Retire',
     reactivarCategoria: 'Put back',
     categoriaActiva: 'Active',
+    categoriaDeSistema: 'System',
     categoriaRetirada: 'Retired',
     sinCategorias: 'There is no category yet.',
     sinEtiquetasEnUso: 'There is no tag in use yet.',
@@ -1100,7 +1101,7 @@ export const EN: Texts = {
   },
 
   // The buttons of the rich text editor, which is the box where a ticket and a comment are written
-  // (docs/interfaz-y-experiencia.md, section 6.5).
+  // (docs/interface-and-experience.md, section 6.5).
   editor: {
     barra: 'Text formatting',
     negrita: 'Bold',
@@ -1251,6 +1252,7 @@ export const EN: Texts = {
       'The translation changed HTML or a marker. Correct that template manually.',
     'settings.language.reviewRequired':
       'Review all seventeen templates before applying the language.',
+    'settings.language.locked': 'The language is fixed when the installation is completed and cannot be changed.',
     'tickets.mention.notAllowed': 'You cannot mention anyone in this ticket.',
 
     'auth.invalidCredentials': 'The email address or the password is not correct.',
@@ -1344,7 +1346,7 @@ export const EN: Texts = {
     'settings.ai.required': 'Configure and test the AI engine before entering the product.',
     'settings.unavailable': 'The installation settings could not be read.',
     'settings.ai.licenseRequired': 'You must accept the license before downloading the model.',
-    // The four keys of the first-start wizard (docs/primer-arranque.md, section 6).
+    // The four keys of the first-start wizard (docs/first-start.md, section 6).
     'setup.alreadyInstalled': 'This installation is already finished: it is not configured twice.',
     'setup.step.incomplete': 'This step is missing something. Check it and try again.',
     'setup.mail.incomplete': 'Email needs the server, the port and the sender address.',
@@ -1420,6 +1422,7 @@ export const EN: Texts = {
       'That category is retired: choose another one to classify the ticket.',
     'tickets.category.name.required': 'Write a name for the category.',
     'tickets.category.duplicate': 'There is already a category with that name.',
+    'tickets.category.linkedToSystem': 'This category belongs to a system. Manage it from Systems.',
     'tickets.category.lastActive':
       'The last active category cannot be retired: the catalogue cannot be left with none.',
     'tickets.tag.forbidden': 'Only the Administrator can retire a tag.',

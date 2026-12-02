@@ -24,7 +24,7 @@ import {
 describe('the labels of the tickets module', () => {
   it('the user reads their statuses, and **does not read internal jargon**', () => {
     // For the user, `escalated` is "In progress": they have no reason to know it has gone to Development
-    // (docs/interfaz-y-experiencia.md, section 3.5).
+    // (docs/interface-and-experience.md, section 3.5).
     expect(labelOfState(ES, 'new', true)).toBe('Recibido');
     expect(labelOfState(ES, 'escalated', true)).toBe('En curso');
     expect(labelOfState(ES, 'waiting', true)).toBe('Esperándote');
@@ -242,7 +242,7 @@ describe('the options of the category selector', () => {
 });
 
 describe('who can edit the text and category of a ticket', () => {
-  // It is the record's rule (docs/interfaz-y-experiencia.md, section 3.4), and on it depends that the
+  // It is the record's rule (docs/interface-and-experience.md, section 3.4), and on it depends that the
   // category selector and the text pencils are offered to whoever really can use them. **Tags
   // have their own rule**, below: both teams set them (decision 85).
   const base = {

@@ -50,7 +50,7 @@ export interface EmailOfInstallation {
 
 /**
  * The installation state as reported by `GET /api/setup`
- * (`docs/primer-arranque.md`, section 2).
+ * (`docs/first-start.md`, section 2).
  *
  * **No secrets**: for the directory password, the Keycloak secret and the email password, only whether
  * one is set arrives, never the value. And **not the factory account password**: it lives in
@@ -177,7 +177,7 @@ export interface Step5 {
  *
  * It supports the guard in both directions: anyone reaching any screen with an unsealed installation
  * goes to `/setup`, and anyone reaching `/setup` with a sealed installation goes to entry
- * (`docs/primer-arranque.md`, sections 2 and 6).
+ * (`docs/first-start.md`, sections 2 and 6).
  *
  * It lives in `core` and not in a module because **it belongs to the whole installation**: the guard
  * and the first-start screen need it before any module with a session exists.
@@ -328,7 +328,7 @@ export class SetupService {
    * written on screen**, before saving it.
    *
    * It saves nothing and returns no state: it answers whether the test succeeded or fails with its
-   * key, like the Settings tests (`docs/primer-arranque.md`, section 3).
+   * key, like the Settings tests (`docs/first-start.md`, section 3).
    */
   async testEntry(step: Step2): Promise<void> {
     await firstValueFrom(this.http.post('/api/setup/entry/test', step));

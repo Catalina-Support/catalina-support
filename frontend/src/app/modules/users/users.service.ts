@@ -102,11 +102,11 @@ export interface ChangesOfProfile {
  * The only service of the frontend `users` module.
  *
  * **All module calls go through here**, and they all go to `/api/users/**`: it is the hard modularity
- * rule (`docs/arquitectura.md`, section 4). Components do not use `HttpClient`
+ * rule (`docs/architecture.md`, section 4). Components do not use `HttpClient`
  * directly, so the API shape is changed in a single place.
  *
  * Errors are **not translated here**: they travel as keys and the screen translates them
- * (`docs/interfaz-y-experiencia.md`, section 8).
+ * (`docs/interface-and-experience.md`, section 8).
  */
 @Injectable({ providedIn: 'root' })
 export class UsersService {

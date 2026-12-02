@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
  * The error key the backend sent.
  *
  * Errors travel **as keys** —`{"error": "users.email.duplicated"}`— and the screen translates them with
- * `TranslationService.error` (`docs/interfaz-y-experiencia.md`, section 8). This is the only thing to do
+ * `TranslationService.error` (`docs/interface-and-experience.md`, section 8). This is the only thing to do
  * first: extract the key from the response.
  *
  * If what arrived is not one of our keys —a network cut, an nginx 502, a `500` with no body— the

@@ -182,7 +182,7 @@ aiService.SetConfiguracion(instalacionesDeLaConfiguracion{settings: settingsServ
   `Fuente` (`TextoParaElMotor(numero)`) and **`tickets` fulfils it** with its method of the same name. It
   is the return path of the same `main.go` adapter.
 - **`ai` does not import `tickets` and `tickets` does not import `ai`**: each one declares its side and
-  `main.go` joins them (`docs/arquitectura.md`, section 4). It is the hard rule of modularity, and here it
+  `main.go` joins them (`docs/architecture.md`, section 4). It is the hard rule of modularity, and here it
   is what allows the engine to be turned off without touching the tickets module.
 - **The `ai` module has no endpoints of its own.** What the user touches —asking for a field to be
   regenerated— enters through **`POST /api/tickets/{number}/insights`**, which belongs to `tickets`: the
@@ -229,7 +229,7 @@ aiService.SetConfiguracion(instalacionesDeLaConfiguracion{settings: settingsServ
   only writes.
 - **It decides nothing**: if the summary says one thing and the ticket says another, the ticket rules.
 - **It is not used in the emails**: no notice carries these texts (the notices still use the number, the
-  subject and the link, `docs/flujo_incidente.md`).
+  subject and the link, `docs/incident-flow.md`).
 - **The English is not translated from the Spanish**: the two write-ups are requested at once, and the
   English text may say the same with other words. It is a summary, not an official document.
 - **Quality depends on the model**: a 1.5B model writes short summaries correctly and **gets the nuances
@@ -1326,7 +1326,7 @@ both versions do not change.
 > contract still accepted a second insufficient proposal. The owner chose 1A–4A: structured prompt,
 > 2–3 sentences of 25–60 words, contextual courtesy without a forced greeting, one retry and rejection
 > of the second output if it is still deficient. The proposal was explicitly approved; only this scope
-> is implemented, coordinated with `modules/tickets.md` and `interfaz-y-experiencia.md`.
+> is implemented, coordinated with `modules/tickets.md` and `interface-and-experience.md`.
 >
 > **Amendment approved, implemented and verified on 2026-10-19.** Section 24 separates the public and
 > internal versions of Summary and Last action so that private notes give the team context without

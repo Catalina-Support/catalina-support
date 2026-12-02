@@ -77,11 +77,17 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   the selector, and Development labels the text field **Description/Justification**.
 
 
-- A Development ticket carries a **System** and has no Category or Subcategory. An Incident carries
-  a Category/Subcategory and has no System.
-- Systems are a catalogue with their own tags, maintained in their own `/systems` screen. The
-  Classification screen does not duplicate a Systems card or link. The Administrator and Development
-  maintain systems and their tags; only the Administrator maintains global Support tags.
+- **The category is the single classification the requester chooses**, for Incident and Development.
+  A Development ticket also carries the **System** linked to that category; an Incident carries only
+  the category. The system is derived by the backend, not selected separately.
+- Systems are a catalogue with their own tags, maintained in their own `/systems` screen. Every
+  system owns exactly one category; creating, renaming, retiring or reactivating a system keeps that
+  category synchronized. Classification marks linked categories and does not let them be maintained
+  independently.
+- `ticket_categories.system_id` is the optional unique link to a system. The migration adopts or
+  creates the category for every existing system and backfills Development tickets to it. Incident
+  tickets keep their category and `system_id` null.
+- The category is the canonical dimension for filters and reports, including Development tickets.
 - `ticket_tag_names.scope` separates Support tags from Development tags. Development tickets
   accept both the **global Development tags** (`system_id` null) and the tags of their own system;
   Incident tickets only accept global Support tags.
@@ -114,8 +120,8 @@ remains `resuelto`. The main ticket **is not closed while the internal ticket is
 
 It fixes **the data model**, **the transitions of the two lifecycles** with who can make each
 movement and its effects, **the closed list of modules and endpoints**, and **attachments**. It does not define
-the step-by-step flows with their emails (`flujo_incidente.md`), nor does it repeat permissions: it takes them as written in
-`docs/usuarios-y-permisos.md`.
+the step-by-step flows with their emails (`incident-flow.md`), nor does it repeat permissions: it takes them as written in
+`docs/users-and-permissions.md`.
 
 It is **approved**: with it and the two previous documents, `auth`, `users`, and `tickets` can be
 implemented in that order (Rule 0 of `AGENTS.md`). Section 9 collects what was decided in the two
@@ -351,6 +357,7 @@ data, and its screen is a screen of this module (decision 64).
 | --- | --- |
 | `id` | Key |
 | `name` | The name, as read: "Network", "Software x" |
+| `system_id` | Optional unique link to the system that owns it. A linked category is read-only in Classification; it is created and synchronized from Systems |
 | `normalized` | The name in lowercase and without accents, **unique**: it is what prevents the catalog from ending up with "Network" and "network" |
 | `active` | Whether it is offered when creating a ticket. **Retiring is deactivating** (decision 66) |
 | `created_by_id`, `created_at` | Who created it and when |
@@ -446,7 +453,7 @@ Gracias
 **And it looks the same when writing as when reading** (the owner requested it this way): while writing, each
 image and each video **is really seen** in its place, not as text representing them. A normal text
 box cannot carry an image inside, so **the writing box is a formatted editor**
-(`docs/interfaz-y-experiencia.md`, section 6.5), with its button bar —bold, italic,
+(`docs/interface-and-experience.md`, section 6.5), with its button bar —bold, italic,
 list, link— **and the attach button**, which puts the file where the cursor is.
 
 **The four rules that keep this from becoming a hole**:
@@ -520,7 +527,7 @@ is no active technician to dispatch it to—, and watchers **follow the ticket w
 
 - **Being a watcher grants no permissions**: a watcher sees the ticket because they could already see it —both teams
   see main and internal tickets—, and still cannot comment where it is not their place (Development does not
-  write on the main ticket, `docs/usuarios-y-permisos.md`, rule 3).
+  write on the main ticket, `docs/users-and-permissions.md`, rule 3).
 - **Watchers of an internal ticket belong to the internal ticket** and those of the main ticket to the main ticket: each thread has
   its own, because each is read separately (section 2.1).
 - **They are stored in their table** (`ticket_observers`), and are not inferred from the text on the fly: **removing a
@@ -560,6 +567,14 @@ is no active technician to dispatch it to—, and watchers **follow the ticket w
 
 **The category belongs to the case, not to each half**: it is stored in the main ticket and **the internal ticket inherits it when
 read**, as it inherits the subject (decision 67). The same for tags.
+
+**Systems are categories, not a parallel catalogue** (amendment of 2026-12-02): every system owns
+one category through `ticket_categories.system_id`. Creating a system creates or adopts its
+category in the same transaction; renaming or retiring the system synchronizes both. The user
+chooses the category in both request types, and the backend derives the Development system. A
+linked category cannot be renamed or retired from Classification; its subcategories still live
+there. Filters and reports use the category as the single dimension, so Development tickets no
+longer disappear from category reports.
 
 **"There is no ticket without a category" is guaranteed by the database, not the screen** (decision 65): the column is
 `NOT NULL` with a foreign key, so not even a manual query can leave a ticket unclassified. For
@@ -752,7 +767,7 @@ A ticket is not born in the air: **it is dispatched by shifts** among the active
   tickets already says who got the last one. If a new technician joins tomorrow, they receive the
   next one; if one is deactivated, the shift continues without skipping anyone forever.
 - **The account is kept by `tickets`**, which is who has the table; the list of technicians is requested from
-  `users` through its service, which is how modules cross (`docs/arquitectura.md`, section 4).
+  `users` through its service, which is how modules cross (`docs/architecture.md`, section 4).
 - **If there is no active technician**, the ticket remains **without an assignee** and stays in the Support
   queue. There is no one to notify, so the notice is not sent and it is recorded in the log.
 - **Tickets created by Support also go through the shift**, even if they are created by the person who will
@@ -895,17 +910,17 @@ saying different things.
   it**; requesting or commenting is not enough. The filter is applied to the query —with an
   `EXISTS` over the current watchers— and not by bringing everything to discard it afterwards: the list is paginated, and filtering on the screen would give pages of different
   sizes. **A user still sees only their own**, with or without `mine` (section 3 of
-  `docs/usuarios-y-permisos.md`).
+  `docs/users-and-permissions.md`).
 - **The internal ticket is read with the same endpoint**, passing its number (`INT-ACME-2026-0042`): it is a
   ticket, and does not need its own route.
 - **The only deletion that exists is that of a comment, and it is logical**: the row remains with its
   mark. A ticket is not deleted, and neither is an attachment.
 - **The requester of a ticket created on behalf of another is identified by their email**
   (`requesterEmail`), and not by their identifier: email **is** the identifier of people in
-  this product (`docs/usuarios-y-permisos.md`, section 3), and it is what Support has at hand when
+  this product (`docs/users-and-permissions.md`, section 3), and it is what Support has at hand when
   someone calls. Thus their screen does not need to read the list of accounts, which belongs to another module.
 - **`GET /api/tickets/assignees` exists so that the screen does not have to call `/api/users`**:
-  a frontend module only talks to its own API (`docs/arquitectura.md`, section 4), so the
+  a frontend module only talks to its own API (`docs/architecture.md`, section 4), so the
   list of possible assignees is given by this module, which already asks `users` for the active technicians for
   the shift. It returns the two lists —Support and Development— and each screen uses its own.
 - **`GET` and `PUT /api/settings` are not in this list on purpose**: they belong to `settings` and live in
@@ -913,11 +928,11 @@ saying different things.
   removed (2026-09-24): two lists of the same contract end up saying different things.
 - **The settings live in `settings`**, and the frontend Settings screen lives in
   `core` because it belongs to the installation and not to a module: it is the exception recorded in
-  `docs/arquitectura.md`, section 4. Only an Administrator sees it.
+  `docs/architecture.md`, section 4. Only an Administrator sees it.
 - The lists are paginated. The error format is the only one of the API: **`{"error": "clave"}`**, with
   a **key** and not a assembled text, defined in `shared/httpx`. The frontend decides how it is said and
   in which language, because the interface is in Spanish and English
-  (`docs/interfaz-y-experiencia.md`). It is the same criterion as in Calibyou, where errors travel
+  (`docs/interface-and-experience.md`). It is the same criterion as in Calibyou, where errors travel
   as `reception.documents.template.unknownField`.
 
 ### The notice that you have been tagged
@@ -938,7 +953,7 @@ dispatch one, the escalation one, the "Development needs something" one, and the
 ## 6. The migration
 
 The whole schema enters **`backend/migrations/v1.0.sql`**, the single, transactional, and
-idempotent file commanded by `docs/arquitectura.md`. New tables:
+idempotent file commanded by `docs/architecture.md`. New tables:
 
 | Table | What it stores |
 | --- | --- |
@@ -967,7 +982,7 @@ through the settings screen. If it is not liked, it is changed before creating t
 
 The migration **does not seed any account**: the factory administrator account (`admin`) is created by the
 **backend startup** from `ADMIN_PASSWORD`, because the migration cannot read environment
-variables (`docs/usuarios-y-permisos.md`, section 8). And there is no more sample data: tickets are
+variables (`docs/users-and-permissions.md`, section 8). And there is no more sample data: tickets are
 created by people.
 
 ## 7. What does NOT enter 1.0.0
@@ -993,7 +1008,7 @@ created by people.
 | --- | --- |
 | `tickets` | **My tickets** (mine, with type chip for Support and Development), **Main tickets**, **Internal tickets**, the Administrator queue, the ticket detail (conversation, attachments, history), ticket creation, and the escalation form |
 | `users` | User list, creation, deactivation, and origin change |
-| — (`core`) | Sign in, sign out, password recovery, and session guards, as commanded by `docs/usuarios-y-permisos.md` |
+| — (`core`) | Sign in, sign out, password recovery, and session guards, as commanded by `docs/users-and-permissions.md` |
 
 **The four lists are the same screen** with a different filter and a different name: separating them would
 duplicate the table, filters, and pagination to change one condition. **Their routes are four**
@@ -1003,7 +1018,7 @@ two of "everything" **are only offered to Support and Development** (2026-09-26)
 **The numbering prefix is not a `tickets` screen**, although it was listed here: it is
 configured in **Settings**, with the rest of the installation, and its endpoints belong to `settings`. A
 screen of this module that called `/api/settings` would break the hard modularity rule
-(`docs/arquitectura.md`, section 4). Corrected on 2026-09-24.
+(`docs/architecture.md`, section 4). Corrected on 2026-09-24.
 
 ## 9. What was decided in the reviews
 
@@ -1029,23 +1044,23 @@ screen of this module that called `/api/settings` would break the hard modularit
 | 10 | **Passwords** | The `local` user changes it whenever they want; when registering they create it from the email; an administrator can **launch a reset**, which also goes by email |
 | 11 | **nginx upload limit** | `client_max_body_size 30m;` in both vhosts: without it, nginx cut at 1 MB |
 | 12 | **Attachments on disk** | `FILES_PATH` variable and `_files` volume in `dev.yml` and `prod.yml`, like `_logs` |
-| 13 | **Email** | New section in `docs/arquitectura.md` (section 9): `shared/mail` with `net/smtp`, `SMTP_*` variables, and an email failure **does not** bring down the action |
+| 13 | **Email** | New section in `docs/architecture.md` (section 9): `shared/mail` with `net/smtp`, `SMTP_*` variables, and an email failure **does not** bring down the action |
 | 14 | **Prefix format** | Uppercase and digits, from 2 to 8 (`^[A-Z0-9]{2,8}$`) |
 | 15 | **Login attempts** | `limit_req` zone for login and for requesting the recovery email, in both vhosts |
 | 16 | **Dates on reopening** | `resolved_at` and `closed_at` are cleared on reopening; the history preserves when each thing happened |
 
-### Third review: the return and closing (when writing `flujo_incidente.md`)
+### Third review: the return and closing (when writing `incident-flow.md`)
 
 | # | Decision | It remained this way |
 | --- | --- | --- |
-| 17 | **The return to Support** | Closing the internal ticket without resolving it **returns the main ticket to `en progreso`**: it is **rule 8**, new in `docs/propósito-y-alcance.md` |
+| 17 | **The return to Support** | Closing the internal ticket without resolving it **returns the main ticket to `en progreso`**: it is **rule 8**, new in `docs/purpose-and-scope.md` |
 | 18 | **Who resolves the main ticket** | **Support**, always, and with its explanation for the user. **Rule 5** changes: when Development resolves the internal ticket, the main ticket returns to `en progreso` instead of remaining resolved |
 | 19 | **Commenting on a closed ticket** | It cannot be done: to keep talking it must be reopened |
 | 20 | **Deadline to reopen** | None |
 | 21 | **The email format** | Plain text, with the number, subject, and link |
 
 The gaps of the second review (11 to 15) are applied in the vhosts, in `dev.yml`/`prod.yml`, in
-`config/env/*.env`, and in `docs/arquitectura.md`, not only written here.
+`config/env/*.env`, and in `docs/architecture.md`, not only written here.
 
 ### Fourth review: what was missing when starting to implement it (2026-09-24)
 
@@ -1087,7 +1102,7 @@ The gaps of the second review (11 to 15) are applied in the vhosts, in `dev.yml`
 | 57 | **The two header names** | **Owner decision, 2026-09-27**: **"Number" becomes "Ticket"** —it is what the column shows and what the thing inside is called— and **"Last update" becomes "Update date"**, which says it is a date and not an event. The right column becomes the date, and the event is told by **"Last action"** |
 | 54 | **Text and code are also attached** | **Owner decision, 2026-09-26**, when a `.sql` could not be sent: the closed list remains **closed** and **text and code** are added —`sql`, `json`, `xml`, `yml`/`yaml`, `ini`, `conf`, `cnf`, `sh`, `bash`, `bat`, `ps1`, `py`, `js`, `ts`, `java`, `php`, `go`, `cs`, `rb`, `pl`, `kt`, `rs`, `swift`, `c`, `h`, `cpp`, `hpp`, `vue`, `jsx`, `tsx`, `htaccess`, `env`, `properties`, `diff`, `patch`, `bak`, `old`— **and archives** (`tar`, `gz`, `tgz`, `7z`). **They are never rendered inline**: they are served as `text/plain` and downloaded, which is what allows admitting a `sh` without opening a hole. **The alternative he discarded** was opening the entire list with a blacklist: more convenient, and it lets in anything no one has thought of |
 | 55 | **Image and video, with a cap and to the viewer** | **Owner decision, 2026-09-26**: in the description and in comments images and videos are seen **at most at 480 × 360**, without deforming, and **when clicked they open in the large viewer** —with **Download** and **Open in a tab**—, which is where they are seen whole. **Video becomes a thumbnail with its play button** and is played **in the viewer**: before, it sent its player inside the conversation and the viewer only appeared when the browser could not play it. **What is stored does not change** —the reference without `controls`—, and the width is not stored data either: it is how it is painted. **The cap is written `min(100%, 480px)`**, and not `480px`: a maximum only limits, so with the fixed value a 480 px image **overflowed the screen on a 412 mobile** and the document widened to 530 —found by the Playwright layer, because clicking a button on the same card stopped working— |
-| 64 | **Categories and tags belong to `tickets`** | **Owner decision, 2026-09-27**: the category catalog lives in this module and its screen is **a ticket screen** —"Categories and tags"—, not a Settings section: they are ticket data, and a frontend module only talks to its own API (`docs/arquitectura.md`, section 4). **It is maintained by Support and the Administrator**, and **retiring** a category is **only the Administrator's** job |
+| 64 | **Categories and tags belong to `tickets`** | **Owner decision, 2026-09-27**: the category catalog lives in this module and its screen is **a ticket screen** —"Categories and tags"—, not a Settings section: they are ticket data, and a frontend module only talks to its own API (`docs/architecture.md`, section 4). **It is maintained by Support and the Administrator**, and **retiring** a category is **only the Administrator's** job |
 | 65 | **There is no ticket without a category, and the database guarantees it** | **Owner decision, 2026-09-27**: **one category per ticket, mandatory**. It is implemented with the **`NOT NULL`** column and a foreign key, not with a screen check, and the migration **creates "General" and sets it on everything that already exists**. The catalog **cannot be left without any active category**: retiring the last one is rejected |
 | 66 | **Retiring a category is deactivating it** | **Owner decision, 2026-09-27**, over mine of forbidding deleting the one in use: **retiring is deactivating** —it stops being offered when creating a ticket and **tickets that have it keep it**—, as an account is deactivated. **No row is deleted**, and it is what makes "there is no ticket without a category" always fulfillable |
 | 67 | **The category belongs to the main ticket; the internal ticket inherits it** | **Owner decision, 2026-09-27**: the category and tags are **of the case**, they are stored in the main ticket and **the internal ticket inherits them when read**, as it inherits the subject. Classifying the same case twice —one per half— would be asking for extra work |
@@ -1096,7 +1111,7 @@ The gaps of the second review (11 to 15) are applied in the vhosts, in `dev.yml`
 | 92 | **Only the Administrator maintains the subcategory catalog** | **Owner decision, 2026-11-22**: creating, renaming, retiring, and reactivating subcategories belongs to the Administrator, like the rest of the catalog (decision 83). Retiring is deactivating; tickets keep theirs. Retiring the last active one is allowed, and the category stops requiring a subcategory |
 | 93 | **The subcategory belongs to the main ticket, the internal one inherits it, and both filter and search** | **Owner decision, 2026-11-22**: the subcategory follows the same rule as the category and tags (decision 67). A `subcategory` filter is added and search matches its name; the Dashboard and XLSX do not change in this version |
 | 94 | **The classification is saved whole or not at all** | **Implementation decision, 2026-11-22**: when changing to a category with subcategories, the ticket view does not save half of it: it waits for the subcategory and sends both in the same `PATCH`. If the category has no subcategories, the category is saved and the backend clears the previous subcategory |
-| 68-ter | **The keys of the catalog and of tags** | `tickets.category.required` (422), `tickets.category.notFound` (404), `tickets.category.inactive` (422), `tickets.category.name.required` (422), `tickets.category.duplicate` (409), `tickets.category.lastActive` (409), `tickets.category.forbidden` (403), `tickets.tag.required` (422), and `tickets.tag.tooLong` (422) —**there is no `tag.invalid`**: normalization turns what is invalid into empty, and that is `tag.required`, so a key that cannot come out is not included—. All with their text in Spanish and English (`docs/interfaz-y-experiencia.md`, section 8) |
+| 68-ter | **The keys of the catalog and of tags** | `tickets.category.required` (422), `tickets.category.notFound` (404), `tickets.category.inactive` (422), `tickets.category.name.required` (422), `tickets.category.duplicate` (409), `tickets.category.lastActive` (409), `tickets.category.forbidden` (403), `tickets.tag.required` (422), and `tickets.tag.tooLong` (422) —**there is no `tag.invalid`**: normalization turns what is invalid into empty, and that is `tag.required`, so a key that cannot come out is not included—. All with their text in Spanish and English (`docs/interface-and-experience.md`, section 8) |
 | 69 | **A single search button, with a modal** | **Owner correction, 2026-09-27**, upon using it: "I already have three rows for four criteria, and I can have more". The criteria —text, view, type, state, category, and tag— live in **a modal** opened by the "Search" button, and **at the top of the list there remains a summary** of what is filtered with its remove button: a clean list and, at the same time, it is understood why few tickets appear. The overflow that caused it —the category row overflowing the screen— **is also fixed** (section 5) |
 | 70 | **The ticket view, by role** | **Owner correction, 2026-09-27**: when opening a ticket, **Support sees the main ticket** and **Development the internal ticket**, and both can switch to Main · Both · Internal whenever they want. **If you open an internal number, the internal ticket is seen** even if you are Support: it is what whoever clicks that link expects. And **"Both" shows only the conversations** —the two left columns—, without the cards: with the four columns "it looks very saturated" |
 | 71 | **"What can be done" goes away** | **Owner correction, 2026-09-27**: the title of the card's actions card **was misinterpreted** and is removed. The buttons still say what they do, which is what was needed |
@@ -1113,7 +1128,7 @@ The gaps of the second review (11 to 15) are applied in the vhosts, in `dev.yml`
 | 84 | **The catalog is curated: tags do not emerge when written** | **Owner decision, 2026-09-29**, when it was verified that 72 and 83 contradicted each other: until today, writing a new tag in a ticket **created it in the catalog** —measured: Support put `etiqueta-nueva-de-soporte` on a ticket, it responded **200**, and it appeared in the catalog—, so "only the Administrator creates tags" was not fulfilled. Now **tagging a ticket with a name that is not in the catalog is rejected** (`422`, `tickets.etiqueta.desconocida`) for anyone who is not an Administrator: **whoever tags chooses from those that exist** —which is what the card modal does— and **new names are debuted by the Administrator in the catalog**. The Administrator **does not touch tickets** (looks without buttons), so their path is the catalog screen, and from there the tag becomes available to everyone |
 | 83 | **The catalog is maintained only by the Administrator** | **Owner decision, 2026-09-29**, which **closes the doubt still open in 73**: **creating, renaming, and retiring** —both **categories** and **tags**— is **only the Administrator's** job. Support and Development **use** the catalog —classify tickets and filter with it— but **do not change it**. It is 73 corrected: there it was proposed that Support could create and rename, and the owner has decided the opposite |
 | 81 | **A ticket is not closed without saying why** | **Owner decision, 2026-09-29**: closing —whether done by Support, Development, or the requester— **requires a comment**, and **the backend** requires it, not only the screen: it is requested in the confirmation window and stored **as a comment of the conversation**, so whoever reads it sees why it was closed. Through the API, closing without a comment responds **422** with `tickets.cierre.sinComentario`. It is the same rule as the mandatory category: what cannot be missing is guaranteed by the server |
-| 78 | **A single control to move the ticket, instead of four buttons** | **Owner decision, 2026-09-28**: the loose buttons of the card —"Ask the user", "Escalate", "Resolve", "Close" on the main ticket, and "I need something from Support", "It is not a code change", "Resolve", and "Close" on the internal ticket— **are brought together in a dropdown**, so that the card is not a wall of buttons. It is decided **by actions and not by states** (`docs/interfaz-y-experiencia.md`, section 8): the dropdown shows **what each one does** —"Start", "Ask the user", "Escalate", "Resolve", "Close", "Reopen"—, and **the state is still seen in its chip**. Choosing one executes it, and **if that action asks for something** —the reason, the question, what was done— **its window appears as before**; those that ask keep asking. **Where it lives**: with a single ticket in view, **in the top row**, next to "Main · Both · Internal"; with **both** in view, **in the header of each column**, because each ticket has its state and from a single control it would not be known which one is being changed. **And "Escalate to Development" becomes "Escalate"**: the word —and the "Escalated" state— already say which team it belongs to |
+| 78 | **A single control to move the ticket, instead of four buttons** | **Owner decision, 2026-09-28**: the loose buttons of the card —"Ask the user", "Escalate", "Resolve", "Close" on the main ticket, and "I need something from Support", "It is not a code change", "Resolve", and "Close" on the internal ticket— **are brought together in a dropdown**, so that the card is not a wall of buttons. It is decided **by actions and not by states** (`docs/interface-and-experience.md`, section 8): the dropdown shows **what each one does** —"Start", "Ask the user", "Escalate", "Resolve", "Close", "Reopen"—, and **the state is still seen in its chip**. Choosing one executes it, and **if that action asks for something** —the reason, the question, what was done— **its window appears as before**; those that ask keep asking. **Where it lives**: with a single ticket in view, **in the top row**, next to "Main · Both · Internal"; with **both** in view, **in the header of each column**, because each ticket has its state and from a single control it would not be known which one is being changed. **And "Escalate to Development" becomes "Escalate"**: the word —and the "Escalated" state— already say which team it belongs to |
 | 77 | **The internal header, and centered windows** | **Owner correction, 2026-09-28**: (1) in the ticket header, **also the internal number** —opening an internal ticket showed only that of the main ticket— and **the button says "Back"**, not "Back to the queue"; (2) **the windows appeared in the corner**, because the Tailwind preparation sets `margin: 0` on everything and the native `<dialog>` centers itself with `margin: auto`: it is restored, with maximum height and its own scrolling; and (3) **the window's ✕ is called "Close"**, not "Cancel", which was the same name as the button inside |
 | 76 | **The ticket icons are the project's** | **Owner correction, 2026-09-28**: the copy-number button and the edit pencil "are not easily distinguished". They were two characters —`⧉` and `✏`—, and the second one **comes out as a colored emoji** depending on the machine's font. Now they are **the project's own SVG** from `app-icono` —two overlapping sheets to copy, a check to confirm it, and a slanted pencil to edit—, and **`app-boton` receives the icon by name**, not by its character. It is what the menu already did: its own drawings, without icon libraries |
 | 75 | **A list header, in a single row** | **Owner decision, 2026-09-28**: the **module name**, the **filters**, and **"New ticket"** go **in the same row** —they were two lines—, to gain that height for the ticket table. It applies to the three lists (`Mis tickets`, `Tickets principales`, and `Tickets internos`); at a short width they distribute themselves |
@@ -1141,7 +1156,7 @@ to be implemented, in that order:
 2. `users` — Support needs to register people, and the prefix is configured.
 3. `tickets` — the product.
 
-`flujo_incidente.md` comes later: it describes the step-by-step journey of each case (creation, triage, escalation,
+`incident-flow.md` comes later: it describes the step-by-step journey of each case (creation, triage, escalation,
 resolution, closing, and reopening) with its emails, and does not block starting with `auth`.
 
 ## 11. Implementation: summaries and notices in the global language
@@ -1274,7 +1289,7 @@ oldest first. Filters and order live in the URL. Search, states, assignment,
 dispatch, and AI summaries do not change.
 
 The first historical arrival at `critical`, including creation, requests the notice defined in
-`docs/flujo_incidente.md`. A persistent mark on the main ticket avoids repeating it even if it is later lowered and
+`docs/incident-flow.md`. A persistent mark on the main ticket avoids repeating it even if it is later lowered and
 raised again. Sending occurs after saving: an SMTP failure is communicated to the actor without reverting
 priority or history.
 
@@ -1855,7 +1870,7 @@ state of the switcher, and visible numbers after each change.
 > **Approved, implemented, and verified on 2026-10-30.** The real journey found that Support cannot
 > reassign an internal ticket from its card and that a Support or Development account with
 > Admin capability becomes read-only on tickets. Section 3.3 and section 14 of
-> `usuarios-y-permisos.md` already establish the opposite; the failure was in the interface. API,
+> `users-and-permissions.md` already establish the opposite; the failure was in the interface. API,
 > data model, and backend permissions do not change.
 
 ### 34.1 Finding
@@ -1888,7 +1903,7 @@ opening the ticket. After reassigning an internal ticket, Support jumped to the 
 - **In tickets the operational role prevails.** Support + Administrator works as Support and
   Development + Administrator as Development. Administrative capability does not turn the card into
   read-only; the **pure Administrator** continues looking without buttons (section 14 of
-  `usuarios-y-permisos.md`).
+  `users-and-permissions.md`).
 - **A closed ticket still needs to be reopened before reassigning.** It is the current behavior
   of the card and this change does not alter it: first it is reopened, then assigned. The backend
   does not change.
@@ -1914,7 +1929,7 @@ opening the ticket. After reassigning an internal ticket, Support jumped to the 
 ## 35. Creation for a requester without an account
 
 > **Approved, implemented, and verified on 2026-10-30.** The product already says that Support can open a ticket "for whoever does not
-> have access to the platform" ([propósito-y-alcance.md](../propósito-y-alcance.md)), but creation
+> have access to the platform" ([purpose-and-scope.md](../purpose-and-scope.md)), but creation
 > required an active account and rejected an unknown email. This section makes that promise real without
 > changing the ticket model or the permissions of the other roles.
 
@@ -2085,7 +2100,7 @@ and is consumed only once; it is not passed through the URL.
 > the four ticket queues. The owner chose 1A–4A in the review: keep the menu,
 > reduce the outer margin to 16 px, keep Ticket and Action fixed at the ends, and give inner
 > breathing room to the first and last column. The owner approved the scope and the implementation
-> matches `interfaz-y-experiencia.md` and `modules/ai.md`.
+> matches `interface-and-experience.md` and `modules/ai.md`.
 >
 > **Correction approved, implemented, and verified on 2026-10-20.** Section 27.3 corrects the discrepancy between the approved
 > matrix and the comment flow: when the requester replies on a main ticket `en espera`,
@@ -2130,7 +2145,7 @@ and is consumed only once; it is not passed through the URL.
 >
 > **Amendment approved, implemented, and verified on 2026-10-16.** Section 26 adapts incremental
 > consumption to the new scrollable table container without changing API, data, or permissions. The
-> owner chose 1A–13A. It is coordinated with `interfaz-y-experiencia.md` and corrects the previous
+> owner chose 1A–13A. It is coordinated with `interface-and-experience.md` and corrects the previous
 > prohibition on vertically fixing the header. Nine focused tests, the boundaries, and the
 > build passed; the browser confirmed loading 20→27 and restoration of the internal scroll.
 >
@@ -2144,7 +2159,7 @@ and is consumed only once; it is not passed through the URL.
 > the Ticket column fixed during horizontal scrolling in the table variants. The
 > owner chose 1A–7A and, after detecting that the previous contract suppressed that scrolling,
 > corrected the threshold with 1A–3A: scrollable table from 768 px and cards only below that. It is
-> coordinated with `interfaz-y-experiencia.md`, does not change module contracts, and leaves no open
+> coordinated with `interface-and-experience.md`, does not change module contracts, and leaves no open
 > decisions. The specific test and the build passed; the real check confirmed the threshold,
 > keyboard scrolling, the fixed position, and the eight themes.
 >
@@ -2152,20 +2167,20 @@ and is consumed only once; it is not passed through the URL.
 > the opening column explicit in the PC table without changing routes, permissions, or the module's
 > response. The owner chose 1B, 2A, 3A, 4A, 5A, 6A, 7A–10A and, in the comprehensive review of this
 > table, 1A–12A, 13B+13C, 14A–24A. He expressly corrected the order of the columns. It is coordinated with
-> `interfaz-y-experiencia.md` and leaves no open decisions. The specific test and the
+> `interface-and-experience.md` and leaves no open decisions. The specific test and the
 > build passed; the real check covered the full table, the intermediate table, and cards.
 >
 > **Amendment approved, implemented, and verified on 2026-10-15.** Section 22 limits
 > Summary to the original approach, renames `reason` to `escalationReason`, and removes the manual
 > retry route. The owner chose 1A–20B with the technical-name corrections; it is coordinated with
-> `modules/ai.md`, `interfaz-y-experiencia.md`, and `arquitectura.md`. No open decisions remain and
+> `modules/ai.md`, `interface-and-experience.md`, and `architecture.md`. No open decisions remain and
 > the implementation matches the approved contract. The migration was applied only in development; the specific AI and
 > ticket tests, the 231 frontend tests, and their build passed. The full backend suite retains the previous failure of priority from an internal ticket, unrelated to this change.
 >
 > **Correction approved, implemented, and verified on 2026-10-15.** Section 21 explicitly
 > links the comment of a movement with its history entry, builds the full context of main and
 > internal tickets, and guarantees that the target state is the one of the displayed ticket. It is
-> coordinated with `modules/ai.md` and `arquitectura.md`; the owner chose 1A–14A, approved the three
+> coordinated with `modules/ai.md` and `architecture.md`; the owner chose 1A–14A, approved the three
 > documents, and no open decisions remain.
 >
 > **Implemented and verified on 2026-10-15, with explicit approval from the owner.** Section 20 preserves previous summaries
@@ -2236,7 +2251,7 @@ and is consumed only once; it is not passed through the URL.
 >
 > **Amended on 2026-09-27 (second time)**, at the owner's request, upon using it: the list has **a
 > single search button** that opens a modal with all criteria, with a summary of what is filtered
-> (section 5 and `docs/interfaz-y-experiencia.md`, section 3.3) —the three filter rows ate up the
+> (section 5 and `docs/interface-and-experience.md`, section 3.3) —the three filter rows ate up the
 > screen and **the category row overflowed**—; and the **ticket view when opening it** becomes the one of the
 > role of the person looking, with "Both" showing **only the two conversations** (section 5).
 >
@@ -2311,11 +2326,11 @@ and is consumed only once; it is not passed through the URL.
 > first fixed the six model and API decisions (the two tables, the identifiers, the
 > `svg`, re-escalation, the prefix screen, and 9999); the second, the missing transitions, ticket editing, the three ways to touch a password, and six technical gaps
 > —the most serious, that 25 MB attachments would never have arrived because of the nginx limit—; and the
-> third, when writing `flujo_incidente.md`, the **return to Support** (rule 8) and who resolves the
+> third, when writing `incident-flow.md`, the **return to Support** (rule 8) and who resolves the
 > main ticket (rule 5, which changed).
 >
 > It is the third document in the chain. With it, **`auth`, `users`, and `tickets` are ready to
-> be implemented**, in that order. `flujo_incidente.md` comes later and does not block starting with `auth`.
+> be implemented**, in that order. `incident-flow.md` comes later and does not block starting with `auth`.
 >
 > **Amended on 2026-09-25**, when writing the backup script, with an **owner decision**:
 > attachments no longer live loose at the root of `_files/` and move to the **folder of their ticket**
@@ -2325,7 +2340,7 @@ and is consumed only once; it is not passed through the URL.
 > **Amended on 2026-09-24**, when starting to implement it, with the question-based review prior
 > to code. Five things:
 >
-> 1. Section 0 said that the matrix of `docs/usuarios-y-permisos.md` was missing the row for
+> 1. Section 0 said that the matrix of `docs/users-and-permissions.md` was missing the row for
 >    **closing the internal ticket**. **It was already there** —the 2026-09-22 amendment added it, as
 >    the header of this same document recounts—. It is a typo and is corrected; nothing changes.
 > 2. The endpoint table in section 5 had `GET` and `PUT /api/settings`, which **are not from this
@@ -2337,7 +2352,7 @@ and is consumed only once; it is not passed through the URL.
 > 4. The matrix debuts the row for **reopening the internal ticket** (Support): the transition existed in
 >    section 3.2 and was not visible in the matrix.
 > 5. The Administrator queue carries a **type chip** (Main · Internal · All), because it sees
->    both and needs to be able to separate them (`docs/interfaz-y-experiencia.md`, section 3.3).
+>    both and needs to be able to separate them (`docs/interface-and-experience.md`, section 3.3).
 >
 > And four others that came out **when writing the service** and that the model had not resolved: the reason
 > for a **re-escalation** goes as a comment on the internal ticket (30), a **closed ticket is not edited** (31),

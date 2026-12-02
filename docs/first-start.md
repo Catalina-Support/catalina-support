@@ -10,7 +10,7 @@ factory account**, whose password is in `config/env/*.env`. To set it up for rea
 3. go through **Settings** —which has eight cards— to set the name, the language, the sign-in
    method, the region and the address.
 
-**It works**, and it is documented in `docs/ambientes.md`. But **it cannot be tested without editing a
+**It works**, and it is documented in `docs/environments.md`. But **it cannot be tested without editing a
 file**, and someone coming from outside does not know where to start. This proposal adds **an installation view**
 that is shown **only the first time** and asks for what is needed, in order, with its tests.
 
@@ -36,7 +36,7 @@ closing the browser halfway does not lose what was done: on returning, the wizar
 
 | Step | What it asks for | Why |
 | --- | --- | --- |
-| **1 · The installation** | **The global language**, as the first control, and **the name** | It is what is read in the interface, the login, the menu, the emails and the new AI summaries |
+| **1 · The installation** | **The global language**, as the first control, and **the name** | The language is chosen once here; after sealing it is read-only. It is read in the interface, the login, the menu, the emails and the new AI summaries |
 | **2 · How you sign in** | **The method** —local, Active Directory or Keycloak— and **its data**, **with its test**: the button checks whatever corresponds to the chosen method. **The factory account is always explained**, whichever the method: what it is called and **where its password comes from** (`ADMIN_PASSWORD`, from the environment) | It is the door: without it nobody gets in, and the factory account gets in with **any** of the three methods. **The password is not requested here**: it stays in the environment, and that rule —that the factory door **does not depend on the database**— is not touched |
 | **3 · Where it is** | **The time zone** —from the list with a search box— and **the public address** —scheme, host and port—, with **the notice if it is not https** | They decide how dates are read and where the email links point |
 | **4 · The mail** | **The outgoing server**: host, port, TLS, user, password and sender, **with its test** | Without it no email goes out: neither an account creation, nor a reset, nor a notice |
@@ -45,6 +45,9 @@ closing the browser halfway does not lose what was done: on returning, the wizar
 A new installation opens the full wizard in **English** and shows English as the language. The
 step 1 selector immediately changes all the texts and `html[lang]`, and remembers the choice. If
 the step was already saved, on returning the language persisted in the installation prevails.
+The chosen language is **sealed with the installation**: after the last step it cannot be changed
+from Settings or through the mail API. The setup also keeps only the mail-template version of that
+language.
 
 **And the summary**, before finishing: it shows the modality, the provider or server, the model and whether
 there is a credential, without showing secrets. For an external provider it repeats the accepted privacy notice.
@@ -70,7 +73,7 @@ and allow correcting it before advancing.
 `auth` module —the same one that answers the Settings buttons— and mail is tested by the `mail`
 module, with the connection it uses to send. The `settings` module declares what it needs
 (`Prober`, `ProberDeCorreo`) and `main.go` supplies it, as the modularity rule requires
-(`docs/arquitectura.md`, section 4).
+(`docs/architecture.md`, section 4).
 
 **The data that arrives is validated the same way as when saving**, with the same keys: the method has to
 be one of the three and be configured, the directory and Keycloak have to be complete, and
@@ -86,7 +89,7 @@ in the log.
   exists and lets you choose a model from the local catalog, but does not contract services or configure the
   server hardware.
 - **The factory account password.** It is still `ADMIN_PASSWORD` from the environment
-  (`docs/usuarios-y-permisos.md`, section 8). The wizard **says where it comes from** instead of
+  (`docs/users-and-permissions.md`, section 8). The wizard **says where it comes from** instead of
   asking for it, because if the password lived in the database, the factory door **would stop being
   independent** of the rest of the configuration.
 - **The certificate and the nginx domain.** They belong to the server: they go in the README, not in the application.
@@ -166,7 +169,7 @@ associated for screen readers.
 
 The implementation modifies `frontend/src/app/core/pages/setup-page.html`, adds the two texts to the
 strict ES/EN dictionary and extends the Playwright preparation of the installation to check the
-initial value and the zone change. `docs/interfaz-y-experiencia.md` also records the final
+initial value and the zone change. `docs/interface-and-experience.md` also records the final
 behavior.
 
 Out of scope are the API, the database, zone validation, the general Settings screen
@@ -211,7 +214,7 @@ The review leaves no open decisions. The project owner explicitly approved this 
 ### 10.1 Rule
 
 The general message placed before the wizard is replaced by the shared toast defined in
-`docs/interfaz-y-experiencia.md`, section 15. It is used by the transient results of:
+`docs/interface-and-experience.md`, section 15. It is used by the transient results of:
 
 - failing to save a step or advance; when the save succeeds, the wizard advances without adding
   a redundant message;
@@ -239,7 +242,7 @@ initial language, the persistence or the final summary.
 ### 10.3 Decision and review
 
 The project owner confirmed on 2026-10-06 that `/setup` uses the same component and the same rules as
-`/settings`. The common review was closed in `docs/interfaz-y-experiencia.md`, section 15.7, with no
+`/settings`. The common review was closed in `docs/interface-and-experience.md`, section 15.7, with no
 open decisions.
 
 ### 10.4 Implementation and verification
@@ -253,7 +256,8 @@ that the mail test shows the fixed toast inside the window and that its **Cerrar
 The new order is:
 
 1. **Language and installation:** the language is the first control and immediately changes all the wizard
-   texts; then the name is requested. That language will be the same for interface, dates, emails and AI.
+   texts; then the name is requested. That language is sealed with the installation and is the same for
+   interface, dates, emails and AI. Settings does not offer a later change.
 2. **How you sign in:** it keeps local, AD and Keycloak and their current tests.
 3. **Where it is:** it keeps time zone and public address.
 4. **Outgoing mail:** it optionally tests the full transaction with an ephemeral recipient.
@@ -297,7 +301,7 @@ open decisions remain.
 
 The implementation does not fulfill two current statements. The catalog delivers `downloadedBytes`, but
 `/setup` and `/settings` only query once and show «Descargando» without a bar, amount or progress.
-Nor does the cancellation promised by `docs/interfaz-y-experiencia.md` exist. In addition, step 5 allows
+Nor does the cancellation promised by `docs/interface-and-experience.md` exist. In addition, step 5 allows
 pressing **Siguiente** during a download and then tries to test an engine that is not yet
 ready, so it shows the generic inaccessible-engine error. They are reported before touching code.
 
@@ -452,7 +456,7 @@ partially hide the recipient and exclude secret and content.
 ## 19. Optional icon in step 1
 
 After the two logos, step 1 presents the **Icono del sitio** card defined in
-`docs/interfaz-y-experiencia.md`, section 50. Uploading or restoring it uses the public routes of
+`docs/interface-and-experience.md`, section 50. Uploading or restoring it uses the public routes of
 `/api/setup/brand/site-icon`, available only while the installation is not sealed, and updates
 the favicon of all open tabs immediately.
 
@@ -553,12 +557,12 @@ switches to their own server and finishes the installation using the real test e
 > exact IANA identifier and the time with its offset below. It was implemented and verified on PC and
 > mobile inside the disposable Playwright installation.
 >
-> **Amended on 2026-10-04**, in accordance with the approved `docs/prueba-local.md`: a new installation
+> **Amended on 2026-10-04**, in accordance with the approved `docs/local-testing.md`: a new installation
 > starts in English even if the browser remembers Spanish; the selector translates all of `/setup` at
 > once and, when resuming, the saved language prevails. In development, an email that is still empty receives
 > the editable Mailpit values; what is saved always takes precedence and production remains empty.
 >
-> **Amended on 2026-10-03**, in accordance with the approved `docs/prueba-local.md`: The Keycloak step
+> **Amended on 2026-10-03**, in accordance with the approved `docs/local-testing.md`: The Keycloak step
 > accepts an optional `internalIssuer`. The Playwright preparation on a new database goes through the
 > five steps on PC and mobile before sealing, checks Mailpit and the AI and ends on mobile.
 > This automated verification replaces the historical limitation of point 3 of the deviations.

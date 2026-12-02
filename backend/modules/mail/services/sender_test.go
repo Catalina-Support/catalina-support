@@ -155,7 +155,7 @@ func TestProbeWithoutSettings(t *testing.T) {
 }
 
 // The test **connects and authenticates, but sends no email**: there is no MAIL FROM, nor RCPT TO, nor
-// DATA (docs/primer-arranque.md, section 3).
+// DATA (docs/first-start.md, section 3).
 func TestProbeConnectsAndAuthenticatesWithoutSending(t *testing.T) {
 	server := newServerSMTPOfTest(t, false)
 	sender := NewSender()

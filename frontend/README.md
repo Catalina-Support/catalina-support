@@ -1,7 +1,7 @@
 # Frontend (Angular 22)
 
 Proyecto generado con Angular CLI 22.1.8. La forma de las carpetas y las convenciones están en
-`../docs/arquitectura.md`, sección 6.
+`../docs/architecture.md`, sección 6.
 
 ## Ejecutar
 

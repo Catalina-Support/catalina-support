@@ -25,7 +25,7 @@ type Installation interface {
 	TimeZone() string
 	// SMTP is **the outgoing mail configured in the installation**. The second value says whether
 	// any is set: when false, the sender uses the environment one, which is how it worked before
-	// (docs/primer-arranque.md, section 5).
+	// (docs/first-start.md, section 5).
 	SMTP() (EmailSaliente, bool)
 }
 
@@ -57,11 +57,11 @@ func NewService(repo *repositories.TemplateRepository, sender *Sender, publicApp
 }
 
 // SetInstallation sets where the public address and the time zone come from. It is called by the wiring,
-// with the settings module: that way this module does not know who provides them (docs/arquitectura.md, 4).
+// with the settings module: that way this module does not know who provides them (docs/architecture.md, 4).
 func (s *Service) SetInstallation(installation Installation) {
 	s.installation = installation
 	// **The sender resolves on every send**, so it is given the same provider: changing it on the
-	// screen takes effect without restarting anything (docs/primer-arranque.md, section 5).
+	// screen takes effect without restarting anything (docs/first-start.md, section 5).
 	if s.sender != nil {
 		s.sender.SetInstallation(installation)
 	}
@@ -90,18 +90,37 @@ func (s *Service) timeZone() *time.Location {
 	return time.UTC
 }
 
-// Templates returns the twenty-six rows —thirteen templates in two languages— for the editor.
+// activeLanguage is the only language of a configured installation.
+func (s *Service) activeLanguage() string {
+	if provider, ok := s.installation.(interface{ Language() (string, error) }); ok {
+		if language, err := provider.Language(); err == nil && LanguageIsValid(language) {
+			return language
+		}
+	}
+	return "en"
+}
+
+// Templates returns one row per template in the active installation language.
 func (s *Service) Templates() ([]repositories.Template, error) {
-	return s.repo.FindAll()
+	return s.repo.FindAllByLanguage(s.activeLanguage())
+}
+
+// RetainOnly removes the other language after setup. It is called once the installation is sealed.
+func (s *Service) RetainOnly(language string) error {
+	if !LanguageIsValid(language) {
+		return fmt.Errorf("mail.language.invalid")
+	}
+	return s.repo.DeleteOtherLanguages(language)
 }
 
 // Template returns a specific template.
-func (s *Service) Template(key, language string) (repositories.Template, error) {
-	return s.repo.Find(key, language)
+func (s *Service) Template(key, _ string) (repositories.Template, error) {
+	return s.repo.Find(key, s.activeLanguage())
 }
 
 // Update saves a template's text, if its markers are the ones for that email.
-func (s *Service) Update(key, language, subject, body string, updatedByID *int64) error {
+func (s *Service) Update(key, _, subject, body string, updatedByID *int64) error {
+	language := s.activeLanguage()
 	if err := validateTarget(key, language); err != nil {
 		return err
 	}
@@ -119,7 +138,8 @@ func (s *Service) Update(key, language, subject, body string, updatedByID *int64
 }
 
 // Reset returns a template to its factory text.
-func (s *Service) Reset(key, language string) error {
+func (s *Service) Reset(key, _ string) error {
+	language := s.activeLanguage()
 	if err := validateTarget(key, language); err != nil {
 		return err
 	}
@@ -191,7 +211,7 @@ func (s *Service) Send(key, language string, to []string, data map[string]string
 // Probar checks **the connection and authentication** of outgoing mail, with the data it is
 // given, **without sending any email**: it is used by the first-run wizard, where there is still no
 // recipient and the only question is whether the server answers and the credentials are valid
-// (docs/primer-arranque.md, section 3).
+// (docs/first-start.md, section 3).
 //
 // It is the test the module offers outward; the protocol lives in the sender, which is the one that knows
 // how to talk to a mail server.
@@ -231,7 +251,7 @@ func (s *Service) ProbarEnvio(email EmailSaliente, recipient, language, installa
 //
 // It is what notifications use: whoever creates a ticket does not have to wait for the mail
 // server to answer, and a mail failure cannot bring down the action that triggered it
-// (docs/arquitectura.md, section 9). **The failure stays in the log**, and that is part of the contract: an
+// (docs/architecture.md, section 9). **The failure stays in the log**, and that is part of the contract: an
 // email that does not go out and is not reported is an email nobody misses.
 func (s *Service) SendAsync(key, language string, to []string, data map[string]string) {
 	if len(to) == 0 {
@@ -275,7 +295,8 @@ func (s *Service) SendAsync(key, language string, to []string, data map[string]s
 //
 // `subject` and `body` are **the draft being written**. If they arrive empty, what is saved
 // is rendered: that way the preview works before saving, which is when it is needed.
-func (s *Service) Preview(key, language, subject, body string) (Preview, error) {
+func (s *Service) Preview(key, _, subject, body string) (Preview, error) {
+	language := s.activeLanguage()
 	if err := validateTarget(key, language); err != nil {
 		return Preview{}, err
 	}
@@ -328,12 +349,13 @@ func (s *Service) exampleData(key string) map[string]string {
 //
 // It carries example data and says so in the subject, so no one confuses a test with a real
 // email.
-func (s *Service) SendTest(key, language, to string) error {
-	return s.SendTestWithData(key, language, to, s.exampleData(key))
+func (s *Service) SendTest(key, _, to string) error {
+	return s.SendTestWithData(key, "", to, s.exampleData(key))
 }
 
 // SendTestWithData is SendTest with whatever data is wanted, for the module's tests.
-func (s *Service) SendTestWithData(key, language, to string, data map[string]string) error {
+func (s *Service) SendTestWithData(key, _ string, to string, data map[string]string) error {
+	language := s.activeLanguage()
 	if err := validateTarget(key, language); err != nil {
 		return err
 	}

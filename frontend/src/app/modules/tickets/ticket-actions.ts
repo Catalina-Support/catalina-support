@@ -51,7 +51,7 @@ export interface ContextOfActions {
  * They are exactly the rules the separate buttons already had —`puedeEmpezar()`,
  * `puedePreguntarAlUsuario()`, `puedeEscalar()`, `puedeResolver()`, `puedeCerrar()`,
  * `puedeReabrir()`…— and **no more**. The interface does not offer what the backend would reject
- * (`docs/interfaz-y-experiencia.md`, section 4.3).
+ * (`docs/interface-and-experience.md`, section 4.3).
  *
  * It lives here, and not in the view, so that **the two places where the control appears** —the top
  * row with a single ticket and each column's header with both— use the same rules without

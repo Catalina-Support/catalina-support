@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 
 /**
  * Status label: the state of a ticket, with its color **and its text**
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * **It never says anything with color alone** (section 8): color helps scan a list, and the text says
  * what it is. Anyone who cannot distinguish colors —or who uses a screen reader— must be able to read

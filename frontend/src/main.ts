@@ -9,7 +9,7 @@ import { applyThemeInitial } from './app/core/services/theme.service';
 // Theme initialization happens before bootstrap: anyone who chose a theme different from the
 // system one must not see the wrong theme flash while loading. It lives here instead of an
 // inline script in `index.html` because the production CSP is `script-src 'self'`
-// (docs/interfaz-y-experiencia.md, section 6.2).
+// (docs/interface-and-experience.md, section 6.2).
 applyThemeInitial();
 
 if (isDevMode() && 'serviceWorker' in navigator) {

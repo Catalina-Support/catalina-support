@@ -1,6 +1,6 @@
 # Incident flow
 
-[Development flow](flujo_desarrollo.md) · [State diagram](flujo_incidente.drawio)
+[Development flow](development-flow.md) · [State diagram](flujo_incidente.drawio)
 
 ## 1. Scope of this document
 
@@ -8,8 +8,8 @@ It tells **step by step** what happens from the moment someone asks for somethin
 does each thing, what is seen on the screen, what email goes out and what remains in the history. It is the
 document that is read to build the screens and the emails.
 
-It takes as written the permissions (`docs/usuarios-y-permisos.md`), the states, the transitions and the
-endpoints (`docs/modules/tickets.md`) and the product (`docs/propósito-y-alcance.md`). **It does not repeat them**: if
+It takes as written the permissions (`docs/users-and-permissions.md`), the states, the transitions and the
+endpoints (`docs/modules/tickets.md`) and the product (`docs/purpose-and-scope.md`). **It does not repeat them**: if
 something contradicts, those three prevail.
 
 It is **as-built**: it describes the journeys and emails that the application executes today.
@@ -27,7 +27,7 @@ Each flow carries the same, in the same order:
 | **History** | What is recorded |
 
 A rule that applies to all: **the email is a notice, not the action**. If a notice does not go out, what
-the flow describes has already happened (docs/arquitectura.md, section 9).
+the flow describes has already happened (docs/architecture.md, section 9).
 
 ## 3. Creating a ticket
 
@@ -225,10 +225,10 @@ is what the notice means.
 ## 9. What was decided when reviewing this document
 
 When writing it a gap appeared that was not in this document, but in the two previous ones: the synchronization rules
-**had no door for the "return to Support"** that `docs/propósito-y-alcance.md`
+**had no door for the "return to Support"** that `docs/purpose-and-scope.md`
 promises —the case in which Development looks at the internal one and concludes that it is not a code change—, and
 they did not say either who explains to the user what was done. Both things forced amending
-`docs/propósito-y-alcance.md` and `docs/modules/tickets.md`.
+`docs/purpose-and-scope.md` and `docs/modules/tickets.md`.
 
 | # | Decision | It was left like this |
 | --- | --- | --- |
@@ -255,13 +255,13 @@ None of the following exists, and it is written so that it is not taken for gran
 ## 11. Flows that are not here
 
 - **Accounts**: sign-up, first access, forgotten and password reset, and the coexistence of the three
-  entry methods. They are in `docs/usuarios-y-permisos.md`, sections 4 to 9.
-- **Deployment and testing**: they go in `docs/ambientes.md`.
+  entry methods. They are in `docs/users-and-permissions.md`, sections 4 to 9.
+- **Deployment and testing**: they go in `docs/environments.md`.
 
 ## 12. What this document enables
 
 With this document approved, **the product chain is complete**: `auth`, `users` and `tickets`
-can be implemented in that order, and the screens and the emails have their journey written. `ambientes.md`
+can be implemented in that order, and the screens and the emails have their journey written. `environments.md`
 remains for deployment and testing, which is the last one.
 
 ## 13. Single language in all notices
@@ -429,9 +429,9 @@ Administrator reads and does not comment.
 >
 > Approved by the owner on 2026-09-22, after reviewing it in the form of questions while it was
 > being written. The review uncovered a gap that was not in this document but in the two previous ones —the
-> **return to Support** that `propósito-y-alcance.md` promised and had no door in
+> **return to Support** that `purpose-and-scope.md` promised and had no door in
 > `modules/tickets.md`— and from there came **rule 8**, the change to **rule 5** and the **seventh notice**
 > by email.
 >
 > With this document, **the product chain is complete**: `auth`, `users` and `tickets` can be
-> implemented in that order. `ambientes.md` remains for deployment and testing.
+> implemented in that order. `environments.md` remains for deployment and testing.

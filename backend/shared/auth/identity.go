@@ -2,7 +2,7 @@
 //
 // It lives in `shared` and not in the `auth` module because of the modularity rule: the middleware
 // that protects the routes lives in `shared/middleware` and `shared` cannot import from `modules`
-// (docs/arquitectura.md, section 4). The `auth` module uses this mechanics just as the
+// (docs/architecture.md, section 4). The `auth` module uses this mechanics just as the
 // middleware does (docs/modules/auth.md, section 3).
 package auth
 
@@ -36,7 +36,7 @@ func RoleIsValid(role string) bool {
 }
 
 // FactorySubject is the `sub` carried by factory-account tokens. It is not a database
-// identifier, because that account is not in the database (docs/usuarios-y-permisos.md, section 8).
+// identifier, because that account is not in the database (docs/users-and-permissions.md, section 8).
 const FactorySubject = "admin"
 
 // Identity is who makes the request: what the middleware leaves in the context and the
@@ -44,7 +44,7 @@ const FactorySubject = "admin"
 //
 // It carries the resolved role because it is read from the account **on every request**: this way,
 // deactivating someone or changing their role takes effect on the next call, without waiting for
-// their token to expire (docs/usuarios-y-permisos.md, section 6).
+// their token to expire (docs/users-and-permissions.md, section 6).
 type Identity struct {
 	// ID is the account identifier. Zero for the factory account.
 	ID int64

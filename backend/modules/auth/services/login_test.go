@@ -381,7 +381,7 @@ func TestInactiveAccountIsReported(t *testing.T) {
 // **The factory account always signs in, and first**: it is not in the table, its password lives in
 // the settings and it is the only door that cannot be closed. It is tested with the Keycloak method,
 // which is the case where nobody else signs in through this screen: if the administrator chooses the
-// wrong method, there is still a way to change it back (docs/usuarios-y-permisos.md, section 8).
+// wrong method, there is still a way to change it back (docs/users-and-permissions.md, section 8).
 func TestFactoryAccountSignsInWithSettings(t *testing.T) {
 	accounts := &accountsOfMentira{byEmail: map[string]auth.Account{}}
 	servicio := servicioOfTest(t, accounts, nil, auth.MethodKeycloak)

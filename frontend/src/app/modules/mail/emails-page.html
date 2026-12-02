@@ -95,38 +95,7 @@
               (valueChange)="write(language, 'subject', $event)"
             />
 
-            <div class="flex gap-1 rounded-md border border-borde p-1 text-sm" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                class="min-h-9 rounded px-3"
-                [class]="
-                  tabOf(language) === 'editor'
-                    ? 'bg-superficie-suave font-medium text-texto'
-                    : 'text-apagado'
-                "
-                [attr.aria-selected]="tabOf(language) === 'editor'"
-                (click)="setTab(language, 'editor')"
-              >
-                {{ t().correos.editorTab }}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                class="min-h-9 rounded px-3"
-                [class]="
-                  tabOf(language) === 'preview'
-                    ? 'bg-superficie-suave font-medium text-texto'
-                    : 'text-apagado'
-                "
-                [attr.aria-selected]="tabOf(language) === 'preview'"
-                (click)="setTab(language, 'preview')"
-              >
-                {{ t().correos.previewTab }}
-              </button>
-            </div>
-
-            <div [hidden]="tabOf(language) !== 'editor'">
+            <div>
               <app-editor
                 [identificador]="'cuerpo-' + language"
                 [label]="t().correos.cuerpo"
@@ -142,18 +111,16 @@
               />
             </div>
 
-            @if (tabOf(language) === 'preview') {
-              <div class="rounded-md border border-borde bg-superficie p-3">
-                <p class="mb-2 text-xs font-medium uppercase text-apagado">
-                  {{ t().correos.previewTab }}
-                </p>
-                @if (viewOf(language)?.body; as body) {
-                  <div class="text-sm text-texto" [innerHTML]="body"></div>
-                } @else {
-                  <p class="text-sm text-apagado">{{ t().correos.sinVistaPrevia }}</p>
-                }
-              </div>
-            }
+            <div class="rounded-md border border-borde bg-superficie p-3">
+              <p class="mb-2 text-xs font-medium uppercase text-apagado">
+                {{ t().correos.previewTab }}
+              </p>
+              @if (viewOf(language)?.body; as body) {
+                <div class="text-sm text-texto" [innerHTML]="body"></div>
+              } @else {
+                <p class="text-sm text-apagado">{{ t().correos.sinVistaPrevia }}</p>
+              }
+            </div>
 
             <div class="flex flex-wrap gap-2">
               <app-button

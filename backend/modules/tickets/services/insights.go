@@ -47,7 +47,7 @@ type SummaryInput struct {
 // Insights is what this module needs from the AI engine.
 //
 // It is declared here, where it is used, and the `ai` module fulfills it without knowing it exists: thus neither of
-// the two imports the other and `main.go` joins them (`docs/arquitectura.md`, section 4). The same
+// the two imports the other and `main.go` joins them (`docs/architecture.md`, section 4). The same
 // shape that `Accounts` and `Mailer` have.
 type Insights interface {
 	// Request records a summary and **returns immediately**: it does not wait for the engine (decision 2).

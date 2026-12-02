@@ -80,7 +80,7 @@ interface Message {
  *
  * Five steps —installation, entry, location, email and AI— plus a final summary. Each step **is saved
  * when advancing**, so closing the browser halfway loses nothing: on return, the `GET` brings what was
- * saved and the fields appear filled in (`docs/primer-arranque.md`, sections 3 and 6).
+ * saved and the fields appear filled in (`docs/first-start.md`, sections 3 and 6).
  *
  * It lives in `core` because **it belongs to the whole installation and happens before any module
  * exists**. It does not carry the menu shell —there is nothing to navigate yet— and is shown with the
@@ -661,7 +661,7 @@ export class SetupPage implements OnDestroy {
    *
    * It tests whatever matches the chosen method —the directory with AD and the realm with Keycloak—
    * and **saves nothing**: it prevents finishing setup with a door that does not work. It is answered
-   * by the same module as the Settings test (`docs/primer-arranque.md`, section 3).
+   * by the same module as the Settings test (`docs/first-start.md`, section 3).
    */
   protected async testEntry(): Promise<void> {
     const t = this.t().configuracion;

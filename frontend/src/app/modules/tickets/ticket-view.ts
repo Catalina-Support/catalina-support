@@ -140,7 +140,7 @@ interface Pending {
 
 /**
  * The ticket view: **the conversation on the left and the record with the actions on the right**
- * (`docs/interfaz-y-experiencia.md`, section 3.4), on mobile one after another.
+ * (`docs/interface-and-experience.md`, section 3.4), on mobile one after another.
  *
  * It is the same piece for the main and the internal one: an internal ticket's detail **is the same
  * detail**, with its number and its conversation (section 3.7). What changes is what can be done
@@ -584,7 +584,7 @@ export class TicketView implements OnDestroy {
    * Adds someone as a watcher, **and it is saved immediately** (decision 74).
    *
    * Whoever is added this way **ends up the same as whoever arrived through a mention**: they are all watchers and the
-   * list does not distinguish where each one came from (`docs/interfaz-y-experiencia.md`, section 3.3).
+   * list does not distinguish where each one came from (`docs/interface-and-experience.md`, section 3.3).
    */
   protected async addObserver(person: Person): Promise<void> {
     this.choosingObserver.set(false);
@@ -754,7 +754,7 @@ export class TicketView implements OnDestroy {
 
     // **On the main ticket Support reassigns; on the internal one, Support and Development** (decision 50). The
     // Admin capability does not change the operational role: a Support account with that capability keeps
-    // reassigning as Support (section 14 of `usuarios-y-permisos.md`).
+    // reassigning as Support (section 14 of `users-and-permissions.md`).
     return this.ticket().internal ? this.isSupport() || this.isDevelopment() : this.isSupport();
   }
 

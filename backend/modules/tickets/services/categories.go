@@ -70,9 +70,10 @@ type Catalog interface {
 
 // Category is the category as it travels inside a ticket.
 type Category struct {
-	ID     int64
-	Name   string
-	Active bool
+	ID       int64
+	SystemID *int64
+	Name     string
+	Active   bool
 }
 
 // CategoryWithCount is a catalog category with how many tickets use it.
@@ -321,6 +322,10 @@ func (s *Service) RenameCategory(id int64, name string, actor auth.Identity) (Ca
 		return CategoryWithCount{}, translateCategory(err)
 	}
 
+	if category.SystemID != nil {
+		return CategoryWithCount{}, ErrCategoryLinkedToSystem
+	}
+
 	category.Name = limpio
 	category.Normalized = normalizado
 	if err := s.categories.UpdateCategory(category); err != nil {
@@ -343,6 +348,10 @@ func (s *Service) CategoryState(id int64, active bool, actor auth.Identity) (Cat
 	category, err := s.categories.CategoryByID(id)
 	if err != nil {
 		return CategoryWithCount{}, translateCategory(err)
+	}
+
+	if category.SystemID != nil {
+		return CategoryWithCount{}, ErrCategoryLinkedToSystem
 	}
 
 	if category.Active != active {
@@ -726,7 +735,7 @@ func (s *Service) categoryWithAccount(id int64) (CategoryWithCount, error) {
 // toCategoryWithCount translates the repository row into what travels through the API.
 func toCategoryWithCount(fila repositories.CategoryWithAccount) CategoryWithCount {
 	return CategoryWithCount{
-		Category: Category{ID: fila.ID, Name: fila.Name, Active: fila.Active},
+		Category: Category{ID: fila.ID, SystemID: fila.SystemID, Name: fila.Name, Active: fila.Active},
 		Tickets:  fila.Tickets,
 	}
 }

@@ -31,7 +31,7 @@ export interface EntryOfMenu {
  * The menu entries.
  *
  * **The list is what can be used today**, and it is the one in
- * `docs/interfaz-y-experiencia.md`, section 3.2: **My tickets**, **Main tickets**, **Internal
+ * `docs/interface-and-experience.md`, section 3.2: **My tickets**, **Main tickets**, **Internal
  * tickets**, Users and Settings.
  *
  * **"New ticket" is no longer there** (owner's decision, 2026-09-26): it was confused with a module,
@@ -91,7 +91,7 @@ export function keyOfEntry(entry: EntryOfMenu, role: string): MenuKey {
  *
  * The visible routes match exactly: `/tickets` is not the visual parent of the other lists. Auxiliary
  * screens without an entry of their own keep the membership agreed in
- * `docs/interfaz-y-experiencia.md`, section 45.
+ * `docs/interface-and-experience.md`, section 45.
  */
 export function routeOfMenuActive(routeCurrent: string): string | null {
   const route = routeCurrent.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';

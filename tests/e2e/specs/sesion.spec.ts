@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { abrirMenuSiEsCajon, cuentaDePrueba, entrar, FABRICA, tokenGuardado } from '../ayudas';
 
 /**
- * The first case in the table of `docs/ambientes.md`, section 8.3: **signing in and out**.
+ * The first case in the table of `docs/environments.md`, section 8.3: **signing in and out**.
  *
  * It is a complete journey and not twenty detail checks: a real person signs in in a real browser,
  * against the development environment, and what happens underneath is checked —the session header,
@@ -90,7 +90,7 @@ test.describe('Signing in and out', () => {
 
     // Sign-in is real: the root stops being the login screen and **what belongs to the role** appears.
     // An Administrator lands on the Dashboard, their current home
-    // (docs/interfaz-y-experiencia.md, section 4.4).
+    // (docs/interface-and-experience.md, section 4.4).
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { name: 'Panel' })).toBeVisible();
 

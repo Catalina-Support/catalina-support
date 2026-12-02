@@ -11,7 +11,7 @@ export interface SelectOption {
    *
    * It is for what is planned but not working yet —today, creating directory accounts—: this way it is
    * visible and **something that would fail is not offered**
-   * (`docs/interfaz-y-experiencia.md`, section 3.6).
+   * (`docs/interface-and-experience.md`, section 3.6).
    */
   readonly disabled?: boolean;
 }
@@ -24,7 +24,7 @@ interface SelectGroup {
 
 /**
  * Selector: one from the inventory of custom components
- * (`docs/interfaz-y-experiencia.md`, section 6.3).
+ * (`docs/interface-and-experience.md`, section 6.3).
  *
  * It is a real `<select>`, with its label: it works with the keyboard, with a screen reader and on
  * mobile without building anything, and on mobile the system's native selector appears, which is what

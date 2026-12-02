@@ -67,6 +67,13 @@
                       </span>
 
                       <!-- A retired one is still shown: it classifies tickets, and that must be visible. -->
+                      @if (category.systemId) {
+                        <span
+                          class="inline-flex items-center rounded border border-primario px-1.5 py-0.5 text-primario"
+                        >
+                          {{ t().tickets.categoriaDeSistema }}
+                        </span>
+                      }
                       @if (category.active) {
                         <span
                           class="inline-flex items-center rounded border border-exito px-1.5 py-0.5 text-exito"
@@ -84,7 +91,7 @@
                   </div>
 
                   <div class="flex flex-wrap gap-2">
-                    @if (isAdministrator()) {
+                    @if (isAdministrator() && !category.systemId) {
                       <app-action-menu
                         [label]="t().tickets.moreActions"
                         [items]="categoryActions(category)"

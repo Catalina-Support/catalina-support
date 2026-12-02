@@ -212,7 +212,7 @@ func TestWhoSeesWhat(t *testing.T) {
 
 // TestWhoCanAssign: the matrix of decision 50, also with the cumulative Admin capability.
 //
-// In tickets the operational role rules (docs/usuarios-y-permisos.md, section 14): Support + Admin
+// In tickets the operational role rules (docs/users-and-permissions.md, section 14): Support + Admin
 // reassigns as Support. The pure Administrator does not reassign.
 func TestWhoCanAssign(t *testing.T) {
 	servicio := &Service{}

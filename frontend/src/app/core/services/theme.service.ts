@@ -5,7 +5,7 @@ import { Injectable, computed, signal } from '@angular/core';
  *
  * The first two are **the factory ones**, the customizable themes: they carry the institutional color
  * set by the administrator, and are used until someone chooses (following the system). The next six
- * are **fixed**, each with its own palette and accent (`docs/interfaz-y-experiencia.md`, section 6.2).
+ * are **fixed**, each with its own palette and accent (`docs/interface-and-experience.md`, section 6.2).
  */
 export type Theme =
   'light' | 'dark' | 'paper' | 'fog' | 'contrast' | 'graphite' | 'night' | 'sepia';
@@ -95,7 +95,7 @@ export class ThemeService {
  *
  * It is called from `main.ts` and not from a `script` embedded in `index.html` **on purpose**: the
  * production CSP is `script-src 'self'`, without `'unsafe-inline'`, so an embedded script would not
- * work there (`docs/interfaz-y-experiencia.md`, section 6.2).
+ * work there (`docs/interface-and-experience.md`, section 6.2).
  */
 export function applyThemeInitial(): void {
   applyAttribute(readThemeSaved());

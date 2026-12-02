@@ -27,7 +27,7 @@ const DESKTOP_WIDTH = 1200;
 /**
  * The application shell: the side menu and the content.
  *
- * **There is no top bar** (`docs/interfaz-y-experiencia.md`, section 3.1): the menu carries everything
+ * **There is no top bar** (`docs/interface-and-experience.md`, section 3.1): the menu carries everything
  * and the content keeps the full width. The menu has three areas —the product at the top, the role's
  * options in the middle and the controls at the bottom—, and **the controls do not count** as
  * options: the theme, the language and signing out are the same for everyone.

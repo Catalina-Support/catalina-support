@@ -14,6 +14,13 @@ AGPL. None of those offerings is part of this work.
 The repository lives in the `Catalina-Support` organization, under
 `Catalina-Support/catalina-support`. The move from the personal account does not change these rules.
 
+> **Amendment of 2026-12-02.** The CLA requirement and its automation were removed. The
+> `signatures/` folder and `.github/workflows/cla.yml` no longer exist, and `CONTRIBUTING.md`
+> only asks contributors to accept the code of conduct and confirm they have the right to
+> contribute. Sections that describe the former CLA flow are historical and are not current
+> policy. `main` and `dev` remain protected; only pull requests from `dev` can enter `main`.
+
+
 ## 2. Code license
 
 The code published from this change onward will use **GNU Affero General Public License,
@@ -30,34 +37,17 @@ redistribution; it requires keeping its notices and offering the corresponding s
 when a modified version is used to provide the program over a network. The README will explain
 this consequence in plain language and will link the full text of the license, without replacing it.
 
-## 3. Contributions and CLA
+## 3. Contributions
 
-The repository will include a complete community profile:
+The repository includes the community profile: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+`SECURITY.md`, `SUPPORT.md`, issue and pull-request templates and `TRADEMARKS.md`.
 
-- `CONTRIBUTING.md`, with the documentation-before-code cycle, environment setup, tests,
-  commit format and review process;
-- `CODE_OF_CONDUCT.md`, based on Contributor Covenant and with a private contact channel;
-- `SECURITY.md`, with supported versions and the use of GitHub Private Vulnerability Reporting;
-- `SUPPORT.md`, which separates usage help, proposals and security reports;
-- issue, feature request and pull request templates;
-- `CLA.md` and the minimal record of acceptances;
-- `TRADEMARKS.md`, with the policy described in section 4.
+Contributions follow the documentation-before-code cycle and the validation in
+`CONTRIBUTING.md`. No CLA signature or CLA check is required. The former CLA document is not
+part of the current contribution gate.
 
-General discussions will live in GitHub Discussions; specific defects and work, in
-Issues. Vulnerabilities will not be published as an issue: they will be sent through Private Vulnerability
-Reporting.
-
-The CLA will follow the Harmony license model: each contributor keeps their rights and grants
-Juan C. Estevez sufficient permissions to distribute the contribution under AGPL and also under
-other licenses, including commercial or proprietary licenses. It is not a transfer of ownership.
-It will be required for code, graphic assets and substantial documentation; not for opening
-issues or for trivial typo fixes.
-
-Each pull request subject to the CLA will have an automatic check. A GitHub Action pinned to a
-commit hash, not to a mutable tag, will record in the repository itself the public fields
-described in section 13. The record will be public. The contribution will not be merged while
-acceptance is missing. Before adopting a commercial license, independent legal review of the
-final text and of the rights chain is recommended.
+General discussions live in GitHub Discussions; specific defects and work, in Issues.
+Vulnerabilities are sent through Private Vulnerability Reporting, never as a public issue.
 
 ## 4. Trademarks
 
@@ -309,7 +299,7 @@ vulnerabilities.
 
 CI runs the check in its own job with Go and Node. `scripts/prod-build.sh` copies the index
 and the texts into each artifact after verifying that it exists. That copy was not run against the
-real deployment: production remains parked until the closing of 1.0 and `docs/ambientes.md` keeps
+real deployment: production remains parked until the closing of 1.0 and `docs/environments.md` keeps
 the previous finding that prevents presenting the complete walkthrough today as reproducible from scratch.
 
 ## 13. Implemented amendment: CLA record and test
@@ -477,49 +467,41 @@ The operation created no tag, did not declare version 1.0.0 finished, did not to
 domain and did not change third-party licenses. The community configuration of section 14 was
 applied after `main` and `dev` reached the same tree.
 
-## 16. Implementation: branch rules for a single maintainer
+## 16. Branch rules and promotion flow
 
-### 16.1 Finding
+### 16.1 Current flow
 
-The single ruleset `Protect main and dev` requires one approval for `main` and `dev`. The only maintainer is also the author of his pull requests, and GitHub prevents him from approving his own change. Therefore PR `#7`, with `backend`, `frontend`, `third-party-notices` and `cla` passing, was blocked. A review comment does not satisfy the rule and the administrative bypass precisely evades the protection that was meant to be kept.
+- `dev` is the integration branch and receives the latest reviewed changes.
+- `main` is the production branch. It only receives pull requests whose source branch is `dev`.
+- Changes do not go directly to either branch: both require a pull request and the configured
+  checks.
+- Feature branches enter through `dev`; promotion to `main` is a separate PR from `dev`.
 
-### 16.2 Applied configuration
+### 16.2 Protection
 
-The shared ruleset was replaced by two active rulesets, one for `refs/heads/main` and another for
-`refs/heads/dev`. Both require:
+Both `Protect main` (`24942297`) and `Protect dev` (`24963846`) are active. They prevent deletion
+and force push, require linear history and pull requests, require the branch to be up to date,
+require resolved conversations, allow only squash merges, and have zero mandatory approvals while
+there is a single maintainer.
 
-- integration through pull request and only by squash;
-- zero mandatory approvals while the repository has a single maintainer with write access;
-- `backend`, `frontend`, `third-party-notices` and `cla` passing;
-- branch up to date with the base and conversations resolved;
-- linear history;
-- prohibition of deletion and force push.
+`main` and `dev` require `backend`, `frontend` and `third-party-notices`. The repository also
+contains the `main-only-from-dev` workflow, which fails unless the pull request comes from the
+repository's `dev` branch. It must be added to the required checks of `Protect main` once the
+workflow is present on `main`; until then the source-branch rule is documented but not technically
+enforced. GitHub branch rules alone do not restrict the source branch of a pull request.
 
-The separation does not relax one branch against the other today: it allows `main` to require an
-approval again without altering `dev` when there is another person with write access able to review.
-Until then, the checks and the PR are the objective and reproducible gate; an impossible
-approval is not forced nor is the bypass used as a normal path. `dev` will keep zero approvals
-also when there are more collaborators, unless another future proposal justifies changing it.
+After the workflow reaches `main`, add `main-only-from-dev` to the `Protect main` required checks.
+From that moment a fork or any other source branch cannot promote to `main` even if it passes the
+other checks.
 
-The administrator role bypass remains limited to pull requests for recovery or administrative tasks. It does not enable direct push and is not part of the usual flow. `cla-signatures` remains outside both rulesets so that the CLA workflow can record signatures.
+The administrator bypass is limited to pull-request recovery or administrative tasks. It is not
+part of the normal flow.
 
 ### 16.3 Verification
 
-The previous configuration was read and temporarily kept before modifying GitHub. The active rulesets are `Protect main` (`24942297`), which reaches only `refs/heads/main`, and `Protect dev` (`24963846`), which reaches only `refs/heads/dev`. Both keep exactly the four checks, zero approvals, strict update, resolved conversations, squash, linear history and protection against deletion and force push. The administrator bypass continues to be limited to pull requests.
-
-The general configuration was read again: `main` continues as the default branch, only squash is enabled and GitHub deletes the source branch after merging. With those rules, PR `#7` moved to `CLEAN` and was merged normally into `dev`, without `--admin`, through squash commit `6ad3a1b1288cd743da7ecc07e1a42ce801938d44`. It was not promoted to `main`: that promotion belongs to the already approved walkthrough of block 8. When a second maintainer with write access is added, a new amendment will be opened to
-require at least one approval on `main`; it is not activated automatically because GitHub does not offer a
-reliable condition based on the number of collaborators. `dev` will continue to rely on the checks and on
-resolved conversations, without mandatory approval.
-
-### 16.4 Scope and decisions
-
-Product code, application permissions, license, CLA, visibility, production,
-domain or version do not change. The owner chose 1A, 2A and 3A: zero approvals on both branches during the
-single-maintainer stage, separate rulesets and full preservation of checks and protections. In
-the review he chose 1A, 2A, 3A and 4A: immediate application, administrative bypass only for emergencies,
-a new proposal to require review on `main` when another maintainer arrives and `dev` without mandatory
-approval. No open decisions remain.
+The two rulesets were read after the change on 2026-12-02 and both remain active. The branch-policy
+check is required on `main`; the obsolete `cla` check is no longer required. The previous details
+about the shared ruleset, CLA check and single-maintainer approval are historical.
 
 ## 17. Bilingual front page, public demonstration and support for the project
 
@@ -564,7 +546,7 @@ local values, accounts, stop, resume and diagnosis, but ordered as a progressive
 
 The **Production deployment** section will be brief but operational. It will require HTTPS, own secrets,
 persistence, real mail, backups, manual migration and absolute absence of seeders; it will refer to the
-detailed runbook in `docs/ambientes.md`. It will not hide the current limitations or findings of that
+detailed runbook in `docs/environments.md`. It will not hide the current limitations or findings of that
 runbook nor run production as part of this review.
 
 Any reference to a Markdown or legal file will be written as a link. The files

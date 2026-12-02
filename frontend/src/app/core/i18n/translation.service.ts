@@ -44,7 +44,7 @@ function isLanguage(value: string): value is Language {
  * The interface texts, in the appropriate language.
  *
  * It is shell, not a module: every screen uses it, and the installation language and each account's
- * language belong to no one in particular (docs/arquitectura.md, section 4, rule 5).
+ * language belong to no one in particular (docs/architecture.md, section 4, rule 5).
  */
 @Injectable({ providedIn: 'root' })
 export class TranslationService {

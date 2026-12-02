@@ -57,7 +57,7 @@ test.describe('The brand', () => {
         ancho: img.naturalWidth,
         alto: img.naturalHeight,
         // The box measures 128 px on mobile and 160 from tablet up, and the image goes inside with
-        // its padding (docs/interfaz-y-experiencia.md, section 6.4).
+        // its padding (docs/interface-and-experience.md, section 6.4).
         altoDelRecuadro: marco.getBoundingClientRect().height,
         altoEnPantalla: img.getBoundingClientRect().height,
         marcoConBorde: getComputedStyle(marco).borderTopWidth,

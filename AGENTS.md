@@ -116,33 +116,33 @@ completo.
 | `AGENTS.md`, `README.md` | Todo el repositorio |
 | `docs/README.md` | Índice y convenciones de `docs/`; no cubre código |
 | `docs/demo-accounts.md` | **as-built**: cuentas de demo creadas por los seeders |
-| `docs/archive/qa-2026-11-05.md` | **as-built**: verificación integral de la versión 1.0.1 |
-| `docs/propósito-y-alcance.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
-| `docs/usuarios-y-permisos.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
+| `docs/purpose-and-scope.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
+| `docs/users-and-permissions.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
 | `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
-| `docs/flujo_incidente.md` | **as-built**: recorrido de Incidente y prioridad crítica |
-| `docs/flujo_desarrollo.md` | **as-built**: recorrido de Desarrollo, sin interno |
-| `docs/ambientes.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
-| `docs/interfaz-y-experiencia.md` | **as-built**: navegación y gráficos visibles del Dashboard sin detalle de tickets |
+| `docs/incident-flow.md` | **as-built**: recorrido de Incidente y prioridad crítica |
+| `docs/development-flow.md` | **as-built**: recorrido de Desarrollo, sin interno |
+| `docs/environments.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
+| `docs/interface-and-experience.md` | **as-built**: navegación y gráficos visibles del Dashboard sin detalle de tickets |
 | `docs/modules/settings.md` | **as-built**: selección y estado efectivo de aceleración local |
-| `docs/primer-arranque.md` | **as-built**: aceleración local en el paso 5 |
+| `docs/first-start.md` | **as-built**: aceleración local en el paso 5 |
 | `docs/modules/ai.md` | **as-built**: aceleración Auto/CPU/NVIDIA del motor local |
 | `docs/modules/mail.md` | **as-built**: decimocuarta plantilla para cuentas creadas desde un ticket |
 | `docs/modules/auth.md` | **as-built**: identidad con papel operativo y capacidad administrativa |
 | `docs/modules/users.md` | **as-built**: persistencia, auditoría y avisos de administración |
-| `docs/arquitectura.md` | **as-built**: frontera CPU/NVIDIA y reinicio transaccional |
-| `docs/prueba-local.md` | **as-built**: verificación de aceleración, respaldo y rollback |
-| `docs/proyecto-abierto.md` | **as-built**: portada bilingüe, sitio oficial, demo y Ko-fi |
+| `docs/architecture.md` | **as-built**: frontera CPU/NVIDIA y reinicio transaccional |
+| `docs/local-testing.md` | **as-built**: verificación de aceleración, respaldo y rollback |
+| `docs/open-project.md` | **as-built**: portada bilingüe, sitio oficial, demo y Ko-fi |
 | `docs/modules/dashboard.md` | **as-built**: Dashboard agregado, reportería y exportación XLSX |
-| `docs/entornos-compartidos.md` | **as-built**: aviso, cuotas, cuentas protegidas y antivirus configurables |
+| `docs/shared-environments.md` | **as-built**: aviso, cuotas, cuentas protegidas y antivirus configurables |
 | _(por definir)_ | _(se añade una fila por área cuando exista su documento)_ |
 
 La tabla se mantiene en `AGENTS.md`; el índice con el estado de cada documento vive en
-`docs/README.md`. Los nombres de documento se escriben en español y en minúsculas.
+`docs/README.md`. Los nombres de documento se escriben en inglés, en minúsculas y con guiones.
 
 **Idioma (decisión del responsable, 2026-11-25):** la documentación canónica vive en `docs/` y
-`docs/modules/`, **sólo en inglés**. No hay espejos en `docs/en/` ni `docs/es/`. El informe de QA
-histórico vive en `docs/archive/`. La comunicación con el responsable sigue siendo en español.
+`docs/modules/`, **sólo en inglés**. No hay espejos en `docs/en/` ni `docs/es/`. La carpeta
+`docs/archive/` fue eliminada el 2026-12-02. La comunicación con el responsable sigue siendo en
+español.
 
 ## Proyecto
 
@@ -271,7 +271,7 @@ siguen dentro de ella.
 aplicación lleva a **`/setup`**, que pide en cinco pasos **la instalación** (idioma y nombre), **cómo
 se entra** (con su prueba), **dónde está** (región y dirección) y **el correo saliente** (que vive en la base:
 las variables `SMTP_*` del entorno se retiraron), y al terminar **sella** la instalación: la vista no vuelve y su API
-contesta **409** (`docs/primer-arranque.md`). **El asistente prueba lo que pide** (2026-09-30,
+contesta **409** (`docs/first-start.md`). **El asistente prueba lo que pide** (2026-09-30,
 actualizado 2026-10-20): el paso 2 y el paso 4 usan `POST /api/setup/entry/test` y
 `POST /api/setup/mail/test`. Son públicos y el sello los cierra; la prueba del correo completa un
 envío real opcional y aplica además su límite por IP y destinatario. El sello vive en
@@ -473,7 +473,7 @@ frontend no incorpora un sistema de logging: sólo conserva el error fatal de ar
 de todos los documentos `as-built` corrigió las afirmaciones vigentes que habían quedado atrás.
 
 El detalle de lo que existe, lo que está sin verificar y lo que falta está en
-`docs/arquitectura.md`, sección 13. En resumen:
+`docs/architecture.md`, sección 13. En resumen:
 
 - **Propuesta coordinada del 2026-10-06, aprobada e implementada:** IA obligatoria configurable
   como motor local, servidor propio o proveedor, e idioma global para interfaz, correos e IA. Los
@@ -484,14 +484,14 @@ El detalle de lo que existe, lo que está sin verificar y lo que falta está en
   accesibilidad y responsive cerrado con cero hallazgos abiertos.
 - **Bloque 7 aprobado, implementado y verificado el 2026-10-08:** documentación coherente,
   fronteras automáticas del frontend y logging decidido sin incorporar dependencias.
-- `docs/arquitectura.md` (**as-built**): modelos locales transaccionales, repaso integral y
+- `docs/architecture.md` (**as-built**): modelos locales transaccionales, repaso integral y
   fronteras automáticas del frontend.
-- `docs/propósito-y-alcance.md` (**as-built**, **3 enmiendas**): producto, los dos equipos y el modelo de tickets.
-- `docs/usuarios-y-permisos.md` (**as-built**): el idioma global no cambia permisos ni acceso y ya no pertenece a la cuenta.
+- `docs/purpose-and-scope.md` (**as-built**, **3 enmiendas**): producto, los dos equipos y el modelo de tickets.
+- `docs/users-and-permissions.md` (**as-built**): el idioma global no cambia permisos ni acceso y ya no pertenece a la cuenta.
 - `docs/modules/tickets.md` (**as-built**, **13 enmiendas**): resúmenes y avisos en el idioma global.
-- `docs/flujo_incidente.md` (**as-built**): todos los correos de sus recorridos usan el idioma global vigente.
-- `docs/ambientes.md` (**as-built**): validaciones reales de los bloques 5 y 6 completadas y limpias.
-- `docs/interfaz-y-experiencia.md` (**as-built**): alinea 2/4/6 GiB, el toast de memoria y cierra la
+- `docs/incident-flow.md` (**as-built**): todos los correos de sus recorridos usan el idioma global vigente.
+- `docs/environments.md` (**as-built**): validaciones reales de los bloques 5 y 6 completadas y limpias.
+- `docs/interface-and-experience.md` (**as-built**): alinea 2/4/6 GiB, el toast de memoria y cierra la
   revisión WCAG 2.2 AA en las pantallas existentes.
 - `docs/modules/mail.md` (**as-built**, **7 enmiendas**): traduce con IA borradores revisables al cambiar el idioma.
 - `docs/modules/settings.md` (**as-built**): conserva requerida/disponible en el error de memoria.
@@ -499,10 +499,10 @@ El detalle de lo que existe, lo que está sin verificar y lo que falta está en
 - `docs/modules/users.md` (**as-built**): `users.language` fue eliminado de datos, API y pantallas.
 - `docs/README.md`: índice de documentación.
 
-- `docs/prueba-local.md` (**as-built**): recorridos desechables del catálogo real y de todas las
+- `docs/local-testing.md` (**as-built**): recorridos desechables del catálogo real y de todas las
   pantallas completados sin alterar desarrollo ni producción.
 
-- `docs/primer-arranque.md` (**as-built**; **6 enmiendas**): cinco pasos obligatorios, con idioma primero, Correo cuarto e IA quinta.
+- `docs/first-start.md` (**as-built**; **6 enmiendas**): cinco pasos obligatorios, con idioma primero, Correo cuarto e IA quinta.
 - `docs/modules/ai.md` (**as-built**): catálogo real, contrato, recursos y recuperación medidos.
 
 La cadena de producto **está completa**. Además, **cada módulo tiene su documento**, escrito justo
@@ -548,7 +548,7 @@ No crear carpetas de código "por si acaso": cada una nace con el documento que 
 ## Comandos
 
 Todo se ejecuta **dentro de los contenedores**: la máquina no tiene Go ni Node instalados (y no
-debe tenerlos). `docs/arquitectura.md`, sección 10.
+debe tenerlos). `docs/architecture.md`, sección 10.
 
 ```bash
 # Los servicios de desarrollo (frontend, backend, database y el buzón de pruebas).
@@ -612,7 +612,7 @@ docker compose -f dev.yml run --rm seed-es
 ./scripts/dev-seed-es.sh
 
 # El despliegue a producción: construye y publica los artefactos en /srv/catalina-support y
-# levanta los contenedores de prod.yml (docs/ambientes.md, sección 4.2). **No abre el dominio**: eso
+# levanta los contenedores de prod.yml (docs/environments.md, sección 4.2). **No abre el dominio**: eso
 # es el vhost de nginx, y hoy sigue respondiendo 503
 ./scripts/prod-build.sh                 # construir, publicar y desplegar
 ./scripts/prod-build.sh --no-deploy     # sólo construir y publicar
@@ -620,7 +620,7 @@ docker compose -f dev.yml run --rm seed-es
 
 # La copia de la base de datos (se ejecuta en la máquina, no dentro de un contenedor: es lo que va
 # en el cron del servidor). Deja el volcado en /srv/catalina-support/backups/ y borra lo que pasa
-# de 14 días (docs/ambientes.md, sección 6)
+# de 14 días (docs/environments.md, sección 6)
 ./scripts/backup-db.sh            # el entorno de desarrollo
 ./scripts/backup-db.sh prod       # producción
 ```
@@ -669,10 +669,10 @@ parecería una web rota.
   (`docker compose -f tests.yml run --rm e2e`), y **mirando el aspecto, no sólo el texto**: que la hoja
   de estilos llegue con sus utilidades y que los colores y bordes se apliquen. Una pantalla sin
   estilos pasa todas las pruebas de estructura. Si el cambio afecta a un recorrido que no tiene caso,
-  **se añade el caso en el mismo trabajo** (`docs/ambientes.md`, sección 9.3).
+  **se añade el caso en el mismo trabajo** (`docs/environments.md`, sección 9.3).
 - **Modularidad (regla dura)**: un módulo del frontend sólo llama a `/api/<su nombre>/**`; un
   módulo del backend sólo escribe en sus tablas; `shared` no importa nunca de `modules`. Las
-  llamadas del frontend son siempre **relativas**, nunca a un host (`docs/arquitectura.md`, sección 4).
+  llamadas del frontend son siempre **relativas**, nunca a un host (`docs/architecture.md`, sección 4).
 - **Logs**: sólo `github.com/juanky-estevez/go-logs` (`logs.LogInfo/LogSuccess/LogWarning/LogError`).
   Nada de `fmt.Println` ni de `log`/`slog` en el código de la aplicación. **Nunca** se registran
   contraseñas —ni la correcta ni la equivocada—, tokens de sesión, tokens de enlace ni el contenido
@@ -686,13 +686,13 @@ parecería una web rota.
   `psql -v ON_ERROR_STOP=1`. **El `_dev` no se aplica nunca en producción**, y lo que la aplicación
   necesita para funcionar —las filas de configuración y las plantillas de correo— va en el archivo
   estable, no en el de ejemplos. Nunca `AutoMigrate` ni un `ALTER` a mano
-  (`docs/ambientes.md`, sección 5).
+  (`docs/environments.md`, sección 5).
 - **Cuenta de fábrica**: el usuario `admin` (role `administrator`) **no está en la base de datos**:
   vive en la configuración y su contraseña es `ADMIN_PASSWORD`, obligatoria en producción y
   comprobada en cada entrada. Es la única cuenta sin correo, la única que no sigue la política de
   contraseñas y la única que no aparece en los tickets. El valor de producción vive sólo en
   `config/env/prod.env` y **nunca se escribe en la documentación ni en el código**
-  (`docs/usuarios-y-permisos.md`, sección 8).
+  (`docs/users-and-permissions.md`, sección 8).
 - **Angular moderno**: componentes standalone sin `NgModule`, señales, `@if`/`@for`, rutas
   perezosas por módulo y un único servicio por módulo que centraliza las llamadas HTTP. Los
   componentes no usan `HttpClient` directamente.
@@ -701,7 +701,7 @@ parecería una web rota.
 - **Los textos de la interfaz no se escriben dentro de los componentes**: viven en
   `core/i18n/es.ts` y `core/i18n/en.ts`, con el mismo tipo compartido, así que **una clave que falte
   en un idioma no compila**. Los textos de las claves de error van en el mismo diccionario: una
-  pantalla nunca enseña una clave (`docs/interfaz-y-experiencia.md`, sección 8).
+  pantalla nunca enseña una clave (`docs/interface-and-experience.md`, sección 8).
 - **Los colores salen del tema** (variables CSS de `src/styles.css`, expuestas a Tailwind con
   `@theme inline`). Ningún componente escribe un color a mano, para que los ocho temas sean posibles
   sin tocar componentes. **Un tema es un bloque de variables** (los dos de fábrica, con
@@ -713,7 +713,7 @@ parecería una web rota.
   incrustado en el `index.html`**: la CSP de producción es `script-src 'self'` y no lo permitiría
   (`ThemeService`, `main.ts`).
 - **Interfaz**: **Tailwind v4 con componentes propios** del inventario de
-  `docs/interfaz-y-experiencia.md`, sección 6.3. No se añaden bibliotecas de componentes, y un
+  `docs/interface-and-experience.md`, sección 6.3. No se añaden bibliotecas de componentes, y un
   componente que no esté en ese inventario se habla antes de construirlo. **Los colores salen de los
   temas** (variables CSS), nunca escritos a mano dentro de un componente. La **accesibilidad**
   —contraste, teclado, foco visible— es requisito y se comprueba al construir cada componente, no al
@@ -722,7 +722,7 @@ parecería una web rota.
   navegador no manda nada por su cuenta. Va con **una regla que no se puede saltar: no se añaden
   scripts de terceros** (analíticas, chats, fuentes con JavaScript), porque cualquiera de ellos puede
   leer el token. Y como contrapartida, no hay CSRF que proteger
-  (`docs/usuarios-y-permisos.md`, sección 6).
+  (`docs/users-and-permissions.md`, sección 6).
 - **Los errores viajan como claves**, no como texto: el backend responde `{"error": "modulo.clave"}` y
   el frontend lo traduce al idioma de quien lee. Cada clave nueva necesita su texto en español y en
   inglés en el mismo cambio, o la pantalla enseñará una clave.

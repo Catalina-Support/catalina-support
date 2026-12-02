@@ -20,7 +20,6 @@ import {
   SettingsService,
   type Configuration,
   type LocalAICatalog,
-  type DraftOfLanguage,
   type DirectoryWritten,
   type KeycloakWritten,
   type TypeOfRequest,
@@ -101,7 +100,7 @@ function forSearch(text: string): string {
  * The Settings screen: the installation brand.
  *
  * It lives in `core` because **it belongs to the installation, not to a module**: it is the exception
- * recorded in `docs/arquitectura.md`, section 4. Only an Administrator sees it, and the backend checks
+ * recorded in `docs/architecture.md`, section 4. Only an Administrator sees it, and the backend checks
  * that on every request: the route guard is convenience, not security.
  *
  * It holds **the installation name** —what is read where it used to say "Catalina Support"—, **the
@@ -127,8 +126,6 @@ export class SettingsPage implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly message = signal<{ variant: 'exito' | 'error'; text: string } | null>(null);
-  protected readonly draftsLanguage = signal<readonly DraftOfLanguage[]>([]);
-  protected readonly confirmationCost = signal(false);
 
   /** The name being typed, before it is saved. */
   protected readonly nameChosen = signal('');
@@ -144,9 +141,7 @@ export class SettingsPage implements OnDestroy {
       return false;
     }
 
-    return (
-      this.nameChosen().trim() !== configuration.name || this.language() !== configuration.language
-    );
+    return this.nameChosen().trim() !== configuration.name;
   });
 
   /** The color being chosen, and **how it would really look**, resolved by the backend. */
@@ -341,11 +336,6 @@ export class SettingsPage implements OnDestroy {
     this.zoneChosen.set(zone);
     this.searchZone.set('');
   }
-
-  /** Whether there is something to save in numbering or language: with no changes, the button is off. */
-  protected readonly changeOfLanguagePending = computed(
-    () => this.language() !== (this.configuration()?.language ?? ''),
-  );
 
   /** Whether there is something to save in numbering: with no changes, the button is off. */
   protected readonly changeOfNumberingPending = computed(() => {
@@ -571,87 +561,16 @@ export class SettingsPage implements OnDestroy {
       return;
     }
 
-    if (this.language() !== configuration.language) {
-      if (this.nameChosen().trim() !== configuration.name) {
-        try {
-          const saved = await this.settings.save({
-            ...configuration,
-            name: this.nameChosen().trim(),
-            language: configuration.language,
-          });
-          this.configuration.set(saved);
-        } catch (error) {
-          this.message.set({ variant: 'error', text: this.errorText(error) });
-          return;
-        }
-      }
-      await this.prepareLanguage(false, false);
-      return;
-    }
     await this.request(
       () =>
         this.settings.save({
           ...configuration,
           name: this.nameChosen().trim(),
-          // The language only changes through the atomic application of the fourteen templates.
+          // The installation language is fixed by setup and cannot change here.
           language: configuration.language,
         }),
       this.t().configuracion.instalacionGuardada,
     );
-  }
-
-  protected async prepareLanguage(manual: boolean, confirmCost: boolean): Promise<void> {
-    this.saving.set(true);
-    this.message.set(null);
-    this.confirmationCost.set(false);
-    try {
-      this.draftsLanguage.set(
-        await this.settings.draftsOfLanguage(this.language(), {
-          manual,
-          confirmCommercialCost: confirmCost,
-        }),
-      );
-    } catch (error) {
-      if (errorKey(error) === 'mail.translation.costConfirmationRequired')
-        this.confirmationCost.set(true);
-      else this.message.set({ variant: 'error', text: this.errorText(error) });
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  protected editDraft(index: number, field: 'subject' | 'body', value: string): void {
-    this.draftsLanguage.update((items) =>
-      items.map((item, i) =>
-        i === index
-          ? { ...item, [field === 'subject' ? 'draftSubject' : 'draftBody']: value }
-          : item,
-      ),
-    );
-  }
-
-  protected async applyChangeOfLanguage(): Promise<void> {
-    this.saving.set(true);
-    this.message.set(null);
-    try {
-      await this.settings.applyLanguage(
-        this.language(),
-        this.draftsLanguage().map((d) => ({
-          key: d.key,
-          subject: d.draftSubject,
-          body: d.draftBody,
-        })),
-      );
-      const current = this.configuration();
-      if (current) this.configuration.set({ ...current, language: this.language() });
-      this.draftsLanguage.set([]);
-      await this.brand.load();
-      this.message.set({ variant: 'exito', text: this.t().configuracion.instalacionGuardada });
-    } catch (error) {
-      this.message.set({ variant: 'error', text: this.errorText(error) });
-    } finally {
-      this.saving.set(false);
-    }
   }
 
   /**
@@ -859,12 +778,6 @@ export class SettingsPage implements OnDestroy {
   }
 
   /** The two languages of the installation. */
-  protected optionsOfLanguage(): readonly SelectOption[] {
-    return [
-      { value: 'es', label: this.t().idioma.es, group: this.t().configuracion.idioma },
-      { value: 'en', label: this.t().idioma.en, group: this.t().configuracion.idioma },
-    ];
-  }
 
   /** The assignment options: assign or do not assign, and nothing else. */
   protected optionsOfAssignment(): readonly SelectOption[] {

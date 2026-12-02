@@ -42,7 +42,7 @@ const PREVISUALIZABLES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'];
 /**
  * What a status is called.
  *
- * **The user does not read internal jargon** (`docs/interfaz-y-experiencia.md`, section 3.5): for them
+ * **The user does not read internal jargon** (`docs/interface-and-experience.md`, section 3.5): for them
  * `escalated` is "In progress", because they have no reason to know it has gone to Development. Support,
  * Development and the Administrator see the real status, which is what they need to work.
  */
@@ -155,7 +155,7 @@ export function textOfSummary(
  *
  * It is the rule the record reuses for the text and the category (and why the assignment pattern was
  * chosen): **the requester on their own and Support**; **Development does not write on the main ticket** and
- * **the Administrator does not touch it** (`docs/interfaz-y-experiencia.md`, section 3.4). A **closed ticket is
+ * **the Administrator does not touch it** (`docs/interface-and-experience.md`, section 3.4). A **closed ticket is
  * not edited** —it is reopened first— and the internal one is not touched: its subject, description and category are
  * the main ticket's.
  *

@@ -25,7 +25,7 @@ export const ORIGINS = ['local', 'ad', 'keycloak'] as const;
  * Creating a directory account and changing the origin toward it require asking the directory,
  * and that path does not exist yet: the backend rejects them with `users.directory.notFound`
  * (`docs/modules/users.md`, section 5, point 4). On the screen **they are shown and come out disabled**, with
- * their note, instead of being offered and failing later (`docs/interfaz-y-experiencia.md`, section 3.6).
+ * their note, instead of being offered and failing later (`docs/interface-and-experience.md`, section 3.6).
  *
  * The day the directory path arrives, this stays empty and no screen has to be touched.
  */

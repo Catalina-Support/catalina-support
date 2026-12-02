@@ -12,7 +12,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     // The frontend ALWAYS calls relative routes (/api/**): nginx is what routes to the
     // backend, so there is no URL to configure and no CORS to solve
-    // (docs/arquitectura.md, sections 4 and 9).
+    // (docs/architecture.md, sections 4 and 9).
     //
     // The interceptor is the only place where the session header is set and where the
     // 401 is handled: screens do not know that a token exists (docs/modules/auth.md, section 9).

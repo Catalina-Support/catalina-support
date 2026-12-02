@@ -36,17 +36,17 @@ export async function instalar(): Promise<void> {
       if (!movil) {
         // A new database starts in English even though this test's browser prefers Spanish.
         await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-        await expect(page.locator('#idioma-instalacion')).toHaveValue('en');
+        await expect(page.locator('#installation-language')).toHaveValue('en');
         await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
 
         // The selector translates the whole wizard on the spot, before saving the step.
-        await page.locator('#idioma-instalacion').selectOption('es');
+        await page.locator('#installation-language').selectOption('es');
         await expect(page.locator('html')).toHaveAttribute('lang', 'es');
         await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeVisible();
       } else {
         // On resume, the language saved by the first run wins, not the browser's.
         await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-        await expect(page.locator('#idioma-instalacion')).toHaveValue('es');
+        await expect(page.locator('#installation-language')).toHaveValue('es');
       }
       await page.locator('#nombre-instalacion').fill('Catalina Support');
       await page
