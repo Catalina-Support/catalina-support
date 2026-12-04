@@ -62,12 +62,6 @@ export const ENTRIES: readonly EntryOfMenu[] = [
     roles: ['support', 'development', 'administrator'],
   },
   {
-    route: '/tags',
-    key: 'etiquetas',
-    icon: 'categorias',
-    roles: ['administrator'],
-  },
-  {
     // **"Categories and tags" is a `tickets` screen** (decision 64): the catalogue is ticket
     // data and its place is this module, not Settings. It is maintained by Support, who create and
     // rename entries, and **retiring one is Administrator-only** —they also see it— because leaving the

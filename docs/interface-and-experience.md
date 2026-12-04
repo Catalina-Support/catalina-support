@@ -95,7 +95,7 @@ The order matters: when two clash, the one higher up wins.
 | **User** | My tickets |
 | **Support** | My tickets · Main tickets · Internal tickets · Users |
 | **Development** | My tickets · Main tickets · Internal tickets |
-| **Administrator** | Tickets (read-only) · Etiquetas · **Categorías** · Users · Settings |
+| **Administrator** | Tickets (read-only) · **Categorías** · Users · Settings |
 
 **The menu shows only the entries each role can use**, and **the controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
 **They were four until 2026-09-27**, when the screen now called **“Categorías”** entered with the categories: it is a
@@ -325,18 +325,18 @@ changes is what each one can do inside, not the screen.
 - **A single list screen with different names**: it is the role that decides what is seen inside. The name is the only thing that changes.
 - **The four addresses belong to the `tickets` module** and none of them asks the backend for anything new: the lists
   are already distinguished by their type and by whose ticket it is (`docs/modules/tickets.md`, section 5).
-- **The categories screen keeps only categories and subcategories** (owner's decision,
-  2026-12-04): each category has its name, its ticket count and its mark as development, and
-  subcategories are read and maintained inside their category. **Tags are no longer maintained
-  here**: they live in the **Etiquetas** module.
+- **The categories screen keeps categories, subcategories and tags** (owner's decision,
+  2026-12-04): each category has its name, its ticket count and its mark as system, and
+  subcategories are read and maintained inside their category. **The tags live in the same
+  screen**: the global catalog at the top and, under each development category, the tags that are
+  only offered when the ticket has that category.
 - **The catalogue screen belongs to `tickets` and not to Settings** (2026-09-27): it lists the
   categories with their name and **how many tickets each one has**, leaves **create and rename** to Support and
   the Administrator, and **retire or restore** only to the Administrator —retiring a category in use
   is allowed and **does not touch the tickets that have it**: it stops being offered on creation—.
-- **The Etiquetas module** (`/tags`) is the only place where tags are maintained: the **global**
-  catalog and the tags of each **development category**. A global tag may be marked as development;
-  a category tag belongs to one development category and is only offered when that category is the
-  ticket's.
+- **Retiring a category, a subcategory or a tag asks first** (owner's decision, 2026-12-04): the
+  dialog explains that a category or a subcategory stops being offered while its tickets keep it,
+  and that a tag is removed from every ticket that carries it, with the count.
 - **The Administrator uses the single Tickets list**, with its type chip and read-only
   (owner's decision, 2026-09-26): **they do not have their own tickets**, so “My tickets” means
   nothing to them, and the two “everything” inboxes would give them the same as they already have, split in
@@ -2317,7 +2317,7 @@ can go through and select each result.
 After selecting, the role is chosen with the current limits: Support only User and
 Administrator the roles/capability they already administer. Name, surnames and email are not edited,
 because they come from AD. Create returns to the list, keeps filters and shows the result in the common
-toast. It does not send a creation email.
+toast. **It sends the welcome email with the help desk address**, and no password or token.
 
 In the Spanish interface, the visible account labels say **Rol** —in creation, the filters,
 the columns and the profile— as it is the most direct term for whoever administers users. The internal

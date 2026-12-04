@@ -39,3 +39,13 @@ sn: Ruiz
 uid: marta.directorio
 mail: marta.directorio@demo.com
 userPassword: la-de-marta-larga
+
+# Y una cuarta, para el alta desde Usuarios: recibe la bienvenida con la dirección de la mesa.
+dn: uid=pedro.directorio,ou=personas,dc=ejemplo,dc=com
+objectClass: inetOrgPerson
+cn: Pedro Salazar
+givenName: Pedro
+sn: Salazar
+uid: pedro.directorio
+mail: pedro.directorio@demo.com
+userPassword: la-de-pedro-larga

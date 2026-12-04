@@ -357,11 +357,10 @@ export const EN: Texts = {
   },
 
   tags: {
-    description: 'Global tags and the tags of each development category.',
     globalTitle: 'Global tags',
     globalDescription: 'Offered on every ticket; those marked as development are hidden from the main Incident ticket.',
-    categoryTitle: 'Tags per category',
-    categoryDescription: 'Only offered when the ticket category is that development category.',
+    categoryTitle: 'Category tags',
+    categoryDescription: 'Only offered when the ticket has this category.',
     development: 'Development',
     create: 'Create',
     save: 'Save',
@@ -370,9 +369,6 @@ export const EN: Texts = {
     delete: 'Retire',
     empty: 'There are no global tags yet.',
     emptyCategory: 'This category has no tags yet.',
-    noCategories: 'There are no categories marked as development yet.',
-    category: 'Category',
-    chooseCategory: 'Choose a category',
     created: 'Tag created.',
     updated: 'Tag updated.',
     deleted: 'Tag retired.',
@@ -392,7 +388,6 @@ export const EN: Texts = {
     ticketsInternos: 'Internal tickets',
     categorias: 'Categories',
     sistemas: 'Systems',
-    etiquetas: 'Tags',
     usuarios: 'Users',
     configuracion: 'Settings',
     opciones: 'Options',
@@ -1086,7 +1081,7 @@ export const EN: Texts = {
       'This is what tells apart what a category does not. Tags are born when someone writes them on a ticket, and here they are fixed and retired.',
     categoriasTitulo: 'Categories',
     categoriasDescripcion:
-      'Tickets are classified with this. Retiring a category stops offering it when creating, but does not touch the tickets that already have it.',
+      'Tickets are classified with this. The global tags and each category tags are maintained here too. Retiring a category stops offering it when creating, but does not touch the tickets that already have it.',
     categoriasLista: 'Categories',
     nuevaCategoria: 'New category',
     nombreDeCategoria: 'Name',
@@ -1121,6 +1116,15 @@ export const EN: Texts = {
     subcategoriaRenombrada: 'Subcategory renamed.',
     subcategoriaRetiradaAviso: 'Subcategory retired. The tickets that have it keep it.',
     subcategoriaReactivadaAviso: 'Subcategory put back.',
+
+    retirarCategoriaPregunta: 'Retire “{nombre}”?',
+    retirarCategoriaConsecuencia:
+      'It will stop being offered when creating tickets, but the tickets that already have it keep it.',
+    retirarSubcategoriaPregunta: 'Retire “{nombre}”?',
+    retirarSubcategoriaConsecuencia:
+      'It will stop being offered when creating tickets, but the tickets that already have it keep it.',
+    retirarEtiquetaPregunta: 'Retire “{nombre}”?',
+    retirarEtiquetaConsecuencia: 'It will be removed from every ticket that carries it ({n}).',
   },
 
   // The buttons of the rich text editor, which is the box where a ticket and a comment are written

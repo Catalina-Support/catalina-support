@@ -61,6 +61,13 @@ type PasswordLinks interface {
 	Recovery(account auth.Account, requestedBy *int64) error
 }
 
+// AccountWelcome is what this module needs from `auth` when an Administrator creates a directory
+// account: the welcome email with the help desk address. It is declared here, in the consumer, and
+// `auth` implements it without knowing this interface exists.
+type AccountWelcome interface {
+	Welcome(account auth.Account)
+}
+
 // Directory is what this module needs from the organization directory, and **it is declared here**,
 // in the consumer, like `PasswordLinks`: that way `users` does not import `auth` and it is `auth` that
 // implements this interface without knowing it exists (docs/architecture.md, section 4).
@@ -91,6 +98,7 @@ func (s *Service) DirectoryEnabled() bool {
 type Service struct {
 	repo      *repositories.UserRepository
 	links     PasswordLinks
+	welcome   AccountWelcome
 	directory Directory
 	access    Access
 }
@@ -106,6 +114,9 @@ func NewService(repo *repositories.UserRepository) *Service {
 
 // SetPasswordLinks connects the password module. It is called once, at startup.
 func (s *Service) SetPasswordLinks(links PasswordLinks) { s.links = links }
+
+// SetWelcome connects the account emails of `auth`. It is called once, at startup.
+func (s *Service) SetWelcome(welcome AccountWelcome) { s.welcome = welcome }
 
 // SetDirectory connects the organization directory, which is what is needed to check that an AD
 // account is still there before reactivating it. Without it, that path does not exist and the
@@ -196,6 +207,14 @@ func (s *Service) CreateFromDirectory(username, role string, isAdmin, confirmLin
 	if err := s.repo.RecordDirectoryEvent(account.ID, actorID(actor), actor.FullName(), action); err != nil {
 		return auth.Account{}, err
 	}
+
+	// **The welcome goes only to a new account**: a linked local account already knows the help
+	// desk, and the account created on first sign-in is already in. It is best-effort: the account
+	// exists even if the mailer cannot send.
+	if !enlace && s.welcome != nil {
+		s.welcome.Welcome(account)
+	}
+
 	return account, nil
 }
 

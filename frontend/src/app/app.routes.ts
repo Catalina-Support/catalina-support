@@ -104,9 +104,11 @@ export const routes: Routes = [
             loadComponent: () => import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
           },
           {
+            // **The old tags screen now lives inside Categories**: the redirect keeps bookmarks
+            // working without a second catalogue to maintain.
             path: 'tags',
-            canActivate: [withRole('administrator')],
-            loadComponent: () => import('./modules/tickets/tags-page').then((m) => m.TagsPage),
+            redirectTo: '/tickets/categories',
+            pathMatch: 'full',
           },
           {
             // **The category and tag catalog**: a screen of the `tickets` module and not a

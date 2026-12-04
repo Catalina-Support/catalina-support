@@ -180,7 +180,7 @@ fixed: it is sent once when active SLA time reaches zero.
 | `auth.invitation` | The person who has just been given an account |
 | `auth.recovery` | The person who has requested a reset —or has had one launched for them— |
 | `auth.passwordChanged` | The person whose password has changed |
-| `auth.accountCreated` | The person whose account has just been created from a ticket and who can now sign in with their organization account |
+| `auth.accountCreated` | The person whose account has just been created from a ticket or prepared from the Users screen, and who can now sign in with their organization account |
 
 **`auth.invitation`** — markers: `{{nombre}}`, `{{enlace}}`, `{{caducidad}}`
 
@@ -209,6 +209,9 @@ fixed: it is sent once when active SLA time reaches zero.
 > **Subject (EN)**: Your help desk account
 > **Body (ES)**: `<p>Hola {{nombre}}:</p><p>Se ha creado tu cuenta en la mesa de ayuda. Ya puedes entrar con tu cuenta de la organización.</p><p><a href="{{enlace}}">Entrar en la mesa de ayuda</a></p>`
 > **Body (EN)**: `<p>Hi {{nombre}},</p><p>Your help desk account has been created. You can now sign in with your organization account.</p><p><a href="{{enlace}}">Open the help desk</a></p>`
+
+It is also sent when an Administrator prepares an AD account from **Usuarios**: it is the welcome
+with the help desk address, and it carries no password or token.
 
 ## 6. The send
 

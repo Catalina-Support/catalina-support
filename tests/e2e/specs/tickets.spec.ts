@@ -2154,7 +2154,7 @@ test.describe('Categories and tags', () => {
 
     await page.getByRole('button', { name: 'Nueva categoría' }).click();
     await page.locator('#nueva-categoria').fill(nombre);
-    await page.getByRole('button', { name: 'Crear', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Crear', exact: true }).click();
     await expect(page.getByText('Categoría creada.')).toBeVisible();
 
     // The catalog is a list: each category is a line with its name, its count and its buttons.
@@ -2171,6 +2171,8 @@ test.describe('Categories and tags', () => {
     // **And removes it**: it stops being offered on creation, and tickets that have it keep it.
     const suya = page.locator('li').filter({ hasText: renombrada }).last();
     await accionDeLaFila(suya, 'Retirar');
+    await expect(page.getByText(`¿Retirar «${renombrada}»?`)).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Retirar' }).click();
     await expect(page.getByText('Categoría retirada. Los tickets que la tienen la conservan.')).toBeVisible();
     await expect(page.locator('li').filter({ hasText: renombrada })).toContainText('Retirada');
 
@@ -2269,6 +2271,8 @@ test.describe('Categories and tags', () => {
     const hija = page.locator('li').filter({ hasText: subcategoria }).last();
     await expect(hija).toBeVisible();
     await accionDeLaFila(hija, 'Retirar');
+    await expect(page.getByText(`¿Retirar «${subcategoria}»?`)).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Retirar' }).click();
     await expect(page.getByText('Subcategoría retirada. Los tickets que la tienen la conservan.')).toBeVisible();
     await expect(page.locator('li').filter({ hasText: subcategoria }).last()).toContainText('Retirada');
 
@@ -2589,20 +2593,20 @@ test.describe('Categories and tags', () => {
     expect(conLaEtiqueta.status(), await conLaEtiqueta.text()).toBe(200);
 
     await entrar(page, FABRICA.email, FABRICA.password);
-    await page.goto('/tags');
+    await page.goto('/tickets/categories');
 
     // **The global tags show the one the ticket carries**, with its count.
-    const mitadDeEtiquetas = page.getByRole('heading', { name: 'Etiquetas globales' }).locator('../..');
+    const mitadDeEtiquetas = page.locator('section').filter({
+      has: page.getByRole('heading', { name: 'Etiquetas globales' }),
+    });
     await expect(mitadDeEtiquetas.getByText(nacida)).toBeVisible();
     await expect(mitadDeEtiquetas.getByText(nacida).locator('..')).toContainText('1');
 
     // **The Administrator renames it**, and the change has to work for the ticket.
-    await mitadDeEtiquetas
-      .locator('li')
-      .filter({ hasText: nacida })
-      .last()
-      .getByRole('button', { name: 'Editar' })
-      .click();
+    await accionDeLaFila(
+      mitadDeEtiquetas.locator('li').filter({ hasText: nacida }).last(),
+      'Editar',
+    );
     const campoRenombrado = page.locator('#etiqueta-global-nombre');
     await campoRenombrado.fill(renombrada);
     await campoRenombrado
@@ -2618,13 +2622,16 @@ test.describe('Categories and tags', () => {
     expect(trasRenombrar.ticket.tags, 'el renombrado vale para los tickets').toContain(renombrada);
     expect(trasRenombrar.ticket.tags).not.toContain(nacida);
 
-    const suya = page.getByRole('heading', { name: 'Etiquetas globales' }).locator('../..');
-    await suya
-      .locator('li')
-      .filter({ hasText: renombrada })
-      .last()
-      .getByRole('button', { name: 'Retirar' })
-      .click();
+    const suya = page.locator('section').filter({
+      has: page.getByRole('heading', { name: 'Etiquetas globales' }),
+    });
+    await accionDeLaFila(
+      suya.locator('li').filter({ hasText: renombrada }).last(),
+      'Retirar',
+    );
+    await expect(page.getByText(`¿Retirar «${renombrada}»?`)).toBeVisible();
+    await expect(page.getByText('Se quitará de todos los tickets que la llevan (1).')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Retirar' }).click();
     await expect(page.getByText('Etiqueta retirada.')).toBeVisible();
 
     const trasRetirar = await detalleDe(request, suyo, numero);

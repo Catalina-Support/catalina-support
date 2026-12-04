@@ -360,11 +360,10 @@ export const ES = {
   },
 
   tags: {
-    description: 'Las etiquetas globales y las de cada categoría de desarrollo.',
     globalTitle: 'Etiquetas globales',
     globalDescription: 'Se ofrecen en cualquier ticket; las marcadas como desarrollo no se muestran en el principal de Incidente.',
-    categoryTitle: 'Etiquetas por categoría',
-    categoryDescription: 'Solo se ofrecen cuando la categoría del ticket es esa categoría de desarrollo.',
+    categoryTitle: 'Etiquetas de la categoría',
+    categoryDescription: 'Solo se ofrecen cuando el ticket tiene esta categoría.',
     development: 'Es de desarrollo',
     create: 'Crear',
     save: 'Guardar',
@@ -373,9 +372,6 @@ export const ES = {
     delete: 'Retirar',
     empty: 'Todavía no hay etiquetas globales.',
     emptyCategory: 'Esta categoría todavía no tiene etiquetas.',
-    noCategories: 'Todavía no hay categorías marcadas como desarrollo.',
-    category: 'Categoría',
-    chooseCategory: 'Elige una categoría',
     created: 'Etiqueta creada.',
     updated: 'Etiqueta actualizada.',
     deleted: 'Etiqueta retirada.',
@@ -395,7 +391,6 @@ export const ES = {
     ticketsInternos: 'Tickets internos',
     categorias: 'Categorías',
     sistemas: 'Sistemas',
-    etiquetas: 'Etiquetas',
     usuarios: 'Usuarios',
     configuracion: 'Configuración',
     opciones: 'Opciones',
@@ -1123,7 +1118,7 @@ export const ES = {
     // Administrator-only** (decision 64). Below, the tags currently in use, with their count.
     categoriasTitulo: 'Categorías',
     categoriasDescripcion:
-      'Con esto se clasifica cada ticket. Retirar una categoría deja de ofrecerla al crear, pero no toca los tickets que ya la tienen.',
+      'Con esto se clasifica cada ticket. Aquí también se mantienen las etiquetas globales y las de cada categoría. Retirar una categoría deja de ofrecerla al crear, pero no toca los tickets que ya la tienen.',
     categoriasLista: 'Categorías',
     nuevaCategoria: 'Nueva categoría',
     nombreDeCategoria: 'Nombre',
@@ -1158,6 +1153,15 @@ export const ES = {
     subcategoriaRenombrada: 'Subcategoría renombrada.',
     subcategoriaRetiradaAviso: 'Subcategoría retirada. Los tickets que la tienen la conservan.',
     subcategoriaReactivadaAviso: 'Subcategoría puesta otra vez.',
+
+    retirarCategoriaPregunta: '¿Retirar «{nombre}»?',
+    retirarCategoriaConsecuencia:
+      'Dejará de ofrecerse al crear tickets, pero los tickets que ya la tienen la conservan.',
+    retirarSubcategoriaPregunta: '¿Retirar «{nombre}»?',
+    retirarSubcategoriaConsecuencia:
+      'Dejará de ofrecerse al crear tickets, pero los tickets que ya la tienen la conservan.',
+    retirarEtiquetaPregunta: '¿Retirar «{nombre}»?',
+    retirarEtiquetaConsecuencia: 'Se quitará de todos los tickets que la llevan ({n}).',
   },
 
   // The rich text editor buttons, which are the writing box for a ticket and a comment

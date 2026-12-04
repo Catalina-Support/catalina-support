@@ -7,6 +7,7 @@ import {
   entrar,
   entrarComo,
   esperarEnlaceDelCorreo,
+  esperarMensaje,
   ponerElMetodo,
   respondeAlProbar,
   salir,
@@ -41,6 +42,7 @@ import {
 const ANA = { email: 'ana.directorio@demo.com', password: 'una-contraseña-larga' };
 const LUIS = { email: 'luis.directorio@demo.com', password: 'otra-contraseña-larga' };
 const MARTA = { email: 'marta.directorio@demo.com', password: 'la-de-marta-larga' };
+const PEDRO = { email: 'pedro.directorio@demo.com', username: 'pedro.directorio' };
 
 /**
  * Does the directory answer? It asks **through Configuración's «Probar la conexión» button**, which
@@ -230,8 +232,7 @@ test.describe('The AD path', () => {
   test('a deactivated AD account is reactivated by asking the directory', async ({
     page,
     request,
-  }, info) => {
-    test.skip(info.project.name !== 'pc', 'No depende del ancho: se prueba en PC');
+  }, info) => {    test.skip(info.project.name !== 'pc', 'No depende del ancho: se prueba en PC');
 
     // The account has to exist: sign in through AD (or sign in again).
     await entrar(page, ANA.email, ANA.password);
@@ -260,5 +261,38 @@ test.describe('The AD path', () => {
     // And the account is really active, not only on screen.
     const despues = await cuentasConEseCorreo(request, ANA.email, token);
     expect(despues[0]!.isActive).toBe(true);
+  });
+
+  /**
+   * **An Administrator creates an AD account from Users**, and the person receives the welcome with
+   * the help desk address. The email carries no password and no token: they sign in with the
+   * company account.
+   */
+  test('an AD account created from Users receives the welcome with the address', async ({
+    request,
+  }, info) => {
+    test.skip(info.project.name !== 'pc', 'No depende del ancho: se prueba en PC');
+
+    const token = await tokenDeFabrica(request);
+    const antes = await cuentasConEseCorreo(request, PEDRO.email, token);
+    test.skip(
+      antes.length > 0,
+      `Queda la cuenta de ${PEDRO.email} de otra ejecución: limpia los datos de desarrollo`,
+    );
+
+    const alta = await request.post('/api/users/directory', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { username: PEDRO.username, role: 'user', confirmLink: false },
+    });
+    expect(alta.status(), await alta.text()).toBe(201);
+
+    const correo = await esperarMensaje(
+      request,
+      PEDRO.email,
+      'Tu cuenta en la mesa de ayuda',
+    );
+    expect(correo).toMatch(/https?:\/\//);
+    expect(correo.toLowerCase()).not.toContain('set-password');
+    expect(correo.toLowerCase()).not.toContain('token=');
   });
 });

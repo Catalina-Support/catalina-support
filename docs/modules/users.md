@@ -316,8 +316,9 @@ be prepared from `/users`:
    keeps the current model of operational role and administrative capability.
 4. The server queries the selected identifier again before creating. The data sent
    by the browser does not replace name, last names, email or GUID from the directory.
-5. The account is born active, with origin `ad`, without a local password and without a creation email. It can enter
-   immediately while AD is the current method.
+5. The account is born active, with origin `ad`, without a local password and **receives the welcome
+   email with the help desk address** (template 14, no password or token). It can enter immediately
+   while AD is the current method.
 
 `GET /api/users/directory?q=...` offers the authenticated search and
 `POST /api/users/directory` creates or links the selection. Both keep the permissions of
@@ -337,7 +338,7 @@ updated on first access. The interface explains it and does not simulate a query
 The automated verification covers the search/creation contract, the options by method and the
 escaped composition of the filter. The real verification confirmed entry with user name and with email;
 the migration confirmed the audit table. The backend queries the selection again and keeps
-the validations of permissions, duplicate, link confirmation and absence of a creation email.
+the validations of permissions, duplicate, link confirmation and the welcome email without a password.
 
 ## 16. Exclusive administration by Admin capability
 
