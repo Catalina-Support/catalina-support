@@ -2134,7 +2134,7 @@ test.describe('Categories and tags', () => {
     void page;
   });
 
-  test('Classification: the Administrator maintains the catalog and Support cannot access that screen', async ({
+  test('Categories: the Administrator maintains the catalog and Support cannot access that screen', async ({
     page,
     request,
   }) => {
@@ -2145,11 +2145,11 @@ test.describe('Categories and tags', () => {
 
     await entrarComo(page, FABRICA.email, FABRICA.password);
     await abrirMenuSiEsCajon(page);
-    await page.getByRole('link', { name: 'Clasificación' }).click();
+    await page.getByRole('link', { name: 'Categorías' }).click();
     await expect(page).toHaveURL(/\/tickets\/categories$/);
-    await expect(page.getByRole('heading', { name: 'Clasificación' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Categorías' })).toBeVisible();
 
-    // Tags live in their own module; Classification only maintains categories.
+    // Tags live in their own module; Categories only maintains categories.
     await expect(page.getByRole('main').getByRole('link', { name: 'Etiquetas' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Nueva categoría' }).click();
@@ -2256,7 +2256,7 @@ test.describe('Categories and tags', () => {
 
     await entrarComo(page, FABRICA.email, FABRICA.password);
     await abrirMenuSiEsCajon(page);
-    await page.getByRole('link', { name: 'Clasificación' }).click();
+    await page.getByRole('link', { name: 'Categorías' }).click();
     await expect(page).toHaveURL(/\/tickets\/categories$/);
 
     const fila = page.locator('li').filter({ hasText: categoria }).first();
