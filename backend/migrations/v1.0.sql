@@ -1970,3 +1970,144 @@ WHERE EXISTS (
     SELECT 1 FROM installation_settings i
     WHERE i.installed_at IS NOT NULL AND mt.language <> i.language
 );
+
+-- ============================================================================
+-- 1.0: one classification catalog with a development mark
+--
+-- Systems stop being a table: a category carries `development_only`. Tags are
+-- global or belong to a category, and they also may be development-only. The
+-- mark hides them from the creation of a main Incident ticket; Development
+-- tickets and internal work may use them.
+--
+-- Production has no classification data. The development seeds are rewritten.
+-- Everything below is idempotent while the version is open.
+-- ============================================================================
+
+ALTER TABLE ticket_categories ADD COLUMN IF NOT EXISTS development_only boolean NOT NULL DEFAULT false;
+
+-- The factory «General» is removed: nobody created it. It only goes away when no
+-- ticket or subcategory uses it.
+DO $$
+DECLARE
+    general_category bigint;
+BEGIN
+    SELECT id INTO general_category FROM ticket_categories
+     WHERE normalized = 'general' AND created_by_id IS NULL;
+
+    IF general_category IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM tickets WHERE category_id = general_category)
+       AND NOT EXISTS (SELECT 1 FROM ticket_subcategories WHERE category_id = general_category)
+    THEN
+        DELETE FROM ticket_categories WHERE id = general_category;
+    END IF;
+END $$;
+
+-- Tags: global (no category) or of a category, and development-only.
+ALTER TABLE ticket_tag_names ADD COLUMN IF NOT EXISTS category_id bigint;
+ALTER TABLE ticket_tag_names ADD COLUMN IF NOT EXISTS development_only boolean NOT NULL DEFAULT false;
+
+ALTER TABLE ticket_tag_names DROP CONSTRAINT IF EXISTS ticket_tag_names_scope_check;
+ALTER TABLE ticket_tag_names DROP CONSTRAINT IF EXISTS ticket_tag_names_system_id_fkey;
+ALTER TABLE ticket_tag_names DROP CONSTRAINT IF EXISTS ticket_tag_names_normalized_key;
+DROP INDEX IF EXISTS ticket_tag_names_global_unique;
+DROP INDEX IF EXISTS ticket_tag_names_system_unique;
+DROP INDEX IF EXISTS ticket_tag_names_support_unique;
+ALTER TABLE ticket_tag_names DROP COLUMN IF EXISTS scope;
+ALTER TABLE ticket_tag_names DROP COLUMN IF EXISTS system_id;
+
+-- Old tags become global: they may repeat the same normalized name across scopes.
+DELETE FROM ticket_tags
+WHERE tag_id IN (
+    SELECT n.id FROM ticket_tag_names n
+    WHERE n.category_id IS NULL
+      AND n.id <> (SELECT min(k.id) FROM ticket_tag_names k
+                    WHERE k.normalized = n.normalized AND k.category_id IS NULL)
+);
+DELETE FROM ticket_tag_names n
+WHERE n.category_id IS NULL
+  AND n.id <> (SELECT min(k.id) FROM ticket_tag_names k
+                WHERE k.normalized = n.normalized AND k.category_id IS NULL);
+
+ALTER TABLE ticket_tag_names DROP CONSTRAINT IF EXISTS ticket_tag_names_category_id_fkey;
+ALTER TABLE ticket_tag_names
+    ADD CONSTRAINT ticket_tag_names_category_id_fkey
+    FOREIGN KEY (category_id) REFERENCES ticket_categories (id) ON DELETE RESTRICT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ticket_tag_names_global_unique
+    ON ticket_tag_names (normalized) WHERE category_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS ticket_tag_names_category_unique
+    ON ticket_tag_names (category_id, normalized) WHERE category_id IS NOT NULL;
+
+-- Drop the old ticket and category columns.
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_classification_check;
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_system_id_fkey;
+DROP INDEX IF EXISTS tickets_system_id_idx;
+ALTER TABLE tickets DROP COLUMN IF EXISTS system_id;
+
+ALTER TABLE ticket_categories DROP CONSTRAINT IF EXISTS ticket_categories_system_id_fkey;
+DROP INDEX IF EXISTS ticket_categories_system_id_key;
+ALTER TABLE ticket_categories DROP COLUMN IF EXISTS system_id;
+
+DROP TABLE IF EXISTS systems;
+
+-- Classification of every ticket is its category; Development requires one with
+-- the development mark.
+ALTER TABLE tickets DROP CONSTRAINT IF EXISTS tickets_classification_check;
+ALTER TABLE tickets
+    ADD CONSTRAINT tickets_classification_check CHECK (category_id IS NOT NULL);
+
+CREATE OR REPLACE FUNCTION tickets_development_category_check() RETURNS trigger AS $$
+BEGIN
+    IF NEW.request_type = 'development' AND NEW.category_id IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM ticket_categories WHERE id = NEW.category_id AND development_only) THEN
+            RAISE EXCEPTION 'a development ticket requires a development category';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tickets_development_category ON tickets;
+CREATE TRIGGER tickets_development_category
+    BEFORE INSERT OR UPDATE OF request_type, category_id ON tickets
+    FOR EACH ROW EXECUTE FUNCTION tickets_development_category_check();
+
+-- A category tag only points at a category with the development mark.
+CREATE OR REPLACE FUNCTION ticket_tag_names_category_check() RETURNS trigger AS $$
+BEGIN
+    IF NEW.category_id IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM ticket_categories WHERE id = NEW.category_id AND development_only) THEN
+            RAISE EXCEPTION 'a category tag requires a development category';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS ticket_tag_names_category ON ticket_tag_names;
+CREATE TRIGGER ticket_tag_names_category
+    BEFORE INSERT OR UPDATE OF category_id ON ticket_tag_names
+    FOR EACH ROW EXECUTE FUNCTION ticket_tag_names_category_check();
+
+-- A category with tickets or category tags cannot lose the development mark.
+CREATE OR REPLACE FUNCTION ticket_categories_development_toggle_check() RETURNS trigger AS $$
+BEGIN
+    IF OLD.development_only AND NOT NEW.development_only THEN
+        IF EXISTS (SELECT 1 FROM tickets WHERE category_id = OLD.id)
+           OR EXISTS (SELECT 1 FROM ticket_tag_names WHERE category_id = OLD.id)
+        THEN
+            RAISE EXCEPTION 'a category in use cannot lose the development mark';
+        END IF;
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS ticket_categories_development_toggle ON ticket_categories;
+CREATE TRIGGER ticket_categories_development_toggle
+    BEFORE UPDATE OF development_only ON ticket_categories
+    FOR EACH ROW EXECUTE FUNCTION ticket_categories_development_toggle_check();
+
+COMMENT ON COLUMN ticket_categories.development_only IS
+    'Una categoría marcada como desarrollo no se ofrece en el alta del ticket principal de Incidente.';
+COMMENT ON COLUMN ticket_tag_names.category_id IS
+    'Nulo en una etiqueta global; con valor, la etiqueta solo se usa si el ticket tiene esa categoría.';
+COMMENT ON COLUMN ticket_tag_names.development_only IS
+    'Solo se ofrece en tickets de Desarrollo y en el trabajo interno; el principal de Incidente la ignora.';

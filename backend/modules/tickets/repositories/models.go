@@ -36,10 +36,8 @@ type Ticket struct {
 	State              string     `gorm:"column:state"`
 	Priority           string     `gorm:"column:priority"`
 	CriticalNotifiedAt *time.Time `gorm:"column:critical_notified_at"`
-	// The category is mandatory on Incident and nil on Development.
+	// The category is mandatory on both types; on Development it must carry the development mark.
 	CategoryID *int64 `gorm:"column:category_id"`
-	// SystemID is mandatory on Development and nil on Incident.
-	SystemID *int64 `gorm:"column:system_id"`
 	// The subcategory is optional: nil when the category has no subcategories. The composite
 	// foreign key guarantees that it belongs to `CategoryID` (docs/modules/tickets.md, section 2.3.2).
 	SubcategoryID *int64 `gorm:"column:subcategory_id"`
@@ -155,8 +153,8 @@ func (TicketObserver) TableName() string { return "ticket_observers" }
 type TicketCategory struct {
 	ID   int64  `gorm:"primaryKey"`
 	Name string `gorm:"column:name"`
-	// SystemID links a category owned by a Development system. Nil means a normal category.
-	SystemID *int64 `gorm:"column:system_id"`
+	// DevelopmentOnly hides the category from the creation of a main Incident ticket.
+	DevelopmentOnly bool `gorm:"column:development_only"`
 	// The name in lowercase and without accents: unique, and what prevents “Red” and “red” in the same catalog.
 	Normalized string `gorm:"column:normalized"`
 	// Retired means it stops being offered; the tickets that have it still show it.
@@ -202,10 +200,10 @@ type TicketTagName struct {
 	Tag string `gorm:"column:tag"`
 	// In lowercase and without accents: unique, and what prevents `red-wifi` and `Red-Wifi` in the catalog.
 	Normalized string `gorm:"column:normalized"`
-	// Scope separates support from development. Development global tags have no SystemID.
-	Scope string `gorm:"column:scope"`
-	// A nil SystemID is a global tag; with a value, it belongs to a Development system.
-	SystemID *int64 `gorm:"column:system_id"`
+	// A nil CategoryID is a global tag; with a value, it belongs to that development category.
+	CategoryID *int64 `gorm:"column:category_id"`
+	// DevelopmentOnly tags are offered only on Development and internal tickets.
+	DevelopmentOnly bool `gorm:"column:development_only"`
 	// **Nil can remain**: a tag can exist without anyone having created it by hand.
 	CreatedByID *int64    `gorm:"column:created_by_id"`
 	CreatedAt   time.Time `gorm:"column:created_at"`
@@ -263,14 +261,3 @@ type TicketType struct {
 func (TicketType) TableName() string { return "ticket_types" }
 
 // System is a Development system, with its own tags.
-type System struct {
-	ID          int64     `gorm:"primaryKey"`
-	Name        string    `gorm:"column:name"`
-	Normalized  string    `gorm:"column:normalized"`
-	Active      bool      `gorm:"column:active"`
-	CreatedByID *int64    `gorm:"column:created_by_id"`
-	CreatedAt   time.Time `gorm:"column:created_at"`
-	UpdatedAt   time.Time `gorm:"column:updated_at"`
-}
-
-func (System) TableName() string { return "systems" }
