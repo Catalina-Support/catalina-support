@@ -8,7 +8,11 @@ while [ "$#" -gt 0 ]; do
     *) shift ;;
   esac
 done
-file="/migrations/v1.0_dev_${language}.sql"
+case "$language" in
+  es) file="/migrations/v1.0_seed_es.sql" ;;
+  en) file="/migrations/v1.0_seed_en.sql" ;;
+  *) echo "unknown seed language: $language" >&2; exit 2 ;;
+esac
 [ -f "$file" ] || { echo "seed file not found: $file" >&2; exit 1; }
 export PGPASSWORD="${POSTGRES_PASSWORD:-}"
 psql -h "${POSTGRES_HOST:-database}" -p "${PGPORT:-5432}" -U "${POSTGRES_USER:-catalina_support}" -d "${POSTGRES_DB:-catalina_support}" -v ON_ERROR_STOP=1 -f "$file"

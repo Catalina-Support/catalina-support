@@ -458,8 +458,8 @@
 
             @if (ticket().requestType === 'development') {
               <div class="flex flex-wrap items-center gap-x-2">
-                <dt class="font-medium text-texto">{{ t().tickets.sistema }}:</dt>
-                <dd class="text-texto">{{ ticket().system?.name ?? '—' }}</dd>
+                <dt class="font-medium text-texto">{{ t().tickets.categoria }}:</dt>
+                <dd class="text-texto">{{ ticket().category?.name ?? '—' }}</dd>
               </div>
             } @else {
             <!--
@@ -609,7 +609,8 @@
                       [open]="showingLabels()"
                       [number]="ticket().number"
                       [labels]="labels()"
-                      [systemId]="ticket().system?.id ?? null"
+                      [categoryId]="ticket().category?.id ?? null"
+                      [allowDevelopment]="ticket().requestType === 'development'"
                       [working]="working()"
                       (closed)="showingLabels.set(false)"
                       (save)="saveLabels($event)"

@@ -46,22 +46,19 @@ type Catalog interface {
 	CreateSubcategory(subcategory repositories.TicketSubcategory) (repositories.TicketSubcategory, error)
 	UpdateSubcategory(subcategory repositories.TicketSubcategory) error
 	CountActiveSubcategories(categoryID int64) (int64, error)
-	ListTags(prefijo string, limit int) ([]repositories.TagWithAccount, error)
+	ListTags(prefijo string, limit int, allowDevelopment bool) ([]repositories.TagWithAccount, error)
 	// ListAllTags is the entire catalog, without a limit and by name: it is the maintenance listing, not the
 	// suggestions one (docs/modules/tickets.md, decision 72).
 	ListAllTags() ([]repositories.TagWithAccount, error)
-	ListSystemTags(systemID int64) ([]repositories.TagWithAccount, error)
-	CountSystemTags(systemID int64) (int64, error)
-	ListGlobalDevelopmentTags() ([]repositories.TagWithAccount, error)
+	ListCategoryTags(categoryID int64) ([]repositories.TagWithAccount, error)
+	CountCategoryTags(categoryID int64) (int64, error)
 	TagsByTicket(ticketID int64) ([]string, error)
 	TagsByTickets(ticketIDs []int64) (map[int64][]string, error)
-	ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, createdByID int64) error
+	ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, categoryID *int64, requestType string, createdByID int64) error
 	// The tag catalog: it is maintained like the category one, but a tag can exist without
 	// any ticket carrying it (docs/modules/tickets.md, decision 72).
-	TagNameByNormalized(normalized string) (repositories.TicketTagName, error)
-	TagNameBySystemNormalized(systemID int64, normalized string) (repositories.TicketTagName, error)
+	TagNameByNormalized(normalized string, categoryID *int64) (repositories.TicketTagName, error)
 	TagNameByID(id int64) (repositories.TicketTagName, error)
-	TagNameByGlobalDevelopmentNormalized(normalized string) (repositories.TicketTagName, error)
 	CreateTagName(name repositories.TicketTagName) (repositories.TicketTagName, error)
 	UpdateTagName(name repositories.TicketTagName) error
 	DeleteTagName(id int64) error
@@ -70,10 +67,10 @@ type Catalog interface {
 
 // Category is the category as it travels inside a ticket.
 type Category struct {
-	ID       int64
-	SystemID *int64
-	Name     string
-	Active   bool
+	ID              int64
+	DevelopmentOnly bool
+	Name            string
+	Active          bool
 }
 
 // CategoryWithCount is a catalog category with how many tickets use it.
@@ -101,9 +98,11 @@ type SubcategoryWithCount struct {
 
 // TagCount is a tag with how many tickets carry it.
 type TagCount struct {
-	ID      int64
-	Tag     string
-	Tickets int64
+	ID              int64
+	Tag             string
+	Tickets         int64
+	DevelopmentOnly bool
+	CategoryID      *int64
 }
 
 // acentos removes accents and the ñ. It is done with a table and not with Unicode normalization —which
@@ -253,7 +252,7 @@ func (s *Service) Categories(actor auth.Identity) ([]CategoryWithCount, error) {
 }
 
 // CreateCategory creates a new category: Support and the Administrator.
-func (s *Service) CreateCategory(name string, actor auth.Identity) (CategoryWithCount, error) {
+func (s *Service) CreateCategory(name string, developmentOnly bool, actor auth.Identity) (CategoryWithCount, error) {
 	if !canMantenerTheCatalog(actor) {
 		return CategoryWithCount{}, ErrCategoryForbidden
 	}
@@ -276,10 +275,11 @@ func (s *Service) CreateCategory(name string, actor auth.Identity) (CategoryWith
 	}
 
 	created, err := s.categories.CreateCategory(repositories.TicketCategory{
-		Name:        limpio,
-		Normalized:  normalizado,
-		Active:      true,
-		CreatedByID: creadorOfCatalog(actor),
+		Name:            limpio,
+		Normalized:      normalizado,
+		Active:          true,
+		DevelopmentOnly: developmentOnly,
+		CreatedByID:     creadorOfCatalog(actor),
 	})
 	if errors.Is(err, repositories.ErrCategoryDuplicate) {
 		return CategoryWithCount{}, ErrCategoryDuplicate
@@ -289,9 +289,10 @@ func (s *Service) CreateCategory(name string, actor auth.Identity) (CategoryWith
 	}
 
 	return CategoryWithCount{Category: Category{
-		ID:     created.ID,
-		Name:   created.Name,
-		Active: created.Active,
+		ID:              created.ID,
+		Name:            created.Name,
+		Active:          created.Active,
+		DevelopmentOnly: created.DevelopmentOnly,
 	}}, nil
 }
 
@@ -322,10 +323,6 @@ func (s *Service) RenameCategory(id int64, name string, actor auth.Identity) (Ca
 		return CategoryWithCount{}, translateCategory(err)
 	}
 
-	if category.SystemID != nil {
-		return CategoryWithCount{}, ErrCategoryLinkedToSystem
-	}
-
 	category.Name = limpio
 	category.Normalized = normalizado
 	if err := s.categories.UpdateCategory(category); err != nil {
@@ -350,10 +347,6 @@ func (s *Service) CategoryState(id int64, active bool, actor auth.Identity) (Cat
 		return CategoryWithCount{}, translateCategory(err)
 	}
 
-	if category.SystemID != nil {
-		return CategoryWithCount{}, ErrCategoryLinkedToSystem
-	}
-
 	if category.Active != active {
 		if active {
 			category.DeactivatedAt = nil
@@ -374,6 +367,48 @@ func (s *Service) CategoryState(id int64, active bool, actor auth.Identity) (Cat
 		if err := s.categories.UpdateCategory(category); err != nil {
 			return CategoryWithCount{}, err
 		}
+	}
+
+	return s.categoryWithAccount(id)
+}
+
+// CategoryDevelopment changes the development mark. It is only allowed while no ticket uses
+// the category and it has no tags of its own, because both would be left pointing at a mark
+// that no longer applies.
+func (s *Service) CategoryDevelopment(id int64, developmentOnly bool, actor auth.Identity) (CategoryWithCount, error) {
+	if !canMantenerTheCatalog(actor) {
+		return CategoryWithCount{}, ErrCategoryForbidden
+	}
+
+	category, err := s.categories.CategoryByID(id)
+	if err != nil {
+		return CategoryWithCount{}, translateCategory(err)
+	}
+
+	if category.DevelopmentOnly == developmentOnly {
+		return s.categoryWithAccount(id)
+	}
+
+	if !developmentOnly {
+		withCount, err := s.categories.CategoryWithCount(id)
+		if err != nil {
+			return CategoryWithCount{}, translateCategory(err)
+		}
+		if withCount.Tickets > 0 {
+			return CategoryWithCount{}, ErrCategoryInUse
+		}
+		tags, err := s.categories.CountCategoryTags(id)
+		if err != nil {
+			return CategoryWithCount{}, err
+		}
+		if tags > 0 {
+			return CategoryWithCount{}, ErrCategoryHasTags
+		}
+	}
+
+	category.DevelopmentOnly = developmentOnly
+	if err := s.categories.UpdateCategory(category); err != nil {
+		return CategoryWithCount{}, err
 	}
 
 	return s.categoryWithAccount(id)
@@ -527,60 +562,59 @@ func (s *Service) subcategoryToTicket(category repositories.TicketCategory, id *
 	return &subcategory, nil
 }
 
-// Tags returns the catalog tags. There are two different questions and therefore two paths:
-//
-// **Without `catalogCompleto` they are the suggestions**: at most ten, by usage, to offer while
-// typing. It is a dropdown, not a list, and with ten one chooses without searching.
-//
-// **With `catalogCompleto` it is the maintenance listing** (the “Categories and tags” screen): the
-// entire catalog, **without a limit and by name**, because a newly created tag that no
-// ticket carries must be viewable in order to maintain it, and by usage it would be left out of the first ten
-// (docs/modules/tickets.md, decision 72). Those that nobody carries also appear, with `tickets: 0`.
+// Tags returns the global tag catalog. Without `catalogCompleto` they are the suggestions: at most
+// ten, by usage, to offer while typing. With it, the whole catalog by name, including the tags no
+// ticket carries, because they have to be viewable to be maintained.
 func (s *Service) Tags(q string, catalogCompleto bool) ([]TagCount, error) {
 	filas, err := s.filasOfTags(q, catalogCompleto)
 	if err != nil {
 		return nil, err
 	}
-
-	tags := make([]TagCount, 0, len(filas))
-	for _, fila := range filas {
-		tags = append(tags, TagCount{ID: fila.ID, Tag: fila.Tag, Tickets: fila.Tickets})
-	}
-
-	return tags, nil
+	return toTagCounts(filas), nil
 }
 
-// filasOfTags chooses where the tags come from: the entire catalog or the ten suggestions.
+// CategoryTags returns the tags that belong to one development category.
+func (s *Service) CategoryTags(categoryID int64) ([]TagCount, error) {
+	filas, err := s.categories.ListCategoryTags(categoryID)
+	if err != nil {
+		return nil, err
+	}
+	return toTagCounts(filas), nil
+}
+
+func toTagCounts(filas []repositories.TagWithAccount) []TagCount {
+	tags := make([]TagCount, 0, len(filas))
+	for _, fila := range filas {
+		tags = append(tags, TagCount{
+			ID:              fila.ID,
+			Tag:             fila.Tag,
+			Tickets:         fila.Tickets,
+			DevelopmentOnly: fila.DevelopmentOnly,
+			CategoryID:      fila.CategoryID,
+		})
+	}
+	return tags
+}
+
 func (s *Service) filasOfTags(q string, catalogCompleto bool) ([]repositories.TagWithAccount, error) {
-	// The full listing does not filter by what is typed: it is the catalog, not a search.
 	if catalogCompleto {
 		return s.categories.ListAllTags()
 	}
 
 	var prefijo string
-
 	if strings.TrimSpace(q) != "" {
 		normalizada, err := NormalizeTag(q)
 		if err != nil {
-			// What is typed cannot be the beginning of any stored tag —it is normalized
-			// the same way when storing—, so there are no suggestions. It is not an error by whoever writes.
 			return []repositories.TagWithAccount{}, nil
 		}
-
 		prefijo = normalizada
 	}
 
-	return s.categories.ListTags(prefijo, MaxTagsSugeridas)
+	return s.categories.ListTags(prefijo, MaxTagsSugeridas, true)
 }
 
-// CreateTag creates a tag in the catalog, **even if no ticket carries it**
-// (docs/modules/tickets.md, decision 72).
-//
-// Support and the Administrator create it, like categories; Development does not either, because the catalog is
-// maintained by whoever maintains the category one (decision 73). The name is normalized, and from that come the
-// two keys that already existed: one that remains empty is `tickets.tag.required`, and one that exceeds the limit,
-// `tickets.tag.tooLong`.
-func (s *Service) CreateTag(name string, actor auth.Identity) (TagCount, error) {
+// CreateTag creates a global tag in the catalog, even if no ticket carries it.
+func (s *Service) CreateTag(name string, developmentOnly bool, actor auth.Identity) (TagCount, error) {
 	if !canMantenerTheCatalog(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
@@ -590,60 +624,83 @@ func (s *Service) CreateTag(name string, actor auth.Identity) (TagCount, error) 
 		return TagCount{}, err
 	}
 
-	// It is checked before writing so as to be able to say **“already exists”** and not the database error; the
-	// catalog's unique constraint stays behind, because two requests at once also collide.
-	_, err = s.categories.TagNameByNormalized(normalizada)
-	if err == nil {
+	if _, err := s.categories.TagNameByNormalized(normalizada, nil); err == nil {
 		return TagCount{}, ErrTagDuplicate
-	}
-	if !errors.Is(err, repositories.ErrTagNotFound) {
+	} else if !errors.Is(err, repositories.ErrTagNotFound) {
 		return TagCount{}, err
 	}
 
 	created, err := s.categories.CreateTagName(repositories.TicketTagName{
-		Scope:       repositories.TagScopeSupport,
-		Tag:         normalizada,
-		Normalized:  normalizada,
-		CreatedByID: creadorOfCatalog(actor),
+		Tag:             normalizada,
+		Normalized:      normalizada,
+		DevelopmentOnly: developmentOnly,
+		CreatedByID:     creadorOfCatalog(actor),
 	})
-	if errors.Is(err, repositories.ErrTagDuplicate) {
-		return TagCount{}, ErrTagDuplicate
-	}
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	// It is born without tickets: nobody may use it yet.
-	return TagCount{Tag: created.Tag, Tickets: 0}, nil
+	return TagCount{ID: created.ID, Tag: created.Tag, DevelopmentOnly: created.DevelopmentOnly}, nil
 }
 
-// RenameTag changes a tag's name **in the catalog**, and the change applies to **all
-// tickets that carry it** (docs/modules/tickets.md, decision 72): they only store the foreign key,
-// so renaming means changing this row and nothing else.
-//
-// The path's tag is normalized before looking it up, so `Red-Wifi` finds `red-wifi`. If
-// the new name normalizes to the same one —`red-wifi` → `Red-Wifi`— **it is valid and not a duplicate**: it is
-// renaming itself, and the comparison is by normalized name. If it collides with another tag,
-// `tickets.tag.duplicate`.
-func (s *Service) RenameTag(path string, nuevo string, actor auth.Identity) (TagCount, error) {
+// CreateCategoryTag creates a tag that belongs to one development category.
+func (s *Service) CreateCategoryTag(categoryID int64, name string, developmentOnly bool, actor auth.Identity) (TagCount, error) {
 	if !canMantenerTheCatalog(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
 
-	current, err := s.tagOfThePath(path)
+	category, err := s.categories.CategoryByID(categoryID)
+	if err != nil {
+		return TagCount{}, translateCategory(err)
+	}
+	if !category.DevelopmentOnly {
+		return TagCount{}, ErrTagCategory
+	}
+
+	normalizada, err := NormalizeTag(name)
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	normalizada, err := NormalizeTag(nuevo)
+	if _, err := s.categories.TagNameByNormalized(normalizada, &categoryID); err == nil {
+		return TagCount{}, ErrTagDuplicate
+	} else if !errors.Is(err, repositories.ErrTagNotFound) {
+		return TagCount{}, err
+	}
+
+	created, err := s.categories.CreateTagName(repositories.TicketTagName{
+		Tag:             normalizada,
+		Normalized:      normalizada,
+		CategoryID:      &categoryID,
+		DevelopmentOnly: developmentOnly,
+		CreatedByID:     creadorOfCatalog(actor),
+	})
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	// The collision is only checked if the tag really changes: renaming itself, even if
-	// the case changes, is not a duplicate.
+	return TagCount{ID: created.ID, Tag: created.Tag, DevelopmentOnly: created.DevelopmentOnly, CategoryID: created.CategoryID}, nil
+}
+
+// UpdateTag renames a tag and sets its development mark. The name applies to every ticket that
+// carries it, because the ticket only stores the foreign key.
+func (s *Service) UpdateTag(id int64, name string, developmentOnly bool, actor auth.Identity) (TagCount, error) {
+	if !canMantenerTheCatalog(actor) {
+		return TagCount{}, ErrTagForbidden
+	}
+
+	current, err := s.categories.TagNameByID(id)
+	if err != nil {
+		return TagCount{}, ErrTagNotFound
+	}
+
+	normalizada, err := NormalizeTag(name)
+	if err != nil {
+		return TagCount{}, err
+	}
+
 	if normalizada != current.Normalized {
-		existing, err := s.categories.TagNameByNormalized(normalizada)
+		existing, err := s.categories.TagNameByNormalized(normalizada, current.CategoryID)
 		if err == nil && existing.ID != current.ID {
 			return TagCount{}, ErrTagDuplicate
 		}
@@ -654,6 +711,7 @@ func (s *Service) RenameTag(path string, nuevo string, actor auth.Identity) (Tag
 
 	current.Tag = normalizada
 	current.Normalized = normalizada
+	current.DevelopmentOnly = developmentOnly
 	if err := s.categories.UpdateTagName(current); err != nil {
 		return TagCount{}, err
 	}
@@ -663,46 +721,22 @@ func (s *Service) RenameTag(path string, nuevo string, actor auth.Identity) (Tag
 		return TagCount{}, err
 	}
 
-	return TagCount{Tag: current.Tag, Tickets: total}, nil
+	return TagCount{ID: current.ID, Tag: current.Tag, Tickets: total, DevelopmentOnly: current.DevelopmentOnly, CategoryID: current.CategoryID}, nil
 }
 
-// DeleteTag retires a tag from the catalog **and removes it from all its tickets** (docs/modules/
-// tickets.md, decision 72). It is **Administrator-only** (decision 73), because it touches all
-// tickets that carry it.
-func (s *Service) DeleteTag(path string, actor auth.Identity) error {
+// DeleteTag retires a tag from the catalog and removes it from all its tickets.
+func (s *Service) DeleteTag(id int64, actor auth.Identity) error {
 	if !actor.IsAdministrator() {
 		return ErrTagForbidden
 	}
 
-	tag, err := s.tagOfThePath(path)
+	tag, err := s.categories.TagNameByID(id)
 	if err != nil {
-		return err
+		return ErrTagNotFound
 	}
 
-	// Ticket rows go with it through the foreign key's `ON DELETE CASCADE`: there is no
-	// need to delete them one by one, and no tag can be left pointing to something that no longer exists.
 	return s.categories.DeleteTagName(tag.ID)
 }
-
-// tagOfThePath looks for the tag that the path brings, **normalizing it first**: the name travels as
-// it is written and what is stored is its normalized form. One that normalizes to nothing does not exist.
-func (s *Service) tagOfThePath(path string) (repositories.TicketTagName, error) {
-	normalizada, err := NormalizeTag(path)
-	if err != nil {
-		return repositories.TicketTagName{}, ErrTagNotFound
-	}
-
-	tag, err := s.categories.TagNameByNormalized(normalizada)
-	if errors.Is(err, repositories.ErrTagNotFound) {
-		return repositories.TicketTagName{}, ErrTagNotFound
-	}
-	if err != nil {
-		return repositories.TicketTagName{}, err
-	}
-
-	return tag, nil
-}
-
 // categoryToTicket validates the category that arrives when creating or editing a ticket: **mandatory**, from the
 // catalog, and active. The three keys are different on purpose, because they are three different things: you did not
 // set it, it does not exist, or it is retired (decisions 65 and 66).
@@ -735,7 +769,7 @@ func (s *Service) categoryWithAccount(id int64) (CategoryWithCount, error) {
 // toCategoryWithCount translates the repository row into what travels through the API.
 func toCategoryWithCount(fila repositories.CategoryWithAccount) CategoryWithCount {
 	return CategoryWithCount{
-		Category: Category{ID: fila.ID, SystemID: fila.SystemID, Name: fila.Name, Active: fila.Active},
+		Category: Category{ID: fila.ID, DevelopmentOnly: fila.DevelopmentOnly, Name: fila.Name, Active: fila.Active},
 		Tickets:  fila.Tickets,
 	}
 }
@@ -807,7 +841,7 @@ func toCategory(category repositories.TicketCategory) *Category {
 	if category.ID == 0 {
 		return nil
 	}
-	return &Category{ID: category.ID, Name: category.Name, Active: category.Active}
+	return &Category{ID: category.ID, Name: category.Name, Active: category.Active, DevelopmentOnly: category.DevelopmentOnly}
 }
 
 // categoriesOf reads several categories at once and leaves them ready to attach to a ticket list.

@@ -7,7 +7,7 @@ const VIEWS = [
   "/dashboard",
   "/users",
   "/settings",
-  "/systems",
+  "/tags",
   "/tickets/categories",
   "/mail",
 ];

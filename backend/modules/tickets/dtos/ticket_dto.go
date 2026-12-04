@@ -14,7 +14,6 @@ import (
 // phone (docs/incident-flow.md, section 3.2).
 type CreateTicketRequest struct {
 	RequestType string `json:"requestType"`
-	SystemID    *int64 `json:"systemId"`
 	Subject     string `json:"subject"`
 	Description string `json:"description"`
 	Priority    string `json:"priority"`
@@ -59,7 +58,6 @@ type AssignRequest struct {
 type ReclassifyRequest struct {
 	RequestType   string `json:"requestType"`
 	Reason        string `json:"reason"`
-	SystemID      *int64 `json:"systemId"`
 	CategoryID    *int64 `json:"categoryId"`
 	SubcategoryID *int64 `json:"subcategoryId"`
 }
@@ -167,7 +165,6 @@ type TicketResponse struct {
 	Internal bool   `json:"internal"`
 
 	RequestType string          `json:"requestType"`
-	System      *SystemResponse `json:"system,omitempty"`
 	SLA         *SLAResponse    `json:"sla,omitempty"`
 	// PreviousTicket and ReclassifiedTo link a reclassification.
 	PreviousTicket *TicketLinkResponse `json:"previousTicket,omitempty"`
@@ -317,7 +314,8 @@ type TicketsResponse struct {
 
 // CategoryRequest is the body for creating and renaming a category.
 type CategoryRequest struct {
-	Name string `json:"name"`
+	Name            string `json:"name"`
+	DevelopmentOnly bool   `json:"developmentOnly"`
 }
 
 // CategoryStateRequest retires or restores a category: `active` to `false` retires it.
@@ -327,10 +325,10 @@ type CategoryStateRequest struct {
 
 // CategoryResponse is a category as it travels inside a ticket.
 type CategoryResponse struct {
-	ID       int64  `json:"id"`
-	SystemID *int64 `json:"systemId,omitempty"`
-	Name     string `json:"name"`
-	Active   bool   `json:"active"`
+	ID              int64  `json:"id"`
+	DevelopmentOnly bool   `json:"developmentOnly"`
+	Name            string `json:"name"`
+	Active          bool   `json:"active"`
 }
 
 // CategoryCatalogResponse is a catalog category, with how many tickets use it: it is the count
@@ -386,13 +384,18 @@ type CategoryEnvelope struct {
 // the catalog returns when creating or renaming it. **Zero is a valid number**: a tag can
 // exist without any ticket carrying it (docs/modules/tickets.md, decision 72).
 type TagResponse struct {
-	Tag     string `json:"tag"`
-	Tickets int64  `json:"tickets"`
+	ID              int64  `json:"id"`
+	Tag             string `json:"tag"`
+	Tickets         int64  `json:"tickets"`
+	DevelopmentOnly bool   `json:"developmentOnly"`
+	CategoryID      *int64 `json:"categoryId,omitempty"`
 }
 
 // TagRequest is the body for creating and renaming a tag.
 type TagRequest struct {
-	Tag string `json:"tag"`
+	Tag             string `json:"tag"`
+	DevelopmentOnly bool   `json:"developmentOnly"`
+	CategoryID      *int64 `json:"categoryId,omitempty"`
 }
 
 // TagsResponse are the catalog tags.
@@ -468,7 +471,6 @@ func NewTicketResponse(ticket services.Ticket) TicketResponse {
 		Number:              ticket.Number,
 		Internal:            ticket.Internal,
 		RequestType:         ticket.RequestType,
-		System:              NewSystemResponse(ticket.System),
 		SLA:                 NewSLAResponse(ticket.SLA),
 		PreviousTicket:      newTicketLink(ticket.PreviousTicket),
 		ReclassifiedTo:      newTicketLink(ticket.ReclassifiedTo),
@@ -638,7 +640,7 @@ func NewCategoryResponse(category *services.Category) *CategoryResponse {
 		return nil
 	}
 
-	return &CategoryResponse{ID: category.ID, SystemID: category.SystemID, Name: category.Name, Active: category.Active}
+	return &CategoryResponse{ID: category.ID, DevelopmentOnly: category.DevelopmentOnly, Name: category.Name, Active: category.Active}
 }
 
 // NewCategoryCatalogResponse translates a catalog category with its ticket count.
@@ -650,10 +652,10 @@ func NewCategoryCatalogResponse(category services.CategoryWithCount) CategoryCat
 
 	return CategoryCatalogResponse{
 		CategoryResponse: CategoryResponse{
-			ID:       category.ID,
-			SystemID: category.SystemID,
-			Name:     category.Name,
-			Active:   category.Active,
+			ID:              category.ID,
+			DevelopmentOnly: category.DevelopmentOnly,
+			Name:            category.Name,
+			Active:          category.Active,
 		},
 		Tickets:       category.Tickets,
 		Subcategories: subcategories,
@@ -701,7 +703,7 @@ func NewCategoriesResponse(categories []services.CategoryWithCount) CategoriesRe
 func NewTagsResponse(tags []services.TagCount) TagsResponse {
 	response := TagsResponse{Tags: make([]TagResponse, 0, len(tags))}
 	for _, tag := range tags {
-		response.Tags = append(response.Tags, TagResponse{Tag: tag.Tag, Tickets: tag.Tickets})
+		response.Tags = append(response.Tags, NewTagResponse(tag))
 	}
 
 	return response
@@ -709,7 +711,13 @@ func NewTagsResponse(tags []services.TagCount) TagsResponse {
 
 // NewTagResponse translates a catalog tag, with its ticket count.
 func NewTagResponse(tag services.TagCount) TagResponse {
-	return TagResponse{Tag: tag.Tag, Tickets: tag.Tickets}
+	return TagResponse{
+		ID:              tag.ID,
+		Tag:             tag.Tag,
+		Tickets:         tag.Tickets,
+		DevelopmentOnly: tag.DevelopmentOnly,
+		CategoryID:      tag.CategoryID,
+	}
 }
 
 // tags leaves the list as a JSON array: empty is `[]` and not `null`, so that the screen does not
@@ -731,39 +739,6 @@ func newTicketLink(link *services.TicketLink) *TicketLinkResponse {
 
 func NewTicketTypeResponse(t services.TicketTypeInfo) TicketTypeResponse {
 	return TicketTypeResponse{Code: t.Code, Prefix: t.Prefix, Active: t.Active, IsDefault: t.IsDefault}
-}
-
-type SystemResponse struct {
-	ID           int64  `json:"id"`
-	Name         string `json:"name"`
-	CategoryID   *int64 `json:"categoryId,omitempty"`
-	CategoryName string `json:"categoryName,omitempty"`
-}
-
-func NewSystemResponse(s *services.System) *SystemResponse {
-	if s == nil {
-		return nil
-	}
-	return &SystemResponse{ID: s.ID, Name: s.Name}
-}
-
-type SystemRequest struct {
-	Name   string `json:"name"`
-	Active bool   `json:"active"`
-}
-
-type SystemTagResponse struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Tickets int64  `json:"tickets"`
-}
-
-type SystemTagsResponse struct {
-	Tags []SystemTagResponse `json:"tags"`
-}
-
-type SystemListResponse struct {
-	Systems []SystemResponse `json:"systems"`
 }
 
 type SLAResponse struct {

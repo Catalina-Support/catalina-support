@@ -513,17 +513,6 @@ func run() error {
 	// The list of possible assignees: provided by `tickets` so the screen does not have to call
 	// `/api/users` (docs/architecture.md, section 4).
 	mux.Handle("GET /api/tickets/assignees", authenticated(http.HandlerFunc(ticketsController.Assignees)))
-	mux.Handle("GET /api/systems/global-tags", authenticated(http.HandlerFunc(ticketsController.GlobalDevelopmentTags)))
-	mux.Handle("POST /api/systems/global-tags", authenticated(http.HandlerFunc(ticketsController.CreateGlobalDevelopmentTag)))
-	mux.Handle("PATCH /api/systems/global-tags/{id}", authenticated(http.HandlerFunc(ticketsController.RenameGlobalDevelopmentTag)))
-	mux.Handle("DELETE /api/systems/global-tags/{id}", authenticated(http.HandlerFunc(ticketsController.DeleteGlobalDevelopmentTag)))
-	mux.Handle("GET /api/systems", authenticated(http.HandlerFunc(ticketsController.Systems)))
-	mux.Handle("POST /api/systems", authenticated(http.HandlerFunc(ticketsController.CreateSystem)))
-	mux.Handle("PATCH /api/systems/{id}", authenticated(http.HandlerFunc(ticketsController.UpdateSystem)))
-	mux.Handle("GET /api/systems/{id}/tags", authenticated(http.HandlerFunc(ticketsController.SystemTags)))
-	mux.Handle("POST /api/systems/{id}/tags", authenticated(http.HandlerFunc(ticketsController.CreateSystemTag)))
-	mux.Handle("PATCH /api/systems/tags/{id}", authenticated(http.HandlerFunc(ticketsController.RenameSystemTag)))
-	mux.Handle("DELETE /api/systems/tags/{id}", authenticated(http.HandlerFunc(ticketsController.DeleteSystemTag)))
 	mux.Handle("GET /api/tickets/types", authenticated(http.HandlerFunc(ticketsController.TicketTypes)))
 	mux.Handle("PUT /api/tickets/types", admin(http.HandlerFunc(ticketsController.UpdateTicketTypes)))
 	mux.Handle("GET /api/tickets/{number}", authenticated(http.HandlerFunc(ticketsController.Show)))
@@ -552,13 +541,11 @@ func run() error {
 	mux.Handle("PATCH /api/tickets/subcategories/{id}", admin(http.HandlerFunc(ticketsController.RenameSubcategory)))
 	mux.Handle("POST /api/tickets/subcategories/{id}/state", admin(http.HandlerFunc(ticketsController.SubcategoryState)))
 	mux.Handle("GET /api/tickets/tags", authenticated(http.HandlerFunc(ticketsController.Tags)))
-	// Tag maintenance: the catalog is created, renamed —and the change applies to all
-	// tickets that carry it— and retired —and removed from them— (docs/modules/tickets.md, decision
-	// 72). The route's `{tag}` is the normalized name, which is unique in the catalog, and it goes in a
-	// segment: a tag never contains a slash, so it does not swallow any part of the route.
+	// Global tag maintenance: created, renamed —the change applies to every ticket that carries
+	// it— and retired —removed from them— (docs/modules/tickets.md, decision 72).
 	mux.Handle("POST /api/tickets/tags", admin(http.HandlerFunc(ticketsController.CreateTag)))
-	mux.Handle("PATCH /api/tickets/tags/{tag}", admin(http.HandlerFunc(ticketsController.RenameTag)))
-	mux.Handle("DELETE /api/tickets/tags/{tag}", admin(http.HandlerFunc(ticketsController.DeleteTag)))
+	mux.Handle("PATCH /api/tickets/tags/{id}", admin(http.HandlerFunc(ticketsController.RenameTag)))
+	mux.Handle("DELETE /api/tickets/tags/{id}", admin(http.HandlerFunc(ticketsController.DeleteTag)))
 	// Observers are added in two ways —a mention in a comment or the button on the ticket
 	// panel since 2026-09-28— and both leave the same result. Adding and removing are for Support and Development
 	// (decision 63), and the service checks both: who is asking and whether the account is valid.

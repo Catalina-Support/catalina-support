@@ -59,8 +59,6 @@ type Filters struct {
 	// `watching` (what I observe), or empty (everything of mine). Without `Mine` it does nothing, because “Main
 	// tickets” and “Internal tickets” are the list of everything and not an inbox view.
 	View string
-	// SystemID limits to the tickets of a Development system.
-	SystemID *int64
 	// CategoryID limits to one catalog category, by its identifier: it is the category chip
 	// (docs/modules/tickets.md, decision 68). On an internal ticket it filters by its main ticket's, which is
 	// the one it inherits when read.
@@ -105,7 +103,6 @@ type CreateTicketInput struct {
 	State            string
 	Priority         string
 	CategoryID       *int64
-	SystemID         *int64
 	// SubcategoryID is optional: nil when the category has no subcategories.
 	SubcategoryID *int64
 	RequesterID   int64
@@ -170,7 +167,6 @@ func (r *TicketRepository) CreateTicket(tx *gorm.DB, input CreateTicketInput) (T
 		State:            input.State,
 		Priority:         input.Priority,
 		CategoryID:       input.CategoryID,
-		SystemID:         input.SystemID,
 		SubcategoryID:    input.SubcategoryID,
 		RequesterID:      input.RequesterID,
 		CreatedByID:      input.CreatedByID,
@@ -504,9 +500,6 @@ func withFiltersOfTicket(consulta *gorm.DB, filters Filters) *gorm.DB {
 
 	// **The category is filtered with its chip** (docs/modules/tickets.md, decision 68), by identifier:
 	// it is what the screen sends when it is pressed.
-	if filters.SystemID != nil {
-		consulta = consulta.Where("system_id = ?", *filters.SystemID)
-	}
 	if filters.CategoryID != nil {
 		consulta = consulta.Where("category_id = ?", *filters.CategoryID)
 	}
@@ -654,9 +647,6 @@ func withFiltersOfInternal(consulta *gorm.DB, filters Filters) *gorm.DB {
 	}
 
 	// The internal ticket's category and tag are **the main ticket's** (decision 67).
-	if filters.SystemID != nil {
-		consulta = consulta.Where("tickets.system_id = ?", *filters.SystemID)
-	}
 	if filters.CategoryID != nil {
 		consulta = consulta.Where("tickets.category_id = ?", *filters.CategoryID)
 	}

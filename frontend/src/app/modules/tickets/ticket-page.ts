@@ -23,7 +23,6 @@ import {
   type DetailOfTicket,
   type TicketType,
 } from './tickets.service';
-import { SystemsService, type System } from '../../shared/services/systems.service';
 
 /** The three ways to look at a detail with an internal ticket. */
 type VariantOfView = 'principal' | 'losdos' | 'interno';
@@ -61,7 +60,6 @@ export class TicketPage implements OnInit, OnDestroy {
   readonly number = input.required<string>();
 
   private readonly tickets = inject(TicketsService);
-  private readonly systems = inject(SystemsService);
   private readonly texts = inject(TranslationService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
@@ -101,9 +99,7 @@ export class TicketPage implements OnInit, OnDestroy {
   protected readonly reclassifyType = signal('');
   protected readonly reclassifyReason = signal('');
   protected readonly reclassifyTypes = signal<readonly TicketType[]>([]);
-  protected readonly reclassifySystem = signal('');
   protected readonly reclassifyCategory = signal('');
-  protected readonly systemList = signal<readonly System[]>([]);
 
   /** The main ticket cannot be closed while its internal one is not resolved. */
   protected readonly closureBlocked = computed(() => {
@@ -310,10 +306,9 @@ export class TicketPage implements OnInit, OnDestroy {
 
   protected async openReclassification(): Promise<void> {
     try {
-      const [response, categories, systemList] = await Promise.all([
+      const [response, categories] = await Promise.all([
         this.tickets.types(),
         this.tickets.categories(),
-        this.systems.systemList(),
       ]);
       const current = this.main()?.ticket.requestType ?? 'incident';
       const others = response.types.filter((t) => t.active && t.code !== current);
@@ -346,8 +341,12 @@ export class TicketPage implements OnInit, OnDestroy {
         disabled: true,
       },
       ...this.categories()
-        .filter(
-          (c) => c.active && (this.reclassifyType() !== 'development' || c.systemId !== undefined),
+        .filter((c) =>
+          c.active
+            ? this.reclassifyType() === 'development'
+              ? c.developmentOnly === true
+              : c.developmentOnly !== true
+            : false,
         )
         .map((c) => ({ value: String(c.id), label: c.name, group: this.t().tickets.categoria })),
     ];

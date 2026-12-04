@@ -195,7 +195,7 @@ recovery batches, so they are not part of the single-row pattern.
 **The migration** (`backend/migrations/v1.0.sql`) creates the five tables and **seeds their single row**
 with the factory values of section 2, so that the application starts without going through the configuration
 screen. **The installation name is one more column of that same table**, and the
-accounts and tickets used in development go in `backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`,
+accounts and tickets used in development go in `backend/migrations/v1.0_seed_en.sql` or `backend/migrations/v1.0_seed_es.sql`,
 the sample data file applied only in development with `scripts/dev-seed-en.sh` or `scripts/dev-seed-es.sh`
 (`docs/environments.md`, sections 3.3 and 5).
 

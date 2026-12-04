@@ -90,8 +90,13 @@ async function ticketDePrueba(
   });
   expect(catalogo.status(), await catalogo.text()).toBe(200);
 
-  const { categories } = (await catalogo.json()) as { categories: { id: number; name: string }[] };
-  const categoria = categories.find((c) => c.name === 'General') ?? categories[0]!;
+  const { categories } = (await catalogo.json()) as {
+    categories: { id: number; name: string; developmentOnly?: boolean }[];
+  };
+  const categoria =
+    categories.find((c) => c.name === 'General') ??
+    categories.find((c) => !c.developmentOnly) ??
+    categories[0]!;
 
   const respuesta = await request.post('/api/tickets', {
     headers: { Authorization: `Bearer ${token}` },
@@ -2144,8 +2149,8 @@ test.describe('Categories and tags', () => {
     await expect(page).toHaveURL(/\/tickets\/categories$/);
     await expect(page.getByRole('heading', { name: 'Clasificación' })).toBeVisible();
 
-    // Sistemas is no longer repeated inside Clasificación: it lives in its own module.
-    await expect(page.getByRole('main').getByRole('link', { name: 'Sistemas' })).toHaveCount(0);
+    // Tags live in their own module; Classification only maintains categories.
+    await expect(page.getByRole('main').getByRole('link', { name: 'Etiquetas' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Nueva categoría' }).click();
     await page.locator('#nueva-categoria').fill(nombre);

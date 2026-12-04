@@ -10,7 +10,7 @@ func TestDiscoverOnlyStrictProductionMigrationsInFeaturePatchOrder(t *testing.T)
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"v1.0.sql": "SELECT 10", "v1.10.sql": "SELECT 10", "v2.0.sql": "SELECT 20",
-		"v1.0_dev_en.sql": "DELETE FROM users", "v1.0_dev_es.sql": "DELETE FROM users",
+		"v1.0_seed_en.sql": "DELETE FROM users", "v1.0_seed_es.sql": "DELETE FROM users",
 		"notes.sql": "SELECT 1",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {

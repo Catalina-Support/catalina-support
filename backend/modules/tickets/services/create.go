@@ -14,7 +14,6 @@ import (
 // CreateInput is what arrives to create a ticket.
 type CreateInput struct {
 	RequestType string
-	SystemID    *int64
 	Subject     string
 	Description string
 	Priority    string
@@ -95,13 +94,12 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 	var (
 		category    repositories.TicketCategory
 		subcategory *repositories.TicketSubcategory
-		system      *repositories.System
 	)
 	var categoryID *int64
 	if input.CategoryID > 0 {
 		categoryID = &input.CategoryID
 	}
-	category, system, err = s.categoryForRequest(kind.Code, categoryID, input.SystemID)
+	category, err = s.categoryForRequest(kind.Code, categoryID)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -172,7 +170,6 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 			State:         repositories.StateNew,
 			Priority:      priority,
 			CategoryID:    idOfCategoryPtr(category, true),
-			SystemID:      idOfSystem(system),
 			SubcategoryID: idOfSubcategory(subcategory),
 			RequesterID:   requester.ID,
 			CreatedByID:   actor.ID,
@@ -192,7 +189,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 
 		// **Tags are stored with the ticket**, in the same transaction: a ticket with a
 		// tag but without its row would be two truths.
-		if err := s.categories.ReplaceTags(tx, ticket.ID, tags, actor.ID); err != nil {
+		if err := s.categories.ReplaceTags(tx, ticket.ID, tags, idOfCategoryPtr(category, false), kind.Code, actor.ID); err != nil {
 			return err
 		}
 
@@ -271,7 +268,6 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 			State:       ticket.State,
 			Priority:    ticket.Priority,
 			Category:    toCategory(category),
-			System:      toSystem(system),
 			Subcategory: toSubcategoryOf(subcategory),
 			Tags:        tags,
 			Requester:   &requester,
@@ -454,38 +450,24 @@ func idOf(account *auth.Account) *int64 {
 	return &account.ID
 }
 
-// categoryForRequest resolves the category chosen by the requester and, for Development,
-// the system it belongs to. The old systemId-only payload remains accepted as a fallback.
-func (s *Service) categoryForRequest(kind string, categoryID, systemID *int64) (repositories.TicketCategory, *repositories.System, error) {
-	var category repositories.TicketCategory
-	if categoryID != nil {
-		found, err := s.categoryToTicket(*categoryID)
-		if err != nil {
-			return repositories.TicketCategory{}, nil, err
-		}
-		category = found
-	} else if kind == "development" && systemID != nil {
-		var found repositories.TicketCategory
-		if err := s.tickets.DB().Where("system_id = ?", *systemID).First(&found).Error; err != nil {
-			return repositories.TicketCategory{}, nil, ErrCategoryRequired
-		}
-		if !found.Active {
-			return repositories.TicketCategory{}, nil, ErrCategoryInactive
-		}
-		category = found
-	} else {
-		return repositories.TicketCategory{}, nil, ErrCategoryRequired
+// categoryForRequest resolves the category chosen by the requester. Development only accepts a
+// category with the development mark; a main Incident only accepts one without it.
+func (s *Service) categoryForRequest(kind string, categoryID *int64) (repositories.TicketCategory, error) {
+	if categoryID == nil {
+		return repositories.TicketCategory{}, ErrCategoryRequired
 	}
 
-	if kind != "development" {
-		return category, nil, nil
-	}
-	if category.SystemID == nil {
-		return repositories.TicketCategory{}, nil, ErrSystemRequired
-	}
-	system, err := s.systemActive(*category.SystemID)
+	category, err := s.categoryToTicket(*categoryID)
 	if err != nil {
-		return repositories.TicketCategory{}, nil, err
+		return repositories.TicketCategory{}, err
 	}
-	return category, &system, nil
+
+	if kind == "development" && !category.DevelopmentOnly {
+		return repositories.TicketCategory{}, ErrCategoryDevelopment
+	}
+	if kind != "development" && category.DevelopmentOnly {
+		return repositories.TicketCategory{}, ErrCategoryDevelopment
+	}
+
+	return category, nil
 }

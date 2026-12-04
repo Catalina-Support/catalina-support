@@ -23,7 +23,6 @@ import {
   type Subcategory,
   type TicketType,
 } from './tickets.service';
-import { SystemsService, type System } from '../../shared/services/systems.service';
 
 /**
  * Ticket creation: **subject, category and description, with the attachments inside**.
@@ -56,7 +55,6 @@ import { SystemsService, type System } from '../../shared/services/systems.servi
 })
 export class NewTicketPage implements OnInit {
   private readonly tickets = inject(TicketsService);
-  private readonly systems = inject(SystemsService);
   private readonly texts = inject(TranslationService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
@@ -75,10 +73,6 @@ export class NewTicketPage implements OnInit {
   protected readonly categoryChosen = signal('');
   protected readonly subcategoryChosen = signal('');
   protected readonly loadingCategories = signal(true);
-
-  protected readonly systemList = signal<readonly System[]>([]);
-  protected readonly systemChosen = signal('');
-  protected readonly loadingSystemList = signal(true);
 
   /** The description editor, which is what has the text and its files. */
   private readonly descriptionEditor = viewChild<EditorWithAttachments>('descriptionEditor');
@@ -99,10 +93,10 @@ export class NewTicketPage implements OnInit {
     this.categories().filter((category) => category.active),
   );
 
-  /** Development only accepts categories owned by a system; Incident accepts all active ones. */
+  /** Development only accepts categories with the development mark; Incident only the others. */
   protected readonly categoriesForCreation = computed(() =>
-    this.categoriesActive().filter(
-      (category) => !this.isDevelopment() || category.systemId !== undefined,
+    this.categoriesActive().filter((category) =>
+      this.isDevelopment() ? category.developmentOnly === true : category.developmentOnly !== true,
     ),
   );
 
@@ -121,15 +115,10 @@ export class NewTicketPage implements OnInit {
   /** Whether a ticket can be created: **without any active category, no** (decision 65). */
   protected readonly isDevelopment = computed(() => this.typeChosen() === 'development');
 
-  protected readonly systemListActive = computed(() =>
-    this.systemList().filter((system) => system.active !== false),
-  );
-
   protected readonly canCreateTicket = computed(() => this.categoriesForCreation().length > 0);
 
   ngOnInit(): void {
     void this.loadCategories();
-    void this.loadSystemList();
     void this.loadTypes();
   }
 
@@ -159,23 +148,6 @@ export class NewTicketPage implements OnInit {
     this.categoryChosen.set('');
     this.subcategoryChosen.set('');
     this.message.set(null);
-  }
-
-  protected optionsOfSystem(): readonly SelectOption[] {
-    const texts = this.t();
-    return [
-      {
-        value: '',
-        label: texts.tickets.elegirSistema,
-        group: texts.tickets.sistema,
-        disabled: true,
-      },
-      ...this.systemListActive().map((system) => ({
-        value: String(system.id),
-        label: system.name,
-        group: texts.tickets.sistema,
-      })),
-    ];
   }
 
   protected t() {
@@ -360,21 +332,6 @@ export class NewTicketPage implements OnInit {
       if (preferred) this.typeChosen.set(preferred.code);
     } catch {
       // The backend decides the default type if the list cannot be loaded.
-    }
-  }
-
-  private async loadSystemList(): Promise<void> {
-    const role = this.session.user()?.role;
-    if (role !== 'development' && role !== 'administrator') {
-      this.loadingSystemList.set(false);
-      return;
-    }
-    try {
-      this.systemList.set((await this.systems.systemList()).systems);
-    } catch {
-      this.systemList.set([]);
-    } finally {
-      this.loadingSystemList.set(false);
     }
   }
 

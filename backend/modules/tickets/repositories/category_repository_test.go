@@ -268,7 +268,7 @@ func TestTagsOfATicket(t *testing.T) {
 	uno := prefijo + "uno"
 	two := prefijo + "dos"
 
-	if err := categories.ReplaceTags(tx, ticket, []string{two, uno}, user); err != nil {
+	if err := categories.ReplaceTags(tx, ticket, []string{uno, two}, nil, "incident", user); err != nil {
 		t.Fatalf("ReplaceTags falló: %v", err)
 	}
 
@@ -281,7 +281,7 @@ func TestTagsOfATicket(t *testing.T) {
 	}
 
 	// The list for suggestions: with a prefix, the ones that start with it; without a prefix, the most used.
-	sugeridas, err := categories.ListTags(prefijo, 10)
+	sugeridas, err := categories.ListTags(prefijo, 10, true)
 	if err != nil {
 		t.Fatalf("ListTags falló: %v", err)
 	}
@@ -305,7 +305,7 @@ func TestTagsOfATicket(t *testing.T) {
 
 	// Replacing leaves **exactly** the requested ones: the one that is not there leaves the ticket —but its
 	// tag remains in the catalog, to be used again—.
-	if err := categories.ReplaceTags(tx, ticket, []string{uno}, user); err != nil {
+	if err := categories.ReplaceTags(tx, ticket, []string{uno}, nil, "incident", user); err != nil {
 		t.Fatalf("ReplaceTags falló: %v", err)
 	}
 
@@ -318,7 +318,7 @@ func TestTagsOfATicket(t *testing.T) {
 	}
 
 	// The one that was removed from the ticket remains in the catalog, with zero tickets.
-	sugeridas, err = categories.ListTags(two, 10)
+	sugeridas, err = categories.ListTags(two, 10, true)
 	if err != nil {
 		t.Fatalf("ListTags falló: %v", err)
 	}
@@ -327,7 +327,7 @@ func TestTagsOfATicket(t *testing.T) {
 	}
 
 	// And emptying the list removes them all.
-	if err := categories.ReplaceTags(tx, ticket, nil, user); err != nil {
+	if err := categories.ReplaceTags(tx, ticket, nil, nil, "incident", user); err != nil {
 		t.Fatalf("ReplaceTags con la lista vacía falló: %v", err)
 	}
 	tags, err = categories.TagsByTicket(ticket)
@@ -368,7 +368,7 @@ func TestCatalogOfTags(t *testing.T) {
 	}
 
 	// And it appears in the catalog with **zero tickets**: that is what makes it possible to use it again.
-	filas, err := categories.ListTags(name, 10)
+	filas, err := categories.ListTags(name, 10, true)
 	if err != nil {
 		t.Fatalf("ListTags falló: %v", err)
 	}
@@ -378,7 +378,7 @@ func TestCatalogOfTags(t *testing.T) {
 
 	// Putting it on two tickets counts it twice.
 	for _, id := range []int64{ticket, other} {
-		if err := categories.ReplaceTags(tx, id, []string{name}, user); err != nil {
+		if err := categories.ReplaceTags(tx, id, []string{name}, nil, "incident", user); err != nil {
 			t.Fatalf("ReplaceTags falló: %v", err)
 		}
 	}
@@ -448,7 +448,7 @@ func TestFiltersOfCategoryAndTag(t *testing.T) {
 	if err := tx.Model(&Ticket{}).Where("id = ?", ticket).Updates(map[string]any{"category_id": created.ID, "subcategory_id": nil}).Error; err != nil {
 		t.Fatalf("no se pudo poner la categoría al ticket: %v", err)
 	}
-	if err := categories.ReplaceTags(tx, ticket, []string{"prueba-filtro"}, user); err != nil {
+	if err := categories.ReplaceTags(tx, ticket, []string{"prueba-filtro"}, nil, "incident", user); err != nil {
 		t.Fatalf("ReplaceTags falló: %v", err)
 	}
 
@@ -499,7 +499,7 @@ func TestFullListOfTags(t *testing.T) {
 	}
 
 	// The suggestions stay at ten: that is why a tag without tickets is not seen in that list.
-	sugeridas, err := categories.ListTags(prefijo, 10)
+	sugeridas, err := categories.ListTags(prefijo, 10, true)
 	if err != nil {
 		t.Fatalf("ListTags falló: %v", err)
 	}
@@ -588,7 +588,7 @@ func primerUser(t *testing.T, tx *gorm.DB) int64 {
 		t.Fatalf("no se pudo leer una cuenta: %v", err)
 	}
 	if id == 0 {
-		t.Skip("no hay ninguna cuenta en la base: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ninguna cuenta en la base: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return id
@@ -604,7 +604,7 @@ func primerTicket(t *testing.T, tx *gorm.DB) int64 {
 		t.Fatalf("no se pudo leer un ticket: %v", err)
 	}
 	if id == 0 {
-		t.Skip("no hay ningún ticket en la base: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún ticket en la base: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return id
@@ -621,7 +621,7 @@ func otherTicket(t *testing.T, tx *gorm.DB, different int64) int64 {
 		t.Fatalf("no se pudo leer otro ticket: %v", err)
 	}
 	if id == 0 {
-		t.Skip("no hay un segundo ticket en la base: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay un segundo ticket en la base: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return id

@@ -148,6 +148,7 @@ describe('TicketView', () => {
   });
 
   afterEach(() => {
+    http.match((request) => request.url.includes('/tags')).forEach((request) => request.flush({ tags: [] }));
     http.verify();
     localStorage.clear();
   });

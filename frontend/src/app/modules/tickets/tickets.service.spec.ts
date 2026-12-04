@@ -291,7 +291,7 @@ describe('TicketsService', () => {
 
     void tickets.createCategory('Red');
     const create = http.expectOne({ url: '/api/tickets/categories', method: 'POST' });
-    expect(create.request.body).toEqual({ name: 'Red' });
+    expect(create.request.body).toEqual({ name: 'Red', developmentOnly: false });
     create.flush({ category: { id: 2, name: 'Red', active: true, tickets: 0, subcategories: [] } });
 
     void tickets.renameCategory(2, 'Redes');
