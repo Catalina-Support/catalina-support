@@ -2,8 +2,6 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import type { System } from '../../shared/services/systems.service';
-
 /** An account, reduced to what is shown inside a ticket. */
 export interface Person {
   readonly id: number;
@@ -23,7 +21,7 @@ export interface Person {
  */
 export interface Category {
   readonly id: number;
-  readonly systemId?: number;
+  readonly developmentOnly?: boolean;
   readonly name: string;
   /** Whether it is still offered when creating a ticket. **Retiring is deactivating** (decision 66). */
   readonly active: boolean;
@@ -69,6 +67,7 @@ export interface CategoryOfTicket {
   readonly id: number;
   readonly name: string;
   readonly active?: boolean;
+  readonly developmentOnly?: boolean;
 }
 
 /**
@@ -78,8 +77,11 @@ export interface CategoryOfTicket {
  * typing (`docs/modules/tickets.md`, section 2.3.2).
  */
 export interface Tag {
+  readonly id?: number;
   readonly tag: string;
   readonly tickets: number;
+  readonly developmentOnly?: boolean;
+  readonly categoryId?: number;
 }
 
 /** A ticket, main or internal (`docs/modules/tickets.md`, section 2.1). */
@@ -140,8 +142,6 @@ export interface Ticket {
    * declared optional in case an old response does not bring it (`docs/modules/tickets.md`, decision 67).
    */
   readonly category?: CategoryOfTicket;
-  /** System of the Development ticket. */
-  readonly system?: System;
   /** SLA visible only on Incident main tickets. */
   readonly sla?: SLAStatus;
   /**
@@ -282,7 +282,6 @@ export interface FiltersOfInbox {
    * strings). Empty is "all" (`docs/interface-and-experience.md`, section 3.3).
    */
   readonly category?: string;
-  readonly system?: string;
   /**
    * **The subcategory** being filtered by, with its identifier as text. It combines with the
    * category; the list's creation form clears it when the category changes.
@@ -328,8 +327,6 @@ export interface CreationOfTicket {
    * 65). Its identifier is sent, not its name, so that renaming the category does not touch the tickets.
    */
   readonly categoryId?: number;
-  /** Required system in Development. */
-  readonly systemId?: number;
   /**
    * **The subcategory**, required only when the chosen category has active subcategories.
    * Its identifier is sent, not its name.
@@ -393,9 +390,6 @@ export class TicketsService {
     if (filters.category) {
       params = params.set('category', filters.category);
     }
-    if (filters.system) {
-      params = params.set('systemId', filters.system);
-    }
     if (filters.subcategory) {
       params = params.set('subcategory', filters.subcategory);
     }
@@ -436,7 +430,6 @@ export class TicketsService {
     if (filters.state) params = params.set('state', filters.state);
     if (filters.q.trim()) params = params.set('q', filters.q.trim());
     if (filters.category) params = params.set('category', filters.category);
-    if (filters.system) params = params.set('systemId', filters.system);
     if (filters.subcategory) params = params.set('subcategory', filters.subcategory);
     if (filters.tag?.trim()) params = params.set('tag', filters.tag.trim());
     if (filters.mine) params = params.set('mine', '1');
@@ -512,7 +505,7 @@ export class TicketsService {
     number: string,
     requestType: 'incident' | 'development',
     reason: string,
-    options: { systemId?: number; categoryId?: number; subcategoryId?: number } = {},
+    options: { categoryId?: number; subcategoryId?: number } = {},
   ): Promise<{ ticket: Ticket }> {
     return firstValueFrom(
       this.http.post<{ ticket: Ticket }>(`/api/tickets/${number}/reclassify`, {
@@ -605,9 +598,19 @@ export class TicketsService {
     );
   }
 
-  createCategory(name: string): Promise<{ category: Category }> {
+  createCategory(name: string, developmentOnly = false): Promise<{ category: Category }> {
     return firstValueFrom(
-      this.http.post<{ category: Category }>('/api/tickets/categories', { name }),
+      this.http.post<{ category: Category }>('/api/tickets/categories', { name, developmentOnly }),
+    );
+  }
+
+  /** Marks or unmarks a category as development. */
+  changeCategoryDevelopment(id: number, developmentOnly: boolean): Promise<{ category: Category }> {
+    return firstValueFrom(
+      this.http.patch<{ category: Category }>(`/api/tickets/categories/${id}`, {
+        name: '',
+        developmentOnly,
+      }),
     );
   }
 
@@ -691,22 +694,38 @@ export class TicketsService {
    * **It is not needed to use it** —writing it in a ticket creates it—, but it is to leave it set and
    * correct it later (`docs/modules/tickets.md`, decision 72).
    */
-  createLabel(tag: string): Promise<{ tag: Tag }> {
-    return firstValueFrom(this.http.post<{ tag: Tag }>('/api/tickets/tags', { tag }));
+  createLabel(tag: string, developmentOnly = false): Promise<{ tag: Tag }> {
+    return firstValueFrom(
+      this.http.post<{ tag: Tag }>('/api/tickets/tags', { tag, developmentOnly }),
+    );
+  }
+
+  /** Tags that belong to one development category. */
+  categoryTags(categoryId: number): Promise<{ tags: readonly Tag[] }> {
+    return firstValueFrom(
+      this.http.get<{ tags: readonly Tag[] }>(`/api/tickets/tags?all=1&categoryId=${categoryId}`),
+    );
+  }
+
+  /** Creates a tag of one development category. */
+  createCategoryLabel(categoryId: number, tag: string, developmentOnly = false): Promise<{ tag: Tag }> {
+    return firstValueFrom(
+      this.http.post<{ tag: Tag }>('/api/tickets/tags', {
+        tag,
+        developmentOnly,
+        categoryId,
+      }),
+    );
   }
 
   /**
    * Renames a tag **in every ticket that carries it**.
    *
-   * That is what makes it maintainable: a tag lives in many tickets, and changing one cannot change
-   * only one (decision 72). The route key is the tag to change, not an identifier:
-   * it is its normalized name, which is unique.
+   * That is what makes it maintainable: a tag lives in many tickets. The route uses its identifier.
    */
-  renameLabel(tag: string, newValue: string): Promise<{ tag: Tag }> {
+  renameLabel(id: number, tag: string, developmentOnly = false): Promise<{ tag: Tag }> {
     return firstValueFrom(
-      this.http.patch<{ tag: Tag }>(`/api/tickets/tags/${encodeURIComponent(tag)}`, {
-        tag: newValue,
-      }),
+      this.http.patch<{ tag: Tag }>(`/api/tickets/tags/${id}`, { tag, developmentOnly }),
     );
   }
 
@@ -715,10 +734,8 @@ export class TicketsService {
    *
    * Only the Administrator can retire it, as with retiring a category (decision 73).
    */
-  removeLabel(tag: string): Promise<{ status: string }> {
-    return firstValueFrom(
-      this.http.delete<{ status: string }>(`/api/tickets/tags/${encodeURIComponent(tag)}`),
-    );
+  removeLabel(id: number): Promise<{ status: string }> {
+    return firstValueFrom(this.http.delete<{ status: string }>(`/api/tickets/tags/${id}`));
   }
 
   /**

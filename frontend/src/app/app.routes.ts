@@ -104,10 +104,9 @@ export const routes: Routes = [
             loadComponent: () => import('./modules/tickets/inbox-page').then((m) => m.InboxPage),
           },
           {
-            path: 'systems',
-            canActivate: [withRole('administrator', 'development')],
-            loadComponent: () =>
-              import('./modules/tickets/systems-page').then((m) => m.SystemsPage),
+            path: 'tags',
+            canActivate: [withRole('administrator')],
+            loadComponent: () => import('./modules/tickets/tags-page').then((m) => m.TagsPage),
           },
           {
             // **The category and tag catalog**: a screen of the `tickets` module and not a

@@ -22,7 +22,6 @@ import (
 type ReclassifyInput struct {
 	RequestType   string
 	Reason        string
-	SystemID      *int64
 	CategoryID    *int64
 	SubcategoryID *int64
 }
@@ -42,9 +41,8 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 	if !kind.Active {
 		return Ticket{}, ErrTicketTypeInactive
 	}
-	var system *repositories.System
 	var category repositories.TicketCategory
-	category, system, err = s.categoryForRequest(kind.Code, input.CategoryID, input.SystemID)
+	category, err = s.categoryForRequest(kind.Code, input.CategoryID)
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -135,7 +133,6 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 			State:            repositories.StateNew,
 			Priority:         previous.Priority,
 			CategoryID:       idOfCategoryPtr(category, true),
-			SystemID:         idOfSystem(system),
 			SubcategoryID:    input.SubcategoryID,
 			RequesterID:      previous.RequesterID,
 			CreatedByID:      actor.ID,
@@ -146,7 +143,7 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 		}
 
 		if len(tags) > 0 {
-			if err := s.categories.ReplaceTags(tx, nuevo.ID, tags, actor.ID); err != nil {
+			if err := s.categories.ReplaceTags(tx, nuevo.ID, tags, idOfCategoryPtr(category, false), kind.Code, actor.ID); err != nil {
 				return err
 			}
 		}

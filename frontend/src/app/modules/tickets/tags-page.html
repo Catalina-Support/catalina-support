@@ -1,0 +1,167 @@
+@if (message(); as notice) {
+  <app-notice [variant]="notice.variant" [text]="notice.text" (closed)="message.set(null)" />
+}
+
+<main class="flex w-full flex-col gap-6">
+  <header>
+    <h1 class="text-xl font-semibold text-texto">{{ t().menu.etiquetas }}</h1>
+    <p class="mt-1 text-sm text-apagado">{{ t().tags.description }}</p>
+  </header>
+
+  <app-card [title]="t().tags.globalTitle" [description]="t().tags.globalDescription">
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="min-w-60 flex-1">
+          <app-field
+            identificador="nueva-etiqueta-global"
+            [label]="t().tickets.nombreDeEtiqueta"
+            [value]="newGlobal()"
+            (valueChange)="newGlobal.set($event)"
+          />
+        </div>
+        <label class="flex items-center gap-2 text-sm text-texto">
+          <input
+            type="checkbox"
+            [checked]="newGlobalDevelopment()"
+            (change)="newGlobalDevelopment.set(!newGlobalDevelopment())"
+          />
+          {{ t().tags.development }}
+        </label>
+        <app-button [text]="t().tags.create" (clicked)="createGlobal()" />
+      </div>
+
+      @if (!globalTags().length) {
+        <p class="text-sm text-apagado">{{ t().tags.empty }}</p>
+      } @else {
+        <ul class="divide-y divide-borde">
+          @for (tag of globalTags(); track tag.id) {
+            <li class="flex flex-wrap items-center gap-2 py-2">
+              @if (editing() === tag.id) {
+                <div class="min-w-48 flex-1">
+                  <app-field
+                    identificador="etiqueta-global-nombre"
+                    [label]="t().tickets.nombreDeEtiqueta"
+                    [value]="editName()"
+                    (valueChange)="editName.set($event)"
+                  />
+                </div>
+                <label class="flex items-center gap-2 text-sm text-texto">
+                  <input
+                    type="checkbox"
+                    [checked]="editDevelopment()"
+                    (change)="editDevelopment.set(!editDevelopment())"
+                  />
+                  {{ t().tags.development }}
+                </label>
+                <app-button [text]="t().tags.save" (clicked)="saveEdit(tag)" />
+                <app-button [text]="t().tags.cancel" (clicked)="cancelEdit()" />
+              } @else {
+                <span class="font-medium text-texto">{{ tag.tag }}</span>
+                @if (tag.developmentOnly) {
+                  <span class="rounded border border-borde-fuerte px-1.5 py-0.5 text-xs text-apagado">
+                    {{ t().tags.development }}
+                  </span>
+                }
+                <span class="text-xs text-apagado">{{ tag.tickets }}</span>
+                <span class="ml-auto flex gap-2">
+                  <app-button [text]="t().tags.edit" (clicked)="startEdit(tag)" />
+                  <app-button [text]="t().tags.delete" (clicked)="remove(tag)" />
+                </span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </app-card>
+
+  <app-card [title]="t().tags.categoryTitle" [description]="t().tags.categoryDescription">
+    <div class="flex flex-col gap-3">
+      @if (!categories().length) {
+        <p class="text-sm text-apagado">{{ t().tags.noCategories }}</p>
+      } @else {
+        <div class="max-w-80">
+          <label class="mb-1 block text-sm text-texto" for="categoria-etiquetas">
+            {{ t().tags.category }}
+          </label>
+          <select
+            id="categoria-etiquetas"
+            class="w-full rounded-md border border-borde-fuerte bg-fondo px-3 py-2 text-sm text-texto"
+            [value]="selected() ?? ''"
+            (change)="selectCategory($any($event.target).value)"
+          >
+            <option value="">{{ t().tags.chooseCategory }}</option>
+            @for (category of categories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select>
+        </div>
+
+        @if (selected() !== null) {
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="min-w-60 flex-1">
+              <app-field
+                identificador="nueva-etiqueta-categoria"
+                [label]="t().tickets.nombreDeEtiqueta"
+                [value]="newCategoryTag()"
+                (valueChange)="newCategoryTag.set($event)"
+              />
+            </div>
+            <label class="flex items-center gap-2 text-sm text-texto">
+              <input
+                type="checkbox"
+                [checked]="newCategoryDevelopment()"
+                (change)="newCategoryDevelopment.set(!newCategoryDevelopment())"
+              />
+              {{ t().tags.development }}
+            </label>
+            <app-button [text]="t().tags.create" (clicked)="createCategoryTag()" />
+          </div>
+
+          @if (!categoryTags().length) {
+            <p class="text-sm text-apagado">{{ t().tags.emptyCategory }}</p>
+          } @else {
+            <ul class="divide-y divide-borde">
+              @for (tag of categoryTags(); track tag.id) {
+                <li class="flex flex-wrap items-center gap-2 py-2">
+                  @if (editing() === tag.id) {
+                    <div class="min-w-48 flex-1">
+                      <app-field
+                        identificador="etiqueta-categoria-nombre"
+                        [label]="t().tickets.nombreDeEtiqueta"
+                        [value]="editName()"
+                        (valueChange)="editName.set($event)"
+                      />
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-texto">
+                      <input
+                        type="checkbox"
+                        [checked]="editDevelopment()"
+                        (change)="editDevelopment.set(!editDevelopment())"
+                      />
+                      {{ t().tags.development }}
+                    </label>
+                    <app-button [text]="t().tags.save" (clicked)="saveEdit(tag)" />
+                    <app-button [text]="t().tags.cancel" (clicked)="cancelEdit()" />
+                  } @else {
+                    <span class="font-medium text-texto">{{ tag.tag }}</span>
+                    @if (tag.developmentOnly) {
+                      <span class="rounded border border-borde-fuerte px-1.5 py-0.5 text-xs text-apagado">
+                        {{ t().tags.development }}
+                      </span>
+                    }
+                    <span class="text-xs text-apagado">{{ tag.tickets }}</span>
+                    <span class="ml-auto flex gap-2">
+                      <app-button [text]="t().tags.edit" (clicked)="startEdit(tag)" />
+                      <app-button [text]="t().tags.delete" (clicked)="remove(tag)" />
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
+      }
+    </div>
+  </app-card>
+</main>

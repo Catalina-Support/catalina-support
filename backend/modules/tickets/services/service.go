@@ -45,8 +45,6 @@ var (
 	ErrReclassifyClosed    = errors.New("tickets.reclassify.closed")
 	ErrReclassifyReason    = errors.New("tickets.reclassify.reasonRequired")
 	ErrTicketTypesEmpty    = errors.New("settings.ticketTypes.atLeastOne")
-	ErrSystemRequired      = errors.New("tickets.system.required")
-	ErrSystemInactive      = errors.New("tickets.system.inactive")
 	ErrTicketTypeDefault   = errors.New("settings.ticketTypes.defaultRequired")
 	ErrTicketPrefixDup     = errors.New("settings.ticketTypes.prefixDuplicate")
 	// ErrTransitionNotAllowed: the movement does not exist in the transition table.
@@ -100,6 +98,9 @@ var (
 	ErrCategoryLastActive   = errors.New("tickets.category.lastActive")
 	ErrCategoryForbidden      = errors.New("tickets.category.forbidden")
 	ErrCategoryLinkedToSystem = errors.New("tickets.category.linkedToSystem")
+	ErrCategoryInUse          = errors.New("tickets.category.inUse")
+	ErrCategoryHasTags        = errors.New("tickets.category.hasTags")
+	ErrCategoryDevelopment    = errors.New("tickets.category.development")
 	// Subcategories (docs/modules/tickets.md, section 2.3.2): `required` is a ticket whose
 	// category has active subcategories and brings none; `notAvailable`, a subcategory that is
 	// sent when the category has none active; `mismatch`, one that belongs to another category.
@@ -125,6 +126,8 @@ var (
 	ErrTagDesconocida = errors.New("tickets.etiqueta.desconocida")
 	ErrTagDuplicate   = errors.New("tickets.tag.duplicate")
 	ErrTagForbidden   = errors.New("tickets.tag.forbidden")
+	ErrTagCategory    = errors.New("tickets.tag.category")
+	ErrTagInUse       = errors.New("tickets.tag.inUse")
 )
 
 // The notice templates. They are the `mail_templates` keys and are not written in two
@@ -267,26 +270,6 @@ func idOfCategoryPtr(c repositories.TicketCategory, there_is bool) *int64 {
 	return &id
 }
 
-func idOfSystem(s *repositories.System) *int64 {
-	if s == nil {
-		return nil
-	}
-	id := s.ID
-	return &id
-}
-
-func toSystem(s *repositories.System) *System {
-	if s == nil {
-		return nil
-	}
-	return &System{ID: s.ID, Name: s.Name}
-}
-
-type System struct {
-	ID   int64
-	Name string
-}
-
 type Ticket struct {
 	ID       int64
 	Number   string
@@ -306,8 +289,6 @@ type Ticket struct {
 	// **The category and tags are the case's** (docs/modules/tickets.md, decision 67): they are stored
 	// on the main ticket and **the internal ticket inherits them when read**, as it inherits the subject.
 	Category *Category
-	// System is the Development ticket's system; nil on Incident.
-	System *System
 	// SLA contains the countdown of an Incident main ticket.
 	SLA *SLAStatus
 	// Subcategory is the second level of the classification. Nil when the category has no

@@ -119,6 +119,8 @@ completo.
 | `docs/purpose-and-scope.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
 | `docs/users-and-permissions.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
 | `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
+| `docs/modules/categories.md` | **as-built**: catálogo único de categorías con marca de sistema |
+| `docs/modules/tags.md` | **as-built**: etiquetas globales, por sistema y de desarrollo |
 | `docs/incident-flow.md` | **as-built**: recorrido de Incidente y prioridad crítica |
 | `docs/development-flow.md` | **as-built**: recorrido de Desarrollo, sin interno |
 | `docs/environments.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |
@@ -179,7 +181,7 @@ y **`v1.0.2.sql`** añade **las subcategorías**: la tabla `ticket_subcategories
 (la instalación con **el nombre y el método de entrada**, la IA, el directorio, Keycloak y los
 tickets), las dos tablas auxiliares de IA y **las once tablas de los tickets**—, y en desarrollo se
 suma uno de los juegos opcionales
-**`v1.0.0_dev_en.sql`** o **`v1.0.0_dev_es.sql`**, mediante `./scripts/dev-seed-en.sh`,
+**`v1.0_seed_en.sql`** o **`v1.0_seed_es.sql`**, mediante `./scripts/dev-seed-en.sh`,
 `./scripts/dev-seed-es.sh`, `seed-en` o `seed-es`. Hay **cuatro módulos en marcha**:
 
 **Las migraciones se aplican automáticamente antes de la aplicación** (2026-10-20): un comando Go
@@ -188,7 +190,7 @@ lock, crea y verifica un `pg_dump -Fc` cuando hay trabajo y registra versión, a
 fecha en `schema_migrations`. Cada archivo y su registro comparten transacción; un fallo mantiene
 backend y frontend detenidos. La versión actual puede reaplicarse mientras `Development=true`; una
 publicada es inmutable. `scripts/update.sh` exige `main` limpio y avance rápido desde `origin/main`,
-compila antes de interrumpir el servicio y no restaura automáticamente una base. Los `*_dev.sql`
+compila antes de interrumpir el servicio y no restaura automáticamente una base. Los archivos `v1.0_seed_es.sql` y `v1.0_seed_en.sql`
 siguen fuera y son opcionales.
 
 - **`mail` entero**: tabla, marcadores, renderizado, envío, sus cinco endpoints **y el editor** —los catorce correos en sus dos idiomas, con vista previa y prueba—.
@@ -682,8 +684,8 @@ parecería una web rota.
   identificador, no su nombre.
 - **Base de datos**: el esquema estable vive en `backend/migrations/v1.0.sql`, **sin migraciones
   nuevas para renombrados o refactorizaciones**, más los datos de ejemplo por idioma
-  `v1.0_dev_en.sql` y `v1.0_dev_es.sql`. Son transaccionales e idempotentes y se aplican con
-  `psql -v ON_ERROR_STOP=1`. **El `_dev` no se aplica nunca en producción**, y lo que la aplicación
+  `v1.0_seed_en.sql` y `v1.0_seed_es.sql`. Son transaccionales e idempotentes y se aplican con
+  `psql -v ON_ERROR_STOP=1`. **Los archivos de seed no se aplican nunca en producción**, y lo que la aplicación
   necesita para funcionar —las filas de configuración y las plantillas de correo— va en el archivo
   estable, no en el de ejemplos. Nunca `AutoMigrate` ni un `ALTER` a mano
   (`docs/environments.md`, sección 5).

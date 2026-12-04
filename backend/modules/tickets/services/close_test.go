@@ -290,7 +290,7 @@ func aMainCerrable(t *testing.T, tx *gorm.DB) (string, int64, int64) {
 		t.Fatalf("no se pudo leer un ticket cerrable: %v", err)
 	}
 	if fila.ID == 0 {
-		t.Skip("no hay ningún ticket principal cerrable: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún ticket principal cerrable: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return fila.Number, fila.ID, fila.RequesterID
@@ -317,7 +317,7 @@ func aMainCerrableOfUser(t *testing.T, tx *gorm.DB) (string, int64, int64) {
 		t.Fatalf("no se pudo leer un ticket cerrable de un usuario: %v", err)
 	}
 	if fila.ID == 0 {
-		t.Skip("no hay ningún ticket de usuario cerrable: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún ticket de usuario cerrable: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return fila.Number, fila.ID, fila.RequesterID
@@ -342,7 +342,7 @@ func aMainResoluble(t *testing.T, tx *gorm.DB) (string, int64, int64) {
 		t.Fatalf("no se pudo leer un ticket resoluble: %v", err)
 	}
 	if fila.ID == 0 {
-		t.Skip("no hay ningún ticket principal resoluble: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún ticket principal resoluble: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return fila.Number, fila.ID, fila.RequesterID
@@ -359,7 +359,7 @@ func accountOfTheBaseByID(t *testing.T, tx *gorm.DB, id int64) auth.Account {
 		t.Fatalf("no se pudo leer la cuenta %d: %v", id, err)
 	}
 	if account.ID == 0 {
-		t.Skipf("la cuenta %d no está: aplica backend/migrations/v1.0_dev_es.sql", id)
+		t.Skipf("la cuenta %d no está: aplica backend/migrations/v1.0_seed_es.sql", id)
 	}
 
 	return account

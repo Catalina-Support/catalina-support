@@ -31,8 +31,8 @@ const CATEGORIES = {
 
 const LABELS = {
   tags: [
-    { tag: 'red-wifi', tickets: 2 },
-    { tag: 'licencia-office', tickets: 0 },
+    { id: 7, tag: 'red-wifi', tickets: 2 },
+    { id: 8, tag: 'licencia-office', tickets: 0 },
   ],
 };
 
@@ -291,7 +291,7 @@ describe('CategoriesPage', () => {
     // **Without `all`**: creating is a POST to the catalog; `all=1` is for the maintenance listing.
     const request = http.expectOne('/api/tickets/tags');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ tag: 'premios-2026' });
+    expect(request.request.body).toEqual({ tag: 'premios-2026', developmentOnly: false });
     request.flush({ tag: { tag: 'premios-2026', tickets: 0 } });
 
     await esperar();
@@ -347,7 +347,7 @@ describe('CategoriesPage', () => {
     ) as HTMLButtonElement;
     confirm.click();
 
-    const request = http.expectOne('/api/tickets/tags/red-wifi');
+    const request = http.expectOne('/api/tickets/tags/7');
     expect(request.request.method).toBe('DELETE');
     request.flush({ status: 'ok' });
 
@@ -383,9 +383,9 @@ describe('CategoriesPage', () => {
     ) as HTMLButtonElement;
     save.click();
 
-    const request = http.expectOne('/api/tickets/tags/red-wifi');
+    const request = http.expectOne('/api/tickets/tags/7');
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ tag: 'wifi-red' });
+    expect(request.request.body).toEqual({ tag: 'wifi-red', developmentOnly: false });
     request.flush({ tag: { tag: 'wifi-red', tickets: 2 } });
 
     await esperar();

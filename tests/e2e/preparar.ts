@@ -1,5 +1,5 @@
 import { request } from '@playwright/test';
-import { FABRICA, ponerElMetodo } from './ayudas';
+import { FABRICA, ponerElMetodo, tokenDeFabrica } from './ayudas';
 import { instalar } from './instalar';
 
 /**
@@ -34,6 +34,28 @@ export default async function preparar(): Promise<void> {
 
   try {
     await ponerElMetodo(peticion, 'local');
+
+    // **The catalog starts empty**: the base migration no longer seeds «General». The suite needs
+    // at least one plain category for Incident and one development category for Development.
+    const token = await tokenDeFabrica(peticion);
+    const cabeceras = { Authorization: `Bearer ${token}` };
+    const catalogo = await peticion.get('/api/tickets/categories', { headers: cabeceras });
+    const { categories } = (await catalogo.json()) as {
+      categories: { name: string; developmentOnly?: boolean }[];
+    };
+
+    for (const [name, developmentOnly] of [
+      ['General', false],
+      ['Desarrollo', true],
+    ] as const) {
+      if (!categories.some((category) => category.name === name)) {
+        await peticion.post('/api/tickets/categories', {
+          headers: cabeceras,
+          data: { name, developmentOnly },
+        });
+      }
+    }
+
     console.log('preparación: la instalación entra por cuentas de la aplicación');
   } catch (error) {
     if (process.env["ISOLATED_TESTS"] === "1") throw error;

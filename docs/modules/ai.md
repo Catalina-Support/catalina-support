@@ -125,8 +125,8 @@ for this):
   `attempts` cannot be negative. What the application must not write, the database does not accept
   either.
 
-**The development seeders insert `listo` rows for their example data** (`v1.0_dev_es.sql` and
-`v1.0_dev_en.sql`), with the text in the file language and `provider='demo'`. They are demonstration
+**The development seeders insert `listo` rows for their example data** (`v1.0_seed_es.sql` and
+`v1.0_seed_en.sql`), with the text in the file language and `provider='demo'`. They are demonstration
 data, not an engine generation: `model` is `demo-seed` so they are not confused with a real response.
 They are deleted and recreated with the tickets, and the seeder runner checks that all 114 fields are
 present. A freshly seeded installation therefore does not depend on a downloaded model or hours of CPU

@@ -54,6 +54,7 @@ export class CategoriesPage implements OnInit {
 
   /** Creating a category is a dialog, like the one for an account. */
   protected readonly showingCreation = signal(false);
+  protected readonly newDevelopment = signal(false);
   protected readonly nameNew = signal('');
 
   /** Creating a tag is the same dialog, with a single field: its name. */
@@ -186,7 +187,7 @@ export class CategoriesPage implements OnInit {
     }
 
     await this.act(async () => {
-      await this.tickets.createCategory(name);
+      await this.tickets.createCategory(name, this.newDevelopment());
       this.showingCreation.set(false);
       await this.load();
       return { variant: 'exito', text: this.t().tickets.categoriaCreada };
@@ -365,7 +366,7 @@ export class CategoriesPage implements OnInit {
     await this.act(async () => {
       // The change applies to **all tickets that carry it** (decision 72): that is why the
       // tag being viewed is sent and not a row identifier.
-      await this.tickets.renameLabel(label.tag, tag);
+      await this.tickets.renameLabel(label.id!, tag);
       this.renamingLabel.set(null);
       await this.load();
       return { variant: 'exito', text: this.t().tickets.etiquetaRenombrada };
@@ -424,7 +425,7 @@ export class CategoriesPage implements OnInit {
     }
 
     await this.act(async () => {
-      await this.tickets.removeLabel(label.tag);
+      await this.tickets.removeLabel(label.id!);
       this.removingLabel.set(null);
       await this.load();
       return { variant: 'exito', text: this.t().tickets.etiquetaRetirada };

@@ -126,7 +126,7 @@ backend
 ├── cmd/migrate               # migrador
 ├── migrations
 │   ├── v1.0.sql
-│   └── v1.0_dev_{en,es}.sql
+│   └── v1.0_seed_{en,es}.sql
 ├── modules                   # módulos de la aplicación
 ├── shared                    # auth, configuración, migraciones y HTTP
 │   ├── auth.rs               # identidad, JWT y puertas de autorización
@@ -171,7 +171,7 @@ is accessed with explicit SQL through `sqlx`; there is no ORM and no automatic s
 
 `catalina-migrate` discovers `vFEATURE.PATCH.sql`, verifies checksums, takes the advisory lock
 `0x434154414C494E41`, creates a verified `pg_dump` backup and records `schema_migrations`.
-`catalina-seed` applies the schema if needed, loads `v1.0_dev_{en,es}.sql`, copies attachments and
+`catalina-seed` applies the schema if needed, loads `v1.0_seed_{en,es}.sql`, copies attachments and
 verifies the resulting counts. Both are independent binaries and are the only implementations:
 the `.sh` seed runners are thin wrappers around the Go seeder.
 
@@ -272,8 +272,8 @@ Administrator to the users, the rest to their inbox—.
   container. No loose `ALTER` statements and no manual steps when deploying.
 - While the project has no real data, that same file is updated instead of adding new migrations.
   **While the project remains at 1.0 there is a single stable `v1.0.sql`**; a new file is created only when the responsible authorizes a version change **plus one
-  example data file per version with the `_dev` suffix** (`v1.0_dev_en.sql` or
-  `v1.0_dev_es.sql`), which **is never applied in production**, applied in order: the full policy is
+  example data file per version with the `_dev` suffix** (`v1.0_seed_en.sql` or
+  `v1.0_seed_es.sql`), which **is never applied in production**, applied in order: the full policy is
   in `docs/environments.md`, section 5.
 - Table names in plural and in English, consistent with the module name (`users`, `tickets`); primary
   keys `id`; timestamps `created_at`, `updated_at`.
@@ -351,7 +351,7 @@ They are called `smtp_*` and not `SYSTEM_SMTP_*` as in Calibyou: there the prefi
 system mail from that of each laboratory, and here there is only one.
 
 **In development they point to the test mailbox** of `dev.yml`: the example data file
-(`backend/migrations/v1.0_dev_en.sql` or `backend/migrations/v1.0_dev_es.sql`) leaves
+(`backend/migrations/v1.0_seed_en.sql` or `backend/migrations/v1.0_seed_es.sql`) leaves
 `smtp_host='mail'` and `smtp_port='1025'` set, so everything that goes out is read at
 `http://127.0.0.1:11004` and **nothing goes out to the internet** (section 10). Without it, the
 sign-up of a local account could not be completed in development. If the configuration is missing,
@@ -680,7 +680,7 @@ postponed and is not part of this evidence.
 | Security headers and CSP | Present in the development response (`nosniff`, `SAMEORIGIN`, `Referrer-Policy` and development CSP) |
 | `v1.0.sql` migration | Applied with `psql -v ON_ERROR_STOP=1` **twice in a row** and without error: it creates **21 tables** —templates, accounts and tokens; the **five single-row configuration tables** (`installation_settings`, `ai_settings`, `directory_settings`, `keycloak_settings` and `ticket_settings`); two AI auxiliaries; the ten ticket ones; and `ai_insights`— with their indexes and constraints. It includes its idempotent update and the historical conversion of plain text to HTML without touching a body that already contains attachments. |
 | `v1.0.sql` migration | Adds `ticket_subcategories` and `tickets.subcategory_id` with its composite foreign key and indexes. Applied twice in a row without error; existing tickets keep a null subcategory and the database now has **22 tables**. |
-| The example data, with its script | `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` applies the schema, applies `v1.0_dev_en.sql` or `v1.0_dev_es.sql` and **copies the attachment files** to `_files/`, in the folder of their ticket. It leaves **eleven accounts** (`user1`…`user5`, `support1`…`support3`, `dev1`…`dev3`, all with the test password) and **25 tickets** with their history, **six subcategories** (General and Printers have none): **123 history rows and 27 comments**, seven with an **internal ticket** (one waiting for Development, another resolved, another returned to Support), **five attachments that download identical** to those of the repository, and the numbering counter at 25. Checked by entering through the API with `user1` (sees their five tickets) and with `support1` (the whole inbox) |
+| The example data, with its script | `./scripts/dev-seed-en.sh` or `./scripts/dev-seed-es.sh` applies the schema, applies `v1.0_seed_en.sql` or `v1.0_seed_es.sql` and **copies the attachment files** to `_files/`, in the folder of their ticket. It leaves **eleven accounts** (`user1`…`user5`, `support1`…`support3`, `dev1`…`dev3`, all with the test password) and **25 tickets** with their history, **six subcategories** (General and Printers have none): **123 history rows and 27 comments**, seven with an **internal ticket** (one waiting for Development, another resolved, another returned to Support), **five attachments that download identical** to those of the repository, and the numbering counter at 25. Checked by entering through the API with `user1` (sees their five tickets) and with `support1` (the whole inbox) |
 | `shared/auth` | Signs and validates the session token (HS256, 10 hours, `sub`), takes the `Bearer` from the header and compares secrets in constant time. **20 tests in green**, including expiration, another secret, the `none` algorithm, the two empty secrets and the five of the OIDC `state` |
 | `shared/authz` | Checks the role and responds 403 with `auth.forbidden`. **5 tests in green**, including the case of a route mounted without authentication |
 | Authentication middleware | Reads the account **on every request**, leaves the identity in the context and responds 401 (`auth.session.invalid`/`auth.session.expired`) or 503 if the database does not respond. **8 tests in green** |
@@ -1404,8 +1404,8 @@ keep an operational recovery path.
 
 ## 32. Demonstration data in English and Spanish
 
-The examples stop depending on a single `v1.0_dev_es.sql`. The distribution adds
-`backend/migrations/v1.0_dev_en.sql` and `backend/migrations/v1.0_dev_es.sql`, in addition to the
+The examples stop depending on a single `v1.0_seed_es.sql`. The distribution adds
+`backend/migrations/v1.0_seed_en.sql` and `backend/migrations/v1.0_seed_es.sql`, in addition to the
 public accesses `scripts/dev-seed-en.sh` and `scripts/dev-seed-es.sh`. Both languages keep the same
 identifiers, ticket numbers, dates, priorities, persisted states, assignments, relationships and
 quantities; only the visible content written by people and the example files change.
@@ -1449,7 +1449,7 @@ first-run wizard, mail templates and delivery, tickets and their catalog/SLA/att
 and XLSX export, and the AI queue, summaries and writing assistance. The migration runner preserves
 the advisory lock, checksums, verified `pg_dump` backup, `schema_migrations` and development
 reapplication. The version remains **1.0**; the stable schema is `v1.0.sql` and the sample data is
-`v1.0_dev_en.sql`/`v1.0_dev_es.sql`. The seeder copies the seed attachments to their stored paths.
+`v1.0_seed_en.sql`/`v1.0_seed_es.sql`. The seeder copies the seed attachments to their stored paths.
 
 Verification on 2026-11-28:
 
