@@ -114,8 +114,13 @@
               <p class="mb-2 text-xs font-medium uppercase text-apagado">
                 {{ t().correos.previewTab }}
               </p>
-              @if (viewOf(language)?.body; as body) {
-                <div class="text-sm text-texto" [innerHTML]="body"></div>
+              @if (viewOf(language)?.body) {
+                <iframe
+                  class="h-[760px] w-full rounded-md border border-borde bg-white"
+                  sandbox
+                  [title]="t().correos.previewTab + ' · ' + marker(language)"
+                  [srcdoc]="previewDocument(language)"
+                ></iframe>
               } @else {
                 <p class="text-sm text-apagado">{{ t().correos.sinVistaPrevia }}</p>
               }

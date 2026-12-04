@@ -71,9 +71,11 @@ test.describe('The email editor', () => {
     // Markers are inserted **when pressed**, at the point where the cursor is.
     await page.getByRole('button', { name: '{{link}}' }).first().click();
 
-    // The preview is still rendered by the backend, below the editor.
-    await expect(page.getByText(`esto es una prueba ${texto}`)).toBeVisible();
-    await expect(page.getByText('Ana', { exact: false }).first()).toBeVisible();
+    // The preview is the backend-rendered document, isolated in an iframe so the app's styles do
+    // not change its dimensions or its position.
+    const vista = page.frameLocator('iframe').first();
+    await expect(vista.getByText(`esto es una prueba ${texto}`)).toBeVisible();
+    await expect(vista.getByText('Ana', { exact: false }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Guardar' }).first().click();
     await expect(page.getByText('Guardado. La vista previa ya enseña el texto nuevo.')).toBeVisible();

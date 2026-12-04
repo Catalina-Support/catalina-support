@@ -393,7 +393,7 @@ export const ES = {
     bandeja: 'Bandeja',
     ticketsPrincipales: 'Tickets principales',
     ticketsInternos: 'Tickets internos',
-    categorias: 'Clasificación',
+    categorias: 'Categorías',
     sistemas: 'Sistemas',
     etiquetas: 'Etiquetas',
     usuarios: 'Usuarios',
@@ -1121,7 +1121,7 @@ export const ES = {
     // --- "Categories and tags": the catalogue (docs/interface-and-experience.md, section 3.7) ---
     // The category list is maintained by Support and the Administrator; **retiring is
     // Administrator-only** (decision 64). Below, the tags currently in use, with their count.
-    categoriasTitulo: 'Clasificación',
+    categoriasTitulo: 'Categorías',
     categoriasDescripcion:
       'Con esto se clasifica cada ticket. Retirar una categoría deja de ofrecerla al crear, pero no toca los tickets que ya la tienen.',
     categoriasLista: 'Categorías',
@@ -1134,6 +1134,7 @@ export const ES = {
     reactivarCategoria: 'Volver a poner',
     categoriaActiva: 'Activa',
     categoriaDeSistema: 'Sistema',
+    categoriaEsSistema: 'Es un sistema',
     categoriaRetirada: 'Retirada',
     sinCategorias: 'Todavía no hay ninguna categoría.',
     sinEtiquetasEnUso: 'Todavía no hay ninguna etiqueta en uso.',

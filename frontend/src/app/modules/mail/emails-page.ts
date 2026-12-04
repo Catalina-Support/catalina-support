@@ -1,5 +1,6 @@
 import { Icon } from '../../shared/components/icon';
 import { Component, OnDestroy, computed, effect, inject, signal } from '@angular/core';
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
@@ -50,6 +51,7 @@ export class EmailsPage implements OnDestroy {
   private readonly texts = inject(TranslationService);
   private readonly toast = inject(ToastService);
   private readonly pendingChanges = inject(PendingChanges);
+  private readonly sanitizer = inject(DomSanitizer);
 
   protected readonly templates = signal<readonly Template[]>([]);
   protected readonly chosen = signal('ticket.created');
@@ -65,6 +67,20 @@ export class EmailsPage implements OnDestroy {
 
   /** The preview for each language, already rendered by the backend. */
   protected readonly views = signal<Record<string, ViewPreview | null>>({ es: null, en: null });
+
+  /**
+   * The same previews as documents for the iframe, computed only when the backend answers:
+   * a new `SafeHtml` on every change detection would make the iframe reload on every cycle.
+   */
+  private readonly previewDocuments = computed<Record<string, SafeHtml>>(() => {
+    const documents: Record<string, SafeHtml> = {};
+    for (const [language, view] of Object.entries(this.views())) {
+      if (view) {
+        documents[language] = this.sanitizer.bypassSecurityTrustHtml(view.body);
+      }
+    }
+    return documents;
+  });
 
   /** The language waiting for confirmation to go back to the factory text. */
   protected readonly restoring = signal<string>('');
@@ -173,6 +189,15 @@ export class EmailsPage implements OnDestroy {
 
   protected viewOf(language: string): ViewPreview | null {
     return this.views()[language] ?? null;
+  }
+
+  /**
+   * The rendered email as a document for the preview iframe. The backend returns the complete
+   * HTML document, so it is rendered isolated: the app's styles cannot change its width, its
+   * margins or the height of its bars.
+   */
+  protected previewDocument(language: string): SafeHtml {
+    return this.previewDocuments()[language] ?? '';
   }
 
   /** What that language is missing: the essential markers that are not in its text. */

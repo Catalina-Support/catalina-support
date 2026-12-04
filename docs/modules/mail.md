@@ -253,7 +253,9 @@ fixed: it is sent once when active SLA time reaches zero.
 - **The preview is rendered by the backend**, and the frontend does not replace it: marker substitution
   and escaping live in a single place (section 4), and the day they change, what is seen before saving has to change
   too. It is **the same engine** as the test email, with the same
-  sample data: what is seen on the screen is what will go out.
+  sample data: what is seen on the screen is what will go out. The frontend renders the returned
+  complete document in an **isolated iframe**, so the email keeps its own width, margins and bar
+  heights instead of inheriting the application's styles.
 
 ## 8. The error keys and what each endpoint returns
 
@@ -323,7 +325,7 @@ And **what each template carries**, which is what the editor needs to paint itse
 | 14 | **The warning on save** | The backend returns it in `missing`: the rule of which marker is essential is not duplicated in the frontend |
 | 15 | **The editor screen** | It belongs to the frontend `mail` module and Settings links to it: that way the hard modularity rule is respected without exceptions |
 | 16 | **The test from the factory account** | It cannot be done: that account has no email and 422 is returned with `mail.test.noEmail`. The destination is still always that of whoever requests the test |
-| 17 | **The preview** | **It is rendered by the backend**, with a fifth endpoint and the same sample data as the test: a single version of marker substitution and escaping |
+| 17 | **The preview** | **It is rendered by the backend**, with a fifth endpoint and the same sample data as the test: a single version of marker substitution and escaping. The frontend shows it in an **isolated iframe**, with the email's own dimensions and position |
 | 18 | **One active language** | The editor shows one column, in the installation language. The two-language side-by-side editor belonged to the superseded change flow |
 | 20 | **An email that does not go out stays in the log** | **Finding and correction of 2026-09-27**: notices are sent in the background, and the `Send` error **nobody was looking at** —the action that triggered it had already finished—, so a badly placed template or a downed mail server **did not warn anyone, not even the log**. It really happened: the tagging template existed in the migration, the closed list in `markers.go` did not know it, `Send` rejected it and **the email did not go out without leaving a trace**. Now the failure is logged, with the key, the language and **the recipients** —the address is logged, the email content never—. The closed list stays in sync with the catalog. |
 | 19 | **The markers** | The ones for that email are shown, with the essential ones marked, and **they are inserted when clicked** at the point where the cursor is: nobody has to memorize `{{solicitante}}` or write it correctly |

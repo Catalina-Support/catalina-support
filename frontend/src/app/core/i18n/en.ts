@@ -390,7 +390,7 @@ export const EN: Texts = {
     bandeja: 'Inbox',
     ticketsPrincipales: 'Main tickets',
     ticketsInternos: 'Internal tickets',
-    categorias: 'Classification',
+    categorias: 'Categories',
     sistemas: 'Systems',
     etiquetas: 'Tags',
     usuarios: 'Users',
@@ -1084,7 +1084,7 @@ export const EN: Texts = {
     nombreDeEtiqueta: 'Tag',
     etiquetasDescripcion:
       'This is what tells apart what a category does not. Tags are born when someone writes them on a ticket, and here they are fixed and retired.',
-    categoriasTitulo: 'Classification',
+    categoriasTitulo: 'Categories',
     categoriasDescripcion:
       'Tickets are classified with this. Retiring a category stops offering it when creating, but does not touch the tickets that already have it.',
     categoriasLista: 'Categories',
@@ -1097,6 +1097,7 @@ export const EN: Texts = {
     reactivarCategoria: 'Put back',
     categoriaActiva: 'Active',
     categoriaDeSistema: 'System',
+    categoriaEsSistema: 'It is a system',
     categoriaRetirada: 'Retired',
     sinCategorias: 'There is no category yet.',
     sinEtiquetasEnUso: 'There is no tag in use yet.',

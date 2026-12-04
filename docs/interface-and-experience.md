@@ -93,12 +93,12 @@ The order matters: when two clash, the one higher up wins.
 | Role | Menu options |
 | --- | --- |
 | **User** | My tickets |
-| **Support** | My tickets · Main tickets · Internal tickets · **Classification** · Users |
+| **Support** | My tickets · Main tickets · Internal tickets · Users |
 | **Development** | My tickets · Main tickets · Internal tickets |
-| **Administrator** | Tickets (read-only) · Systems · **Classification** · Users · Settings |
+| **Administrator** | Tickets (read-only) · Etiquetas · **Categorías** · Users · Settings |
 
 **The menu shows only the entries each role can use**, and **the controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
-**They were four until 2026-09-27**, when the screen now called **“Classification”** entered with the categories: it is a
+**They were four until 2026-09-27**, when the screen now called **“Categorías”** entered with the categories: it is a
 ticket screen —the catalogue is ticket data, not installation configuration— and that is why
 it lives in the menu and not inside Settings (`docs/modules/tickets.md`, decision 64). If any role
 were to need more options, it would be a sign that something has become complicated elsewhere.
@@ -319,13 +319,13 @@ changes is what each one can do inside, not the screen.
 | **The Administrator list** | `/tickets` | Administrator | **Tickets** |
 | Creation | `/tickets/new` | User, Support and Development | — (it is entered from the inbox button) |
 | Detail | `/tickets/{numero}` | Whoever can see it | — |
-| **Classification** | `/tickets/categories` | Support (consults the catalogue) and Administrator (maintains it) | **Classification** |
+| **Categorías** | `/tickets/categories` | Support (consults the catalogue) and Administrator (maintains it) | **Categorías** |
 | The prefix and dispatch | `/settings` | Administrator | **Settings** |
 
 - **A single list screen with different names**: it is the role that decides what is seen inside. The name is the only thing that changes.
 - **The four addresses belong to the `tickets` module** and none of them asks the backend for anything new: the lists
   are already distinguished by their type and by whose ticket it is (`docs/modules/tickets.md`, section 5).
-- **The classification screen keeps only categories and subcategories** (owner's decision,
+- **The categories screen keeps only categories and subcategories** (owner's decision,
   2026-12-04): each category has its name, its ticket count and its mark as development, and
   subcategories are read and maintained inside their category. **Tags are no longer maintained
   here**: they live in the **Etiquetas** module.
@@ -372,9 +372,9 @@ rule (section 4.4).
   **over the selected text**, and the HTML is written by the application. It also **accepts HTML written by
   hand**, because whoever administers the installation knows what they are doing.
 - **Placeholders are inserted when clicked**, at the point where the cursor is.
-- **The preview goes beside it, and the backend renders it** with sample data: it is not an
-  approximation, it is the email that will go out. Below, the **“send me a test”** button, which sends
-  the real email to the address of whoever asks for it.
+- **The preview is the backend-rendered document, isolated in an iframe** with sample data: it is not an
+  approximation, it is the email that will go out, with the same width, margins and bar heights.
+  Below, the **“send me a test”** button, which sends the real email to the address of whoever asks for it.
 - **Restoring the factory text** is in each template, and the notice that an essential placeholder is missing
   **does not prevent saving**: there are legitimate notices without a link.
 

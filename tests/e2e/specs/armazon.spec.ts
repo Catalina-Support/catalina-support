@@ -197,7 +197,7 @@ test.describe('The shell', () => {
     for (const [ruta, etiqueta] of [
       ['/dashboard', 'Panel'],
       ['/tickets', 'Tickets'],
-      ['/tickets/categories', 'Clasificación'],
+      ['/tickets/categories', 'Categorías'],
       ['/users', 'Usuarios'],
       ['/settings', 'Configuración'],
     ] as const) {
