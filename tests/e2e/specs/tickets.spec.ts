@@ -2292,6 +2292,13 @@ test.describe('Categories and tags', () => {
     const desarrollo = await crearCuentaLista(request, { role: 'development' });
     const suyo = await tokenDe(request, soporte.email);
     const suyoDeDesarrollo = await tokenDe(request, desarrollo.email);
+    const deFabrica = await tokenDeFabrica(request);
+
+    // **The tag exists before the modal opens**: the catalog is curated and the tag is global.
+    await request.post('/api/tickets/tags', {
+      headers: { Authorization: `Bearer ${deFabrica}` },
+      data: { tag: 'correo' },
+    });
 
     const { numero } = await ticketDePrueba(request, suyo, 'Para etiquetar desde el interno', '<p>Prueba.</p>');
 
@@ -2582,33 +2589,43 @@ test.describe('Categories and tags', () => {
     expect(conLaEtiqueta.status(), await conLaEtiqueta.text()).toBe(200);
 
     await entrar(page, FABRICA.email, FABRICA.password);
-    await page.goto('/tickets/categories');
+    await page.goto('/tags');
 
-    // **Half of the tags shows the one the ticket carries**, with its count.
-    const mitadDeEtiquetas = page.getByRole('heading', { name: 'Etiquetas' }).locator('../..');
+    // **The global tags show the one the ticket carries**, with its count.
+    const mitadDeEtiquetas = page.getByRole('heading', { name: 'Etiquetas globales' }).locator('../..');
     await expect(mitadDeEtiquetas.getByText(nacida)).toBeVisible();
     await expect(mitadDeEtiquetas.getByText(nacida).locator('..')).toContainText('1');
 
     // **The Administrator renames it**, and the change has to work for the ticket.
-    await accionDeLaFila(
-      mitadDeEtiquetas.locator('li').filter({ hasText: nacida }).last(),
-      'Renombrar',
-    );
-    await page.getByRole('textbox', { name: 'Etiqueta' }).last().fill(renombrada);
-    await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-    await expect(page.getByText('Etiqueta renombrada en todos los tickets que la llevan.')).toBeVisible();
+    await mitadDeEtiquetas
+      .locator('li')
+      .filter({ hasText: nacida })
+      .last()
+      .getByRole('button', { name: 'Editar' })
+      .click();
+    const campoRenombrado = page.locator('#etiqueta-global-nombre');
+    await campoRenombrado.fill(renombrada);
+    await campoRenombrado
+      .locator('xpath=ancestor::li')
+      .getByRole('button', { name: 'Guardar', exact: true })
+      .click();
+    await expect(page.getByText('Etiqueta actualizada.')).toBeVisible();
+    await expect(
+      mitadDeEtiquetas.locator('li').filter({ hasText: renombrada }).last(),
+    ).toBeVisible();
 
     const trasRenombrar = await detalleDe(request, suyo, numero);
     expect(trasRenombrar.ticket.tags, 'el renombrado vale para los tickets').toContain(renombrada);
     expect(trasRenombrar.ticket.tags).not.toContain(nacida);
 
-    const suya = page.getByRole('heading', { name: 'Etiquetas' }).locator('../..');
-    await accionDeLaFila(suya.locator('li').filter({ hasText: renombrada }).last(), 'Retirar');
-
-    // **It asks first, and says how many it touches**: removing a tag removes it from its tickets.
-    await expect(page.getByText(`Se va a retirar «${renombrada}»`)).toBeVisible();
-    await page.getByRole('button', { name: 'Retirar', exact: true }).last().click();
-    await expect(page.getByText('Etiqueta retirada y quitada de sus tickets.')).toBeVisible();
+    const suya = page.getByRole('heading', { name: 'Etiquetas globales' }).locator('../..');
+    await suya
+      .locator('li')
+      .filter({ hasText: renombrada })
+      .last()
+      .getByRole('button', { name: 'Retirar' })
+      .click();
+    await expect(page.getByText('Etiqueta retirada.')).toBeVisible();
 
     const trasRetirar = await detalleDe(request, suyo, numero);
     expect(trasRetirar.ticket.tags ?? [], 'la etiqueta se va de sus tickets').not.toContain(renombrada);

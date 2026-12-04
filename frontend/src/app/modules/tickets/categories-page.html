@@ -6,11 +6,11 @@
   }
 
   <!--
-    **The two halves, with the same weight** (decision 72): categories and tags, each with its
-    card, its description, its ticket count and its buttons. On desktop they go side by side, so that it is clear that
-    neither rules over the other; on mobile they stack.
+    The catalog: the name and **how many tickets each category has**, which is what is needed to
+    retire it with judgment. Renaming is done in the row, where the category is. Tags are maintained
+    in the **Etiquetas** module.
   -->
-  <div class="grid gap-6 lg:grid-cols-2">
+  <div class="flex flex-col gap-6">
     <!--
       The catalog: the name and **how many tickets each category has**, which is what is needed to
       retire it with judgment. Renaming is done in the row, where the category is.
@@ -190,85 +190,6 @@
         </ul>
       }
     </app-card>
-
-    <!--
-      **The tags**, with their list, their count and their buttons, just like the categories. They are maintained
-      here (decision 72): create, rename —which applies to all tickets that carry it— and retire
-      —only the Administrator, and asking first—. Without `tickets`, the tag exists in the catalog
-      but nobody carries it.
-    -->
-    <app-card
-      level="h2"
-      [title]="t().tickets.etiquetas"
-      [description]="t().tickets.etiquetasDescripcion"
-    >
-      <div class="mb-3 flex justify-end">
-        @if (isAdministrator()) {
-          <app-button [text]="t().tickets.nuevaEtiqueta" (clicked)="openCreationOfLabel()" />
-        }
-      </div>
-
-      @if (loading()) {
-        <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
-      } @else if (!labels().length) {
-        <p class="text-sm text-apagado">{{ t().tickets.sinEtiquetasEnUso }}</p>
-      } @else {
-        <ul class="flex flex-col divide-y divide-borde">
-          @for (label of labels(); track label.tag) {
-            <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-              @if (renamingLabel() === label.tag) {
-                <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
-                  <app-field
-                    [identificador]="'etiqueta-' + label.tag"
-                    [label]="t().tickets.nombreDeEtiqueta"
-                    [value]="nameEditedOfLabel()"
-                    (valueChange)="nameEditedOfLabel.set($event)"
-                    [maximum]="limitOfLabel"
-                  />
-
-                  <app-button
-                    [text]="t().tickets.guardar"
-                    [disabled]="working()"
-                    (clicked)="saveNameOfLabel(label)"
-                  />
-
-                  <app-button
-                    variant="secundario"
-                    [text]="t().tickets.cancelar"
-                    [disabled]="working()"
-                    (clicked)="cancelRenamedOfLabel()"
-                  />
-                </div>
-              } @else {
-                <div class="flex flex-col gap-1">
-                  <span class="font-medium text-texto">{{ label.tag }}</span>
-
-                  <span class="flex flex-wrap items-center gap-2 text-xs">
-                    @if (label.tickets) {
-                      <span class="text-apagado">
-                        {{ tagsCount(label.tickets) }}
-                      </span>
-                    } @else {
-                      <span class="text-apagado">{{ t().tickets.etiquetaSinTickets }}</span>
-                    }
-                  </span>
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                  @if (isAdministrator()) {
-                    <app-action-menu
-                      [label]="t().tickets.moreActions"
-                      [items]="labelActions()"
-                      (chosen)="runLabelAction(label, $event)"
-                    />
-                  }
-                </div>
-              }
-            </li>
-          }
-        </ul>
-      }
-    </app-card>
   </div>
 
   <!-- Creating a category: a name and a button, like creating an account. -->
@@ -343,66 +264,5 @@
         />
       </div>
     </form>
-  </app-dialog>
-
-  <!-- Creating a tag: the same dialog, with a single field, its name. -->
-  <app-dialog
-    [title]="t().tickets.nuevaEtiqueta"
-    [open]="showingCreationOfLabel()"
-    (closed)="closeCreationOfLabel()"
-  >
-    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); createTheLabel()">
-      <app-field
-        identificador="nueva-etiqueta"
-        [label]="t().tickets.nombreDeEtiqueta"
-        [value]="labelNew()"
-        (valueChange)="toWriteLabel($event)"
-        [maximum]="limitOfLabel"
-      />
-
-      <div class="flex flex-wrap justify-end gap-2">
-        <app-button
-          variant="secundario"
-          [text]="t().tickets.cancelar"
-          [disabled]="working()"
-          (clicked)="closeCreationOfLabel()"
-        />
-        <app-button
-          type="submit"
-          [text]="t().tickets.crearEtiqueta"
-          [textWorking]="t().tickets.creandoEtiqueta"
-          [working]="working()"
-        />
-      </div>
-    </form>
-  </app-dialog>
-
-  <!--
-    **Retiring a tag asks first** (decision 72): it removes it from all tickets that carry it,
-    and the notice says how many are affected. The usual dialog is used, not a browser `confirm()`.
-  -->
-  <app-dialog
-    [title]="t().tickets.retirarEtiqueta"
-    [open]="removingLabel() !== null"
-    (closed)="closeRemovalOfLabel()"
-  >
-    <div class="flex flex-col gap-4">
-      <p class="text-sm text-apagado">{{ noticeOfRemovalOfLabel() }}</p>
-
-      <div class="flex flex-wrap justify-end gap-2">
-        <app-button
-          variant="secundario"
-          [text]="t().tickets.cancelar"
-          [disabled]="working()"
-          (clicked)="closeRemovalOfLabel()"
-        />
-        <app-button
-          variant="peligro"
-          [text]="t().tickets.retirarEtiqueta"
-          [disabled]="working()"
-          (clicked)="removeTheLabel()"
-        />
-      </div>
-    </div>
   </app-dialog>
 </main>

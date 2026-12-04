@@ -79,7 +79,7 @@ export const EN: Texts = {
     aplicarIdioma: 'Apply language',
     correos: 'The emails',
     correosAyuda:
-      'The seventeen emails the application sends, in both languages, are edited on their own screen: it belongs to the mail module, and from here you only get to it.',
+      'The seventeen emails the application sends, in the language of the installation, are edited on their own screen: it belongs to the mail module, and from here you only get to it.',
     editarCorreos: 'Edit the emails',
     region: 'Time zone',
     regionAyuda:
@@ -653,7 +653,7 @@ export const EN: Texts = {
     sinResultados: 'No emails match.',
     titulo: 'The emails',
     descripcion:
-      'The seventeen emails the application sends, in both languages. The text is the voice of the institution, and whoever is in charge changes it.',
+      'The seventeen emails the application sends, in the language of the installation. The text is the voice of the institution, and whoever is in charge changes it.',
     queCorreo: 'Which email',
     editado: 'This email has your text, not the factory one.',
     deFabrica: 'This email carries the factory text.',
