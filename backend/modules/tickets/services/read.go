@@ -193,7 +193,6 @@ func (s *Service) listOfMain(filters repositories.Filters, summaryInternal bool)
 
 	for _, ticket := range tickets {
 		convertido := s.toTicket(ticket, byID, categoryOfMapa(categories, ticket.CategoryID), subcategoryOf(subcategories, ticket.SubcategoryID), tags[ticket.ID])
-		convertido.System = toSystem(s.SystemForTicket(ticket))
 		if !convertido.Internal {
 			sla, err := s.SLAStatusFor(ticket, s.now())
 			if err != nil {
@@ -267,7 +266,6 @@ func (s *Service) listOfInternals(filters repositories.Filters) (Page, error) {
 			subcategoryOf(subcategories, main.SubcategoryID),
 			tags[main.ID],
 		)
-		convertido.System = toSystem(s.SystemForTicket(main))
 		if main.RequestType == "incident" {
 			sla, err := s.SLAStatusFor(main, s.now())
 			if err != nil {
@@ -442,7 +440,6 @@ func (s *Service) detailOfMain(ticket repositories.Ticket, actor auth.Identity) 
 	}
 
 	convertido := s.toTicket(ticket, byID, categoryOfMapa(categories, ticket.CategoryID), subcategoryOf(subcategories, ticket.SubcategoryID), tags)
-	convertido.System = toSystem(s.SystemForTicket(ticket))
 	if !convertido.Internal {
 		sla, err := s.SLAStatusFor(ticket, s.now())
 		if err != nil {
@@ -564,7 +561,6 @@ func (s *Service) detailOfInternal(internal repositories.InternalTicket, main re
 	}
 
 	convertido := s.toTicketInternal(internal, main, byID, categoryOfMapa(categories, main.CategoryID), subcategoryOf(subcategories, main.SubcategoryID), tags)
-	convertido.System = toSystem(s.SystemForTicket(main))
 	if main.RequestType == "incident" {
 		sla, err := s.SLAStatusFor(main, s.now())
 		if err != nil {

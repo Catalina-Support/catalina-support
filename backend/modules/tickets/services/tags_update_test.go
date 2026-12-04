@@ -162,7 +162,7 @@ func internalOpen(t *testing.T, tx *gorm.DB) (repositories.InternalTicket, repos
 		t.Fatalf("no se pudo leer un interno: %v", err)
 	}
 	if internal.ID == 0 {
-		t.Skip("no hay ningún interno abierto: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún interno abierto: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return internal, mainOfID(t, tx, internal.TicketID)
@@ -191,7 +191,7 @@ func tagsOfCatalog(t *testing.T, tx *gorm.DB, cuantas int) []string {
 		t.Fatalf("no se pudo leer el catálogo: %v", err)
 	}
 	if len(tags) < cuantas {
-		t.Skip("el catálogo de desarrollo no tiene etiquetas suficientes: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("el catálogo de desarrollo no tiene etiquetas suficientes: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return tags
@@ -224,7 +224,7 @@ func tagsOfCatalogThatNoCarries(t *testing.T, tx *gorm.DB, carries []string, cua
 		}
 	}
 
-	t.Skip("el catálogo no tiene etiquetas libres suficientes: aplica backend/migrations/v1.0_dev_es.sql")
+	t.Skip("el catálogo no tiene etiquetas libres suficientes: aplica backend/migrations/v1.0_seed_es.sql")
 
 	return nil
 }
@@ -241,7 +241,7 @@ func accountByID(t *testing.T, tx *gorm.DB, id int64) auth.Account {
 		t.Fatalf("no se pudo leer la cuenta %d: %v", id, err)
 	}
 	if account.ID == 0 {
-		t.Skipf("la cuenta %d no está en la base: aplica backend/migrations/v1.0_dev_es.sql", id)
+		t.Skipf("la cuenta %d no está en la base: aplica backend/migrations/v1.0_seed_es.sql", id)
 	}
 
 	return account

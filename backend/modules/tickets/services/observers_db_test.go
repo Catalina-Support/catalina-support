@@ -282,7 +282,7 @@ func accountOfTheBase(t *testing.T, tx *gorm.DB, rol string, active bool) auth.A
 		t.Fatalf("no se pudo leer una cuenta %s: %v", rol, err)
 	}
 	if account.ID == 0 {
-		t.Skipf("no hay ninguna cuenta %s activa=%v: aplica backend/migrations/v1.0_dev_es.sql", rol, active)
+		t.Skipf("no hay ninguna cuenta %s activa=%v: aplica backend/migrations/v1.0_seed_es.sql", rol, active)
 	}
 
 	return account
@@ -297,7 +297,7 @@ func primerNumberOfMain(t *testing.T, tx *gorm.DB) string {
 		t.Fatalf("no se pudo leer un ticket: %v", err)
 	}
 	if number == "" {
-		t.Skip("no hay ningún ticket: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún ticket: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	return number
@@ -324,7 +324,7 @@ func aInternal(t *testing.T, tx *gorm.DB) (repositories.InternalTicket, reposito
 		t.Fatalf("no se pudo leer un interno: %v", err)
 	}
 	if internal.ID == 0 {
-		t.Skip("no hay ningún ticket interno: aplica backend/migrations/v1.0_dev_es.sql")
+		t.Skip("no hay ningún ticket interno: aplica backend/migrations/v1.0_seed_es.sql")
 	}
 
 	var main repositories.Ticket

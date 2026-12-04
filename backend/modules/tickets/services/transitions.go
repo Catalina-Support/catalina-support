@@ -121,7 +121,7 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 	tagsCambian := input.Tags != nil
 
 	if tagsCambian {
-		tags, err = s.tagsOfCatalog(*input.Tags, actor, ticket.SystemID, ticket.RequestType)
+		tags, err = s.tagsOfCatalog(*input.Tags, actor, ticket.CategoryID, ticket.RequestType)
 		if err != nil {
 			return Ticket{}, err
 		}
@@ -156,7 +156,7 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 
 		// Tags are fully replaced, like the text: removing one is removing it from the list.
 		if tagsCambian {
-			if err := s.categories.ReplaceTags(tx, ticket.ID, tags, actor.ID); err != nil {
+			if err := s.categories.ReplaceTags(tx, ticket.ID, tags, ticket.CategoryID, ticket.RequestType, actor.ID); err != nil {
 				return err
 			}
 		}
@@ -215,7 +215,7 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 // but the catalog is maintained by the Administrator. It lives here because the two doors that change
 // tags use it —the full edition and the tags-only `PATCH`—, and both must apply the same
 // rule.
-func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, systemID *int64, requestType string) ([]string, error) {
+func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, categoryID *int64, requestType string) ([]string, error) {
 	normalizadas, err := NormalizeTags(tags)
 	if err != nil {
 		return nil, err
@@ -225,17 +225,17 @@ func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, systemID *in
 		return normalizadas, nil
 	}
 
+	allowDevelopment := requestType == "development" || actor.Role == auth.RoleDevelopment
+
 	for _, tag := range normalizadas {
+		var found repositories.TicketTagName
 		var err error
-		if requestType == "development" {
-			if systemID != nil {
-				if _, e := s.categories.TagNameBySystemNormalized(*systemID, tag); e == nil {
-					continue
-				}
-			}
-			_, err = s.categories.TagNameByGlobalDevelopmentNormalized(tag)
-		} else {
-			_, err = s.categories.TagNameByNormalized(tag)
+
+		if categoryID != nil {
+			found, err = s.categories.TagNameByNormalized(tag, categoryID)
+		}
+		if categoryID == nil || errors.Is(err, repositories.ErrTagNotFound) {
+			found, err = s.categories.TagNameByNormalized(tag, nil)
 		}
 		if err != nil {
 			if errors.Is(err, repositories.ErrTagNotFound) {
@@ -243,6 +243,9 @@ func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, systemID *in
 			}
 
 			return nil, err
+		}
+		if found.DevelopmentOnly && !allowDevelopment {
+			return nil, ErrTagDesconocida
 		}
 	}
 
@@ -317,7 +320,7 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 		}
 	}
 
-	tags, err = s.tagsOfCatalog(tags, actor, main.SystemID, main.RequestType)
+	tags, err = s.tagsOfCatalog(tags, actor, main.CategoryID, main.RequestType)
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -335,7 +338,7 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 	// **Tags live on the main ticket** (decision 67): they are replaced by its identifier, which is
 	// what `byNumber` resolves whether the number was the main ticket's or the internal ticket's.
 	err = s.tickets.DB().Transaction(func(tx *gorm.DB) error {
-		if err := s.categories.ReplaceTags(tx, main.ID, tags, actor.ID); err != nil {
+		if err := s.categories.ReplaceTags(tx, main.ID, tags, main.CategoryID, main.RequestType, actor.ID); err != nil {
 			return err
 		}
 

@@ -25,6 +25,8 @@ written without an approved document first.
 | `environments.md` | **as-built** | `v1.0.sql` migration and version 1.0 |
 | `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
 | `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation and shared close |
+| `modules/categories.md` | **as-built** | Single category catalog with the system mark |
+| `modules/tags.md` | **as-built** | Global, per-system and development-only tags |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |
 | `pwa.md` | **as-built** | Installable PWA, manifest, icons and service worker |
 | `ui-ux-review.md` | **as-built** | Consolidated UI/UX review and implemented improvements |

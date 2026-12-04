@@ -304,11 +304,6 @@ func (s *Service) textToTheEngineWithPrivates(number string, incluirPrivates boo
 				fmt.Fprintf(&text, "\nCategory: %s\n", category.Name)
 			}
 		}
-		if main.SystemID != nil {
-			if system, e := s.tickets.SystemByID(*main.SystemID); e == nil {
-				fmt.Fprintf(&text, "\nSystem: %s\n", system.Name)
-			}
-		}
 		if tags, e := s.categories.TagsByTicket(main.ID); e == nil && len(tags) > 0 {
 			fmt.Fprintf(&text, "Tags: %s\n", strings.Join(tags, ", "))
 		}

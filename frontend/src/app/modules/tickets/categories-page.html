@@ -1,4 +1,4 @@
-<main class="mx-auto flex max-w-6xl flex-col gap-6">
+<main class="flex w-full flex-col gap-6">
   <h1 class="text-xl font-semibold text-texto">{{ t().tickets.categoriasTitulo }}</h1>
 
   @if (message(); as notice) {
@@ -67,7 +67,7 @@
                       </span>
 
                       <!-- A retired one is still shown: it classifies tickets, and that must be visible. -->
-                      @if (category.systemId) {
+                      @if (category.developmentOnly) {
                         <span
                           class="inline-flex items-center rounded border border-primario px-1.5 py-0.5 text-primario"
                         >
@@ -91,7 +91,7 @@
                   </div>
 
                   <div class="flex flex-wrap gap-2">
-                    @if (isAdministrator() && !category.systemId) {
+                    @if (isAdministrator()) {
                       <app-action-menu
                         [label]="t().tickets.moreActions"
                         [items]="categoryActions(category)"
@@ -284,6 +284,15 @@
         [value]="nameNew()"
         (valueChange)="nameNew.set($event)"
       />
+
+      <label class="flex items-center gap-2 text-sm text-texto">
+        <input
+          type="checkbox"
+          [checked]="newDevelopment()"
+          (change)="newDevelopment.set(!newDevelopment())"
+        />
+        {{ t().tags.development }}
+      </label>
 
       <div class="flex flex-wrap justify-end gap-2">
         <app-button

@@ -7,7 +7,6 @@ import { Field } from '../../shared/components/field';
 import { Dialog } from '../../shared/components/dialog';
 import { errorKey } from '../../shared/errors';
 import { TicketsService, type Tag } from './tickets.service';
-import { SystemsService } from '../../shared/services/systems.service';
 
 /**
  * The modal opened by the record's tags button (decision 82 of `docs/modules/tickets.md`).
@@ -33,8 +32,11 @@ import { SystemsService } from '../../shared/services/systems.service';
   templateUrl: './tags-modal.html',
 })
 export class ModalLabels {
-  /** System of the Development ticket: its tags are its own, not the global ones. */
-  readonly systemId = input<number | null>(null);
+  /** Category of the ticket: its own tags are offered when it is a development category. */
+  readonly categoryId = input<number | null>(null);
+
+  /** Whether development-only tags may be used on this ticket. */
+  readonly allowDevelopment = input(false);
 
   /** Whether it is shown. When set to true, the whole catalog is fetched. */
   readonly open = input(false);
@@ -51,7 +53,6 @@ export class ModalLabels {
   readonly save = output<readonly string[]>();
 
   private readonly tickets = inject(TicketsService);
-  private readonly systems = inject(SystemsService);
   private readonly texts = inject(TranslationService);
 
   /** The whole catalog, as the API returns it: each tag with its ticket count. */
@@ -124,22 +125,21 @@ export class ModalLabels {
     this.marked.set(new Set(this.labels()));
 
     try {
-      const system = this.systemId();
-      let labels: Tag[];
-      if (system) {
-        const [ofSystem, global] = await Promise.all([
-          this.systems.labelsOfSystem(system),
-          this.systems.labelsGlobalDevelopment(),
-        ]);
-        const byName = new Map<string, Tag>();
-        for (const label of [...global.tags, ...ofSystem.tags]) {
-          byName.set(label.name, { tag: label.name, tickets: label.tickets ?? 0 });
-        }
-        labels = [...byName.values()];
-      } else {
-        labels = (await this.tickets.labels('', true)).tags.slice();
+      const global = (await this.tickets.labels('', true)).tags;
+      let labels: readonly Tag[] = global;
+      if (this.categoryId() !== null && this.allowDevelopment()) {
+        const ofCategory = await this.tickets.categoryTags(this.categoryId()!);
+        labels = [...global, ...ofCategory.tags];
       }
-      this.catalog.set(this.withTheThatCarriesTheTicket(labels));
+
+      const byName = new Map<string, Tag>();
+      for (const label of labels) {
+        if (label.developmentOnly && !this.allowDevelopment()) {
+          continue;
+        }
+        byName.set(label.tag, label);
+      }
+      this.catalog.set(this.withTheThatCarriesTheTicket([...byName.values()]));
     } catch (error) {
       this.error.set(this.texts.error(errorKey(error)));
     } finally {

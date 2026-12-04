@@ -62,10 +62,10 @@ export const ENTRIES: readonly EntryOfMenu[] = [
     roles: ['support', 'development', 'administrator'],
   },
   {
-    route: '/systems',
-    key: 'sistemas',
+    route: '/tags',
+    key: 'etiquetas',
     icon: 'categorias',
-    roles: ['administrator', 'development'],
+    roles: ['administrator'],
   },
   {
     // **"Categories and tags" is a `tickets` screen** (decision 64): the catalogue is ticket

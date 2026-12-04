@@ -70,27 +70,23 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   SLA. Reopening keeps the first-resolution milestone and invalidates the closure one until the
   ticket closes again.
 
-### 0.1 Systems and global visibility (1.0)
+### 0.1 Categories and development visibility (1.0)
 
 - The create form explains the selected request type: Incident is for reporting a failure or asking
   for support; Development is for requesting a feature or a new system. The explanation changes with
   the selector, and Development labels the text field **Description/Justification**.
-
-
 - **The category is the single classification the requester chooses**, for Incident and Development.
-  A Development ticket also carries the **System** linked to that category; an Incident carries only
-  the category. The system is derived by the backend, not selected separately.
-- Systems are a catalogue with their own tags, maintained in their own `/systems` screen. Every
-  system owns exactly one category; creating, renaming, retiring or reactivating a system keeps that
-  category synchronized. Classification marks linked categories and does not let them be maintained
-  independently.
-- `ticket_categories.system_id` is the optional unique link to a system. The migration adopts or
-  creates the category for every existing system and backfills Development tickets to it. Incident
-  tickets keep their category and `system_id` null.
+  There is no separate `systems` table: a category may be marked as **development**.
+- A category marked as development is hidden from the creation of a main Incident ticket. It is used
+  by **Development** tickets and by internal work. Development requires a category with the mark.
+- The main ticket and its internal ticket share **one** category and **one** subcategory.
+  Development may correct the shared classification when it is not inherited.
+- `ticket_categories.development_only` is the mark. It can only be removed while the category has no
+  tickets and no category tags.
+- Tags are global (`category_id` null) or belong to a development category, and each may be marked
+  `development_only`. A category tag is only offered when that category is the ticket's; a
+  development-only tag is not offered on a main Incident ticket.
 - The category is the canonical dimension for filters and reports, including Development tickets.
-- `ticket_tag_names.scope` separates Support tags from Development tags. Development tickets
-  accept both the **global Development tags** (`system_id` null) and the tags of their own system;
-  Incident tickets only accept global Support tags.
 - `/my-tickets` for Development defaults to **Assigned** and shows Development tickets plus assigned
   internal Incident tickets.
 - `/tickets` is a global list of **principals only** (Incident and Development), for Support,
@@ -100,8 +96,8 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   Administrator reads all and does not act. Development reads and acts on every ticket in that list,
   including Incident principals, while assignment and escalation remain Support operations.
 - Closing and reopening a Development ticket belong to Development; the requester does not close it.
-- Reclassification asks for a System when the target is Development and for a Category when the
-  target is Incident.
+- Reclassification asks for a category; when the target is Development, only a category with the
+  development mark is accepted.
 
 ## 0. Closing the internal ticket, updated in 1.0.4
 
@@ -1293,7 +1289,7 @@ The first historical arrival at `critical`, including creation, requests the not
 raised again. Sending occurs after saving: an SMTP failure is communicated to the actor without reverting
 priority or history.
 
-`v1.0_dev_en.sql` or `v1.0_dev_es.sql` distributes the 25 tickets realistically: mostly medium, some low and high, and
+`v1.0_seed_en.sql` or `v1.0_seed_es.sql` distributes the 25 tickets realistically: mostly medium, some low and high, and
 few critical. The tests cover invalid values, default value, permissions, closed ticket,
 history, shared value, combined filters, stable order, and a single non-blocking notice.
 
