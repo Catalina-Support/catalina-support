@@ -282,6 +282,7 @@ func run() error {
 		},
 	)
 	usersService.SetPasswordLinks(authService)
+	usersService.SetWelcome(authService)
 	// **The links, the Keycloak callback and the time zone come from the settings** (decisions 14
 	// and 15), with the environment variable as fallback: changing them in Settings takes effect without restarting anything.
 	mailService.SetInstallation(installationsOfTheSettings{settings: settingsService})

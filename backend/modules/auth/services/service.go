@@ -39,11 +39,12 @@ var expiryText = map[string]map[time.Duration]string{
 	"en": {InvitationDuration: "24 hours", RecoveryDuration: "1 hour"},
 }
 
-// The three email templates of this module (docs/modules/mail.md, section 5).
+// The four email templates of this module (docs/modules/mail.md, section 5).
 const (
 	TemplateInvitation      = "auth.invitation"
 	TemplateRecovery        = "auth.recovery"
 	TemplatePasswordChanged = "auth.passwordChanged"
+	TemplateAccountCreated  = "auth.accountCreated"
 )
 
 // Accounts is what this module needs from the accounts module.
@@ -683,6 +684,25 @@ func (s *Service) Logout(identity auth.Identity) {
 // Invite issues the invitation link (24 hours) and sends the email. The accounts module calls it.
 func (s *Service) Invite(account auth.Account, requestedBy *int64) error {
 	return s.sendLink(account, repositories.PurposeInvitation, TemplateInvitation, InvitationDuration, requestedBy)
+}
+
+// Welcome sends the account-created email to a directory account created by an Administrator. It
+// carries no password or token: the person signs in with their organization account, and the link
+// only takes them to the help desk.
+func (s *Service) Welcome(account auth.Account) {
+	base := s.baseOfTheEnlaces()
+	if base == "" {
+		logs.LogWarning(
+			"no se puede enviar la bienvenida a la cuenta #" + strconv.FormatInt(account.ID, 10) +
+				": falta la dirección pública",
+		)
+		return
+	}
+
+	s.mailer.SendAsync(TemplateAccountCreated, s.languageGlobal(), []string{account.Email}, map[string]string{
+		"name": account.Name,
+		"link": base,
+	})
 }
 
 // Recovery issues the recovery link (1 hour) and sends the email.

@@ -120,7 +120,7 @@ completo.
 | `docs/users-and-permissions.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
 | `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
 | `docs/modules/categories.md` | **as-built**: catálogo único de categorías con marca de sistema |
-| `docs/modules/tags.md` | **as-built**: etiquetas globales, por sistema y de desarrollo |
+| `docs/modules/tags.md` | **as-built**: etiquetas globales y por categoría de desarrollo, dentro de Categorías |
 | `docs/incident-flow.md` | **as-built**: recorrido de Incidente y prioridad crítica |
 | `docs/development-flow.md` | **as-built**: recorrido de Desarrollo, sin interno |
 | `docs/environments.md` | **as-built**: variante opcional NVIDIA en Linux y Windows WSL2 |

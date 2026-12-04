@@ -47,6 +47,10 @@ enforces the same rule.
 - Support and the Administrator create, rename and maintain subcategories.
 - Only the Administrator retires or reactivates a category or a subcategory.
 
+The screen is `/tickets/categories`. It shows the category list with its subcategories and also the
+**global tags** and the **tags of each development category**, so the classification catalog lives in
+one place. Retiring a category, a subcategory or a tag asks for confirmation first.
+
 ## 7. Migration
 
 `systems` disappears. `ticket_categories.system_id` and `tickets.system_id` are dropped, and
@@ -64,4 +68,4 @@ development seeds are rewritten.
 ## Document control
 
 > **State:** approved
-> **Last updated:** 2026-12-02
+> **Last updated:** 2026-12-04

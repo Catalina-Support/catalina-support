@@ -42,9 +42,11 @@ Main Incident tickets ignore development-only tags: they are neither offered nor
 
 ## 5. Screen
 
-The **Tags** module lists the global tags and, for each development category, its own tags. Each row
-shows whether it is development-only. Creating or editing a tag asks for the name and the development
-mark (false by default). Categories are not created here: they are created in **Classification**.
+The tags are maintained inside the **Categories** screen (`/tickets/categories`), not in a module of
+their own: the **global tags** at the top and, under each development category, the **tags of that
+category**. Each row shows its ticket count and whether it is development-only. Creating or editing a
+tag asks for the name and the development mark (false by default). Retiring a tag asks first and says
+how many tickets it affects. The old `/tags` address redirects to `/tickets/categories`.
 
 ## 6. Migration
 
@@ -55,9 +57,9 @@ Production has no tags to migrate; the development seeds are rewritten.
 
 - `GET/POST /api/tickets/tags` (global)
 - `PATCH/DELETE /api/tickets/tags/{id}`
-- `GET/POST /api/tickets/category-tags/{id}` (per category)
+- `GET /api/tickets/tags?all=1&categoryId={id}` (tags of one development category)
 
 ## Document control
 
 > **State:** approved
-> **Last updated:** 2026-12-02
+> **Last updated:** 2026-12-04

@@ -10,7 +10,6 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
-      '/tags',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -35,14 +34,13 @@ describe('entriesFor', () => {
     expect(entriesFor('administrator').map((entry) => entry.route)).toEqual([
       '/dashboard',
       '/tickets',
-      '/tags',
       '/tickets/categories',
       '/users',
       '/settings',
     ]);
   });
 
-  it('only those with the Administrator capability see Classification', () => {
+  it('only those with the Administrator capability see Categories', () => {
     const entry = ENTRIES.find((candidate) => candidate.route === '/tickets/categories');
 
     expect(entry?.key).toBe('categorias');
@@ -85,7 +83,6 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
-      '/tags',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -95,7 +92,6 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
-      '/tags',
       '/tickets/categories',
       '/users',
       '/settings',

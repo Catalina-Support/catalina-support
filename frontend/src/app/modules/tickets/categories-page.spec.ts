@@ -19,6 +19,7 @@ const CATEGORIES = {
       id: 1,
       name: 'Red',
       active: true,
+      developmentOnly: true,
       tickets: 3,
       subcategories: [
         { id: 5, categoryId: 1, name: 'Wi-Fi', active: true, tickets: 2 },
@@ -26,6 +27,14 @@ const CATEGORIES = {
     },
     { id: 2, name: 'Software', active: false, tickets: 0, subcategories: [] },
   ],
+};
+
+const GLOBAL_TAGS = {
+  tags: [{ id: 7, tag: 'mejora', tickets: 2, developmentOnly: false }],
+};
+
+const CATEGORY_TAGS = {
+  tags: [{ id: 8, tag: 'revision', tickets: 1, developmentOnly: true, categoryId: 1 }],
 };
 
 /**
@@ -85,6 +94,10 @@ describe('CategoriesPage', () => {
     // **The whole catalog** (`all=1`): here they are maintained, and a newly created tag that carries
     // no ticket has to be seen (decision 68-quinquies). Without the full listing, the limit of ten left it
     // out.
+    http.expectOne('/api/tickets/tags?all=1').flush(GLOBAL_TAGS);
+    // The tags of the development category, nested under it.
+    await esperar();
+    http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
     await esperar();
     fixture.detectChanges();
 
@@ -165,7 +178,8 @@ describe('CategoriesPage', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
     expect(text).toContain('Categorías');
-    expect(text).not.toContain('Etiquetas');
+    expect(text).toContain('Etiquetas globales');
+    expect(text).toContain('Etiquetas de la categoría');
     expect(text).toContain('Con esto se clasifica cada ticket');
     expect(text).toContain('3 tickets');
     // The subcategory is read inside its category, with its count.
@@ -200,6 +214,9 @@ describe('CategoriesPage', () => {
 
     await esperar();
     http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(GLOBAL_TAGS);
+    await esperar();
+    http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
     await esperar();
     fixture.detectChanges();
 
@@ -221,6 +238,19 @@ describe('CategoriesPage', () => {
       (button) => button.textContent?.trim() === 'Retirar',
     ) as HTMLButtonElement;
     remove.click();
+    fixture.detectChanges();
+
+    // **Retiring asks first**: nothing has been sent yet.
+    const dialog = [...host.querySelectorAll('dialog')].find((candidate) =>
+      candidate.textContent?.includes('¿Retirar «Wi-Fi»?'),
+    )!;
+    expect(dialog).toBeTruthy();
+    http.expectNone('/api/tickets/subcategories/5/state');
+
+    const confirm = [...dialog.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Retirar',
+    )!;
+    confirm.click();
 
     const request = http.expectOne('/api/tickets/subcategories/5/state');
     expect(request.request.method).toBe('POST');
@@ -231,6 +261,9 @@ describe('CategoriesPage', () => {
 
     await esperar();
     http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(GLOBAL_TAGS);
+    await esperar();
+    http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
     await esperar();
     fixture.detectChanges();
 
@@ -247,8 +280,119 @@ describe('CategoriesPage', () => {
     isAdministrator.set(true);
     fixture.detectChanges();
 
-    // The two categories and the subcategory, each with its overflow menu.
-    expect(buttonsOfTheRows(host, '⋯').length).toBe(3);
+    // The two categories, the subcategory and the two tags, each with its overflow menu.
+    expect(buttonsOfTheRows(host, '⋯').length).toBe(5);
+  });
+
+  it('creates a global tag and sends it to the backend', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta-global')!;
+    field.value = 'prioridad';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const create = [...field.closest('section')!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Crear',
+    )!;
+    create.click();
+
+    const request = http.expectOne('/api/tickets/tags');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ tag: 'prioridad', developmentOnly: false });
+    request.flush({ tag: { id: 9, tag: 'prioridad', tickets: 0, developmentOnly: false } });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(GLOBAL_TAGS);
+    await esperar();
+    http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
+    await esperar();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ToastService).message()?.text).toBe('Etiqueta creada.');
+  });
+
+  it('creates a tag inside its development category', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta-1')!;
+    field.value = 'seguimiento';
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const create = [...field.closest('li')!.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Crear',
+    )!;
+    create.click();
+
+    const request = http.expectOne('/api/tickets/tags');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      tag: 'seguimiento',
+      developmentOnly: false,
+      categoryId: 1,
+    });
+    request.flush({
+      tag: { id: 10, tag: 'seguimiento', tickets: 0, developmentOnly: false, categoryId: 1 },
+    });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(GLOBAL_TAGS);
+    await esperar();
+    http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
+    await esperar();
+    fixture.detectChanges();
+  });
+
+  it('retiring a tag asks first, says how many tickets it affects and can be cancelled', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    clickInTheMenuOfTheRow(fixture, host, 'mejora', 'Retirar');
+    fixture.detectChanges();
+
+    const dialog = [...host.querySelectorAll('dialog')].find((candidate) =>
+      candidate.textContent?.includes('¿Retirar «mejora»?'),
+    )!;
+    expect(dialog.textContent).toContain('Se quitará de todos los tickets que la llevan (2).');
+
+    const cancel = [...dialog.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Cancelar',
+    )!;
+    cancel.click();
+    fixture.detectChanges();
+    http.expectNone('/api/tickets/tags/7');
+
+    clickInTheMenuOfTheRow(fixture, host, 'mejora', 'Retirar');
+    fixture.detectChanges();
+    const dialogAgain = [...host.querySelectorAll('dialog')].find((candidate) =>
+      candidate.textContent?.includes('¿Retirar «mejora»?'),
+    )!;
+    const confirm = [...dialogAgain.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Retirar',
+    )!;
+    confirm.click();
+
+    const request = http.expectOne('/api/tickets/tags/7');
+    expect(request.request.method).toBe('DELETE');
+    request.flush({ status: 'ok' });
+
+    await esperar();
+    http.expectOne('/api/tickets/categories').flush(CATEGORIES);
+    http.expectOne('/api/tickets/tags?all=1').flush(GLOBAL_TAGS);
+    await esperar();
+    http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
+    await esperar();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ToastService).message()?.text).toBe('Etiqueta retirada.');
   });
 
 });
