@@ -11,30 +11,21 @@ import { Card } from '../../shared/components/card';
 import { ActionMenu, type ActionMenuItem } from '../../shared/components/action-menu';
 import { errorKey } from '../../shared/errors';
 import { countLabel } from '../../shared/plural';
-import { LIMIT_OF_LABEL, interpolate, normalizeToWrite, normalizeLabel } from './tags';
-import { TicketsService, type Category, type Tag, type Subcategory } from './tickets.service';
+import { TicketsService, type Category, type Subcategory } from './tickets.service';
 
 /**
- * **Categories and tags**: the catalog with which each ticket is classified.
+ * **Categories and subcategories**: the classification catalog of every ticket.
  *
  * It is a `tickets` screen and **not a Settings section** (decision 64): they are ticket data,
  * and a frontend module only talks to its own API (`docs/architecture.md`, section 4).
  *
- * **Two halves with the same weight** (decision 72): categories and tags, each with its
- * card, its description, its ticket count and its buttons. Before, tags were a read-only
- * list and that is where the ability to maintain them was missed.
+ * **Tags are no longer maintained here**: they live in the `tags` module, which manages the global
+ * catalog and the tags of each development category.
  *
- * - **Support and the Administrator** create and rename, in both halves.
- * - **Only the Administrator** retires a category or puts it back (decision 64) and **retires a
- *   tag** (decision 73): the button is not shown to Support, because the interface does not offer what
- *   cannot be done.
- * - **Retiring a category is deactivating it** (decision 66): it stops being offered when creating, and tickets
- *   that have it keep it. **Retiring a tag is removing it from its tickets**, and that is why it
- *   **asks first** how many are affected (decision 72).
- *
- * **A tag's key is its name**, not an identifier: to rename and retire, the `tag`
- * being viewed is sent, and the service encodes it in the route. That is why the `@for` `track` and the
- * field identifiers come from the `tag` itself.
+ * - **Support and the Administrator** create and rename categories and subcategories.
+ * - **Only the Administrator** retires a category or a subcategory, or puts it back (decision 64).
+ * - **Retiring is deactivating** (decision 66): it stops being offered when creating, and the
+ *   tickets that have it keep it.
  */
 @Component({
   selector: 'app-categories-page',
@@ -47,7 +38,6 @@ export class CategoriesPage implements OnInit {
   private readonly session = inject(SessionService);
 
   protected readonly categories = signal<readonly Category[]>([]);
-  protected readonly labels = signal<readonly Tag[]>([]);
   protected readonly loading = signal(true);
   protected readonly working = signal(false);
   protected readonly message = signal<ScreenMessage | null>(null);
@@ -56,10 +46,6 @@ export class CategoriesPage implements OnInit {
   protected readonly showingCreation = signal(false);
   protected readonly newDevelopment = signal(false);
   protected readonly nameNew = signal('');
-
-  /** Creating a tag is the same dialog, with a single field: its name. */
-  protected readonly showingCreationOfLabel = signal(false);
-  protected readonly labelNew = signal('');
 
   /** Creating a subcategory hangs from a category; the dialog carries its name. */
   protected readonly showingCreationOfSubcategory = signal(false);
@@ -74,16 +60,6 @@ export class CategoriesPage implements OnInit {
   protected readonly renaming = signal<number | null>(null);
   protected readonly nameEdited = signal('');
 
-  /** Renaming a tag too, but its key is the name being viewed. */
-  protected readonly renamingLabel = signal<string | null>(null);
-  protected readonly nameEditedOfLabel = signal('');
-
-  /** The tag waiting for confirmation to be retired: retiring it touches all its tickets. */
-  protected readonly removingLabel = signal<Tag | null>(null);
-
-  /** A tag's limit, for the field's `maxlength`. The backend checks it too. */
-  protected readonly limitOfLabel = LIMIT_OF_LABEL;
-
   /** Whether the viewer is an Administrator: that is the only one who retires and puts back. */
   protected readonly isAdministrator = this.session.isAdministrator;
 
@@ -95,10 +71,6 @@ export class CategoriesPage implements OnInit {
 
   protected ticketsCount(count: number): string {
     return countLabel(count, this.t().tickets.ticketSingular, this.t().tickets.total);
-  }
-
-  protected tagsCount(count: number): string {
-    return countLabel(count, this.t().tickets.tagSingular, this.t().tickets.etiquetas);
   }
 
   protected categoryActions(category: Category): readonly ActionMenuItem[] {
@@ -141,23 +113,6 @@ export class CategoriesPage implements OnInit {
       void (subcategory.active
         ? this.removeSubcategory(subcategory)
         : this.reactivateSubcategory(subcategory));
-  }
-
-  protected labelActions(): readonly ActionMenuItem[] {
-    return [
-      { id: 'rename', label: this.t().tickets.renombrarEtiqueta, disabled: this.working() },
-      {
-        id: 'remove',
-        label: this.t().tickets.retirarEtiqueta,
-        danger: true,
-        disabled: this.working(),
-      },
-    ];
-  }
-
-  protected runLabelAction(label: Tag, action: string): void {
-    if (action === 'rename') this.startRenamedOfLabel(label);
-    if (action === 'remove') this.openRemovalOfLabel(label);
   }
 
   protected t() {
@@ -277,43 +232,6 @@ export class CategoriesPage implements OnInit {
     });
   }
 
-  // ------------------------------------------------------------------ creating a tag
-
-  protected openCreationOfLabel(): void {
-    this.message.set(null);
-    this.labelNew.set('');
-    this.showingCreationOfLabel.set(true);
-  }
-
-  protected closeCreationOfLabel(): void {
-    this.showingCreationOfLabel.set(false);
-  }
-
-  /**
-   * It is normalized **while typing**, as in ticket creation, so that whoever writes sees
-   * what it will become. The rule is not repeated: it lives in `normalizarAlEscribir` (`etiquetas.ts`).
-   */
-  protected toWriteLabel(value: string): void {
-    this.labelNew.set(normalizeToWrite(value));
-  }
-
-  protected async createTheLabel(): Promise<void> {
-    // The final form is given by `normalizarEtiqueta` when sending it: the field shows the trailing hyphen
-    // while typing, and here it is trimmed (docs/modules/tickets.md, decision 68).
-    const tag = normalizeLabel(this.labelNew());
-    if (!tag) {
-      this.message.set({ variant: 'error', text: this.texts.error('tickets.tag.required') });
-      return;
-    }
-
-    await this.act(async () => {
-      await this.tickets.createLabel(tag);
-      this.showingCreationOfLabel.set(false);
-      await this.load();
-      return { variant: 'exito', text: this.t().tickets.etiquetaCreada };
-    });
-  }
-
   // ------------------------------------------------------------------ renaming a category
 
   protected startRenamed(category: Category): void {
@@ -344,35 +262,6 @@ export class CategoriesPage implements OnInit {
     });
   }
 
-  // ------------------------------------------------------------------ renaming a tag
-
-  protected startRenamedOfLabel(label: Tag): void {
-    this.message.set(null);
-    this.renamingLabel.set(label.tag);
-    this.nameEditedOfLabel.set(label.tag);
-  }
-
-  protected cancelRenamedOfLabel(): void {
-    this.renamingLabel.set(null);
-  }
-
-  protected async saveNameOfLabel(label: Tag): Promise<void> {
-    const tag = normalizeLabel(this.nameEditedOfLabel());
-    if (!tag) {
-      this.message.set({ variant: 'error', text: this.texts.error('tickets.tag.required') });
-      return;
-    }
-
-    await this.act(async () => {
-      // The change applies to **all tickets that carry it** (decision 72): that is why the
-      // tag being viewed is sent and not a row identifier.
-      await this.tickets.renameLabel(label.id!, tag);
-      this.renamingLabel.set(null);
-      await this.load();
-      return { variant: 'exito', text: this.t().tickets.etiquetaRenombrada };
-    });
-  }
-
   // ------------------------------------------------------------------ retiring and putting back
 
   protected async remove(category: Category): Promise<void> {
@@ -391,61 +280,14 @@ export class CategoriesPage implements OnInit {
     });
   }
 
-  // ------------------------------------------------------------------ retiring a tag
-
-  protected openRemovalOfLabel(label: Tag): void {
-    this.message.set(null);
-    this.removingLabel.set(label);
-  }
-
-  protected closeRemovalOfLabel(): void {
-    this.removingLabel.set(null);
-  }
-
-  /**
-   * The notice shown before retiring: it says **how many tickets are affected**, because removing it
-   * removes it from all of them (decision 72). It is the same piece the detail uses when closing a ticket.
-   */
-  protected noticeOfRemovalOfLabel(): string {
-    const label = this.removingLabel();
-    if (!label) {
-      return '';
-    }
-
-    return interpolate(this.t().tickets.avisoDeRetiradaDeEtiqueta, {
-      label: label.tag,
-      n: String(label.tickets),
-    });
-  }
-
-  protected async removeTheLabel(): Promise<void> {
-    const label = this.removingLabel();
-    if (!label) {
-      return;
-    }
-
-    await this.act(async () => {
-      await this.tickets.removeLabel(label.id!);
-      this.removingLabel.set(null);
-      await this.load();
-      return { variant: 'exito', text: this.t().tickets.etiquetaRetirada };
-    });
-  }
-
   // ------------------------------------------------------------------ the dirty work
 
-  /** Fetches the catalog and the tags. It is what is requested again after each change. */
+  /** Fetches the catalog. It is what is requested again after each change. */
   private async load(): Promise<void> {
     try {
-      // **The whole tag catalog**, not the ten most used: here they are maintained, and a newly
-      // created one that carries no ticket has to be seen.
-      const [catalog, used] = await Promise.all([
-        this.tickets.categories(),
-        this.tickets.labels('', true),
-      ]);
+      const catalog = await this.tickets.categories();
 
       this.categories.set(catalog.categories);
-      this.labels.set(used.tags);
     } catch (error) {
       this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {

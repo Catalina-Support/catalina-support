@@ -325,17 +325,18 @@ changes is what each one can do inside, not the screen.
 - **A single list screen with different names**: it is the role that decides what is seen inside. The name is the only thing that changes.
 - **The four addresses belong to the `tickets` module** and none of them asks the backend for anything new: the lists
   are already distinguished by their type and by whose ticket it is (`docs/modules/tickets.md`, section 5).
-- **The catalogue screen has two halves with the same weight** (owner's decision,
-  2026-09-27): **categories** and **tags**, each with its list, its ticket count and its
-  buttons. Tags can be **created**, **renamed** —which applies to all tickets that carry
-  it— and **retired** —which removes them from them, warning first—; the retire button **is only
-  shown to the Administrator** and the create and rename ones to Support and the Administrator.
+- **The classification screen keeps only categories and subcategories** (owner's decision,
+  2026-12-04): each category has its name, its ticket count and its mark as development, and
+  subcategories are read and maintained inside their category. **Tags are no longer maintained
+  here**: they live in the **Etiquetas** module.
 - **The catalogue screen belongs to `tickets` and not to Settings** (2026-09-27): it lists the
   categories with their name and **how many tickets each one has**, leaves **create and rename** to Support and
   the Administrator, and **retire or restore** only to the Administrator —retiring a category in use
-  is allowed and **does not touch the tickets that have it**: it stops being offered on creation—. Below, **the list of
-  tags that are being used**, with their count, which is what makes people see that `red-wifi` already
-  exists and not write `wifi-red`.
+  is allowed and **does not touch the tickets that have it**: it stops being offered on creation—.
+- **The Etiquetas module** (`/tags`) is the only place where tags are maintained: the **global**
+  catalog and the tags of each **development category**. A global tag may be marked as development;
+  a category tag belongs to one development category and is only offered when that category is the
+  ticket's.
 - **The Administrator uses the single Tickets list**, with its type chip and read-only
   (owner's decision, 2026-09-26): **they do not have their own tickets**, so “My tickets” means
   nothing to them, and the two “everything” inboxes would give them the same as they already have, split in
@@ -364,7 +365,9 @@ rule (section 4.4).
 - **On the left, the fourteen emails**; on the right, the one being edited: its **subject**, its
   **body** and its **placeholders**, with the essential ones marked.
 - **One active language**: the editor shows one column, in the language chosen during setup. The
-  installation language is fixed after sealing, so there is no second version to compare.
+  installation language is fixed after sealing, so there is no second version to compare. The
+  editor **uses the full width of the content area**: the chosen email's card is not limited to a
+  fixed maximum nor leaves half the screen empty.
 - **The body is edited with formatting, not by writing tags**: bold, italic, list and link
   **over the selected text**, and the HTML is written by the application. It also **accepts HTML written by
   hand**, because whoever administers the installation knows what they are doing.

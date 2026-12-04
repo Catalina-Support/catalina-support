@@ -80,7 +80,7 @@ export const ES = {
     aplicarIdioma: 'Aplicar idioma',
     correos: 'Los correos',
     correosAyuda:
-      'Los diecisiete correos que manda la aplicación, en los dos idiomas, se editan en su propia pantalla: es del módulo de correo, y aquí sólo se llega a ella.',
+      'Los diecisiete correos que manda la aplicación, en el idioma de la instalación, se editan en su propia pantalla: es del módulo de correo, y aquí sólo se llega a ella.',
     editarCorreos: 'Editar los correos',
     region: 'Región horaria',
     regionAyuda:
@@ -668,7 +668,7 @@ export const ES = {
     sinResultados: 'No hay correos que coincidan.',
     titulo: 'Los correos',
     descripcion:
-      'Los diecisiete correos que manda la aplicación, en los dos idiomas. El texto es la voz de la institución, y lo cambia quien manda.',
+      'Los diecisiete correos que manda la aplicación, en el idioma de la instalación. El texto es la voz de la institución, y lo cambia quien manda.',
     queCorreo: 'Qué correo',
     editado: 'Este correo tiene tu texto, no el de fábrica.',
     deFabrica: 'Este correo lleva el texto de fábrica.',

@@ -69,11 +69,10 @@
       </nav>
 
       <!--
-        The two languages: side by side on desktop and stacked on mobile, because two columns do not fit on a phone.
-        It is the same letter told twice, and seeing them together is what lets you check that they say the
-        same thing.
+        The installation's active language, using the full width available. The editor shows the same
+        letter that the application sends.
       -->
-      <div class="grid gap-6 xl:grid-cols-2">
+      <div class="grid gap-6">
         @for (language of languages; track language) {
           <section
             class="flex flex-col gap-4 rounded-lg border border-borde bg-superficie p-4"

@@ -33,9 +33,8 @@ const WAIT_OF_VIEW_PREVIEW = 700;
  * **Settings leads here**, and does not edit the emails itself: calling `/api/mail/**` from
  * `settings` would break the hard modularity rule (`docs/modules/mail.md`, decision 15).
  *
- * The fourteen emails on the left, and the chosen one on the right **with its two languages side by side** —on desktop—
- * or stacked on mobile: it is the same letter told twice, and seeing them together is what lets you
- * check that they say the same thing (`docs/interface-and-experience.md`, section 3.8).
+ * The fourteen emails on the left, and the chosen one on the right **in the installation's language**,
+ * using the full width available. The editor shows the language that is active in the installation.
  *
  * **The backend renders the preview** with the sample data from the test, and it is requested with the
  * draft being written: this way it warns about the made-up marker **while it is being written**, and not

@@ -1,32 +1,6 @@
 <main class="flex w-full flex-col gap-6">
   <h1 class="text-xl font-semibold text-texto">{{ t().configuracion.titulo }}</h1>
 
-  <nav
-    class="sticky top-0 z-20 flex gap-2 overflow-x-auto rounded-lg border border-borde bg-superficie p-2 text-xs"
-    [attr.aria-label]="t().configuracion.titulo"
-  >
-    @for (
-      link of [
-        { id: 'settings-installation', label: t().configuracion.instalacion },
-        { id: 'settings-brand', label: t().configuracion.marca },
-        { id: 'settings-entry', label: t().configuracion.entrada },
-        { id: 'settings-numbering', label: t().configuracion.numeracion },
-        { id: 'settings-request-types', label: t().configuracion.tiposDeSolicitud },
-        { id: 'settings-reporting', label: t().configuracion.reporteria },
-        { id: 'settings-region', label: t().configuracion.regionYDireccion },
-        { id: 'settings-ai', label: t().configuracion.motorDeIA },
-        { id: 'settings-mail', label: t().configuracion.correos },
-      ];
-      track link.id
-    ) {
-      <a
-        class="shrink-0 rounded-md px-2.5 py-1.5 text-texto hover:bg-superficie-suave"
-        [href]="'#' + link.id"
-        >{{ link.label }}</a
-      >
-    }
-  </nav>
-
   @if (message(); as notice) {
     <app-toast [message]="notice" [labelClose]="t().comun.cerrar" (closed)="message.set(null)" />
   }
