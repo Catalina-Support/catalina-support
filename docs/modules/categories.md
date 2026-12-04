@@ -49,7 +49,9 @@ enforces the same rule.
 
 The screen is `/tickets/categories`. It shows the category list with its subcategories and also the
 **global tags** and the **tags of each development category**, so the classification catalog lives in
-one place. Retiring a category, a subcategory or a tag asks for confirmation first.
+one place. Inside a development category, **subcategories are on the left and its tags on the right**;
+a normal category shows only the subcategory column. Retiring a category, a subcategory or a tag asks
+for confirmation first.
 
 ## 7. Migration
 

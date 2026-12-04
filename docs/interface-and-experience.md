@@ -337,6 +337,9 @@ changes is what each one can do inside, not the screen.
 - **Retiring a category, a subcategory or a tag asks first** (owner's decision, 2026-12-04): the
   dialog explains that a category or a subcategory stops being offered while its tickets keep it,
   and that a tag is removed from every ticket that carries it, with the count.
+- **Creating a tag uses a dialog**, like creating a category or a subcategory: a button opens it and
+  it asks for the name and the development mark. Inside a development category, **subcategories are
+  on the left and tags on the right**; a normal category shows only the subcategory column.
 - **The Administrator uses the single Tickets list**, with its type chip and read-only
   (owner's decision, 2026-09-26): **they do not have their own tickets**, so “My tickets” means
   nothing to them, and the two “everything” inboxes would give them the same as they already have, split in
