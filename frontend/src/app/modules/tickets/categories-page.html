@@ -21,34 +21,20 @@
       shape as the categories: name, ticket count, marks and actions.
     -->
     <section class="mb-5 border-b border-borde pb-5">
-      <h3 class="text-base font-semibold text-texto">{{ t().tags.globalTitle }}</h3>
-      <p class="mt-1 text-sm text-apagado">{{ t().tags.globalDescription }}</p>
-
-      @if (isAdministrator()) {
-        <div class="mt-3 flex flex-wrap items-end gap-3">
-          <div class="min-w-60 flex-1">
-            <app-field
-              identificador="nueva-etiqueta-global"
-              [label]="t().tickets.nombreDeEtiqueta"
-              [value]="newGlobalTag()"
-              (valueChange)="newGlobalTag.set($event)"
-            />
-          </div>
-          <label class="flex items-center gap-2 text-sm text-texto">
-            <input
-              type="checkbox"
-              [checked]="newGlobalDevelopment()"
-              (change)="newGlobalDevelopment.set(!newGlobalDevelopment())"
-            />
-            {{ t().tags.development }}
-          </label>
-          <app-button
-            [text]="t().tags.create"
-            [disabled]="working()"
-            (clicked)="createGlobalTag()"
-          />
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold text-texto">{{ t().tags.globalTitle }}</h3>
+          <p class="mt-1 text-sm text-apagado">{{ t().tags.globalDescription }}</p>
         </div>
-      }
+
+        @if (isAdministrator()) {
+          <app-button
+            [text]="t().tickets.nuevaEtiqueta"
+            [disabled]="working()"
+            (clicked)="openCreationOfGlobalTag()"
+          />
+        }
+      </div>
 
       @if (!globalTags().length) {
         <p class="mt-3 text-sm text-apagado">{{ t().tags.empty }}</p>
@@ -192,11 +178,19 @@
             </div>
 
             <!--
-              **The subcategories, inside their category**: they read as what they are, the second level
-              of classification. An empty array is valid and is stated; ticket creation will not ask for
-              any.
+              **The subcategories and the tags, side by side**: the second level of classification
+              on the left and the tags that belong to this category on the right. A normal category
+              only shows the left column.
             -->
-            <div class="mt-2 border-l border-borde pl-4">
+            <div
+              [class]="
+                category.developmentOnly
+                  ? 'mt-2 grid gap-4 border-l border-borde pl-4 md:grid-cols-2'
+                  : 'mt-2 grid gap-4 border-l border-borde pl-4'
+              "
+            >
+              <section class="min-w-0">
+                <p class="text-sm font-medium text-texto">{{ t().tickets.subcategorias }}</p>
               @if (!category.subcategories.length) {
                 <p class="py-1 text-xs text-apagado">{{ t().tickets.sinSubcategorias }}</p>
               } @else {
@@ -273,51 +267,25 @@
                   />
                 </div>
               }
-            </div>
+              </section>
 
-            <!--
-              **The tags of a development category**, nested below its subcategories: they are only
-              offered when the ticket's category is this one.
-            -->
-            @if (category.developmentOnly) {
-              <div class="mt-2 border-l border-borde pl-4">
-                <p class="text-sm font-medium text-texto">
-                  {{ t().tags.categoryTitle }}
-                </p>
-                <p class="mt-0.5 text-xs text-apagado">{{ t().tags.categoryDescription }}</p>
+              <!--
+                **The tags of a development category**, in the right column: they are only offered
+                when the ticket's category is this one.
+              -->
+              @if (category.developmentOnly) {
+                <section class="min-w-0">
+                  <p class="text-sm font-medium text-texto">
+                    {{ t().tags.categoryTitle }}
+                  </p>
+                  <p class="mt-0.5 text-xs text-apagado">{{ t().tags.categoryDescription }}</p>
 
-                @if (isAdministrator()) {
-                  <div class="mt-2 flex flex-wrap items-end gap-2">
-                    <div class="min-w-56 flex-1">
-                      <app-field
-                        [identificador]="'nueva-etiqueta-' + category.id"
-                        [label]="t().tickets.nombreDeEtiqueta"
-                        [value]="newTagByCategory()[category.id] ?? ''"
-                        (valueChange)="setNewTag(category.id, $event)"
-                      />
-                    </div>
-                    <label class="flex items-center gap-2 text-sm text-texto">
-                      <input
-                        type="checkbox"
-                        [checked]="newDevelopmentByCategory()[category.id] ?? false"
-                        (change)="setNewTagDevelopment(category.id, !(newDevelopmentByCategory()[category.id] ?? false))"
-                      />
-                      {{ t().tags.development }}
-                    </label>
-                    <app-button
-                      [text]="t().tags.create"
-                      [disabled]="working()"
-                      (clicked)="createCategoryTag(category)"
-                    />
-                  </div>
-                }
-
-                @if (!tagsOf(category.id).length) {
-                  <p class="mt-2 text-xs text-apagado">{{ t().tags.emptyCategory }}</p>
-                } @else {
-                  <ul class="mt-2 flex flex-col divide-y divide-borde">
-                    @for (tag of tagsOf(category.id); track tag.id) {
-                      <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+                  @if (!tagsOf(category.id).length) {
+                    <p class="mt-2 text-xs text-apagado">{{ t().tags.emptyCategory }}</p>
+                  } @else {
+                    <ul class="mt-2 flex flex-col divide-y divide-borde">
+                      @for (tag of tagsOf(category.id); track tag.id) {
+                        <li class="flex flex-wrap items-center justify-between gap-2 py-2">
                         @if (editingTag() === tag.id) {
                           <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
                             <app-field
@@ -375,13 +343,67 @@
                     }
                   </ul>
                 }
-              </div>
-            }
+
+                  @if (isAdministrator()) {
+                    <div class="mt-2">
+                      <app-button
+                        variant="secundario"
+                        [text]="t().tickets.nuevaEtiqueta"
+                        [disabled]="working()"
+                        (clicked)="openCreationOfCategoryTag(category)"
+                      />
+                    </div>
+                  }
+                </section>
+              }
+            </div>
           </li>
         }
       </ul>
     }
   </app-card>
+
+  <!-- Creating a tag: the same dialog for the global catalog or for a category. -->
+  <app-dialog
+    [title]="t().tickets.nuevaEtiqueta"
+    [open]="creatingTag() !== null"
+    (closed)="closeCreationOfTag()"
+  >
+    <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); createTheTag()">
+      @if (newTagCategoryName()) {
+        <p class="text-sm text-apagado">{{ newTagCategoryName() }}</p>
+      }
+      <app-field
+        identificador="nueva-etiqueta"
+        [label]="t().tickets.nombreDeEtiqueta"
+        [value]="tagNameNew()"
+        (valueChange)="tagNameNew.set($event)"
+      />
+
+      <label class="flex items-center gap-2 text-sm text-texto">
+        <input
+          type="checkbox"
+          [checked]="tagDevelopmentNew()"
+          (change)="tagDevelopmentNew.set(!tagDevelopmentNew())"
+        />
+        {{ t().tags.development }}
+      </label>
+
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tags.cancel"
+          [disabled]="working()"
+          (clicked)="closeCreationOfTag()"
+        />
+        <app-button
+          type="submit"
+          [text]="t().tags.create"
+          [working]="working()"
+        />
+      </div>
+    </form>
+  </app-dialog>
 
   <!-- Creating a category: a name and a button, like creating an account. -->
   <app-dialog

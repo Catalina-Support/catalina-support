@@ -70,11 +70,12 @@ export class CategoriesPage implements OnInit {
   protected readonly renaming = signal<number | null>(null);
   protected readonly nameEdited = signal('');
 
-  /** Creating a global tag, or one inside a development category. */
-  protected readonly newGlobalTag = signal('');
-  protected readonly newGlobalDevelopment = signal(false);
-  protected readonly newTagByCategory = signal<Record<number, string>>({});
-  protected readonly newDevelopmentByCategory = signal<Record<number, boolean>>({});
+  /** Creating a tag opens the same dialog for the global catalog or for a category. */
+  protected readonly creatingTag = signal<
+    { readonly kind: 'global' } | { readonly kind: 'category'; readonly category: Category } | null
+  >(null);
+  protected readonly tagNameNew = signal('');
+  protected readonly tagDevelopmentNew = signal(false);
 
   /** Renaming a tag is done in its row, with its development mark. */
   protected readonly editingTag = signal<number | null>(null);
@@ -101,12 +102,9 @@ export class CategoriesPage implements OnInit {
     return this.tagsByCategory()[categoryId] ?? [];
   }
 
-  protected setNewTag(categoryId: number, value: string): void {
-    this.newTagByCategory.update((tags) => ({ ...tags, [categoryId]: value }));
-  }
-
-  protected setNewTagDevelopment(categoryId: number, value: boolean): void {
-    this.newDevelopmentByCategory.update((marks) => ({ ...marks, [categoryId]: value }));
+  protected newTagCategoryName(): string {
+    const context = this.creatingTag();
+    return context?.kind === 'category' ? context.category.name : '';
   }
 
   protected categoryActions(category: Category): readonly ActionMenuItem[] {
@@ -302,25 +300,46 @@ export class CategoriesPage implements OnInit {
 
   // ------------------------------------------------------------------ tags
 
-  protected async createGlobalTag(): Promise<void> {
-    await this.act(async () => {
-      await this.tickets.createLabel(this.newGlobalTag(), this.newGlobalDevelopment());
-      this.newGlobalTag.set('');
-      this.newGlobalDevelopment.set(false);
-      await this.load();
-      return { variant: 'exito', text: this.t().tags.created };
-    });
+  protected openCreationOfGlobalTag(): void {
+    this.message.set(null);
+    this.tagNameNew.set('');
+    this.tagDevelopmentNew.set(false);
+    this.creatingTag.set({ kind: 'global' });
   }
 
-  protected async createCategoryTag(category: Category): Promise<void> {
+  protected openCreationOfCategoryTag(category: Category): void {
+    this.message.set(null);
+    this.tagNameNew.set('');
+    this.tagDevelopmentNew.set(false);
+    this.creatingTag.set({ kind: 'category', category });
+  }
+
+  protected closeCreationOfTag(): void {
+    this.creatingTag.set(null);
+  }
+
+  protected async createTheTag(): Promise<void> {
+    const context = this.creatingTag();
+    const name = this.tagNameNew().trim();
+    if (!context) {
+      return;
+    }
+    if (!name) {
+      this.message.set({ variant: 'error', text: this.texts.error('tickets.tag.required') });
+      return;
+    }
+
     await this.act(async () => {
-      await this.tickets.createCategoryLabel(
-        category.id,
-        this.newTagByCategory()[category.id] ?? '',
-        this.newDevelopmentByCategory()[category.id] ?? false,
-      );
-      this.setNewTag(category.id, '');
-      this.setNewTagDevelopment(category.id, false);
+      if (context.kind === 'global') {
+        await this.tickets.createLabel(name, this.tagDevelopmentNew());
+      } else {
+        await this.tickets.createCategoryLabel(
+          context.category.id,
+          name,
+          this.tagDevelopmentNew(),
+        );
+      }
+      this.creatingTag.set(null);
       await this.load();
       return { variant: 'exito', text: this.t().tags.created };
     });

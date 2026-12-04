@@ -289,12 +289,22 @@ describe('CategoriesPage', () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta-global')!;
+    const section = [...host.querySelectorAll('section')].find((candidate) =>
+      candidate.textContent?.includes('Etiquetas globales'),
+    )!;
+    const open = [...section.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Nueva etiqueta',
+    )!;
+    open.click();
+    fixture.detectChanges();
+
+    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta')!;
     field.value = 'prioridad';
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const create = [...field.closest('section')!.querySelectorAll('button')].find(
+    const dialog = field.closest('dialog')!;
+    const create = [...dialog.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Crear',
     )!;
     create.click();
@@ -320,12 +330,26 @@ describe('CategoriesPage', () => {
     const fixture = await montar();
     const host = fixture.nativeElement as HTMLElement;
 
-    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta-1')!;
+    const row = [...host.querySelectorAll('li')].find(
+      (candidate) =>
+        candidate.textContent?.includes('Red') && candidate.textContent.includes('Wi-Fi'),
+    )!;
+    const section = [...row.querySelectorAll('section')].find((candidate) =>
+      candidate.textContent?.includes('Etiquetas de la categoría'),
+    )!;
+    const open = [...section.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Nueva etiqueta',
+    )!;
+    open.click();
+    fixture.detectChanges();
+
+    const field = host.querySelector<HTMLInputElement>('#nueva-etiqueta')!;
     field.value = 'seguimiento';
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const create = [...field.closest('li')!.querySelectorAll('button')].find(
+    const dialog = field.closest('dialog')!;
+    const create = [...dialog.querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === 'Crear',
     )!;
     create.click();
@@ -348,6 +372,31 @@ describe('CategoriesPage', () => {
     http.expectOne('/api/tickets/tags?all=1&categoryId=1').flush(CATEGORY_TAGS);
     await esperar();
     fixture.detectChanges();
+  });
+
+  it('closing the tag dialog creates nothing', async () => {
+    isAdministrator.set(true);
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const section = [...host.querySelectorAll('section')].find((candidate) =>
+      candidate.textContent?.includes('Etiquetas globales'),
+    )!;
+    const open = [...section.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Nueva etiqueta',
+    )!;
+    open.click();
+    fixture.detectChanges();
+
+    const dialog = host.querySelector<HTMLDialogElement>('#nueva-etiqueta')!.closest('dialog')!;
+    const cancel = [...dialog.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Cancelar',
+    )!;
+    cancel.click();
+    fixture.detectChanges();
+
+    expect(dialog.open).toBe(false);
+    http.expectNone('/api/tickets/tags');
   });
 
   it('retiring a tag asks first, says how many tickets it affects and can be cancelled', async () => {
