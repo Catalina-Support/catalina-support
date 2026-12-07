@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 /**
  * What the tests that need an email or an account share.
@@ -6,6 +6,36 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test';
  * This is the part that makes these tests worth it: instead of assuming the link arrived, **it is
  * read from the test mailbox**, which is exactly what a person would do.
  */
+
+/**
+ * Chooses an option by its visible label in a native select or in the searchable modal.
+ *
+ * The shared Select uses a native control up to four options and a dialog above that threshold.
+ */
+export async function elegirOpcion(control: Locator, opcion: string): Promise<void> {
+  if ((await control.evaluate((element) => element.tagName)) === 'SELECT') {
+    await control.selectOption({ label: opcion });
+    return;
+  }
+
+  await control.click();
+  const dialogo = control.page().getByRole('dialog');
+  await dialogo.getByRole('option', { name: opcion }).click();
+  await dialogo.getByRole('button', { name: /Seleccionar|Select/ }).click();
+}
+
+/** Chooses an option by its technical value, for controls whose labels are localized. */
+export async function elegirValor(control: Locator, valor: string): Promise<void> {
+  if ((await control.evaluate((element) => element.tagName)) === 'SELECT') {
+    await control.selectOption(valor);
+    return;
+  }
+
+  await control.click();
+  const dialogo = control.page().getByRole('dialog');
+  await dialogo.locator(`[data-value="${valor}"]`).click();
+  await dialogo.getByRole('button', { name: /Seleccionar|Select/ }).click();
+}
 
 /** The test mailbox address, from inside the container network. */
 export const BUZON = process.env['MAILPIT_URL'] ?? 'http://mail:8025';
@@ -414,7 +444,7 @@ export async function respondeAlProbar(
  * one opens its confirmation window. There is one control per ticket: `#acciones-<número>`.
  */
 export async function elegirEstado(page: Page, numero: string, estado: string): Promise<void> {
-  await page.locator(`#acciones-${numero}`).selectOption(estado);
+  await elegirValor(page.locator(`#acciones-${numero}`), estado);
 }
 
 /**
@@ -426,6 +456,6 @@ export async function asignarA(page: Page, cuenta: number): Promise<void> {
   await page.getByRole('button', { name: 'Asignar a', exact: true }).click();
 
   const ventana = page.getByRole('dialog');
-  await ventana.getByLabel('Asignar a').selectOption(String(cuenta));
+  await elegirValor(ventana.getByLabel('Asignar a'), String(cuenta));
   await ventana.getByRole('button', { name: 'Asignar', exact: true }).click();
 }

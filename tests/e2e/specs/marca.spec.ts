@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { abrirMenuSiEsCajon, entrar, FABRICA } from '../ayudas';
+import { abrirMenuSiEsCajon, elegirOpcion, entrar, FABRICA } from '../ayudas';
 
 /**
  * The installation's brand: the logo.
@@ -164,13 +164,13 @@ test.describe('The brand', () => {
     await page.goto('/login');
 
     // With a light theme, the light factory one, really loaded.
-    await page.getByLabel('Tema').selectOption({ label: 'Claro' });
+    await elegirOpcion(page.getByLabel('Tema'), 'Claro');
     const claro = await logoPintado(page);
     expect(claro.src).toContain('logo-catalina-support-light');
     expect(claro.ancho, 'el logo de fábrica claro tiene que cargar').toBeGreaterThan(0);
 
     // And with a dark one, the other.
-    await page.getByLabel('Tema').selectOption({ label: 'Oscuro' });
+    await elegirOpcion(page.getByLabel('Tema'), 'Oscuro');
     const oscuro = await logoPintado(page);
     expect(oscuro.src).toContain('logo-catalina-support-dark');
     expect(oscuro.ancho, 'el logo de fábrica oscuro tiene que cargar').toBeGreaterThan(0);

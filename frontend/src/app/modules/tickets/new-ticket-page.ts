@@ -93,10 +93,10 @@ export class NewTicketPage implements OnInit {
     this.categories().filter((category) => category.active),
   );
 
-  /** Development only accepts categories with the development mark; Incident only the others. */
+  /** Development only accepts categories with the development mark; Incident accepts all active. */
   protected readonly categoriesForCreation = computed(() =>
-    this.categoriesActive().filter((category) =>
-      this.isDevelopment() ? category.developmentOnly === true : category.developmentOnly !== true,
+    this.categoriesActive().filter(
+      (category) => !this.isDevelopment() || category.developmentOnly === true,
     ),
   );
 

@@ -10,6 +10,8 @@ import {
   filtrarEnLaLista,
   crearCuentaLista,
   entrar,
+  elegirOpcion,
+  elegirValor,
   elegirEstado,
   esperarMensaje,
   entrarComo,
@@ -352,7 +354,7 @@ test.describe('The journey of a ticket', () => {
     const marca = Date.now().toString(36);
     await page.getByLabel('Asunto', { exact: true }).fill(`Llamada de ${marca}`);
     await page.getByLabel('Descripción').fill('La persona no tiene cuenta en la plataforma.');
-    await page.getByLabel('Categoría').selectOption({ label: 'General' });
+    await elegirOpcion(page.getByLabel('Categoría'), 'General');
     await page.getByLabel('¿Para quién es el ticket?').fill(correo);
     await page.getByLabel('Nombre', { exact: true }).fill('Nueva');
     await page.getByLabel('Apellidos', { exact: true }).fill('Persona');
@@ -458,7 +460,7 @@ test.describe('The journey of a ticket', () => {
     // **The category is required** (docs/modules/tickets.md, decision 65): without choosing it, the
     // sign-up does not create the ticket. «General» is chosen, which is the one the migration brings
     // and is always there.
-    await page.getByLabel('Categoría').selectOption({ label: 'General' });
+    await elegirOpcion(page.getByLabel('Categoría'), 'General');
 
     // Priority is born in the sign-up, with Medium as the factory value, and the user can propose it.
     const prioridad = page.getByLabel('Prioridad');
@@ -1777,7 +1779,7 @@ test.describe('Attachments in comments', () => {
     await page.getByLabel('Descripción').fill('Va la captura pegada.');
 
     // The category is required: without it, the sign-up does not create the ticket.
-    await page.getByLabel('Categoría').selectOption({ label: 'General' });
+    await elegirOpcion(page.getByLabel('Categoría'), 'General');
 
     await pegarUnArchivo(page, 'Descripción', 'captura-del-alta.png');
     await expect(
@@ -2219,7 +2221,7 @@ test.describe('Categories and tags', () => {
     const asunto = `Ticket con subcategoría ${marca}`;
     await page.getByLabel('Asunto', { exact: true }).fill(asunto);
     await page.getByLabel('Descripción').fill('La categoría tiene subcategorías.');
-    await page.getByLabel('Categoría').selectOption({ label: categoria });
+    await elegirOpcion(page.getByLabel('Categoría'), categoria);
 
     // **The subcategory appears and is required**: without it, it cannot be created.
     const selector = page.getByLabel('Subcategoría');
@@ -2488,7 +2490,7 @@ test.describe('Categories and tags', () => {
     await expect(page.getByText('Un asunto ya cambiado')).toBeVisible();
 
     // **The category, with its dropdown on its own line**: another is chosen and it saves itself.
-    await page.getByLabel('Categoría').selectOption(String(otraCategoria.id));
+    await elegirValor(page.getByLabel('Categoría'), String(otraCategoria.id));
     await expect(page.getByText('Categoría cambiada.')).toBeVisible();
 
     // **The tags, in their modal** (decision 82): it opens, searches, checks the ones that go and
@@ -2664,7 +2666,7 @@ test.describe('Categories and tags', () => {
 
     await page.getByLabel('Asunto').fill('Con categoría');
     await page.getByLabel('Descripción').fill('Un ticket clasificado.');
-    await selector.selectOption(String(elegida.id));
+    await elegirValor(selector, String(elegida.id));
 
     // **The sign-up does not ask for tags** (decision 82): tagging belongs to Support and Development,
     // and the field is not there —nor the suggestions one—, so whoever opens the ticket only chooses
