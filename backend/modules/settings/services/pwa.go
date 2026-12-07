@@ -89,7 +89,7 @@ func (s *Service) Manifest() (WebManifest, error) {
 		Name: name, ShortName: name, Description: description,
 		Lang: languageCode(public.Language), Dir: "ltr",
 		StartURL: "/", Scope: "/", ID: "/", Display: "standalone",
-		Orientation: "any", ThemeColor: public.Colors.Light,
+		Orientation: "any", ThemeColor: "#1d4ed8",
 		BackgroundColor: "#ffffff", Icons: icons,
 	}, nil
 }

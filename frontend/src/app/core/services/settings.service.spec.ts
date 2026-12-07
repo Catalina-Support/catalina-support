@@ -46,7 +46,6 @@ const CONFIGURATION: Configuration = {
     passwordSet: true,
   },
   language: 'es',
-  primaryColor: '#1d4ed8',
   timeZone: 'America/Guayaquil',
   publicAppUrl: 'https://soporte.demo.com',
   numberPrefix: 'CS',

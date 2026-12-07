@@ -200,10 +200,8 @@ type TicketTagName struct {
 	Tag string `gorm:"column:tag"`
 	// In lowercase and without accents: unique, and what prevents `red-wifi` and `Red-Wifi` in the catalog.
 	Normalized string `gorm:"column:normalized"`
-	// A nil CategoryID is a global tag; with a value, it belongs to that development category.
+	// The system category that owns the tag. It is never null.
 	CategoryID *int64 `gorm:"column:category_id"`
-	// DevelopmentOnly tags are offered only on Development and internal tickets.
-	DevelopmentOnly bool `gorm:"column:development_only"`
 	// **Nil can remain**: a tag can exist without anyone having created it by hand.
 	CreatedByID *int64    `gorm:"column:created_by_id"`
 	CreatedAt   time.Time `gorm:"column:created_at"`

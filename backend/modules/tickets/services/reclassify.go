@@ -143,8 +143,16 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 		}
 
 		if len(tags) > 0 {
-			if err := s.categories.ReplaceTags(tx, nuevo.ID, tags, idOfCategoryPtr(category, false), kind.Code, actor.ID); err != nil {
-				return err
+			kept := make([]string, 0, len(tags))
+			for _, tag := range tags {
+				if _, err := s.categories.TagNameByNormalized(tag, &category.ID); err == nil {
+					kept = append(kept, tag)
+				}
+			}
+			if len(kept) > 0 {
+				if err := s.categories.ReplaceTags(tx, nuevo.ID, kept, idOfCategoryPtr(category, false), kind.Code, actor.ID); err != nil {
+					return err
+				}
 			}
 		}
 

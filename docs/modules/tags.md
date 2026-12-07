@@ -1,67 +1,55 @@
-# Tags: global, category, and development-only
+# Tags: category tags for system categories
 
 ## 1. What a tag is
 
 A tag is an optional nuance added to a ticket. Tags live in a catalog of their own
-(`ticket_tag_names`) and `ticket_tags` only says which ticket carries which tag.
+(`ticket_tag_names`) and `ticket_tags` says which ticket carries which tag.
 
-A tag has two independent dimensions:
-
-- **Scope**: global (`category_id IS NULL`) or belonging to a category.
-- **Audience**: shared, or **development-only** (`development_only = true`).
+Every tag belongs to **one category**. There are no global tags. Only categories marked as
+**system** (`development_only = true`) can own tags.
 
 ## 2. Usage rules
 
-A tag is offered on a ticket when all of these hold:
+A tag is offered on a ticket when the ticket's category is the category that owns the tag.
+Incident and Development tickets follow the same rule: if the ticket uses a system category, its
+category tags are available.
 
-1. If the tag belongs to a category, that category is the ticket's category.
-2. If the tag is development-only, the ticket is a **Development** ticket or internal work.
-3. The ticket's category is valid for its type (Development requires a development category).
-
-| Tag | Main Incident | Development | Internal |
-| --- | --- | --- | --- |
-| Global, shared | Yes | Yes | Yes |
-| Global, development-only | No | Yes | Yes |
-| Category, shared | Only if its category is the ticket's | Only if its category is the ticket's | Only if its category is the ticket's |
-| Category, development-only | No | Only if its category is the ticket's | Only if its category is the ticket's |
-
-Main Incident tickets ignore development-only tags: they are neither offered nor valid.
+- A normal category has no tags.
+- A Development ticket still requires a system category.
+- A tag may exist without any ticket carrying it.
+- A tag name is unique inside its category; the same name may exist in another category.
 
 ## 3. Catalog
 
-- Unique global name by `normalized`.
-- Unique per category by `(category_id, normalized)`.
-- A category tag can only point at a category with `development_only = true` (database trigger).
-- A tag may exist without any ticket carrying it.
-- Retiring a tag removes it from the tickets that carry it, after asking how many are affected.
+- `ticket_tag_names.category_id` is required.
+- The category must have `development_only = true`; the database trigger enforces both rules.
+- A category with tickets or tags cannot lose the system mark.
+- Renaming a tag changes every ticket that carries it.
+- Retiring a tag removes it from the tickets that carry it.
+- Only the Administrator maintains tags.
 
-## 4. Permissions
+## 4. Screen
 
-- Support and the Administrator create and rename tags, global and per category.
-- Only the Administrator retires a tag.
+Tags are maintained inside the **Categories** screen (`/tickets/categories`), under each system
+category. There is no global-tags section and no dialog for creating a global tag. Creating,
+renaming and retiring a tag happens in the category that owns it.
 
-## 5. Screen
+The ticket's tag modal asks only for the tags of the ticket's category. A ticket in a normal
+category shows an empty tag catalog.
 
-The tags are maintained inside the **Categories** screen (`/tickets/categories`), not in a module of
-their own: the **global tags** at the top and, under each development category, the **tags of that
-category**. Each row shows its ticket count and whether it is development-only. Creating a tag opens
-a **dialog** with the name and the development mark (false by default), the same way categories and
-subcategories are created; the dialog says which category it belongs to when it is not global.
-Retiring a tag asks first and says how many tickets it affects. The old `/tags` address redirects to
-`/tickets/categories`.
+When a ticket changes category, tags that do not exist in the new category are removed. Tags whose
+name exists in the new category remain.
 
-## 6. Migration
+## 5. API
 
-`ticket_tag_names.system_id` and `scope` are dropped; `category_id` and `development_only` are added.
-Production has no tags to migrate; the development seeds are rewritten.
+- `GET /api/tickets/tags?categoryId={id}`.
+- `POST /api/tickets/tags` with `tag` and `categoryId`; the category must be a system category.
+- `PATCH /api/tickets/tags/{id}`.
+- `DELETE /api/tickets/tags/{id}`.
 
-## 7. API
-
-- `GET/POST /api/tickets/tags` (global)
-- `PATCH/DELETE /api/tickets/tags/{id}`
-- `GET /api/tickets/tags?all=1&categoryId={id}` (tags of one development category)
+There is no global creation or global listing. The tag request has no `developmentOnly`.
 
 ## Document control
 
-> **State:** approved
-> **Last updated:** 2026-12-04
+> **State:** as-built
+> **Last updated:** 2026-12-07

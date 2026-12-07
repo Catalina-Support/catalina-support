@@ -148,7 +148,9 @@ describe('TicketView', () => {
   });
 
   afterEach(() => {
-    http.match((request) => request.url.includes('/tags')).forEach((request) => request.flush({ tags: [] }));
+    http
+      .match((request) => request.url.includes('/tags'))
+      .forEach((request) => request.flush({ tags: [] }));
     http.verify();
     localStorage.clear();
   });
@@ -233,8 +235,7 @@ describe('TicketView', () => {
   });
 
   /**
-   * Opens the tags modal (decision 82) and checks that it **requests the whole catalog**: `all=1` and without
-   * `q`, because it is not the suggestion list but the catalog.
+   * Opens the tags modal (decision 82) and checks that it requests the tags of the ticket's category.
    */
   async function openTheModal(
     fixture: ComponentFixture<TicketView>,
@@ -245,10 +246,10 @@ describe('TicketView', () => {
     clickText(host, 'Editar las etiquetas');
     fixture.detectChanges();
 
-    const request = http.expectOne((req) => req.url === '/api/tickets/tags');
+    const request = http.expectOne(
+      (req) => req.url === '/api/tickets/tags' && req.params.get('categoryId') === '1',
+    );
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('all')).toBe('1');
-    expect(request.request.params.has('q')).toBe(false);
     request.flush({
       tags: [
         { tag: 'red-wifi', tickets: 5 },
@@ -409,7 +410,12 @@ describe('TicketView', () => {
     expect(http.match((req) => req.url === '/api/tickets/CS-2026-0001').length).toBe(0);
     const subcategory = host.querySelector<HTMLSelectElement>('#subcategoria-CS-2026-0001');
     expect(subcategory).toBeTruthy();
-    console.log('DEBUG categoria', category.value, 'opciones', [...subcategory!.options].map((or) => or.value));
+    console.log(
+      'DEBUG categoria',
+      category.value,
+      'opciones',
+      [...subcategory!.options].map((or) => or.value),
+    );
 
     subcategory!.value = '8';
     subcategory!.dispatchEvent(new Event('change'));

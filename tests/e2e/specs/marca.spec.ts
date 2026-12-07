@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { abrirMenuSiEsCajon, elegirOpcion, entrar, FABRICA } from '../ayudas';
+import { abrirMenuSiEsCajon, entrar, FABRICA } from '../ayudas';
 
 /**
  * The installation's brand: the logo.
@@ -10,6 +10,13 @@ import { abrirMenuSiEsCajon, elegirOpcion, entrar, FABRICA } from '../ayudas';
  * returned to the factory one. Leaving the installation as it was is part of the test.
  */
 test.describe('The brand', () => {
+  async function elegirTemaDeLaPagina(page: Page, nombre: string): Promise<void> {
+    await page.getByLabel('Tema').click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByRole('button', { name: nombre, exact: true }).click();
+    await dialogo.getByRole('button', { name: /^(Seleccionar|Select)$/ }).click();
+  }
+
   /** Uploads a small logo through the API, as the Configuración screen would. */
   async function subirLogo(peticion: APIRequestContext, token: string, svg: string, variante: string) {
     const respuesta = await peticion.post(`/api/settings/brand/logo?variant=${variante}`, {
@@ -164,13 +171,13 @@ test.describe('The brand', () => {
     await page.goto('/login');
 
     // With a light theme, the light factory one, really loaded.
-    await elegirOpcion(page.getByLabel('Tema'), 'Claro');
+    await elegirTemaDeLaPagina(page, 'Claro');
     const claro = await logoPintado(page);
     expect(claro.src).toContain('logo-catalina-support-light');
     expect(claro.ancho, 'el logo de fábrica claro tiene que cargar').toBeGreaterThan(0);
 
     // And with a dark one, the other.
-    await elegirOpcion(page.getByLabel('Tema'), 'Oscuro');
+    await elegirTemaDeLaPagina(page, 'Oscuro');
     const oscuro = await logoPintado(page);
     expect(oscuro.src).toContain('logo-catalina-support-dark');
     expect(oscuro.ancho, 'el logo de fábrica oscuro tiene que cargar').toBeGreaterThan(0);
@@ -236,49 +243,5 @@ test.describe('The brand', () => {
     expect(devuelta.src).toContain('logo-catalina-support');
   });
 
-  test('the institutional color of the installation is applied to both factory themes', async ({
-    page,
-    request,
-  }) => {
-    test.skip(!FABRICA.password, 'Falta ADMIN_PASSWORD: sin ella no se puede probar el color');
 
-    const token = await entrarComoAdmin(request);
-    const leerConfiguracion = await request.get('/api/settings', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const original = (await leerConfiguracion.json()) as Record<string, string>;
-
-    try {
-      // A color that does not read by itself on white: the backend has to darken it for the light
-      // theme and leave it as is for the dark one.
-      const cambio = await request.put('/api/settings', {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { ...original, primaryColor: '#ffff00' },
-      });
-      expect(cambio.ok(), await cambio.text()).toBeTruthy();
-
-      await page.goto('/login');
-      const claro = await page.evaluate(() =>
-        getComputedStyle(document.documentElement).getPropertyValue('--institucional-claro').trim(),
-      );
-      const oscuro = await page.evaluate(() =>
-        getComputedStyle(document.documentElement).getPropertyValue('--institucional-oscuro').trim(),
-      );
-
-      expect(claro, 'el color del tema claro debería haberse oscurecido').not.toBe('#ffff00');
-      expect(oscuro).toBe('#ffff00');
-
-      // And it still reads: the button text over its color.
-      const boton = await page.locator('button[type="submit"]').evaluate((nodo) => {
-        const estilo = getComputedStyle(nodo);
-        return { color: estilo.color, fondo: estilo.backgroundColor };
-      });
-      expect(boton.color).not.toBe(boton.fondo);
-    } finally {
-      await request.put('/api/settings', {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { ...original, primaryColor: original['primaryColor'] },
-      });
-    }
-  });
 });

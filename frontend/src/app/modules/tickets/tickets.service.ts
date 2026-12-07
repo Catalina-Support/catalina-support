@@ -80,7 +80,6 @@ export interface Tag {
   readonly id?: number;
   readonly tag: string;
   readonly tickets: number;
-  readonly developmentOnly?: boolean;
   readonly categoryId?: number;
 }
 
@@ -665,57 +664,18 @@ export class TicketsService {
     );
   }
 
-  /**
-   * The tags that already exist.
-   *
-   * **Two uses with two listings** (owner's decision, 2026-09-27): the creation form and the record request them
-   * **to suggest them** while typing —without `q`, the ten most used; with `q`, those that start with
-   * what is being typed—, and **the catalog screen requests them whole** (`catalogoCompleto`), because otherwise
-   * **a newly created tag that carries no ticket would not be seen**, which is exactly what was asked to be
-   * able to maintain. Without the full listing, the limit of ten left it out.
-   */
-  labels(q = '', catalogComplete = false): Promise<{ tags: readonly Tag[] }> {
-    let params = new HttpParams();
-    if (q.trim()) {
-      params = params.set('q', q.trim());
-    }
-    if (catalogComplete) {
-      params = params.set('all', '1');
-    }
-
-    return firstValueFrom(
-      this.http.get<{ tags: readonly Tag[] }>('/api/tickets/tags', { params: params }),
-    );
-  }
-
-  /**
-   * Creates a tag in the catalog.
-   *
-   * **It is not needed to use it** —writing it in a ticket creates it—, but it is to leave it set and
-   * correct it later (`docs/modules/tickets.md`, decision 72).
-   */
-  createLabel(tag: string, developmentOnly = false): Promise<{ tag: Tag }> {
-    return firstValueFrom(
-      this.http.post<{ tag: Tag }>('/api/tickets/tags', { tag, developmentOnly }),
-    );
-  }
-
   /** Tags that belong to one development category. */
   categoryTags(categoryId: number): Promise<{ tags: readonly Tag[] }> {
     return firstValueFrom(
-      this.http.get<{ tags: readonly Tag[] }>(`/api/tickets/tags?all=1&categoryId=${categoryId}`),
+      this.http.get<{ tags: readonly Tag[] }>('/api/tickets/tags', {
+        params: { categoryId: String(categoryId) },
+      }),
     );
   }
 
   /** Creates a tag of one development category. */
-  createCategoryLabel(categoryId: number, tag: string, developmentOnly = false): Promise<{ tag: Tag }> {
-    return firstValueFrom(
-      this.http.post<{ tag: Tag }>('/api/tickets/tags', {
-        tag,
-        developmentOnly,
-        categoryId,
-      }),
-    );
+  createCategoryLabel(categoryId: number, tag: string): Promise<{ tag: Tag }> {
+    return firstValueFrom(this.http.post<{ tag: Tag }>('/api/tickets/tags', { tag, categoryId }));
   }
 
   /**
@@ -723,10 +683,8 @@ export class TicketsService {
    *
    * That is what makes it maintainable: a tag lives in many tickets. The route uses its identifier.
    */
-  renameLabel(id: number, tag: string, developmentOnly = false): Promise<{ tag: Tag }> {
-    return firstValueFrom(
-      this.http.patch<{ tag: Tag }>(`/api/tickets/tags/${id}`, { tag, developmentOnly }),
-    );
+  renameLabel(id: number, tag: string): Promise<{ tag: Tag }> {
+    return firstValueFrom(this.http.patch<{ tag: Tag }>(`/api/tickets/tags/${id}`, { tag }));
   }
 
   /**

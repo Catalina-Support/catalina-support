@@ -224,8 +224,14 @@ describe('TicketsService', () => {
     });
 
     void tickets.comment('CS-2026-0001', 'Sólo para el equipo.', 'private');
-    const privateValue = http.expectOne({ url: '/api/tickets/CS-2026-0001/comments', method: 'POST' });
-    expect(privateValue.request.body).toEqual({ body: 'Sólo para el equipo.', visibility: 'private' });
+    const privateValue = http.expectOne({
+      url: '/api/tickets/CS-2026-0001/comments',
+      method: 'POST',
+    });
+    expect(privateValue.request.body).toEqual({
+      body: 'Sólo para el equipo.',
+      visibility: 'private',
+    });
     privateValue.flush({
       comment: {
         id: 4,
@@ -297,12 +303,16 @@ describe('TicketsService', () => {
     void tickets.renameCategory(2, 'Redes');
     const rename = http.expectOne({ url: '/api/tickets/categories/2', method: 'PATCH' });
     expect(rename.request.body).toEqual({ name: 'Redes' });
-    rename.flush({ category: { id: 2, name: 'Redes', active: true, tickets: 0, subcategories: [] } });
+    rename.flush({
+      category: { id: 2, name: 'Redes', active: true, tickets: 0, subcategories: [] },
+    });
 
     void tickets.changeStateOfCategory(2, false);
     const state = http.expectOne({ url: '/api/tickets/categories/2/state', method: 'POST' });
     expect(state.request.body).toEqual({ active: false });
-    state.flush({ category: { id: 2, name: 'Redes', active: false, tickets: 0, subcategories: [] } });
+    state.flush({
+      category: { id: 2, name: 'Redes', active: false, tickets: 0, subcategories: [] },
+    });
   });
 
   it('subcategories go to their routes and hang from their category when created', async () => {
@@ -337,19 +347,20 @@ describe('TicketsService', () => {
     });
   });
 
-  it('tags are requested with their search, and without it the most used come back', async () => {
-    const searching = tickets.labels('  re ');
-    const asking = http.expectOne((request) => request.url === '/api/tickets/tags');
-    expect(asking.request.method).toBe('GET');
-    expect(asking.request.params.get('q')).toBe('re');
-    asking.flush({ tags: [{ tag: 'red-wifi', tickets: 4 }] });
-    await expect(searching).resolves.toEqual({ tags: [{ tag: 'red-wifi', tickets: 4 }] });
+  it('tags are requested for their category', async () => {
+    const asking = tickets.categoryTags(7);
 
-    // Without `q` the parameter does not travel: the backend understands "the most used".
-    void tickets.labels();
-    const withoutSearch = http.expectOne((request) => request.url === '/api/tickets/tags');
-    expect(withoutSearch.request.params.has('q')).toBe(false);
-    withoutSearch.flush({ tags: [] });
+    const request = http.expectOne(
+      (candidate) =>
+        candidate.url === '/api/tickets/tags' &&
+        candidate.method === 'GET' &&
+        candidate.params.get('categoryId') === '7',
+    );
+    request.flush({ tags: [{ id: 3, tag: 'red-wifi', tickets: 4, categoryId: 7 }] });
+
+    await expect(asking).resolves.toEqual({
+      tags: [{ id: 3, tag: 'red-wifi', tickets: 4, categoryId: 7 }],
+    });
   });
 
   it('assignees are provided by the tickets module, not the users module', async () => {

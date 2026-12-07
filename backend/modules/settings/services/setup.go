@@ -74,7 +74,6 @@ type StateOfInstallation struct {
 	AIRequired   bool
 	Name         string
 	Language     string
-	PrimaryColor string
 	EntryMethod  string
 	TimeZone     string
 	PublicAppURL string
@@ -102,9 +101,8 @@ type StateOfInstallation struct {
 // as it is.
 type PasoOfInstallation struct {
 	// Step 1: the installation.
-	Name         string
-	Language     string
-	PrimaryColor string
+	Name     string
+	Language string
 	// Step 2: how one signs in.
 	EntryMethod string
 	Directory   DirectoryInput
@@ -171,7 +169,6 @@ func (s *Service) StateOfInstallation() (StateOfInstallation, error) {
 		Installed:            installation.InstalledAt != nil,
 		Name:                 nameOfTheInstallation(installation.InstallationName),
 		Language:             installation.Language,
-		PrimaryColor:         colorOfInstallation(installation.PrimaryColor),
 		EntryMethod:          installation.EntryMethod,
 		TimeZone:             timeZoneOf(installation.TimeZone),
 		PublicAppURL:         addressPublicOf(installation.PublicAppURL),
@@ -212,14 +209,6 @@ func (s *Service) StateOfInstallation() (StateOfInstallation, error) {
 	}
 
 	return state, nil
-}
-
-func colorOfInstallation(color string) string {
-	color = strings.ToLower(strings.TrimSpace(color))
-	if !colorPattern.MatchString(color) {
-		return colorInstitucionalOfFabrica
-	}
-	return color
 }
 
 // SetProberOfIA sets who says whether the AI engine responds. It is called by the wiring.
@@ -540,15 +529,9 @@ func (s *Service) savePasoOfTheInstallation(input PasoOfInstallation) error {
 	if !contains(languages, input.Language) {
 		return ErrLanguageUnknown
 	}
-	color := strings.ToLower(strings.TrimSpace(input.PrimaryColor))
-	if !colorPattern.MatchString(color) {
-		return ErrPrimaryColorInvalid
-	}
-
 	return translate(s.repo.UpdateInstallation(map[string]any{
 		"installation_name": name,
 		"language":          input.Language,
-		"primary_color":     color,
 	}, nil))
 }
 

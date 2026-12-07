@@ -84,9 +84,9 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   Development may correct the shared classification when it is not inherited.
 - `ticket_categories.development_only` is the mark. It can only be removed while the category has no
   tickets and no category tags.
-- Tags are global (`category_id` null) or belong to a development category, and each may be marked
-  `development_only`. A category tag is only offered when that category is the ticket's; a
-  development-only tag is not offered on a main Incident ticket.
+- Every tag belongs to a system category. There are no global tags and no separate tag audience:
+  a category tag is offered to any ticket whose category is that system category, Incident included.
+  A normal category has no tags.
 - The category is the canonical dimension for filters and reports, including Development tickets.
 - `/my-tickets` for Development defaults to **Assigned** and shows Development tickets plus assigned
   internal Incident tickets.
@@ -891,11 +891,10 @@ saying different things.
 | `POST /api/tickets/categories/{id}/subcategories` | Creates a subcategory under the category | **Only the Administrator** |
 | `PATCH /api/tickets/subcategories/{id}` | Renames it | **Only the Administrator** |
 | `POST /api/tickets/subcategories/{id}/state` | Retires it or puts it back | **Only the Administrator** |
-| `POST /api/tickets/tags` | Creates a tag | Support and Administrator |
+| `POST /api/tickets/tags` | Creates a tag in a system category; `categoryId` is required | Administrator |
 | `PATCH /api/tickets/tags/{tag}` | **Renames it on all tickets that carry it** | Support and Administrator |
 | `DELETE /api/tickets/tags/{tag}` | **Retires it and removes it from tickets** | **Only the Administrator** |
-| `GET /api/tickets/tags?q=…` | The tags that already exist —**at most ten**, by use— to **suggest** them while writing. **Includes catalog ones that no ticket carries**, with `tickets: 0` | Anyone who has signed in |
-| `GET /api/tickets/tags?all=1` | **The entire catalog**, without a cap and by name: it is the listing of the maintenance screen, and without it **a newly created tag that no ticket carried was not seen** (found by the test of the person who made the catalog, with ten tags already in use). With `all`, `q` is ignored: it is the catalog, not a search | Anyone who has signed in |
+| `GET /api/tickets/tags?categoryId={id}` | The tags that belong to one system category | Anyone who has signed in |
 | `POST /api/tickets/{number}/observers` | **Adds a watcher by hand**, with `{ "accountId": 12 }` in the body. Responds **201** with `{ "ticket": { …, "observers": [ … ] } }`, and **is idempotent**: adding someone who already watches is not an error and leaves no other history entry | Support and Development |
 | `DELETE /api/tickets/{number}/observers/{id}` | Removes a watcher. Responds `{ "status": "ok" }` —**not** the card—, and the screen reloads on its own | Support and Development |
 | `POST /api/tickets/{number}/insights` | Requests the **reason** and **last action** from the engine again (`docs/modules/ai.md`) | Support and Development |

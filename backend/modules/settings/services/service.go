@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -34,7 +33,6 @@ var (
 	ErrLanguageUnknown        = errors.New("settings.language.unknown")
 	ErrLanguageReviewRequired = errors.New("settings.language.reviewRequired")
 	ErrLanguageLocked         = errors.New("settings.language.locked")
-	ErrPrimaryColorInvalid    = errors.New("settings.primaryColor.invalid")
 	// ErrTimeZoneUnknown: the time zone written is not a name that exists. The IANA
 	// name is stored, not an offset, and it is checked against the system zone database
 	// (docs/modules/settings.md, decision 15).
@@ -82,7 +80,6 @@ var (
 	notifications = []string{"nobody", "whole_team", "assignee"}
 )
 
-var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 var prefixPattern = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
 
 // The brand folder inside the files folder, which already exists for attachments and is included
@@ -170,7 +167,6 @@ type UpdateInput struct {
 	Directory                  DirectoryInput
 	Keycloak                   KeycloakInput
 	Language                   string
-	PrimaryColor               string
 	NumberPrefix               string
 	MainAssignment             string
 	MainNotification           string
@@ -254,7 +250,6 @@ type Config struct {
 	Keycloak                   KeycloakView
 	Mail                       MailView
 	Language                   string
-	PrimaryColor               string
 	NumberPrefix               string
 	MainAssignment             string
 	MainNotification           string
@@ -305,19 +300,6 @@ type LogoInfo struct {
 	UpdatedAt time.Time
 	Width     int
 	Height    int
-}
-
-// Colors is the institutional color already resolved for the two factory themes.
-//
-// The administrator chooses **one** color; from it come the four values the application needs:
-// the one for the light theme, the one for the dark theme —lightened if needed so it reads on a dark
-// background—, and the text that goes on the button in each one.
-type Colors struct {
-	Light     string
-	Dark      string
-	OnLight   string
-	OnDark    string
-	IsDefault bool
 }
 
 // Access returns the entry method and both configurations, with their secrets, because they are for
@@ -493,7 +475,6 @@ func (s *Service) Config() (Config, error) {
 			User: installation.SMTPUser, FromName: installation.SMTPFromName,
 			FromEmail: installation.SMTPFromEmail, PasswordSet: installation.SMTPPassword != ""},
 		Language:                   installation.Language,
-		PrimaryColor:               installation.PrimaryColor,
 		NumberPrefix:               tickets.NumberPrefix,
 		MainAssignment:             tickets.MainAssignment,
 		MainNotification:           tickets.MainNotification,
@@ -611,11 +592,6 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		return Config{}, ErrLanguageUnknown
 	}
 
-	color := strings.ToLower(strings.TrimSpace(input.PrimaryColor))
-	if !colorPattern.MatchString(color) {
-		return Config{}, ErrPrimaryColorInvalid
-	}
-
 	prefix := strings.TrimSpace(input.NumberPrefix)
 	if !prefixPattern.MatchString(prefix) {
 		return Config{}, ErrNumberPrefixInvalid
@@ -719,7 +695,6 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		"installation_name": name,
 		"entry_method":      method,
 		"language":          language,
-		"primary_color":     color,
 		"time_zone":         zone,
 		"public_app_url":    address,
 		"ai_url":            engine,
@@ -784,7 +759,6 @@ type Public struct {
 	EnvironmentDevelopment bool
 	Language               string
 	SettingsVersion        int64
-	Colors                 Colors
 	// LogoVersion changes every time a logo is replaced; empty if there is no custom one.
 	LogoVersion string
 	// HasLight and HasDark say which slots are filled, so the frontend knows whether to request the logo.
@@ -799,14 +773,6 @@ type Public struct {
 	SharedEnvironment bool
 	SharedNotice      string
 	SharedReset       string
-}
-
-// ResolveColors resolves a color **without saving it**, for the screen preview.
-//
-// It is done here and not in the frontend on purpose: the rule of what reads and what does not is a single one, and having
-// a copy in the browser is the safe way for them to one day say different things.
-func (s *Service) ResolveColors(color string) Colors {
-	return colorsFrom(color)
 }
 
 // PublicBrand reads the brand for the application startup.
@@ -825,7 +791,6 @@ func (s *Service) PublicBrand() (Public, error) {
 		EnvironmentDevelopment: s.publicEnvironment.Development,
 		Language:               installation.Language,
 		SettingsVersion:        installation.SettingsVersion,
-		Colors:                 colorsFrom(installation.PrimaryColor),
 		HasLight:               installation.LogoLight != nil,
 		HasDark:                installation.LogoDark != nil,
 		HasSiteIcon:            installation.SiteIcon != nil,
@@ -1030,135 +995,6 @@ func (s *Service) LogoFor(theme string) (LogoFile, error) {
 	}
 
 	return LogoFile{}, ErrLogoNotFound
-}
-
-// colorsFrom resolves the institutional color for the two factory themes.
-//
-// The administrator chooses one; here it is decided which one reads well in each and what color the
-// text on top is. It is the only way the house color does not break contrast when changed.
-func colorsFrom(elegido string) Colors {
-	color := strings.ToLower(strings.TrimSpace(elegido))
-	if !colorPattern.MatchString(color) {
-		return colorsFrom(colorInstitucionalOfFabrica)
-	}
-
-	// It has to read on the light background; if not, it is darkened until it does.
-	claro := ajustarTo(color, "#ffffff", 4.5, false)
-	// And on the dark background: if not, it is lightened.
-	oscuro := ajustarTo(color, "#14181d", 4.5, true)
-
-	return Colors{
-		Light:     claro,
-		Dark:      oscuro,
-		OnLight:   textEncima(claro),
-		OnDark:    textEncima(oscuro),
-		IsDefault: color == colorInstitucionalOfFabrica,
-	}
-}
-
-// colorInstitucionalOfFabrica is the blue the application ships with, and the same one in the
-// migration: the source of truth is the database, and this is only the net in case something strange arrives.
-const colorInstitucionalOfFabrica = "#1d4ed8"
-
-// textEncima chooses the color of the text on top of that color: white or almost black, whichever gives more
-// contrast.
-func textEncima(color string) string {
-	if contraste(color, "#ffffff") >= contraste(color, "#0d0f12") {
-		return "#ffffff"
-	}
-	return "#0d0f12"
-}
-
-// ajustarTo moves the color's lightness until it reads on that background, without changing its hue.
-//
-// It moves little by little and stops at the first value that passes: that way the administrator's color
-// resembles what they chose as much as possible.
-func ajustarTo(color, fondo string, min float64, aclarar bool) string {
-	if contraste(color, fondo) >= min {
-		return color
-	}
-
-	r, g, b := toRGB(color)
-	for paso := 1; paso <= 100; paso++ {
-		factor := float64(paso) / 100
-
-		candidato := mezclar(r, g, b, "#ffffff", factor)
-		if !aclarar {
-			candidato = mezclar(r, g, b, "#000000", factor)
-		}
-
-		if contraste(candidato, fondo) >= min {
-			return candidato
-		}
-	}
-
-	// Not even the extreme reaches it: white or black is returned, which is the most legible there is.
-	if aclarar {
-		return "#ffffff"
-	}
-	return "#000000"
-}
-
-// mezclar brings one color closer to another in the given proportion (0 = the first, 1 = the second).
-func mezclar(fromR, fromG, fromB int, towards string, proporcion float64) string {
-	hr, hg, hb := toRGB(towards)
-
-	r := int(math.Round(float64(fromR) + (float64(hr)-float64(fromR))*proporcion))
-	g := int(math.Round(float64(fromG) + (float64(hg)-float64(fromG))*proporcion))
-	b := int(math.Round(float64(fromB) + (float64(hb)-float64(fromB))*proporcion))
-
-	return toHex(r, g, b)
-}
-
-// contraste calculates the contrast ratio between two colors, as the standard defines it (WCAG 2.1).
-func contraste(uno, other string) float64 {
-	a := luminancia(uno)
-	b := luminancia(other)
-
-	if a < b {
-		a, b = b, a
-	}
-
-	return (a + 0.05) / (b + 0.05)
-}
-
-func luminancia(color string) float64 {
-	r, g, b := toRGB(color)
-
-	canal := func(value int) float64 {
-		v := float64(value) / 255
-		if v <= 0.03928 {
-			return v / 12.92
-		}
-		return math.Pow((v+0.055)/1.055, 2.4)
-	}
-
-	return 0.2126*canal(r) + 0.7152*canal(g) + 0.0722*canal(b)
-}
-
-// toRGB converts a hexadecimal color into its three numbers.
-func toRGB(color string) (int, int, int) {
-	color = strings.TrimPrefix(strings.TrimSpace(color), "#")
-
-	var r, g, b int
-	_, _ = fmt.Sscanf(color, "%02x%02x%02x", &r, &g, &b)
-
-	return r, g, b
-}
-
-// toHex rebuilds the hexadecimal color.
-func toHex(r, g, b int) string {
-	return fmt.Sprintf("#%02x%02x%02x", limitar(r), limitar(g), limitar(b))
-}
-
-func limitar(value int) int {
-	if value < 0 {
-		return 0
-	}
-	if value > 255 {
-		return 255
-	}
-	return value
 }
 
 // folder is the brand folder, inside the files folder.

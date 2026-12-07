@@ -366,8 +366,6 @@ func (c *SetupController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.name.tooLong")
 	case errors.Is(err, services.ErrLanguageUnknown):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.language.unknown")
-	case errors.Is(err, services.ErrPrimaryColorInvalid):
-		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.primaryColor.invalid")
 	case errors.Is(err, services.ErrLogoFormat):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.logo.format")
 	case errors.Is(err, services.ErrLogoInvalid):

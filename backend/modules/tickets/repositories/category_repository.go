@@ -11,27 +11,25 @@ import (
 // shows next to the name, and what makes it visible that retiring a category does not empty it
 // (docs/modules/tickets.md, decision 66).
 type CategoryWithAccount struct {
-	ID            int64
+	ID              int64
 	DevelopmentOnly bool
-	Name          string
-	Normalized    string
-	Active        bool
-	CreatedByID   *int64
-	CreatedAt     time.Time
-	DeactivatedAt *time.Time
+	Name            string
+	Normalized      string
+	Active          bool
+	CreatedByID     *int64
+	CreatedAt       time.Time
+	DeactivatedAt   *time.Time
 	// Tickets is how many use it. It counts both ticket types: a main ticket's tag or category
 	// is seen on its internal ticket.
 	Tickets int64
 }
 
-// TagWithAccount is a tag with **how many tickets carry it**, whether it is development-only
-// and, when it belongs to a category, that category.
+// TagWithAccount is a tag with **how many tickets carry it** and the category that owns it.
 type TagWithAccount struct {
-	ID              int64
-	Tag             string
-	Tickets         int64
-	DevelopmentOnly bool
-	CategoryID      *int64
+	ID         int64
+	Tag        string
+	Tickets    int64
+	CategoryID *int64
 }
 
 // SubcategoryWithAccount is a subcategory with **how many tickets use it**. It counts main tickets,
@@ -328,66 +326,16 @@ func (r *CategoryRepository) CountActiveSubcategories(categoryID int64) (int64, 
 	return total, nil
 }
 
-// ListTags returns the global tags that can be used on a ticket, with how many tickets carry them.
-//
-// `allowDevelopment` is false on a main Incident ticket: development-only tags are left out.
-func (r *CategoryRepository) ListTags(prefijo string, limit int, allowDevelopment bool) ([]TagWithAccount, error) {
-	consulta := `
-		SELECT n.id, n.tag AS tag, n.development_only, n.category_id,
-		       COUNT(DISTINCT tt.ticket_id) AS tickets
-		FROM ticket_tag_names n
-		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
-		WHERE n.category_id IS NULL`
-
-	if !allowDevelopment {
-		consulta += ` AND n.development_only = false`
-	}
-
-	argumentos := make([]any, 0, 2)
-	if prefijo != "" {
-		consulta += ` AND n.normalized LIKE ?`
-		argumentos = append(argumentos, prefijo+"%")
-	}
-
-	consulta += ` GROUP BY n.id, n.tag, n.development_only, n.category_id
-		ORDER BY tickets DESC, n.tag ASC LIMIT ?`
-	argumentos = append(argumentos, limit)
-
-	var filas []TagWithAccount
-	if err := r.db.Raw(consulta, argumentos...).Scan(&filas).Error; err != nil {
-		return nil, err
-	}
-
-	return filas, nil
-}
-
-// ListAllTags returns the whole global tag catalog, by name, with how many tickets carry each.
-func (r *CategoryRepository) ListAllTags() ([]TagWithAccount, error) {
-	var filas []TagWithAccount
-	if err := r.db.Raw(`
-		SELECT n.id, n.tag AS tag, n.development_only, n.category_id,
-		       COUNT(DISTINCT tt.ticket_id) AS tickets
-		FROM ticket_tag_names n
-		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
-		WHERE n.category_id IS NULL
-		GROUP BY n.id, n.tag, n.development_only, n.category_id
-		ORDER BY n.tag ASC`).Scan(&filas).Error; err != nil {
-		return nil, err
-	}
-
-	return filas, nil
-}
-
 // ListCategoryTags returns the tags of one development category, by name.
 func (r *CategoryRepository) ListCategoryTags(categoryID int64) ([]TagWithAccount, error) {
 	var filas []TagWithAccount
 	if err := r.db.Raw(`
-		SELECT n.id, n.tag AS tag, n.development_only, n.category_id,
+		SELECT n.id, n.tag AS tag, n.category_id,
 		       COUNT(DISTINCT tt.ticket_id) AS tickets
 		FROM ticket_tag_names n
 		LEFT JOIN ticket_tags tt ON tt.tag_id = n.id
 		WHERE n.category_id = ?
-		GROUP BY n.id, n.tag, n.development_only, n.category_id
+		GROUP BY n.id, n.tag, n.category_id
 		ORDER BY n.tag ASC`, categoryID).Scan(&filas).Error; err != nil {
 		return nil, err
 	}
@@ -437,9 +385,9 @@ func (r *CategoryRepository) TagsByTickets(ticketIDs []int64) (map[int64][]strin
 	return byTicket, nil
 }
 
-// ReplaceTags leaves exactly the requested tags on a ticket. Each name is looked up in the catalog
-// first; a name that is not there is created as a global tag (or as a tag of the selected category).
-func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, categoryID *int64, requestType string, createdByID int64) error {
+// ReplaceTags leaves exactly the requested tags on a ticket. Every name must already exist in the
+// ticket's category; tags are never created from a ticket.
+func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []string, categoryID *int64, _ string, createdByID int64) error {
 	if err := tx.Where("ticket_id = ?", ticketID).Delete(&TicketTag{}).Error; err != nil {
 		return err
 	}
@@ -447,57 +395,26 @@ func (r *CategoryRepository) ReplaceTags(tx *gorm.DB, ticketID int64, tags []str
 	if len(tags) == 0 {
 		return nil
 	}
+	if categoryID == nil {
+		return ErrTagNotFound
+	}
 
-	// A category tag only exists for a development category. On a plain Incident category the
-	// names are looked up (and created) as global tags.
-	scope := categoryID
-	if scope != nil {
-		var development bool
-		if err := tx.Table("ticket_categories").Select("development_only").Where("id = ?", *scope).Scan(&development).Error; err != nil {
-			return err
-		}
-		if !development {
-			scope = nil
-		}
+	var development bool
+	if err := tx.Table("ticket_categories").Select("development_only").Where("id = ?", *categoryID).Scan(&development).Error; err != nil {
+		return err
+	}
+	if !development {
+		return ErrTagNotFound
 	}
 
 	filas := make([]TicketTag, 0, len(tags))
 	for _, tag := range tags {
 		var name TicketTagName
-		consulta := tx.Where("normalized = ?", tag)
-		if scope != nil {
-			consulta = consulta.Where("category_id = ?", *scope)
-		} else {
-			consulta = consulta.Where("category_id IS NULL")
+		if err := tx.Where("normalized = ? AND category_id = ?", tag, *categoryID).Limit(1).Find(&name).Error; err != nil {
+			return err
 		}
-
-		result := consulta.Limit(1).Find(&name)
-		if result.Error != nil {
-			return result.Error
-		}
-
-		if result.RowsAffected == 0 {
-			nueva := TicketTagName{
-				Tag:             tag,
-				Normalized:      tag,
-				DevelopmentOnly: requestType == "development",
-				CreatedByID:     &createdByID,
-			}
-			if scope != nil {
-				nueva.CategoryID = scope
-			}
-			if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&nueva).Error; err != nil {
-				return err
-			}
-			segunda := tx.Where("normalized = ?", tag)
-			if scope != nil {
-				segunda = segunda.Where("category_id = ?", *scope)
-			} else {
-				segunda = segunda.Where("category_id IS NULL")
-			}
-			if err := segunda.Limit(1).Find(&name).Error; err != nil {
-				return err
-			}
+		if name.ID == 0 {
+			return ErrTagNotFound
 		}
 
 		filas = append(filas, TicketTag{TicketID: ticketID, TagID: name.ID, CreatedByID: createdByID})
