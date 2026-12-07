@@ -3,9 +3,7 @@ package repositories
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -256,280 +254,58 @@ func TestExpectedAbsenceDoesNotLogAsError(t *testing.T) {
 	}
 }
 
-func TestTagsOfATicket(t *testing.T) {
+func TestCategoryTags(t *testing.T) {
 	categories, _, tx := repositorioOfTest(t)
 
 	user := primerUser(t, tx)
 	ticket := primerTicket(t, tx)
 
-	// A prefix of this run's own: the database is the development one and the tag catalog is
-	// shared, so a fixed name would run into what other tests left behind.
-	prefijo := "prueba-" + strconv.FormatInt(time.Now().UnixNano(), 36) + "-"
-	uno := prefijo + "uno"
-	two := prefijo + "dos"
-
-	if err := categories.ReplaceTags(tx, ticket, []string{uno, two}, nil, "incident", user); err != nil {
-		t.Fatalf("ReplaceTags falló: %v", err)
+	var categoryID int64
+	if err := tx.Raw(`SELECT id FROM ticket_categories WHERE development_only LIMIT 1`).Scan(&categoryID).Error; err != nil {
+		t.Fatalf("no se pudo leer una categoría de sistema: %v", err)
+	}
+	if categoryID == 0 {
+		t.Skip("no hay categorías de sistema en el catálogo")
+	}
+	if err := tx.Model(&Ticket{}).Where("id = ?", ticket).Updates(map[string]any{
+		"category_id": categoryID, "subcategory_id": nil,
+	}).Error; err != nil {
+		t.Fatalf("no se pudo asignar la categoría de sistema: %v", err)
 	}
 
-	tags, err := categories.TagsByTicket(ticket)
-	if err != nil {
-		t.Fatalf("TagsByTicket falló: %v", err)
-	}
-	if len(tags) != 2 || tags[0] != two || tags[1] != uno {
-		t.Fatalf("las etiquetas salieron %v", tags)
-	}
-
-	// The list for suggestions: with a prefix, the ones that start with it; without a prefix, the most used.
-	sugeridas, err := categories.ListTags(prefijo, 10, true)
-	if err != nil {
-		t.Fatalf("ListTags falló: %v", err)
-	}
-	if len(sugeridas) != 2 {
-		t.Fatalf("se esperaban 2 sugerencias y salieron %v", sugeridas)
-	}
-	for _, sugerida := range sugeridas {
-		if sugerida.Tickets != 1 {
-			t.Fatalf("la etiqueta %s dice tener %d tickets", sugerida.Tag, sugerida.Tickets)
-		}
-	}
-
-	// And in bulk, which is how a list is rendered.
-	byTicket, err := categories.TagsByTickets([]int64{ticket})
-	if err != nil {
-		t.Fatalf("TagsByTickets falló: %v", err)
-	}
-	if len(byTicket[ticket]) != 2 {
-		t.Fatalf("el mapa de etiquetas salió %v", byTicket)
-	}
-
-	// Replacing leaves **exactly** the requested ones: the one that is not there leaves the ticket —but its
-	// tag remains in the catalog, to be used again—.
-	if err := categories.ReplaceTags(tx, ticket, []string{uno}, nil, "incident", user); err != nil {
-		t.Fatalf("ReplaceTags falló: %v", err)
-	}
-
-	tags, err = categories.TagsByTicket(ticket)
-	if err != nil {
-		t.Fatalf("TagsByTicket falló: %v", err)
-	}
-	if len(tags) != 1 || tags[0] != uno {
-		t.Fatalf("después de reemplazar quedaron %v", tags)
-	}
-
-	// The one that was removed from the ticket remains in the catalog, with zero tickets.
-	sugeridas, err = categories.ListTags(two, 10, true)
-	if err != nil {
-		t.Fatalf("ListTags falló: %v", err)
-	}
-	if len(sugeridas) != 1 || sugeridas[0].Tickets != 0 {
-		t.Fatalf("la etiqueta quitada del ticket tenía que seguir en el catálogo con 0 tickets: %v", sugeridas)
-	}
-
-	// And emptying the list removes them all.
-	if err := categories.ReplaceTags(tx, ticket, nil, nil, "incident", user); err != nil {
-		t.Fatalf("ReplaceTags con la lista vacía falló: %v", err)
-	}
-	tags, err = categories.TagsByTicket(ticket)
-	if err != nil {
-		t.Fatalf("TagsByTicket falló: %v", err)
-	}
-	if len(tags) != 0 {
-		t.Fatalf("quedaron etiquetas: %v", tags)
-	}
-}
-
-// TestCatalogOfTags is the heart of decision 72: a tag can exist **without any
-// ticket carrying it**, renaming it reaches **all** the tickets that carry it, and retiring it removes it from
-// them. All of that comes from a single source of truth: the name lives in the catalog.
-func TestCatalogOfTags(t *testing.T) {
-	categories, _, tx := repositorioOfTest(t)
-
-	user := primerUser(t, tx)
-	ticket := primerTicket(t, tx)
-	other := otherTicket(t, tx, ticket)
-
-	// A name of this run's own, for the same reason as in the test above.
-	name := "prueba-catalogo-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-
+	name := "prueba-categoria-" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	created, err := categories.CreateTagName(TicketTagName{
-		Tag: name, Normalized: name, CreatedByID: &user,
+		Tag: name, Normalized: name, CategoryID: &categoryID, CreatedByID: &user,
 	})
 	if err != nil {
 		t.Fatalf("CreateTagName falló: %v", err)
 	}
-	if created.ID == 0 {
-		t.Fatal("la etiqueta creada no tiene identificador")
-	}
 
-	// The normalized name is unique: the same tag again does not enter.
-	if _, err := categories.CreateTagName(TicketTagName{Tag: "OTRA", Normalized: name}); !errors.Is(err, ErrTagDuplicate) {
-		t.Fatalf("repetir el nombre normalizado debería salir %v y salió %v", ErrTagDuplicate, err)
-	}
-
-	// And it appears in the catalog with **zero tickets**: that is what makes it possible to use it again.
-	filas, err := categories.ListTags(name, 10, true)
+	// It belongs to that category and is listed there with zero tickets.
+	filas, err := categories.ListCategoryTags(categoryID)
 	if err != nil {
-		t.Fatalf("ListTags falló: %v", err)
+		t.Fatalf("ListCategoryTags falló: %v", err)
 	}
-	if len(filas) != 1 || filas[0].Tickets != 0 || filas[0].Tag != name {
-		t.Fatalf("una etiqueta recién creada tenía que salir sola y con 0 tickets: %v", filas)
-	}
-
-	// Putting it on two tickets counts it twice.
-	for _, id := range []int64{ticket, other} {
-		if err := categories.ReplaceTags(tx, id, []string{name}, nil, "incident", user); err != nil {
-			t.Fatalf("ReplaceTags falló: %v", err)
+	found := false
+	for _, fila := range filas {
+		if fila.ID == created.ID && fila.Tickets == 0 {
+			found = true
 		}
 	}
-
-	total, err := categories.CountTicketsWithTag(created.ID)
-	if err != nil {
-		t.Fatalf("CountTicketsWithTag falló: %v", err)
-	}
-	if total != 2 {
-		t.Fatalf("la etiqueta dice tener %d tickets y son 2", total)
+	if !found {
+		t.Fatalf("la etiqueta recién creada no aparece en su categoría: %v", filas)
 	}
 
-	// **Renaming it reaches all the tickets that carry it**, because they only store its key.
-	nuevo := name + "-nuevo"
-	created.Tag = nuevo
-	created.Normalized = nuevo
-	if err := categories.UpdateTagName(created); err != nil {
-		t.Fatalf("UpdateTagName falló: %v", err)
+	// Replacing with a name that does not exist in the category is rejected, never created on the fly.
+	if err := categories.ReplaceTags(tx, ticket, []string{name + "-inexistente"}, &categoryID, "development", user); !errors.Is(err, ErrTagNotFound) {
+		t.Fatalf("ReplaceTags debía rechazar una etiqueta fuera de la categoría y salió %v", err)
 	}
-
-	for _, id := range []int64{ticket, other} {
-		tags, err := categories.TagsByTicket(id)
-		if err != nil {
-			t.Fatalf("TagsByTicket falló: %v", err)
-		}
-		if len(tags) != 1 || tags[0] != nuevo {
-			t.Fatalf("el ticket %d tendría que llevar %q y lleva %v", id, nuevo, tags)
-		}
-	}
-
-	// **Retiring it removes it from its tickets**, through the foreign key's cascade delete.
-	if err := categories.DeleteTagName(created.ID); err != nil {
-		t.Fatalf("DeleteTagName falló: %v", err)
-	}
-
-	for _, id := range []int64{ticket, other} {
-		tags, err := categories.TagsByTicket(id)
-		if err != nil {
-			t.Fatalf("TagsByTicket falló: %v", err)
-		}
-		if len(tags) != 0 {
-			t.Fatalf("el ticket %d tendría que quedarse sin la etiqueta y lleva %v", id, tags)
-		}
-	}
-
-	// The save relies on the transaction: none of this remains at the end.
-	if err := tx.Rollback().Error; err != nil {
-		t.Fatalf("no se pudo deshacer la transacción: %v", err)
-	}
-}
-
-// TestFiltersOfCategoryAndTag is the heart of decision 68: both chips filter and the search box
-// finds by category and by tag.
-func TestFiltersOfCategoryAndTag(t *testing.T) {
-	categories, tickets, tx := repositorioOfTest(t)
-
-	user := primerUser(t, tx)
-	ticket := primerTicket(t, tx)
-
-	created, err := categories.CreateCategory(TicketCategory{
-		Name: "Prueba Filtro", Normalized: "prueba-filtro", Active: true,
-	})
-	if err != nil {
-		t.Fatalf("CreateCategory falló: %v", err)
-	}
-
-	if err := tx.Model(&Ticket{}).Where("id = ?", ticket).Updates(map[string]any{"category_id": created.ID, "subcategory_id": nil}).Error; err != nil {
-		t.Fatalf("no se pudo poner la categoría al ticket: %v", err)
-	}
-	if err := categories.ReplaceTags(tx, ticket, []string{"prueba-filtro"}, nil, "incident", user); err != nil {
+	if err := categories.ReplaceTags(tx, ticket, []string{name}, &categoryID, "development", user); err != nil {
 		t.Fatalf("ReplaceTags falló: %v", err)
 	}
-
-	// By category, by its identifier.
-	founds, _, err := tickets.List(Filters{CategoryID: &created.ID, Page: 1, PerPage: 100})
-	if err != nil {
-		t.Fatalf("List por categoría falló: %v", err)
-	}
-	if !containsTicket(founds, ticket) {
-		t.Fatalf("el filtro por categoría no encontró el ticket: %v", idsOfTickets(founds))
-	}
-
-	// By tag.
-	founds, _, err = tickets.List(Filters{Tag: "prueba-filtro", Page: 1, PerPage: 100})
-	if err != nil {
-		t.Fatalf("List por etiqueta falló: %v", err)
-	}
-	if !containsTicket(founds, ticket) {
-		t.Fatalf("el filtro por etiqueta no encontró el ticket: %v", idsOfTickets(founds))
-	}
-
-	// And the search: “filtro” comes up through the category name “Prueba Filtro” and through the tag
-	// `prueba-filtro`, without looking at the ticket's subject or description.
-	founds, _, err = tickets.List(Filters{Query: "filtro", Page: 1, PerPage: 100})
-	if err != nil {
-		t.Fatalf("List por texto falló: %v", err)
-	}
-	if !containsTicket(founds, ticket) {
-		t.Fatalf("la búsqueda no encontró el ticket por su categoría ni por su etiqueta: %v", idsOfTickets(founds))
-	}
-}
-
-// TestFullListOfTags: the whole catalog, **without a limit and by name**, includes the tag
-// that no ticket carries —precisely the one the ten suggestions leave out— (decision 72).
-func TestFullListOfTags(t *testing.T) {
-	categories, _, tx := repositorioOfTest(t)
-
-	// A prefix of this run's own: the catalog is shared and a fixed name would run into
-	// what other tests left behind.
-	prefijo := "prueba-completo-" + strconv.FormatInt(time.Now().UnixNano(), 36) + "-"
-
-	// Twelve tags without tickets: with the suggestion limit, two are left out.
-	for i := 0; i < 12; i++ {
-		name := prefijo + fmt.Sprintf("%02d", i)
-		if _, err := categories.CreateTagName(TicketTagName{Tag: name, Normalized: name}); err != nil {
-			t.Fatalf("CreateTagName(%q) falló: %v", name, err)
-		}
-	}
-
-	// The suggestions stay at ten: that is why a tag without tickets is not seen in that list.
-	sugeridas, err := categories.ListTags(prefijo, 10, true)
-	if err != nil {
-		t.Fatalf("ListTags falló: %v", err)
-	}
-	if len(sugeridas) != 10 {
-		t.Fatalf("las sugerencias tenían que ser diez y salieron %d", len(sugeridas))
-	}
-
-	// And the full list brings them all, by name.
-	all, err := categories.ListAllTags()
-	if err != nil {
-		t.Fatalf("ListAllTags falló: %v", err)
-	}
-
-	nuestras := make([]string, 0, 12)
-	for _, fila := range all {
-		if !strings.HasPrefix(fila.Tag, prefijo) {
-			continue
-		}
-		nuestras = append(nuestras, fila.Tag)
-		if fila.Tickets != 0 {
-			t.Fatalf("la etiqueta %s dice llevar %d tickets", fila.Tag, fila.Tickets)
-		}
-	}
-	if len(nuestras) != 12 {
-		t.Fatalf("el listado completo tenía que traer las 12 y trajo %v", nuestras)
-	}
-	for i := 1; i < len(nuestras); i++ {
-		if nuestras[i-1] > nuestras[i] {
-			t.Fatalf("el listado completo no viene por nombre: %v", nuestras)
-		}
+	tags, err := categories.TagsByTicket(ticket)
+	if err != nil || len(tags) != 1 || tags[0] != name {
+		t.Fatalf("las etiquetas del ticket salieron %v (%v)", tags, err)
 	}
 
 	if err := tx.Rollback().Error; err != nil {

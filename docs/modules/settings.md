@@ -53,9 +53,8 @@ stored, which one is shown in each theme and how to return to the factory one.
 - **The installation language is global** and the installation uses it for the interface, emails and
   new summaries. Accounts do not store their own language. It is chosen in `/setup` and cannot be
   changed later; `PUT /api/settings` rejects a different value with `settings.language.locked`.
-- **The institutional color only changes the two factory themes** (Light and Dark), which are the
-  customizable ones. The six fixed themes carry their own accent, approved on 2026-09-23
-  (`docs/interface-and-experience.md`, section 6.2).
+- **Themes carry their own fixed accent**; the institutional colour control was removed in version
+  1.0 (`docs/interface-and-experience.md`, section 6.2).
 - **The directory and Keycloak are no longer environment variables** (project owner decision,
   2026-09-25): in a delivered installation, configuring an AD by asking someone to edit a file on
   the server and restart the container is not configuring. **Their secrets are stored in the database** —it is
@@ -93,7 +92,7 @@ order** (`\d installation_settings`) and the default values are those of the mig
 | --- | --- | --- | --- | --- |
 | `id` | `integer` | no | `1` | Primary key with `CHECK (id = 1)`: the whole table is **a single row** |
 | `language` | `text` | no | `'en'` | The global language (`es` or `en`) of the interface, emails and new summaries; during `/setup` it also governs that interface |
-| `primary_color` | `text` | no | `'#1d4ed8'` | The institutional color, in hexadecimal `#rrggbb`; it only affects the two factory themes |
+
 | `logo_light` | `text` | yes | — (null) | **The file name** of the logo for light themes, or null if there is no custom logo |
 | `logo_dark` | `text` | yes | — (null) | The one for the dark theme, or null |
 | `site_icon` | `text` | yes | — (null) | The internal name of the custom tab icon; null falls back to the effective light logo |
@@ -253,7 +252,7 @@ A logo works for a light background or for a dark one, almost never for both: on
    none).
 3. If there is none, **the factory logo for that theme**, which the application ships with.
 
-Thus, whoever uploads a single logo sees it in all eight themes, and whoever uploads both sees the one that
+Thus, whoever uploads a single logo sees it in all twenty themes, and whoever uploads both sees the one that
 corresponds. **And if they have uploaded none, they see the factory one for the theme they have set**,
 which is what makes the entry screen readable in the dark theme just as in the light one.
 
@@ -481,7 +480,7 @@ assignment**. It was ordered like this, from what the installation **is** to how
 | # | Card | What it contains |
 | --- | --- | --- |
 | 1 | **The installation** | The name and the current language as read-only text. One button: **Save the installation** |
-| 2 | **The brand** | **The logo and the institutional color**, which are the institution's identity and were in two cards for no reason. The logo is saved when uploaded; the **Save the brand** button is for the color |
+| 2 | **The brand** | **The logo**. The logo is saved when uploaded; the institutional colour was removed in version 1.0 |
 | 3 | **Authentication method** | The method and its two configurations, with their connection tests (section 5.8) |
 | 4 | **Numbering and assignment** | The prefix and the assignment of the two ticket types (sections 2.2 and 3.3 of `docs/modules/tickets.md`) |
 | 5 | **Time zone and public address** | The time zone and the address (section 5.10) |
@@ -587,7 +586,6 @@ with those two fields without text.
 | --- | --- | --- |
 | `settings.name.tooLong` | The installation name exceeds 60 characters | **422** |
 | `settings.language.unknown` | The language is neither `es` nor `en` | **422** |
-| `settings.primaryColor.invalid` | The color is not a six-digit hexadecimal | **422** |
 | `settings.numberPrefix.invalid` | The prefix does not comply with `^[A-Z0-9]{2,8}$` | **422** |
 | `settings.assignment.unknown` | The assignment value is neither `ninguna` nor `por_turnos` | **422** |
 | `settings.notification.unknown` | The notification value is none of the three | **422** |
@@ -611,12 +609,12 @@ with those two fields without text.
 | --- | --- | --- |
 | 1 | **The logo limit** | **1 MB and 2000 pixels per side**. A logo over 1 MB adds nothing at 160 px high, and one over 2000 px only bloats it |
 | 2 | **What the installation language does** | **Corrected by section 12**: it is global and governs the interface, emails and new summaries; it does not belong to accounts |
-| 3 | **The institutional color** | The factory one is the blue already set, and **it only affects the two factory themes**: the six fixed ones carry their own accent |
-| 4 | **Two logo slots, both optional** | Yes, and if there is only one it is used in all eight themes. **The factory brand is two files, one per theme** (project owner decision, 2026-09-26): the ones shipped with the application, replaceable but **not configurable from the screen** |
+| 3 | **The themes** | Ten light and ten dark palettes; `light` and `dark` are the factory ones, with fixed accents |
+| 4 | **Two logo slots, both optional** | Yes, and if there is only one it is used in all twenty themes. **The factory brand is two files, one per theme** (project owner decision, 2026-09-26): the ones shipped with the application, replaceable but **not configurable from the screen** |
 | 5 | **`ticket_number_settings` becomes `ticket_settings`** | The amendment to `docs/modules/tickets.md`: the assignment did not fit in any table |
 | 6 | **The logo does not go in emails** | It was already decided in `docs/modules/mail.md` (HTML without images) |
 | 7 | **The logo endpoint is public** | It has to be: the entry shows it before signing in. It only returns the institution's brand |
-| 8 | **What enters the Settings screen now** | **The brand and the institutional color**, which are what its users already have. The language arrives with account creation, and the prefix and assignment with tickets |
+| 8 | **What enters the Settings screen now** | **The brand** (name and logos); the institutional colour was removed in version 1.0. The language arrives with account creation, and the prefix and assignment with tickets |
 | 9 | **The installation name** | It is configured, and it replaces «Catalina Support» in the application. **Project owner decision, 2026-09-25**, with two corrections from him when it was proposed: **emails are not touched** —neither their subjects nor their text— and **the sender still comes from `SMTP_FROM_NAME`**, which was then from the environment (**superseded on 2026-09-30**: the sender moved to `smtp_from_name` and `smtp_from_email` in `installation_settings`, section 5.12). The 60-character limit and empty returning the factory one are my proposals, applied and recorded here (section 5.7) |
 | 10-bis | **Each method shows only its configuration** | **Project owner decision, 2026-09-27**: in «Authentication method», the directory panel appears **only** with the organization method and the Keycloak one **only** with Keycloak; with «Application accounts» neither of the two is shown. **It does not change what is saved** —the `PUT` still sends both configurations and saved secrets are not touched— nor the «unconfigured method» notice, which still follows the view of the chosen method: it changes **what is shown**, which was showing work that was not called for |
 | 10 | **The directory and Keycloak are configured from the screen** | **Project owner decision, 2026-09-25**: both paths leave the environment and enter the closed list of what is configurable, with **two single-row tables** and their section (5.8). **Secrets are stored in the database and never returned by the API** —only `passwordSet` and `secretSet`—, with a «Test connection» button that saves nothing. Accepted consequence and **confirmed by the project owner on 2026-09-25**: **a database backup is one more secret**, with the machine's permissions and without leaving it (`docs/environments.md`, section 6) |
@@ -628,27 +626,13 @@ with those two fields without text.
 | 11 | **One entry method at a time** | **Project owner decision, 2026-09-25**, when asked whether the three paths coexisted: **one at a time**, changeable afterwards, and **the factory account can always sign in** —its discreet door on the entry screen is what he approved—. Consequence stated and accepted: with the method set to `ad` or `keycloak`, local accounts cannot sign in, and that amends section 5 of `docs/users-and-permissions.md` |
 | 16 | **The AI engine is configured from the screen** | **Project owner decision, 2026-09-30**: **the engine address and model move to Settings**, with **their card** and **their «Test connection» button** (section 5.13), instead of living in the environment. The `ai` module **reads the configuration on each request** and, when nothing is set, **uses `AI_URL`/`AI_MODEL` as a fallback**, which is why they remain in the environment files. The test asks `<address>/health` with a short timeout and **saves nothing**; **it tests only the address provided** —empty is «there is nothing to test»— and **the three connection tests answer `{"status":"ok"}`**. The new keys are `settings.aiUrl.invalid` and `settings.ai.unreachable`. Changing `AI_PALABRAS` and `AI_ESPERA_SEGUNDOS`, which remain environment settings, is **out of scope** |
 
-## 9. The institutional color, resolved
+## 9. Themes carry their own accent
 
-The administrator chooses **one** color, but the application needs four values, because the same color
-is not read the same on a light background as on a dark one. The backend calculates them and sends them already
-resolved:
-
-| Value | What it is |
-| --- | --- |
-| `colors.light` | The color for light themes: the chosen one, **darkened** if it does not reach 4.5:1 on white |
-| `colors.dark` | The one for dark themes: the chosen one, **lightened** if it does not reach 4.5:1 on the dark background |
-| `colors.onLight`, `colors.onDark` | The button text color: white or almost black, **whichever gives the most contrast** |
-
-- **Only lightness moves**, not hue: the institution's color still looks like what
-  whoever chose it picked.
-- The four values appear in the public brand endpoint, and the application puts them in CSS
-  variables. **The six fixed themes do not use them**: they carry their own accent.
-- It is checked with difficult colors —white, black, yellow, red— in the module tests:
-  with any of them, the four values are readable.
-- **The screen asks the backend for the preview**, with the chosen color and without saving it: resolving it in
-  the frontend would mean having the same rule in two places, and one day they would say different things. The preview
-  shows **what is really going to be seen**, including the adjustment if the color is not readable.
+The institutional colour setting was removed in version 1.0. There are ten light and ten dark
+themes; each one defines its own accent, and `light` and `dark` are the factory themes with fixed
+accents. The public brand no longer carries `primaryColor` or `colors`, and `/setup` no longer accepts
+a colour. The theme choice is a browser preference and is made with the modal described in
+`docs/interface-and-experience.md`, section 6.2.
 
 ## 10. What this document enables
 
@@ -908,13 +892,13 @@ the two file controls hidden behind their accessible previews.
 
 ## 18. Initial color and integrated confirmations
 
-`POST /api/setup/installation` accepts `primaryColor` along with `name` and `language`. It applies the same
+`POST /api/setup/installation` accepts `name` and `language`. It no longer accepts a color.
 normalization, `#rrggbb` validation, contrast derivation and public brand update as
 Settings. The `/api/setup` response returns the saved color to rebuild the step when
 resuming. The preview reuses the current endpoint and remains without persistent effects.
 
 The theme is not part of the contract or the database: it continues in `ThemeService` and browser
-storage. The six fixed themes do not consume the institutional color; the two factory ones do.
+storage. Every theme carries its own palette and accent.
 
 Deletion confirmations do not create a new API or change HTTP codes. They only replace
 `confirm()` with `app-dialogo` before calling the existing contracts. Tests cover

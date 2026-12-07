@@ -39,9 +39,6 @@ func (r *repoOfTest) AI() (repositories.AISettings, error) { return r.ia, nil }
 
 func (r *repoOfTest) UpdateInstallation(cambios map[string]any, _ *int64) error {
 	r.actualizacionInstallation = cambios
-	if color, ok := cambios["primary_color"].(string); ok {
-		r.installation.PrimaryColor = color
-	}
 	return nil
 }
 func (r *repoOfTest) UpdateDirectory(map[string]any, *int64) error { return nil }
@@ -145,27 +142,6 @@ func servicioOfTest(t *testing.T) (*Service, *repoOfTest) {
 func sellada() *repoOfTest {
 	when := time.Now()
 	return &repoOfTest{installation: repositories.InstallationSettings{InstalledAt: &when}}
-}
-
-func TestSaveInstallationStepStoresThePrimaryColor(t *testing.T) {
-	servicio, repo := servicioOfTest(t)
-
-	_, err := servicio.SavePasoOfInstallation(1, PasoOfInstallation{
-		Name: "Mesa", Language: "es", PrimaryColor: "#A1B2C3",
-	})
-	if err != nil {
-		t.Fatalf("no se pudo guardar el primer paso: %v", err)
-	}
-	if repo.actualizacionInstallation["primary_color"] != "#a1b2c3" {
-		t.Fatalf("el color no se normalizo ni guardo: %+v", repo.actualizacionInstallation)
-	}
-
-	_, err = servicio.SavePasoOfInstallation(1, PasoOfInstallation{
-		Name: "Mesa", Language: "es", PrimaryColor: "azul",
-	})
-	if !errors.Is(err, ErrPrimaryColorInvalid) {
-		t.Fatalf("un color invalido debe devolver %v y devolvio %v", ErrPrimaryColorInvalid, err)
-	}
 }
 
 func TestStateOfInstallationUsesInitialEmailOnlyWhenEmpty(t *testing.T) {

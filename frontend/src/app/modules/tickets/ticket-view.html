@@ -610,8 +610,7 @@
                       [number]="ticket().number"
                       [labels]="labels()"
                       [categoryId]="ticket().category?.id ?? null"
-                      [allowDevelopment]="ticket().requestType === 'development'"
-                      [working]="working()"
+                          [working]="working()"
                       (closed)="showingLabels.set(false)"
                       (save)="saveLabels($event)"
                     />

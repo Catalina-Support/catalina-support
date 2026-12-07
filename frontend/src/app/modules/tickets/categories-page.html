@@ -16,91 +16,6 @@
       }
     </div>
 
-    <!--
-      **The global tags**, at the top because they apply to any ticket. The rows use the same
-      shape as the categories: name, ticket count, marks and actions.
-    -->
-    <section class="mb-5 border-b border-borde pb-5">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 class="text-base font-semibold text-texto">{{ t().tags.globalTitle }}</h3>
-          <p class="mt-1 text-sm text-apagado">{{ t().tags.globalDescription }}</p>
-        </div>
-
-        @if (isAdministrator()) {
-          <app-button
-            [text]="t().tickets.nuevaEtiqueta"
-            [disabled]="working()"
-            (clicked)="openCreationOfGlobalTag()"
-          />
-        }
-      </div>
-
-      @if (!globalTags().length) {
-        <p class="mt-3 text-sm text-apagado">{{ t().tags.empty }}</p>
-      } @else {
-        <ul class="mt-2 flex flex-col divide-y divide-borde">
-          @for (tag of globalTags(); track tag.id) {
-            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-              @if (editingTag() === tag.id) {
-                <div class="flex min-w-56 flex-1 flex-wrap items-end gap-2">
-                  <app-field
-                    identificador="etiqueta-global-nombre"
-                    [label]="t().tickets.nombreDeEtiqueta"
-                    [value]="tagNameEdited()"
-                    (valueChange)="tagNameEdited.set($event)"
-                  />
-
-                  <label class="flex items-center gap-2 text-sm text-texto">
-                    <input
-                      type="checkbox"
-                      [checked]="tagDevelopmentEdited()"
-                      (change)="tagDevelopmentEdited.set(!tagDevelopmentEdited())"
-                    />
-                    {{ t().tags.development }}
-                  </label>
-
-                  <app-button
-                    [text]="t().tags.save"
-                    [disabled]="working()"
-                    (clicked)="saveEditTag(tag)"
-                  />
-                  <app-button
-                    variant="secundario"
-                    [text]="t().tags.cancel"
-                    [disabled]="working()"
-                    (clicked)="cancelEditTag()"
-                  />
-                </div>
-              } @else {
-                <div class="flex flex-col gap-1">
-                  <span class="font-medium text-texto">{{ tag.tag }}</span>
-                  <span class="flex flex-wrap items-center gap-2 text-xs">
-                    <span class="text-apagado">{{ ticketsCount(tag.tickets) }}</span>
-                    @if (tag.developmentOnly) {
-                      <span
-                        class="inline-flex items-center rounded border border-borde-fuerte px-1.5 py-0.5 text-apagado"
-                      >
-                        {{ t().tags.development }}
-                      </span>
-                    }
-                  </span>
-                </div>
-
-                @if (isAdministrator()) {
-                  <app-action-menu
-                    [label]="t().tickets.moreActions"
-                    [items]="tagActions()"
-                    (chosen)="runTagAction(tag, $event)"
-                  />
-                }
-              }
-            </li>
-          }
-        </ul>
-      }
-    </section>
-
     @if (loading()) {
       <p class="text-sm text-apagado">{{ t().comun.cargando }}</p>
     } @else if (!categories().length) {
@@ -295,15 +210,6 @@
                               (valueChange)="tagNameEdited.set($event)"
                             />
 
-                            <label class="flex items-center gap-2 text-sm text-texto">
-                              <input
-                                type="checkbox"
-                                [checked]="tagDevelopmentEdited()"
-                                (change)="tagDevelopmentEdited.set(!tagDevelopmentEdited())"
-                              />
-                              {{ t().tags.development }}
-                            </label>
-
                             <app-button
                               [text]="t().tags.save"
                               [disabled]="working()"
@@ -321,13 +227,6 @@
                             <span class="text-sm font-medium text-texto">{{ tag.tag }}</span>
                             <span class="flex flex-wrap items-center gap-2 text-xs">
                               <span class="text-apagado">{{ ticketsCount(tag.tickets) }}</span>
-                              @if (tag.developmentOnly) {
-                                <span
-                                  class="inline-flex items-center rounded border border-borde-fuerte px-1.5 py-0.5 text-apagado"
-                                >
-                                  {{ t().tags.development }}
-                                </span>
-                              }
                             </span>
                           </div>
 
@@ -363,7 +262,7 @@
     }
   </app-card>
 
-  <!-- Creating a tag: the same dialog for the global catalog or for a category. -->
+  <!-- Creating a tag: it belongs to a system category. -->
   <app-dialog
     [title]="t().tickets.nuevaEtiqueta"
     [open]="creatingTag() !== null"
@@ -379,15 +278,6 @@
         [value]="tagNameNew()"
         (valueChange)="tagNameNew.set($event)"
       />
-
-      <label class="flex items-center gap-2 text-sm text-texto">
-        <input
-          type="checkbox"
-          [checked]="tagDevelopmentNew()"
-          (change)="tagDevelopmentNew.set(!tagDevelopmentNew())"
-        />
-        {{ t().tags.development }}
-      </label>
 
       <div class="flex flex-wrap justify-end gap-2">
         <app-button

@@ -10,7 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 
 import { TranslationService } from '../i18n/translation.service';
-import { BrandService, logoOfFactory, type Brand } from '../services/brand.service';
+import { BrandService, logoOfFactory } from '../services/brand.service';
 import { SessionService } from '../services/session.service';
 import { PwaInstall } from '../services/pwa-install.service';
 import { PendingChanges } from '../services/pending-changes.service';
@@ -144,16 +144,7 @@ export class SettingsPage implements OnDestroy {
     return this.nameChosen().trim() !== configuration.name;
   });
 
-  /** The color being chosen, and **how it would really look**, resolved by the backend. */
-  protected readonly colorChosen = signal('#1d4ed8');
-  protected readonly colorResolved = signal<Brand['colors'] | null>(null);
-
   /** The file chosen for each slot, before uploading it. */
-
-  protected readonly changeOfColorPending = computed(
-    () =>
-      this.colorChosen().toLowerCase() !== (this.configuration()?.primaryColor ?? '').toLowerCase(),
-  );
 
   // --- How the installation is entered: the method and the two configurations ---
   protected readonly method = signal('local');
@@ -500,52 +491,6 @@ export class SettingsPage implements OnDestroy {
   }
 
   /**
-   * Asks the backend how that color would look, **without saving it**.
-   *
-   * The preview is resolved by the backend on purpose: the rule for what is readable and what is not is
-   * a single one, and keeping a copy in the frontend is the sure way for them to disagree some day.
-   */
-  protected async previewColor(value: string): Promise<void> {
-    this.colorChosen.set(value);
-
-    if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
-      this.colorResolved.set(null);
-      return;
-    }
-
-    try {
-      const brand = await this.brand.previewColor(value);
-      this.colorResolved.set(brand.colors);
-      this.applyViewPreview(brand.colors);
-    } catch {
-      // If the preview does not arrive, the chosen color is shown as is: the screen does not break.
-      this.colorResolved.set(null);
-    }
-  }
-
-  /** Saves the whole configuration, as a `PUT` requires. */
-  protected async saveColor(): Promise<void> {
-    const configuration = this.configuration();
-    if (!configuration) {
-      return;
-    }
-
-    await this.request(
-      () =>
-        this.settings.save({
-          ...configuration,
-          primaryColor: this.colorChosen(),
-        }),
-      this.t().configuracion.marcaGuardada,
-      () => {
-        this.colorResolved.set(null);
-        // And the brand is read again, so the change applies across the application right away.
-        void this.brand.load();
-      },
-    );
-  }
-
-  /**
    * Saves the installation name.
    *
    * It is a `PUT`: the whole configuration travels with the new name. **The brand is read again** on
@@ -603,12 +548,6 @@ export class SettingsPage implements OnDestroy {
         label: texts.instalacion,
         pending: this.changeOfInstallationPending(),
         save: () => this.saveName(),
-      },
-      {
-        id: 'settings-brand',
-        label: texts.marca,
-        pending: this.changeOfColorPending(),
-        save: () => this.saveColor(),
       },
       {
         id: 'settings-entry',
@@ -746,7 +685,6 @@ export class SettingsPage implements OnDestroy {
       () =>
         this.settings.save({
           ...configuration,
-          primaryColor: this.colorChosen(),
           language: configuration.language,
           timeZone: this.zoneChosen().trim(),
           publicAppUrl: this.addressPublic().trim(),
@@ -1232,24 +1170,6 @@ export class SettingsPage implements OnDestroy {
     }
   }
 
-  /** Undoes the preview: returns to the stored color. */
-  protected discardColor(): void {
-    const configuration = this.configuration();
-    if (!configuration) {
-      return;
-    }
-
-    this.colorChosen.set(configuration.primaryColor);
-    this.colorResolved.set(null);
-    this.applyViewPreview({
-      light: configuration.primaryColor,
-      dark: configuration.primaryColor,
-      onLight: '#ffffff',
-      onDark: '#0d0f12',
-      isDefault: false,
-    });
-  }
-
   private async load(): Promise<void> {
     this.loading.set(true);
     try {
@@ -1268,7 +1188,6 @@ export class SettingsPage implements OnDestroy {
       this.putEntry(configuration);
       this.putEmail(configuration);
       this.nameChosen.set(configuration.name);
-      this.colorChosen.set(configuration.primaryColor);
       this.putNumbering(configuration);
       this.putReporting(configuration);
       this.putIA(configuration);
@@ -1310,7 +1229,6 @@ export class SettingsPage implements OnDestroy {
       this.putEntry(configuration);
       this.putEmail(configuration);
       this.nameChosen.set(configuration.name);
-      this.colorChosen.set(configuration.primaryColor);
       this.putNumbering(configuration);
       this.putReporting(configuration);
       this.putIA(configuration);
@@ -1406,15 +1324,6 @@ export class SettingsPage implements OnDestroy {
     this.kcClient.set(configuration.keycloak.clientId);
     this.kcSecret.set('');
     this.kcReturn.set(configuration.keycloak.redirectUri);
-  }
-
-  /** The preview uses the theme variables: it is exactly what will be seen. */
-  private applyViewPreview(colors: Brand['colors']): void {
-    const root = document.documentElement.style;
-    root.setProperty('--institucional-claro', colors.light);
-    root.setProperty('--institucional-oscuro', colors.dark);
-    root.setProperty('--institucional-texto-claro', colors.onLight);
-    root.setProperty('--institucional-texto-oscuro', colors.onDark);
   }
 
   private errorText(error: unknown): string {

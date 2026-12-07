@@ -24,8 +24,7 @@ describe('Installation guards', () => {
       aiRequired: false,
       name: 'Ayuntamiento de Ejemplo',
       language: 'es',
-      primaryColor: '#1d4ed8',
-      entryMethod: 'local',
+        entryMethod: 'local',
       timeZone: 'UTC',
       publicAppUrl: '',
       directory: {

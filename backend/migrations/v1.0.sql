@@ -403,7 +403,6 @@ CREATE TABLE IF NOT EXISTS installation_settings (
     -- Grows when a global change is applied so that open sessions adopt the language on their
     -- next authenticated response.
     settings_version bigint   NOT NULL DEFAULT 1,
-    primary_color text        NOT NULL DEFAULT '#1d4ed8',
     -- The NAME of the logo file, not the file: it lives on disk, in _files/brand.
     -- Null means «no custom logo» and the factory logo shipped with the application is used.
     logo_light    text,
@@ -413,8 +412,6 @@ CREATE TABLE IF NOT EXISTS installation_settings (
     updated_at    timestamptz NOT NULL DEFAULT now(),
     updated_by_id bigint      REFERENCES users (id) ON DELETE SET NULL,
     CONSTRAINT installation_settings_language_check CHECK (language IN ('es', 'en')),
-    -- Six-digit hexadecimal, lowercase or uppercase.
-    CONSTRAINT installation_settings_color_check CHECK (primary_color ~ '^#[0-9a-fA-F]{6}$'),
     -- The name cannot be left blank —an installation without a name cannot even be named— and
     -- it has a cap, because it is shown in a narrow menu and on the sign-in card.
     CONSTRAINT installation_settings_name_check CHECK (
@@ -427,7 +424,7 @@ CREATE TABLE IF NOT EXISTS installation_settings (
 );
 
 COMMENT ON TABLE installation_settings IS
-    'La configuración de la instalación: el nombre, el idioma, el color institucional y la marca (los dos huecos del logo).';
+    'La configuración de la instalación: el nombre, el idioma y la marca (los dos huecos del logo).';
 
 -- A new installation starts in English. Changing the default does not touch the row of an
 -- existing installation, so its language is preserved when the migration is applied again.
@@ -1697,12 +1694,21 @@ CREATE UNIQUE INDEX IF NOT EXISTS ticket_tag_names_system_unique
 -- The scope column is born here so that an already seeded database can reapply the base schema without
 -- colliding with the constraint added below.
 ALTER TABLE ticket_tag_names ADD COLUMN IF NOT EXISTS scope text;
+-- The category trigger is recreated after the final category migration; during the legacy
+-- conversion these rows still carry only their system.
+DROP TRIGGER IF EXISTS ticket_tag_names_category ON ticket_tag_names;
 INSERT INTO ticket_tag_names (tag, normalized, system_id, scope, created_by_id, created_at)
 SELECT DISTINCT n.tag, n.normalized, t.system_id, 'development', n.created_by_id, n.created_at
 FROM ticket_tags tt
 JOIN ticket_tag_names n ON n.id = tt.tag_id
 JOIN tickets t ON t.id = tt.ticket_id
 WHERE t.request_type = 'development' AND t.system_id IS NOT NULL
+  AND NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = 'ticket_tag_names'
+        AND column_name = 'category_id'
+  )
 ON CONFLICT DO NOTHING;
 
 UPDATE ticket_tags tt
@@ -2015,6 +2021,24 @@ DROP INDEX IF EXISTS ticket_tag_names_support_unique;
 ALTER TABLE ticket_tag_names DROP COLUMN IF EXISTS scope;
 ALTER TABLE ticket_tag_names DROP COLUMN IF EXISTS system_id;
 
+-- System tags from the old model become tags of the category that owns their system.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'ticket_tag_names'
+          AND column_name = 'system_id'
+    ) THEN
+        UPDATE ticket_tag_names n
+        SET category_id = c.id
+        FROM ticket_categories c
+        WHERE n.system_id IS NOT NULL
+          AND n.category_id IS NULL
+          AND c.system_id = n.system_id;
+    END IF;
+END $$;
+
 -- Old tags become global: they may repeat the same normalized name across scopes.
 DELETE FROM ticket_tags
 WHERE tag_id IN (
@@ -2111,3 +2135,53 @@ COMMENT ON COLUMN ticket_tag_names.category_id IS
     'Nulo en una etiqueta global; con valor, la etiqueta solo se usa si el ticket tiene esa categoría.';
 COMMENT ON COLUMN ticket_tag_names.development_only IS
     'Solo se ofrece en tickets de Desarrollo y en el trabajo interno; el principal de Incidente la ignora.';
+
+-- ============================================================================
+-- Tags belong only to categories marked as system
+-- ============================================================================
+
+-- Global tags and tags on ordinary categories disappear. The bridge rows go first so the
+-- deletion is explicit even when the foreign key already cascades.
+DELETE FROM ticket_tags
+WHERE tag_id IN (
+    SELECT n.id
+    FROM ticket_tag_names n
+    LEFT JOIN ticket_categories c ON c.id = n.category_id
+    WHERE n.category_id IS NULL OR c.development_only IS NOT TRUE
+);
+
+DELETE FROM ticket_tag_names n
+USING ticket_categories c
+WHERE n.category_id IS NULL
+   OR (n.category_id = c.id AND c.development_only IS NOT TRUE);
+
+ALTER TABLE ticket_tag_names ALTER COLUMN category_id SET NOT NULL;
+ALTER TABLE ticket_tag_names DROP COLUMN IF EXISTS development_only;
+DROP INDEX IF EXISTS ticket_tag_names_global_unique;
+
+CREATE OR REPLACE FUNCTION ticket_tag_names_category_check() RETURNS trigger AS $$
+BEGIN
+    IF NEW.category_id IS NULL THEN
+        RAISE EXCEPTION 'a tag requires a category';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM ticket_categories
+        WHERE id = NEW.category_id AND development_only
+    ) THEN
+        RAISE EXCEPTION 'a tag requires a development category';
+    END IF;
+
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS ticket_tag_names_category ON ticket_tag_names;
+CREATE TRIGGER ticket_tag_names_category
+    BEFORE INSERT OR UPDATE OF category_id ON ticket_tag_names
+    FOR EACH ROW EXECUTE FUNCTION ticket_tag_names_category_check();
+
+COMMENT ON COLUMN ticket_tag_names.category_id IS
+    'The system category that owns the tag. Every tag has one; there are no global tags.';
+
+-- The institutional color is no longer configurable: themes carry their own fixed accent.
+ALTER TABLE installation_settings DROP COLUMN IF EXISTS primary_color;

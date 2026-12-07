@@ -5,9 +5,9 @@
 A category is **the “what it is” of a ticket**. It is mandatory on every ticket and comes from a
 single catalog. There is no separate `systems` table.
 
-A category may be marked as **development**. The mark is what decides where it is offered: it is
-hidden from the creation of a **main Incident ticket** and is used on **Development** tickets and on
-internal work.
+A category may be marked as **system** (`development_only`). The mark is what decides where it is
+offered: Development tickets require it. Incident tickets accept any active category, whether or
+not it is marked.
 
 ## 2. Model
 
@@ -47,9 +47,9 @@ enforces the same rule.
 - Support and the Administrator create, rename and maintain subcategories.
 - Only the Administrator retires or reactivates a category or a subcategory.
 
-The screen is `/tickets/categories`. It shows the category list with its subcategories and also the
-**global tags** and the **tags of each development category**, so the classification catalog lives in
-one place. Inside a development category, **subcategories are on the left and its tags on the right**;
+The screen is `/tickets/categories`. It shows the category list with its subcategories and the
+**tags of each system category**, so the classification catalog lives in one place. There are no
+global tags. Inside a system category, **subcategories are on the left and its tags on the right**;
 a normal category shows only the subcategory column. Retiring a category, a subcategory or a tag asks
 for confirmation first.
 

@@ -20,6 +20,10 @@ response.
 
 ![A main ticket and its internal ticket, side by side](docs/assets/catalina-support-side-by-side.png)
 
+![A live SLA countdown inside a ticket](docs/assets/catalina-support-sla.png)
+
+![The theme chooser with light and dark palettes](docs/assets/catalina-support-themes.png)
+
 ## AI that helps, not decides
 
 - **Summary and Last action** are written in the background for every ticket and refreshed as it
@@ -36,9 +40,10 @@ response.
 - **Two levels, one clear flow:** User → Support → Development.
 - **Main and internal tickets** with separate conversations and a side-by-side view.
 - **Your sign-in:** local accounts, Active Directory or Keycloak—one method at a time.
-- **Operational details:** categories and subcategories, tags, priority, attachments, mentions and watchers.
-- **Yours to shape:** editable emails, branding, time zone and public URL.
-- **Bilingual and accessible:** Spanish/English, eight themes, ISO dates and responsive screens.
+- **SLA and live timers:** total time and two advance notices per priority, a countdown inside every ticket, and honest response/resolution metrics.
+- **Operational details:** categories and subcategories, category-owned tags, priority, attachments, mentions and watchers.
+- **Yours to shape:** editable emails, branding, time zone, public URL and twenty themes with a live-preview chooser.
+- **Bilingual and accessible:** Spanish/English, ten light and ten dark themes—including high contrast—ISO dates and responsive screens.
 - **Self-hosted and free:** AGPL-3.0-only, no lock-in and no required cloud service.
 
 ## Try it

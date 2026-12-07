@@ -21,7 +21,7 @@ import { Dialog } from '../../shared/components/dialog';
 import { errorKey, memoryOfError } from '../../shared/errors';
 import { interpolate } from '../../shared/texts';
 import type { LocalAICatalog } from '../services/settings.service';
-import { BrandService, type Brand } from '../services/brand.service';
+import { BrandService } from '../services/brand.service';
 
 /** The five steps of the wizard, in order. */
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -113,8 +113,6 @@ export class SetupPage implements OnDestroy {
   // --- Step 1 · the installation ---
   protected readonly name = signal('');
   protected readonly language = signal('en');
-  protected readonly colorChosen = signal('#1d4ed8');
-  protected readonly colorResolved = signal<Brand['colors'] | null>(null);
   protected readonly confirmationModel = signal<{ id: string; partial: boolean } | null>(null);
 
   // --- Step 2 · how the installation is entered ---
@@ -511,20 +509,6 @@ export class SetupPage implements OnDestroy {
   protected urlLogo(oscuro: boolean): string {
     return this.brand.urlOfLogo(oscuro);
   }
-  protected async previewColor(value: string): Promise<void> {
-    this.colorChosen.set(value);
-    if (!/^#[0-9a-fA-F]{6}$/.test(value)) {
-      this.colorResolved.set(null);
-      return;
-    }
-    try {
-      const brand = await this.brand.previewColor(value);
-      this.colorResolved.set(brand.colors);
-      this.applyViewPreview(brand.colors);
-    } catch {
-      this.colorResolved.set(null);
-    }
-  }
   protected async testModelActive(): Promise<void> {
     await this.actionModel(async () => {
       const greeting = await this.setup.testModelActive();
@@ -737,7 +721,6 @@ export class SetupPage implements OnDestroy {
         ? this.setup.saveInstallation({
             name: this.name().trim(),
             language: this.language(),
-            primaryColor: this.colorChosen(),
           })
         : step === 2
           ? this.setup.saveEntry({
@@ -834,8 +817,6 @@ export class SetupPage implements OnDestroy {
     if (keepWritten) {
       this.name.set(state.name);
       this.changeLanguage(state.language || 'en');
-      this.colorChosen.set(state.primaryColor || '#1d4ed8');
-      void this.previewColor(this.colorChosen());
     }
 
     this.method.set(state.entryMethod || 'local');
@@ -888,13 +869,5 @@ export class SetupPage implements OnDestroy {
       });
     }
     return this.texts.error(key);
-  }
-
-  private applyViewPreview(colors: Brand['colors']): void {
-    const root = document.documentElement.style;
-    root.setProperty('--institucional-claro', colors.light);
-    root.setProperty('--institucional-oscuro', colors.dark);
-    root.setProperty('--institucional-texto-claro', colors.onLight);
-    root.setProperty('--institucional-texto-oscuro', colors.onDark);
   }
 }

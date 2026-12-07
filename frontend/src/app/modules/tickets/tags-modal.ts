@@ -35,9 +35,6 @@ export class ModalLabels {
   /** Category of the ticket: its own tags are offered when it is a development category. */
   readonly categoryId = input<number | null>(null);
 
-  /** Whether development-only tags may be used on this ticket. */
-  readonly allowDevelopment = input(false);
-
   /** Whether it is shown. When set to true, the whole catalog is fetched. */
   readonly open = input(false);
   /** The ticket number, which is only used to avoid repeating identifiers on the page. */
@@ -125,21 +122,9 @@ export class ModalLabels {
     this.marked.set(new Set(this.labels()));
 
     try {
-      const global = (await this.tickets.labels('', true)).tags;
-      let labels: readonly Tag[] = global;
-      if (this.categoryId() !== null && this.allowDevelopment()) {
-        const ofCategory = await this.tickets.categoryTags(this.categoryId()!);
-        labels = [...global, ...ofCategory.tags];
-      }
-
-      const byName = new Map<string, Tag>();
-      for (const label of labels) {
-        if (label.developmentOnly && !this.allowDevelopment()) {
-          continue;
-        }
-        byName.set(label.tag, label);
-      }
-      this.catalog.set(this.withTheThatCarriesTheTicket([...byName.values()]));
+      const category = this.categoryId();
+      const labels = category === null ? [] : (await this.tickets.categoryTags(category)).tags;
+      this.catalog.set(this.withTheThatCarriesTheTicket(labels));
     } catch (error) {
       this.error.set(this.texts.error(errorKey(error)));
     } finally {

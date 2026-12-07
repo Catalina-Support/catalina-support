@@ -123,7 +123,6 @@ func (c *SettingsController) Update(w http.ResponseWriter, r *http.Request) {
 		Directory:                  dtos.NewDirectoryInput(input.Directory),
 		Keycloak:                   dtos.NewKeycloakInput(input.Keycloak),
 		Language:                   input.Language,
-		PrimaryColor:               input.PrimaryColor,
 		NumberPrefix:               input.NumberPrefix,
 		MainAssignment:             input.MainAssignment,
 		MainNotification:           input.MainNotification,
@@ -174,12 +173,6 @@ func (c *SettingsController) Brand(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		c.fail(w, r, err)
 		return
-	}
-
-	// With a color, it is a **preview**: the colors resolved for that color are returned and nothing
-	// is saved. It is what allows seeing how it looks before changing the house color.
-	if color := r.URL.Query().Get("color"); color != "" {
-		public.Colors = c.service.ResolveColors(color)
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewBrandResponse(public))
@@ -514,8 +507,6 @@ func (c *SettingsController) fail(w http.ResponseWriter, r *http.Request, err er
 		httpx.WriteError(w, http.StatusConflict, "settings.language.reviewRequired")
 	case errors.Is(err, services.ErrLanguageLocked):
 		httpx.WriteError(w, http.StatusConflict, "settings.language.locked")
-	case errors.Is(err, services.ErrPrimaryColorInvalid):
-		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.primaryColor.invalid")
 	case errors.Is(err, services.ErrTimeZoneUnknown):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "settings.timeZone.unknown")
 	case errors.Is(err, services.ErrPublicURLInvalid):
