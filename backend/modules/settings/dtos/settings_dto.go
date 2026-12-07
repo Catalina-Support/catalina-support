@@ -21,7 +21,6 @@ type SettingsResponse struct {
 	Keycloak                   KeycloakDto  `json:"keycloak"`
 	Mail                       MailViewDto  `json:"mail"`
 	Language                   string       `json:"language"`
-	PrimaryColor               string       `json:"primaryColor"`
 	NumberPrefix               string       `json:"numberPrefix"`
 	MainAssignment             string       `json:"mainAssignment"`
 	MainNotification           string       `json:"mainNotification"`
@@ -102,7 +101,6 @@ type UpdateSettingsRequest struct {
 	Directory                  DirectoryDto `json:"directory"`
 	Keycloak                   KeycloakDto  `json:"keycloak"`
 	Language                   string       `json:"language"`
-	PrimaryColor               string       `json:"primaryColor"`
 	NumberPrefix               string       `json:"numberPrefix"`
 	MainAssignment             string       `json:"mainAssignment"`
 	MainNotification           string       `json:"mainNotification"`
@@ -182,30 +180,19 @@ type BrandResponse struct {
 	// Version is the software version, **without the `v`**: the interface adds the `v`. It goes here because
 	// the brand is what the application requests at startup, and that way the menu and the login screen
 	// have it without a second call (docs/modules/settings.md, section 5.9).
-	Version                string    `json:"version"`
-	License                string    `json:"license"`
-	SourceURL              string    `json:"sourceUrl"`
-	Development            bool      `json:"development"`
-	EnvironmentDevelopment bool      `json:"environmentDevelopment"`
-	Language               string    `json:"language"`
-	SettingsVersion        int64     `json:"settingsVersion"`
-	PrimaryColor           string    `json:"primaryColor"`
-	Colors                 ColorsDto `json:"colors"`
-	Logo                   BrandDto  `json:"logo"`
-	SiteIconRaster         bool      `json:"siteIconRaster"`
-	LogoVersion            string    `json:"logoVersion"`
-	SharedEnvironment      bool      `json:"sharedEnvironment"`
-	SharedNotice           string    `json:"sharedNotice"`
-	SharedReset            string    `json:"sharedReset"`
-}
-
-// ColorsDto are the four values of the institutional color, already resolved.
-type ColorsDto struct {
-	Light     string `json:"light"`
-	Dark      string `json:"dark"`
-	OnLight   string `json:"onLight"`
-	OnDark    string `json:"onDark"`
-	IsDefault bool   `json:"isDefault"`
+	Version                string   `json:"version"`
+	License                string   `json:"license"`
+	SourceURL              string   `json:"sourceUrl"`
+	Development            bool     `json:"development"`
+	EnvironmentDevelopment bool     `json:"environmentDevelopment"`
+	Language               string   `json:"language"`
+	SettingsVersion        int64    `json:"settingsVersion"`
+	Logo                   BrandDto `json:"logo"`
+	SiteIconRaster         bool     `json:"siteIconRaster"`
+	LogoVersion            string   `json:"logoVersion"`
+	SharedEnvironment      bool     `json:"sharedEnvironment"`
+	SharedNotice           string   `json:"sharedNotice"`
+	SharedReset            string   `json:"sharedReset"`
 }
 
 // NewSettingsResponse builds the configuration that is shown.
@@ -241,7 +228,6 @@ func NewSettingsResponse(config services.Config) SettingsResponse {
 			User: config.Mail.User, FromName: config.Mail.FromName, FromEmail: config.Mail.FromEmail,
 			PasswordSet: config.Mail.PasswordSet},
 		Language:                   config.Language,
-		PrimaryColor:               config.PrimaryColor,
 		NumberPrefix:               config.NumberPrefix,
 		MainAssignment:             config.MainAssignment,
 		MainNotification:           config.MainNotification,
@@ -283,14 +269,6 @@ func NewBrandResponse(public services.Public) BrandResponse {
 		Language:               public.Language,
 		SettingsVersion:        public.SettingsVersion,
 		TimeZone:               public.TimeZone,
-		PrimaryColor:           public.Colors.Light,
-		Colors: ColorsDto{
-			Light:     public.Colors.Light,
-			Dark:      public.Colors.Dark,
-			OnLight:   public.Colors.OnLight,
-			OnDark:    public.Colors.OnDark,
-			IsDefault: public.Colors.IsDefault,
-		},
 		Logo: BrandDto{
 			Light:    LogoDto{Filled: public.HasLight},
 			Dark:     LogoDto{Filled: public.HasDark},

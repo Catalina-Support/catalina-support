@@ -7,9 +7,8 @@ import "catalina-support/backend/modules/settings/services"
 // (docs/first-start.md, section 3).
 type SetupRequest struct {
 	// Step 1: the installation.
-	Name         string `json:"name"`
-	Language     string `json:"language"`
-	PrimaryColor string `json:"primaryColor"`
+	Name     string `json:"name"`
+	Language string `json:"language"`
 
 	// Step 2: how one signs in.
 	EntryMethod string       `json:"entryMethod"`
@@ -55,7 +54,6 @@ func NewSetupStep(input SetupRequest) services.PasoOfInstallation {
 	return services.PasoOfInstallation{
 		Name:         input.Name,
 		Language:     input.Language,
-		PrimaryColor: input.PrimaryColor,
 		EntryMethod:  input.EntryMethod,
 		Directory:    NewDirectoryInput(input.Directory),
 		Keycloak:     NewKeycloakInput(input.Keycloak),
@@ -75,7 +73,6 @@ type SetupResponse struct {
 	AIRequired   bool   `json:"aiRequired"`
 	Name         string `json:"name"`
 	Language     string `json:"language"`
-	PrimaryColor string `json:"primaryColor"`
 	EntryMethod  string `json:"entryMethod"`
 	TimeZone     string `json:"timeZone"`
 	PublicAppURL string `json:"publicAppUrl"`
@@ -109,7 +106,6 @@ func NewSetupResponse(state services.StateOfInstallation) SetupResponse {
 		AIRequired:   state.AIRequired,
 		Name:         state.Name,
 		Language:     state.Language,
-		PrimaryColor: state.PrimaryColor,
 		EntryMethod:  state.EntryMethod,
 		TimeZone:     state.TimeZone,
 		PublicAppURL: state.PublicAppURL,

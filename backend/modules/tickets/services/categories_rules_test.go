@@ -72,8 +72,6 @@ func (c *catalogRulesStub) UpdateTagName(tag repositories.TicketTagName) error {
 func (c *catalogRulesStub) CountTicketsWithTag(id int64) (int64, error) { return 0, nil }
 
 func TestDevelopmentRequiresADevelopmentCategory(t *testing.T) {
-	administrator := auth.Identity{Role: auth.RoleAdministrator}
-
 	plain := &catalogRulesStub{category: repositories.TicketCategory{ID: 1, Name: "Red", Active: true}}
 	service := &Service{categories: plain}
 	if _, err := service.categoryForRequest("development", pointer(1)); !errors.Is(err, ErrCategoryDevelopment) {
@@ -92,9 +90,6 @@ func TestDevelopmentRequiresADevelopmentCategory(t *testing.T) {
 		t.Fatalf("incident rejected a development category: %v", err)
 	}
 
-	if _, err := service.CreateTag("mejora", false, administrator); err != nil {
-		t.Fatalf("administrator could not create a tag: %v", err)
-	}
 }
 
 func TestCategoryCannotLoseTheDevelopmentMarkInUse(t *testing.T) {
@@ -129,16 +124,16 @@ func TestCategoryTagRequiresADevelopmentCategory(t *testing.T) {
 	stub := &catalogRulesStub{category: repositories.TicketCategory{ID: 4, Name: "Red", Active: true}}
 	service := &Service{categories: stub}
 
-	if _, err := service.CreateCategoryTag(4, "red-wifi", false, administrator); !errors.Is(err, ErrTagCategory) {
+	if _, err := service.CreateCategoryTag(4, "red-wifi", administrator); !errors.Is(err, ErrTagCategory) {
 		t.Fatalf("expected category-tag error, got %v", err)
 	}
 
 	stub.category.DevelopmentOnly = true
-	created, err := service.CreateCategoryTag(4, "checkout", true, administrator)
+	created, err := service.CreateCategoryTag(4, "checkout", administrator)
 	if err != nil {
 		t.Fatalf("development category rejected its tag: %v", err)
 	}
-	if !created.DevelopmentOnly || created.CategoryID == nil || *created.CategoryID != 4 {
+	if created.CategoryID == nil || *created.CategoryID != 4 {
 		t.Fatalf("unexpected created tag: %#v", created)
 	}
 }

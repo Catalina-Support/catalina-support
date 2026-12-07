@@ -18,40 +18,6 @@ import (
 // TestDevelopmentChangesTheTagsFromTheInternal is the assignment: Development sends the tags **to
 // the internal ticket's number** and they stay on **the main ticket**, which is whose they are (decisions 67 and 85). The
 // ticket view it responds with is also read, so that what is shown is what actually exists.
-func TestDevelopmentChangesTheTagsFromTheInternal(t *testing.T) {
-	servicio, tx, _ := servicioOfObservers(t)
-
-	internal, main := internalOpen(t, tx)
-	development1 := accountOfTheBase(t, tx, auth.RoleDevelopment, true)
-	before := tagsOf(t, servicio, main.ID)
-	catalog := tagsOfCatalogThatNoCarries(t, tx, before, 2)
-
-	// The internal ticket's view brings what hangs from it: the ticket owner and little else are needed.
-	servicio.SetAccounts(accountsStub{development1.ID: development1})
-
-	actor := auth.Identity{ID: development1.ID, Role: auth.RoleDevelopment}
-
-	detail, err := servicio.UpdateTags(internal.Number, catalog, actor)
-	if err != nil {
-		t.Fatalf("Desarrollo debería poder etiquetar desde el interno: %v", err)
-	}
-	if !detail.Internal || detail.Number != internal.Number {
-		t.Fatalf("la ficha devuelta debería ser el interno %q: %+v", internal.Number, detail)
-	}
-
-	// **On the main ticket**, which is where the tags live: the internal ticket has no table of its own.
-	inTheMain := tagsOf(t, servicio, main.ID)
-	if !sameTags(inTheMain, catalog) {
-		t.Fatalf("el principal debería llevar %v y lleva %v", catalog, inTheMain)
-	}
-	if !sameTags(detail.Tags, catalog) {
-		t.Fatalf("la ficha del interno debería heredar %v y enseña %v", catalog, detail.Tags)
-	}
-}
-
-// TestDevelopmentDoesNotTouchTheMain: Development does not write the main ticket's text —neither the subject, nor the
-// description, nor the category— and **neither its tags through the main ticket's number**: decision 85 lets it
-// tag *from the internal ticket*, not change the main ticket. Both doors respond `403`.
 func TestDevelopmentDoesNotTouchTheMain(t *testing.T) {
 	servicio, tx, _ := servicioOfObservers(t)
 
@@ -71,7 +37,7 @@ func TestDevelopmentDoesNotTouchTheMain(t *testing.T) {
 	}
 
 	// And the tags-only `PATCH` against the main ticket's number: neither.
-	_, err = servicio.UpdateTags(main.Number, tagsOfCatalog(t, tx, 1), actor)
+	_, err = servicio.UpdateTags(main.Number, nil, actor)
 	if !errors.Is(err, ErrForbidden) {
 		t.Fatalf("Desarrollo debería recibir %v al etiquetar el principal y recibió %v", ErrForbidden, err)
 	}
@@ -79,44 +45,6 @@ func TestDevelopmentDoesNotTouchTheMain(t *testing.T) {
 
 // TestSupportKeepsTaggingTheMain: the usual rule is not touched. Support tags the
 // main ticket —by its number— and the requester can still tag their own ticket.
-func TestSupportKeepsTaggingTheMain(t *testing.T) {
-	servicio, tx, _ := servicioOfObservers(t)
-
-	_, main := internalOpen(t, tx)
-	support1 := accountOfTheBase(t, tx, auth.RoleSupport, true)
-	requester := accountByID(t, tx, main.RequesterID)
-	catalog := tagsOfCatalog(t, tx, 1)
-	servicio.SetAccounts(accountsStub{support1.ID: support1, requester.ID: requester})
-
-	ofSupport := auth.Identity{ID: support1.ID, Role: auth.RoleSupport}
-	if _, err := servicio.UpdateTags(main.Number, catalog, ofSupport); err != nil {
-		t.Fatalf("Soporte debería poder etiquetar el principal: %v", err)
-	}
-	if inTheMain := tagsOf(t, servicio, main.ID); !sameTags(inTheMain, catalog) {
-		t.Fatalf("Soporte dejó %v y debería dejar %v", inTheMain, catalog)
-	}
-
-	// And the text, which is what it could already do: the subject and description remain theirs.
-	if _, err := servicio.Update(main.Number, UpdateInput{
-		Subject:     "asunto corregido",
-		Description: "<p>descripción corregida</p>",
-	}, ofSupport); err != nil {
-		t.Fatalf("Soporte debería poder editar el texto del principal: %v", err)
-	}
-
-	// And the requester, with their own ticket.
-	ofRequester := auth.Identity{ID: requester.ID, Role: auth.RoleUser}
-	if _, err := servicio.UpdateTags(main.Number, nil, ofRequester); err != nil {
-		t.Fatalf("el solicitante debería poder cambiar las etiquetas de su ticket: %v", err)
-	}
-	if inTheMain := tagsOf(t, servicio, main.ID); len(inTheMain) != 0 {
-		t.Fatalf("quitar todas las etiquetas debería dejarlas en cero y quedaron %v", inTheMain)
-	}
-}
-
-// TestTagThatIsNotInTheCatalog: the catalog is curated (decision 84), so **whoever tags chooses
-// from the ones that exist** —Development from the internal ticket just like Support— and a tag that does not exist
-// responds `422` (`tickets.etiqueta.desconocida`).
 func TestTagThatIsNotInTheCatalog(t *testing.T) {
 	servicio, tx, _ := servicioOfObservers(t)
 

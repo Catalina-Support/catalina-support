@@ -189,24 +189,6 @@ func TestTheWizardTestsValidateLikeSave(t *testing.T) {
 	}
 }
 
-func TestSaveInstallationRejectsColorInvalidWithItsKeyPublic(t *testing.T) {
-	servicio := services.NewService(&repoOfTest{}, t.TempDir())
-	controlador := NewSetupController(servicio)
-	response := httptest.NewRecorder()
-
-	controlador.SaveInstallation(response, peticionOfTest(
-		"/api/setup/installation",
-		`{"name":"Mesa","language":"es","primaryColor":"azul"}`,
-	))
-
-	if response.Code != http.StatusUnprocessableEntity {
-		t.Fatalf("el código es %d y se esperaba 422", response.Code)
-	}
-	if key := keyOfTheResponse(t, response); key != "settings.primaryColor.invalid" {
-		t.Fatalf("la clave es %q y se esperaba settings.primaryColor.invalid", key)
-	}
-}
-
 // With valid data, the test calls **the module test** and answers the same as Settings.
 func TestTheWizardTestsCallTheProbe(t *testing.T) {
 	t.Run("the entry", func(t *testing.T) {

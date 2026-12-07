@@ -542,9 +542,9 @@ func run() error {
 	mux.Handle("PATCH /api/tickets/subcategories/{id}", admin(http.HandlerFunc(ticketsController.RenameSubcategory)))
 	mux.Handle("POST /api/tickets/subcategories/{id}/state", admin(http.HandlerFunc(ticketsController.SubcategoryState)))
 	mux.Handle("GET /api/tickets/tags", authenticated(http.HandlerFunc(ticketsController.Tags)))
-	// Global tag maintenance: created, renamed —the change applies to every ticket that carries
-	// it— and retired —removed from them— (docs/modules/tickets.md, decision 72).
 	mux.Handle("POST /api/tickets/tags", admin(http.HandlerFunc(ticketsController.CreateTag)))
+	// Tag maintenance: renamed —the change applies to every ticket that carries it— and retired
+	// —removed from them—. Tags belong to one system category.
 	mux.Handle("PATCH /api/tickets/tags/{id}", admin(http.HandlerFunc(ticketsController.RenameTag)))
 	mux.Handle("DELETE /api/tickets/tags/{id}", admin(http.HandlerFunc(ticketsController.DeleteTag)))
 	// Observers are added in two ways —a mention in a comment or the button on the ticket

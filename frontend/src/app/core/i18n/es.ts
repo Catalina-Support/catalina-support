@@ -55,15 +55,7 @@ export const ES = {
     iconoSubido: 'Icono subido. Ya se muestra en la pestaña.',
     iconoQuitado: 'El icono ha vuelto al logo del tema claro.',
     restaurarIcono: 'Restaurar al logo claro',
-    colorElegido: 'Color',
-    guardarMarca: 'Guardar la marca',
     guardando: 'Guardando…',
-    descartar: 'Descartar',
-    marcaGuardada: 'La marca se ha guardado.',
-    ejemploBoton: 'Un botón de ejemplo',
-    ejemploTexto: 'y un texto al lado, para ver cómo queda el conjunto.',
-    colorResuelto: 'En los temas claros queda',
-    colorResueltoOscuro: 'y en los oscuros',
     idioma: 'El idioma de la instalación',
     idiomaAyuda:
       'El idioma de toda la instalación: interfaz, fechas, correos y textos generados por IA.',
@@ -360,17 +352,13 @@ export const ES = {
   },
 
   tags: {
-    globalTitle: 'Etiquetas globales',
-    globalDescription: 'Se ofrecen en cualquier ticket; las marcadas como desarrollo no se muestran en el principal de Incidente.',
     categoryTitle: 'Etiquetas de la categoría',
-    categoryDescription: 'Solo se ofrecen cuando el ticket tiene esta categoría.',
-    development: 'Es de desarrollo',
+    categoryDescription: 'Solo se ofrecen en categorías marcadas como sistema.',
     create: 'Crear',
     save: 'Guardar',
     cancel: 'Cancelar',
     edit: 'Editar',
     delete: 'Retirar',
-    empty: 'Todavía no hay etiquetas globales.',
     emptyCategory: 'Esta categoría todavía no tiene etiquetas.',
     created: 'Etiqueta creada.',
     updated: 'Etiqueta actualizada.',
@@ -1195,6 +1183,21 @@ export const ES = {
     graphite: 'Grafito',
     night: 'Noche',
     sepia: 'Sepia',
+    sand: 'Arena',
+    mint: 'Menta',
+    rose: 'Rosa',
+    sky: 'Cielo',
+    lilac: 'Lila',
+    lemon: 'Limón',
+    contrastDark: 'Alto contraste oscuro',
+    forest: 'Bosque',
+    ocean: 'Océano',
+    plum: 'Ciruela',
+    ember: 'Brasa',
+    slate: 'Pizarra',
+    elegir: 'Elegir tema',
+    seleccionar: 'Seleccionar',
+    altoContraste: 'Alto contraste',
     // The two groups into which the eight are sorted.
     claros: 'Claros',
     oscuros: 'Oscuros',
@@ -1325,7 +1328,8 @@ export const ES = {
       'La traducción alteró el HTML o un marcador. Corrige esa plantilla manualmente.',
     'settings.language.reviewRequired':
       'Revisa las diecisiete plantillas antes de aplicar el idioma.',
-    'settings.language.locked': 'El idioma se fija al completar la instalación y no se puede cambiar.',
+    'settings.language.locked':
+      'El idioma se fija al completar la instalación y no se puede cambiar.',
     'tickets.mention.notAllowed': 'No puedes etiquetar a nadie en este ticket.',
 
     'auth.invalidCredentials': 'El correo o la contraseña no son correctos.',
@@ -1355,8 +1359,6 @@ export const ES = {
 
     'settings.name.tooLong': 'El nombre no puede pasar de 60 caracteres.',
     'settings.language.unknown': 'Ese idioma no existe.',
-    'settings.primaryColor.invalid':
-      'Ese color no vale: tiene que ser un color en hexadecimal, como #1d4ed8.',
     'settings.numberPrefix.invalid':
       'El prefijo tiene que ser de 2 a 8 caracteres, en mayúsculas y números.',
     'settings.assignment.unknown': 'Esa forma de repartir no existe.',
@@ -1525,6 +1527,7 @@ export const ES = {
     'tickets.tag.required': 'Escribe algo para la etiqueta: no puede quedar vacía.',
     // The field itself enforces the limit, but if something arrives from another door it is reported too.
     'tickets.tag.tooLong': 'La etiqueta no puede pasar de 32 caracteres.',
+    'tickets.tag.categoryRequired': 'La etiqueta debe pertenecer a una categoría de sistema.',
 
     'mail.template.notFound': 'Esa plantilla no existe.',
     'mail.template.unknownKey': 'Ese correo no es ninguno de los diecisiete.',

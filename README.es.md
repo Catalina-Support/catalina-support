@@ -20,6 +20,10 @@ publicando cada respuesta.
 
 ![Un ticket principal y su ticket interno, uno junto al otro](docs/assets/catalina-support-side-by-side.png)
 
+![Una cuenta atrás de SLA dentro de un ticket](docs/assets/catalina-support-sla.png)
+
+![El selector de temas con paletas claras y oscuras](docs/assets/catalina-support-themes.png)
+
 ## IA que ayuda, no decide
 
 - **Resumen y Última acción** se redactan en segundo plano para cada ticket y se actualizan con
@@ -36,9 +40,10 @@ publicando cada respuesta.
 - **Dos niveles, un flujo claro:** Usuario → Soporte → Desarrollo.
 - **Tickets principales e internos** con conversaciones separadas y vista simultánea.
 - **Tu forma de entrar:** cuentas locales, Active Directory o Keycloak, un método a la vez.
-- **Detalles operativos:** categorías y subcategorías, etiquetas, prioridad, adjuntos, menciones y observadores.
-- **A tu manera:** correos editables, marca, zona horaria y dirección pública.
-- **Bilingüe y accesible:** español/inglés, ocho temas, fechas ISO y pantallas adaptables.
+- **SLA y cronómetros:** tiempo total y dos avisos por prioridad, cuenta atrás dentro de cada ticket y métricas reales de respuesta y resolución.
+- **Detalles operativos:** categorías y subcategorías, etiquetas propias de cada categoría, prioridad, adjuntos, menciones y observadores.
+- **A tu manera:** correos editables, marca, zona horaria, dirección pública y veinte temas con vista previa.
+- **Bilingüe y accesible:** español/inglés, diez temas claros y diez oscuros —incluidos los de alto contraste—, fechas ISO y pantallas adaptables.
 - **Autoalojado y libre:** AGPL-3.0-only, sin dependencia de un proveedor ni de la nube.
 
 ## Probar la demo

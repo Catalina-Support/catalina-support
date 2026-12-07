@@ -22,7 +22,7 @@
  *
  * The theme is chosen with an attribute on `<html>`:
  *   - no attribute → the two factory themes, following the system (what the browser asks for)
- *   - `data-theme="<theme>"` → forces it. There are eight: two factory ones (`light`, `dark`) and six fixed ones
+ *   - `data-theme="<theme>"` → forces it. There are twenty: two factory ones (`light`, `dark`) and eighteen fixed ones
  * `ThemeService` sets it and, before starting, `main.ts` does. **Never an inline script in
  * `index.html`**: the production CSP is `script-src 'self'` and would not allow it.
  *
@@ -40,19 +40,8 @@
   --borde-fuerte: light-dark(#7b8b9f, #607080);
   --texto: light-dark(#1b2430, #eef1f5);
   --texto-apagado: light-dark(#5a6572, #a9b3c0);
-  /*
-   * The institutional color **is set by the installation** (docs/modules/settings.md): the administrator
-   * chooses one and the backend computes the four values needed for it to read well on both
-   * factory themes. This one here is the factory one, and `BrandService` overrides it as soon as it
-   * reads it. The six fixed themes do not use it: they carry their own accent.
-   */
-  --institucional-claro: #1d4ed8;
-  --institucional-oscuro: #7ea2ff;
-  --institucional-texto-claro: #ffffff;
-  --institucional-texto-oscuro: #0d0f12;
-
-  --primario: light-dark(var(--institucional-claro), var(--institucional-oscuro));
-  --primario-texto: light-dark(var(--institucional-texto-claro), var(--institucional-texto-oscuro));
+  --primario: light-dark(#1d4ed8, #7ea2ff);
+  --primario-texto: light-dark(#ffffff, #0d0f12);
   --peligro: light-dark(#b3261e, #ff8a80);
   --peligro-suave: light-dark(#fdecea, #3a2220);
   --exito: light-dark(#1b6b3a, #7ed09b);
@@ -86,7 +75,7 @@
 }
 
 /* ============================================================================================
- * The six fixed themes (docs/interface-and-experience.md, section 6.2)
+ * The eighteen fixed themes (docs/interface-and-experience.md, section 6.2)
  *
  * Each one is **a set of values for the same variables**, and none touches the components:
  * adding a new theme is copying a block and changing the colors. All have **their own accent
@@ -95,7 +84,7 @@
  *
  * Contrasts are measured —text on background, muted text, accent, button text and the
  * three state colors on their background— and **there is a test that measures them again in the browser
- * for all eight themes**: a palette that does not read well does not get in.
+ * for all twenty themes**: a palette that does not read well does not get in.
  * ============================================================================================ */
 
 /* Paper (light, warm) */
@@ -233,7 +222,7 @@
   text —it is text, not an ornament— and it must **stand out at a glance** from what was written by
   hand. The at sign **is added by the style**, not by the stored text: this way mentions that were already written
   look the same as new ones, and what is stored is still the name (which is what is read in the
-  emails and in the history). The color and background come from the theme, so it works in all eight.
+  emails and in the history). The color and background come from the theme, so it works in all twenty.
 */
 [data-mencion] {
   color: var(--primario);
@@ -277,7 +266,7 @@ body {
 /*
  * The native dropdown indicator sits almost glued to the edge and does not respond to the
  * control's padding. The real `<select>` is kept —and, with it, its native interaction—, but the
- * chevron is drawn with `currentColor` so that it has room on the right and works in all eight themes.
+ * chevron is drawn with `currentColor` so that it has room on the right and works in all twenty themes.
  */
 select:not([multiple]) {
   appearance: none;
@@ -299,4 +288,237 @@ select:not([multiple]) {
 :focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
+}
+
+/* ============================================================================================
+ * Additional fixed themes (version 1.0): ten light and ten dark palettes in total
+ * ============================================================================================ */
+
+:root[data-theme='sand'] {
+  color-scheme: light;
+  --fondo: #f6f1e8;
+  --superficie: #fffaf3;
+  --superficie-suave: #eee4d6;
+  --borde: #d8c9b8;
+  --borde-fuerte: #9c7d5e;
+  --texto: #2c241c;
+  --texto-apagado: #6b5a49;
+  --primario: #8a5a2b;
+  --primario-texto: #ffffff;
+  --peligro: #a3271e;
+  --peligro-suave: #fbe9e6;
+  --exito: #256b3f;
+  --exito-suave: #e5f2e9;
+  --aviso: #7a4a00;
+  --aviso-suave: #fbf0dd;
+}
+
+:root[data-theme='mint'] {
+  color-scheme: light;
+  --fondo: #eef7f1;
+  --superficie: #ffffff;
+  --superficie-suave: #dcefe3;
+  --borde: #b9d9c5;
+  --borde-fuerte: #5e8e70;
+  --texto: #173024;
+  --texto-apagado: #4f6b5a;
+  --primario: #167a55;
+  --primario-texto: #ffffff;
+  --peligro: #a3271e;
+  --peligro-suave: #fbe9e6;
+  --exito: #17633c;
+  --exito-suave: #dff3e7;
+  --aviso: #765000;
+  --aviso-suave: #fbf0dd;
+}
+
+:root[data-theme='rose'] {
+  color-scheme: light;
+  --fondo: #fbf0f2;
+  --superficie: #fffafb;
+  --superficie-suave: #f3dfe4;
+  --borde: #d9b9c2;
+  --borde-fuerte: #966475;
+  --texto: #3a2028;
+  --texto-apagado: #75515c;
+  --primario: #a33a5b;
+  --primario-texto: #ffffff;
+  --peligro: #a3271e;
+  --peligro-suave: #fbe9e6;
+  --exito: #256b3f;
+  --exito-suave: #e5f2e9;
+  --aviso: #765000;
+  --aviso-suave: #fbf0dd;
+}
+
+:root[data-theme='sky'] {
+  color-scheme: light;
+  --fondo: #eef6fc;
+  --superficie: #ffffff;
+  --superficie-suave: #dcecf7;
+  --borde: #b6d4e8;
+  --borde-fuerte: #5b87a5;
+  --texto: #163044;
+  --texto-apagado: #4b697e;
+  --primario: #176b9c;
+  --primario-texto: #ffffff;
+  --peligro: #a3271e;
+  --peligro-suave: #fbe9e6;
+  --exito: #1c663f;
+  --exito-suave: #e2f2e9;
+  --aviso: #765000;
+  --aviso-suave: #fbf0dd;
+}
+
+:root[data-theme='lilac'] {
+  color-scheme: light;
+  --fondo: #f4f0fb;
+  --superficie: #fffaff;
+  --superficie-suave: #e8def5;
+  --borde: #cbb8e5;
+  --borde-fuerte: #8066a8;
+  --texto: #2c2140;
+  --texto-apagado: #66557e;
+  --primario: #6b3fa0;
+  --primario-texto: #ffffff;
+  --peligro: #a3271e;
+  --peligro-suave: #fbe9e6;
+  --exito: #256b3f;
+  --exito-suave: #e5f2e9;
+  --aviso: #765000;
+  --aviso-suave: #fbf0dd;
+}
+
+:root[data-theme='lemon'] {
+  color-scheme: light;
+  --fondo: #fbf8e8;
+  --superficie: #fffdf3;
+  --superficie-suave: #f2eccd;
+  --borde: #d9cf9f;
+  --borde-fuerte: #92834d;
+  --texto: #332e16;
+  --texto-apagado: #6d6240;
+  --primario: #7a6400;
+  --primario-texto: #ffffff;
+  --peligro: #a3271e;
+  --peligro-suave: #fbe9e6;
+  --exito: #256b3f;
+  --exito-suave: #e5f2e9;
+  --aviso: #765000;
+  --aviso-suave: #fbf0dd;
+}
+
+:root[data-theme='contrast-dark'] {
+  color-scheme: dark;
+  --fondo: #000000;
+  --superficie: #080808;
+  --superficie-suave: #161616;
+  --borde: #666666;
+  --borde-fuerte: #ffffff;
+  --texto: #ffffff;
+  --texto-apagado: #d0d0d0;
+  --primario: #ffd400;
+  --primario-texto: #000000;
+  --peligro: #ff8a80;
+  --peligro-suave: #2a0b0b;
+  --exito: #7dff9a;
+  --exito-suave: #0b2a13;
+  --aviso: #ffd166;
+  --aviso-suave: #2a2008;
+  --foco: #ffd400;
+}
+
+:root[data-theme='forest'] {
+  color-scheme: dark;
+  --fondo: #0e1a14;
+  --superficie: #15261c;
+  --superficie-suave: #1c3024;
+  --borde: #2f4a37;
+  --borde-fuerte: #617f6b;
+  --texto: #e8f3eb;
+  --texto-apagado: #a7c2af;
+  --primario: #8ed6a4;
+  --primario-texto: #0d120f;
+  --peligro: #ff9a90;
+  --peligro-suave: #3a2220;
+  --exito: #8ed6a4;
+  --exito-suave: #17301f;
+  --aviso: #f2c577;
+  --aviso-suave: #352c18;
+}
+
+:root[data-theme='ocean'] {
+  color-scheme: dark;
+  --fondo: #0b1b2a;
+  --superficie: #122536;
+  --superficie-suave: #193146;
+  --borde: #2b4b63;
+  --borde-fuerte: #5d8097;
+  --texto: #e6f0f7;
+  --texto-apagado: #a5bdcd;
+  --primario: #6fd3e6;
+  --primario-texto: #081016;
+  --peligro: #ff9a90;
+  --peligro-suave: #3a2126;
+  --exito: #86d6a3;
+  --exito-suave: #17301f;
+  --aviso: #f3c97e;
+  --aviso-suave: #332a16;
+}
+
+:root[data-theme='plum'] {
+  color-scheme: dark;
+  --fondo: #1b1220;
+  --superficie: #261a2d;
+  --superficie-suave: #33233c;
+  --borde: #4d3658;
+  --borde-fuerte: #80648d;
+  --texto: #f4eaf7;
+  --texto-apagado: #c6b1d0;
+  --primario: #d5a6e8;
+  --primario-texto: #160c1a;
+  --peligro: #ff9a90;
+  --peligro-suave: #3a2126;
+  --exito: #8ed6a4;
+  --exito-suave: #17301f;
+  --aviso: #f3c97e;
+  --aviso-suave: #332a16;
+}
+
+:root[data-theme='ember'] {
+  color-scheme: dark;
+  --fondo: #21130e;
+  --superficie: #2c1a13;
+  --superficie-suave: #39231a;
+  --borde: #55382a;
+  --borde-fuerte: #8d654f;
+  --texto: #f8ece5;
+  --texto-apagado: #d3b6a6;
+  --primario: #ffb07a;
+  --primario-texto: #180d08;
+  --peligro: #ff9a90;
+  --peligro-suave: #3a2126;
+  --exito: #8ed6a4;
+  --exito-suave: #17301f;
+  --aviso: #f3c97e;
+  --aviso-suave: #332a16;
+}
+
+:root[data-theme='slate'] {
+  color-scheme: dark;
+  --fondo: #131820;
+  --superficie: #1b222d;
+  --superficie-suave: #232c39;
+  --borde: #394657;
+  --borde-fuerte: #68788e;
+  --texto: #eef2f7;
+  --texto-apagado: #b4c0cf;
+  --primario: #9bb8ff;
+  --primario-texto: #0c1118;
+  --peligro: #ff9a90;
+  --peligro-suave: #3a2126;
+  --exito: #86d6a3;
+  --exito-suave: #17301f;
+  --aviso: #f3c97e;
+  --aviso-suave: #332a16;
 }

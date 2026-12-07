@@ -164,8 +164,8 @@ type TicketResponse struct {
 	Number   string `json:"number"`
 	Internal bool   `json:"internal"`
 
-	RequestType string          `json:"requestType"`
-	SLA         *SLAResponse    `json:"sla,omitempty"`
+	RequestType string       `json:"requestType"`
+	SLA         *SLAResponse `json:"sla,omitempty"`
 	// PreviousTicket and ReclassifiedTo link a reclassification.
 	PreviousTicket *TicketLinkResponse `json:"previousTicket,omitempty"`
 	ReclassifiedTo *TicketLinkResponse `json:"reclassifiedTo,omitempty"`
@@ -384,18 +384,16 @@ type CategoryEnvelope struct {
 // the catalog returns when creating or renaming it. **Zero is a valid number**: a tag can
 // exist without any ticket carrying it (docs/modules/tickets.md, decision 72).
 type TagResponse struct {
-	ID              int64  `json:"id"`
-	Tag             string `json:"tag"`
-	Tickets         int64  `json:"tickets"`
-	DevelopmentOnly bool   `json:"developmentOnly"`
-	CategoryID      *int64 `json:"categoryId,omitempty"`
+	ID         int64  `json:"id"`
+	Tag        string `json:"tag"`
+	Tickets    int64  `json:"tickets"`
+	CategoryID *int64 `json:"categoryId,omitempty"`
 }
 
 // TagRequest is the body for creating and renaming a tag.
 type TagRequest struct {
-	Tag             string `json:"tag"`
-	DevelopmentOnly bool   `json:"developmentOnly"`
-	CategoryID      *int64 `json:"categoryId,omitempty"`
+	Tag        string `json:"tag"`
+	CategoryID *int64 `json:"categoryId,omitempty"`
 }
 
 // TagsResponse are the catalog tags.
@@ -712,11 +710,10 @@ func NewTagsResponse(tags []services.TagCount) TagsResponse {
 // NewTagResponse translates a catalog tag, with its ticket count.
 func NewTagResponse(tag services.TagCount) TagResponse {
 	return TagResponse{
-		ID:              tag.ID,
-		Tag:             tag.Tag,
-		Tickets:         tag.Tickets,
-		DevelopmentOnly: tag.DevelopmentOnly,
-		CategoryID:      tag.CategoryID,
+		ID:         tag.ID,
+		Tag:        tag.Tag,
+		Tickets:    tag.Tickets,
+		CategoryID: tag.CategoryID,
 	}
 }
 

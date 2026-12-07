@@ -47,10 +47,10 @@ async function partirDelNombreDeFabrica(page: Page): Promise<void> {
 }
 
 /**
- * The Configuración screen: the brand and the institutional color.
+ * The Configuración screen: the brand.
  *
  * It is tested **by using it**: a file is chosen in the field, uploaded, the preview is seen, it is
- * returned to the factory one and the color is changed with its preview. Leaving the installation as
+ * returned to the factory one. Leaving the installation as
  * it was is part of the test.
  */
 test.describe('Settings', () => {
@@ -62,7 +62,7 @@ test.describe('Settings', () => {
     await expect(page.getByRole('heading', { name: 'Configuración' })).toBeVisible();
   });
 
-  test('it shows the name, the brand and the institutional color', async ({ page }) => {
+  test('it shows the name and the brand', async ({ page }) => {
     // The installation: the name, which is what is read throughout the application, and **the
     // language**, which goes with it since 2026-09-30.
     await expect(page.getByRole('heading', { name: 'La instalación' })).toBeVisible();
@@ -76,11 +76,6 @@ test.describe('Settings', () => {
     await expect(page.getByLabel('Logo para los temas claros')).toHaveCount(1);
     await expect(page.getByLabel('Logo para los temas oscuros')).toHaveCount(1);
     await expect(page.getByLabel('Icono del sitio')).toHaveCount(1);
-
-    // **The color goes inside the brand** since 2026-09-30: they are the same thing, the
-    // institution's identity, and they were in two cards for no reason.
-    await expect(page.getByLabel('Color', { exact: true })).toBeVisible();
-    await expect(page.getByText('Vista previa')).toBeVisible();
 
     // And what does have its card, with its notice: the prefix and the distribution.
     await expect(page.getByRole('heading', { name: 'La numeración y el reparto' })).toBeVisible();
@@ -121,34 +116,6 @@ test.describe('Settings', () => {
     await huecoClaro.getByRole('button', { name: 'Volver al de fábrica' }).click();
     await expect(page.getByText('Ese hueco ha vuelto al logo de fábrica.')).toBeVisible();
     await expect(page.getByText('Se está usando el logo de fábrica.').first()).toBeVisible();
-  });
-
-  test('the color has a preview before saving, and can be discarded', async ({ page }) => {
-    const color = page.getByLabel('Color');
-
-    // A pure yellow: it does not read on white, so the backend has to darken it.
-    await color.evaluate((nodo) => {
-      const entrada = nodo as HTMLInputElement;
-      entrada.value = '#ffff00';
-      entrada.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-
-    // The preview says how it really ends up, already resolved: yellow does not read on white, so in
-    // light themes it is darkened; and in dark ones it stays as is, which does read.
-    const resumen = page.getByText(/En los temas claros queda/);
-    await expect(resumen).toBeVisible();
-
-    const texto = (await resumen.textContent()) ?? '';
-    const claro = /claros queda: (#[0-9a-f]{6})/i.exec(texto)?.[1];
-    const oscuro = /oscuros: (#[0-9a-f]{6})/i.exec(texto)?.[1];
-
-    expect(claro, `El color de los temas claros debería haberse oscurecido (${texto})`).not.toBe('#ffff00');
-    expect(oscuro).toBe('#ffff00');
-
-    // And the save and discard buttons are only there when there is something to save.
-    await expect(page.getByRole('button', { name: 'Guardar la marca' })).toBeVisible();
-    await page.getByRole('button', { name: 'Descartar' }).click();
-    await expect(page.getByRole('button', { name: 'Guardar la marca' })).toHaveCount(0);
   });
 
   /**
@@ -466,8 +433,7 @@ test.describe('Settings', () => {
     await expect(tarjetas.nth(0).getByLabel('Nombre')).toBeVisible();
     await expect(tarjetas.nth(0).getByText('El idioma de la instalación', { exact: true })).toBeVisible();
 
-    // **The logo and the color, together**: both are the brand.
-    await expect(tarjetas.nth(1).locator('input[type="color"]')).toBeVisible();
+    // **Only the logo**: the institutional colour was removed.
     await expect(tarjetas.nth(1).getByText('Logo para los temas claros')).toBeVisible();
 
     // **The prefix and the distribution, in the numbering**, which is what its title says.
