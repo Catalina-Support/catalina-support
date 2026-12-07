@@ -77,8 +77,9 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   the selector, and Development labels the text field **Description/Justification**.
 - **The category is the single classification the requester chooses**, for Incident and Development.
   There is no separate `systems` table: a category may be marked as **development**.
-- A category marked as development is hidden from the creation of a main Incident ticket. It is used
-  by **Development** tickets and by internal work. Development requires a category with the mark.
+- A category marked as development is used by **Development** tickets and by internal work, and is
+  also offered when creating a main Incident. Development requires a category with the mark; the
+  Incident accepts any active category.
 - The main ticket and its internal ticket share **one** category and **one** subcategory.
   Development may correct the shared classification when it is not inherited.
 - `ticket_categories.development_only` is the mark. It can only be removed while the category has no

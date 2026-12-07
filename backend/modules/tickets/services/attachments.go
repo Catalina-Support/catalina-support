@@ -184,13 +184,21 @@ func (s *Service) Attachment(number string, attachmentID int64, actor auth.Ident
 	if err != nil {
 		return AttachmentFile{}, ErrAttachmentMissing
 	}
+	// The database size is metadata; the bytes on disk are the authority for Content-Length.
+	// A mismatch (for example, a seed row copied with a different size) otherwise leaves the
+	// client waiting for bytes that never arrive.
+	info, err := file.Stat()
+	if err != nil {
+		_ = file.Close()
+		return AttachmentFile{}, ErrAttachmentMissing
+	}
 
 	return AttachmentFile{
 		Attachment: Attachment{
 			ID:          attachment.ID,
 			Filename:    attachment.Filename,
 			ContentType: attachment.ContentType,
-			Size:        attachment.SizeBytes,
+			Size:        info.Size(),
 			CommentID:   attachment.CommentID,
 			CreatedAt:   attachment.CreatedAt,
 		},

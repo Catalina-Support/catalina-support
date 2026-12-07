@@ -689,9 +689,10 @@ indicator— arrives with the screens that use it.
 - **The selector can show an option that cannot be chosen** (2026-09-24), with its help text
   below: that is how directory origins are shown today, which are planned and do not yet
   work (section 3.6).
-- **All dropdowns keep a native `<select>`**, but draw their indicator with the text
-  colour and separate it from the right border. The text reserves that space, so it never ends up
-  below the arrow.
+- **Dropdowns with four options or fewer keep a native `<select>`**. With more than four they open a
+  modal with a search field, grouped options and **Cancelar/Seleccionar** buttons. Choosing an option
+  only marks a draft; **Seleccionar** applies it and **Cancelar**, Escape or closing discards it. The
+  native indicator keeps the text colour and the text reserves its space.
 
 ### 6.5 The writing box: a formatted editor with attachments inside
 
