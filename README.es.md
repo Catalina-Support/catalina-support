@@ -131,8 +131,7 @@ entorno aislado y desechable. Los comandos y la cobertura están en la
 
 Catalina Support sigue **documentación antes que código**. Lee [AGENTS.md](AGENTS.md), el
 [índice de documentación](docs/README.md), la [guía de contribución](CONTRIBUTING.md) y el
-[código de conducta](CODE_OF_CONDUCT.md). Las contribuciones sustanciales requieren el
-[acuerdo de contribución](CLA.md).
+[código de conducta](CODE_OF_CONDUCT.md).
 
 Usa Issues para defectos y propuestas, Discussions para preguntas abiertas y el reporte privado de
 GitHub para vulnerabilidades. Consulta [SECURITY.md](SECURITY.md) y [SUPPORT.md](SUPPORT.md).

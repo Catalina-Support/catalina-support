@@ -129,8 +129,7 @@ stack. Commands and coverage are in the **[local testing guide](docs/local-testi
 
 Catalina Support follows **documentation before code**. Read [AGENTS.md](AGENTS.md), the
 [documentation index](docs/README.md), the [contribution guide](CONTRIBUTING.md) and the
-[code of conduct](CODE_OF_CONDUCT.md). Substantial contributions require the
-[Contributor License Agreement](CLA.md).
+[code of conduct](CODE_OF_CONDUCT.md).
 
 Use Issues for defects and proposals, Discussions for open questions, and GitHub's private security
 reporting for vulnerabilities. See [SECURITY.md](SECURITY.md) and [SUPPORT.md](SUPPORT.md).
