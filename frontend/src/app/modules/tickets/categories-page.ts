@@ -46,7 +46,6 @@ export class CategoriesPage implements OnInit {
   private readonly session = inject(SessionService);
 
   protected readonly categories = signal<readonly Category[]>([]);
-  protected readonly globalTags = signal<readonly Tag[]>([]);
   protected readonly tagsByCategory = signal<Record<number, readonly Tag[]>>({});
   protected readonly loading = signal(true);
   protected readonly working = signal(false);
@@ -70,17 +69,13 @@ export class CategoriesPage implements OnInit {
   protected readonly renaming = signal<number | null>(null);
   protected readonly nameEdited = signal('');
 
-  /** Creating a tag opens the same dialog for the global catalog or for a category. */
-  protected readonly creatingTag = signal<
-    { readonly kind: 'global' } | { readonly kind: 'category'; readonly category: Category } | null
-  >(null);
+  /** Creating a tag opens the dialog for a system category. */
+  protected readonly creatingTag = signal<Category | null>(null);
   protected readonly tagNameNew = signal('');
-  protected readonly tagDevelopmentNew = signal(false);
 
-  /** Renaming a tag is done in its row, with its development mark. */
+  /** Renaming a tag is done in its row. */
   protected readonly editingTag = signal<number | null>(null);
   protected readonly tagNameEdited = signal('');
-  protected readonly tagDevelopmentEdited = signal(false);
 
   /** The entry waiting for confirmation to be retired. */
   protected readonly removal = signal<PendingRemoval | null>(null);
@@ -103,8 +98,7 @@ export class CategoriesPage implements OnInit {
   }
 
   protected newTagCategoryName(): string {
-    const context = this.creatingTag();
-    return context?.kind === 'category' ? context.category.name : '';
+    return this.creatingTag()?.name ?? '';
   }
 
   protected categoryActions(category: Category): readonly ActionMenuItem[] {
@@ -300,18 +294,10 @@ export class CategoriesPage implements OnInit {
 
   // ------------------------------------------------------------------ tags
 
-  protected openCreationOfGlobalTag(): void {
-    this.message.set(null);
-    this.tagNameNew.set('');
-    this.tagDevelopmentNew.set(false);
-    this.creatingTag.set({ kind: 'global' });
-  }
-
   protected openCreationOfCategoryTag(category: Category): void {
     this.message.set(null);
     this.tagNameNew.set('');
-    this.tagDevelopmentNew.set(false);
-    this.creatingTag.set({ kind: 'category', category });
+    this.creatingTag.set(category);
   }
 
   protected closeCreationOfTag(): void {
@@ -319,9 +305,9 @@ export class CategoriesPage implements OnInit {
   }
 
   protected async createTheTag(): Promise<void> {
-    const context = this.creatingTag();
+    const category = this.creatingTag();
     const name = this.tagNameNew().trim();
-    if (!context) {
+    if (!category) {
       return;
     }
     if (!name) {
@@ -330,15 +316,7 @@ export class CategoriesPage implements OnInit {
     }
 
     await this.act(async () => {
-      if (context.kind === 'global') {
-        await this.tickets.createLabel(name, this.tagDevelopmentNew());
-      } else {
-        await this.tickets.createCategoryLabel(
-          context.category.id,
-          name,
-          this.tagDevelopmentNew(),
-        );
-      }
+      await this.tickets.createCategoryLabel(category.id, name);
       this.creatingTag.set(null);
       await this.load();
       return { variant: 'exito', text: this.t().tags.created };
@@ -349,7 +327,6 @@ export class CategoriesPage implements OnInit {
     this.message.set(null);
     this.editingTag.set(tag.id ?? null);
     this.tagNameEdited.set(tag.tag);
-    this.tagDevelopmentEdited.set(tag.developmentOnly ?? false);
   }
 
   protected cancelEditTag(): void {
@@ -362,7 +339,7 @@ export class CategoriesPage implements OnInit {
     }
 
     await this.act(async () => {
-      await this.tickets.renameLabel(tag.id!, this.tagNameEdited(), this.tagDevelopmentEdited());
+      await this.tickets.renameLabel(tag.id!, this.tagNameEdited());
       this.editingTag.set(null);
       await this.load();
       return { variant: 'exito', text: this.t().tags.updated };
@@ -473,10 +450,7 @@ export class CategoriesPage implements OnInit {
   /** Fetches the catalog, the global tags and the tags of each development category. */
   private async load(): Promise<void> {
     try {
-      const [catalog, global] = await Promise.all([
-        this.tickets.categories(),
-        this.tickets.labels('', true),
-      ]);
+      const catalog = await this.tickets.categories();
 
       const development = catalog.categories.filter((category) => category.developmentOnly);
       const perCategory = await Promise.all(
@@ -487,7 +461,6 @@ export class CategoriesPage implements OnInit {
       );
 
       this.categories.set(catalog.categories);
-      this.globalTags.set(global.tags);
       this.tagsByCategory.set(Object.fromEntries(perCategory) as Record<number, readonly Tag[]>);
     } catch (error) {
       this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });

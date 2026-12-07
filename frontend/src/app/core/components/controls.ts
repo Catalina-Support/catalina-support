@@ -1,67 +1,163 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, OnDestroy, computed, inject, input, signal } from '@angular/core';
 
 import { TranslationService } from '../i18n/translation.service';
-import { ThemeService, FACTORY_THEMES, type Theme } from '../services/theme.service';
-import { Select, type SelectOption } from '../../shared/components/select';
+import {
+  THEME_DEFINITIONS,
+  ThemeService,
+  type Theme,
+  type ThemeDefinition,
+} from '../services/theme.service';
+import { Dialog } from '../../shared/components/dialog';
 
 /**
- * The controls each person can change: **language and theme**.
- *
- * They belong to the shell, not to any screen: **entry** uses them in a row, before signing in, and
- * the **side menu** uses them in a column, in its controls area (`docs/interface-and-experience.md`,
- * sections 3.1 and 6.2). They sit together because they are the same thing: settings of the viewer,
- * not of the view.
+ * The theme control. It belongs to the shell, not to any screen: entry uses it before signing in
+ * and the side menu uses it in its controls area (`docs/interface-and-experience.md`, 6.2).
  */
 @Component({
   selector: 'app-controls',
-  imports: [Select],
+  imports: [Dialog],
   template: `
-    <!--
-      **Both controls take the width of what sits next to them** (owner's decision, 2026-09-28):
-      on the sign-in screen they used to take the width of their text —language 104 px and theme
-      140 px, measured— and matched neither the form nor each other. Now the row fills the width
-      and **both split it evenly**, which is the requested "symmetric" layout.
-    -->
-    <div class="flex w-full items-stretch gap-3" [class.flex-col]="vertical()">
-      <!--
-        **Language and theme are the same control** (owner's decision, 2026-09-26): both are
-        selects, take the same width and hide their label —the value already says what it is—,
-        while keeping it for screen-reader navigation.
-      -->
-      <app-select
-        class="flex-1"
-        identificador="tema"
-        [label]="t().tema.etiqueta"
-        [labelVisible]="false"
-        [widthComplete]="true"
-        [options]="optionsOfTheme()"
-        [value]="theme.theme()"
-        (valueChange)="changeTheme($event)"
-      />
+    <div class="flex w-full flex-col gap-2">
+      <label for="tema" class="sr-only">{{ t().tema.etiqueta }}</label>
+      <button
+        type="button"
+        id="tema"
+        class="flex h-[42px] w-full items-center justify-between gap-3 rounded-md border border-borde-fuerte bg-superficie px-3 py-2 text-left text-sm text-texto hover:bg-superficie-suave"
+        aria-haspopup="dialog"
+        [attr.aria-label]="t().tema.etiqueta"
+        [attr.aria-expanded]="pickerOpen()"
+        (click)="open()"
+      >
+        <span class="truncate">{{ nameOf(theme.theme()) }}</span>
+        <span aria-hidden="true" class="text-apagado">⌄</span>
+      </button>
     </div>
+
+    @if (pickerOpen()) {
+      <app-dialog
+        class="contents"
+        [title]="t().tema.elegir"
+        [labelClose]="t().comun.cerrar"
+        [open]="true"
+        (closed)="cancel()"
+      >
+        <div class="flex max-h-[72vh] flex-col gap-4 overflow-auto">
+          @for (group of groups(); track group.name) {
+            <section>
+              <h3 class="mb-2 text-sm font-semibold text-texto">{{ group.name }}</h3>
+              <div class="grid gap-2 sm:grid-cols-2">
+                @for (definition of group.themes; track definition.id) {
+                  <button
+                    type="button"
+                    class="flex min-h-16 items-center gap-3 rounded-md border p-2 text-left hover:bg-superficie-suave"
+                    [class.border-primario]="theme.theme() === definition.id"
+                    [class.border-borde]="theme.theme() !== definition.id"
+                    [attr.aria-pressed]="theme.theme() === definition.id"
+                    (click)="select(definition)"
+                  >
+                    <span
+                      class="flex h-10 w-16 shrink-0 overflow-hidden rounded border border-borde"
+                    >
+                      <span
+                        class="h-full flex-1"
+                        [style.background]="definition.colors.background"
+                      ></span>
+                      <span
+                        class="h-full flex-1"
+                        [style.background]="definition.colors.surface"
+                      ></span>
+                      <span
+                        class="h-full flex-1"
+                        [style.background]="definition.colors.primary"
+                      ></span>
+                      <span
+                        class="h-full flex-1"
+                        [style.background]="definition.colors.text"
+                      ></span>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-sm font-medium text-texto">{{
+                        nameOf(definition.id)
+                      }}</span>
+                      @if (definition.highContrast) {
+                        <span class="text-xs text-apagado">{{ t().tema.altoContraste }}</span>
+                      }
+                    </span>
+                    @if (theme.theme() === definition.id) {
+                      <span aria-hidden="true" class="text-primario">✓</span>
+                    }
+                  </button>
+                }
+              </div>
+            </section>
+          }
+
+          <div class="flex flex-wrap justify-end gap-2 border-t border-borde pt-3">
+            <button
+              type="button"
+              class="inline-flex min-h-9 items-center rounded-md border border-borde-fuerte px-3 text-sm text-texto hover:bg-superficie-suave"
+              (click)="cancel()"
+            >
+              {{ t().comun.cancelar }}
+            </button>
+            <button
+              type="button"
+              class="inline-flex min-h-9 items-center rounded-md bg-primario px-3 text-sm text-primario-texto hover:opacity-90"
+              (click)="confirm()"
+            >
+              {{ t().tema.seleccionar }}
+            </button>
+          </div>
+        </div>
+      </app-dialog>
+    }
   `,
 })
-export class Controls {
+export class Controls implements OnDestroy {
   /** In the side menu they are stacked; on the entry screen they are in a centered row. */
   readonly vertical = input(false);
 
   protected readonly texts = inject(TranslationService);
   protected readonly theme = inject(ThemeService);
+  protected readonly pickerOpen = signal(false);
 
   protected t() {
     return this.texts.texts();
   }
 
-  /**
-   * The eight themes, grouped into light and dark.
-   *
-   * **"Automatic" is not in the list** (owner's decision, 2026-09-23): following the system means not
-   * having chosen, and until someone chooses, the selector shows the theme currently in view.
-   *
-   * The first two in each group are **the factory themes**, the ones that carry the institutional
-   * color set by the administrator.
-   */
-  protected readonly optionsOfTheme = computed<readonly SelectOption[]>(() => {
+  protected readonly groups = computed<
+    readonly { name: string; themes: readonly ThemeDefinition[] }[]
+  >(() => [
+    {
+      name: this.t().tema.claros,
+      themes: THEME_DEFINITIONS.filter((definition) => definition.group === 'light'),
+    },
+    {
+      name: this.t().tema.oscuros,
+      themes: THEME_DEFINITIONS.filter((definition) => definition.group === 'dark'),
+    },
+  ]);
+
+  protected open(): void {
+    this.theme.preview(this.theme.theme());
+    this.pickerOpen.set(true);
+  }
+
+  protected select(definition: ThemeDefinition): void {
+    this.theme.preview(definition.id);
+  }
+
+  protected confirm(): void {
+    this.theme.change(this.theme.theme());
+    this.pickerOpen.set(false);
+  }
+
+  protected cancel(): void {
+    this.theme.clearPreview();
+    this.pickerOpen.set(false);
+  }
+
+  protected nameOf(theme: Theme): string {
     const names: Record<Theme, string> = {
       light: this.t().tema.light,
       dark: this.t().tema.dark,
@@ -71,38 +167,25 @@ export class Controls {
       graphite: this.t().tema.graphite,
       night: this.t().tema.night,
       sepia: this.t().tema.sepia,
+      sand: this.t().tema.sand,
+      mint: this.t().tema.mint,
+      rose: this.t().tema.rose,
+      sky: this.t().tema.sky,
+      lilac: this.t().tema.lilac,
+      lemon: this.t().tema.lemon,
+      'contrast-dark': this.t().tema.contrastDark,
+      forest: this.t().tema.forest,
+      ocean: this.t().tema.ocean,
+      plum: this.t().tema.plum,
+      ember: this.t().tema.ember,
+      slate: this.t().tema.slate,
     };
+    return names[theme];
+  }
 
-    // Each theme belongs to a group by its lightness, and the factory themes come first in theirs.
-    const clarity: Record<Theme, string> = {
-      light: 'claros',
-      paper: 'claros',
-      fog: 'claros',
-      contrast: 'claros',
-      dark: 'oscuros',
-      graphite: 'oscuros',
-      night: 'oscuros',
-      sepia: 'oscuros',
-    };
-
-    const order: Theme[] = [
-      ...FACTORY_THEMES,
-      'paper',
-      'fog',
-      'contrast',
-      'graphite',
-      'night',
-      'sepia',
-    ];
-
-    return order.map((theme) => ({
-      value: theme,
-      label: names[theme],
-      group: clarity[theme] === 'claros' ? this.t().tema.claros : this.t().tema.oscuros,
-    }));
-  });
-
-  protected changeTheme(value: string): void {
-    this.theme.change(value as Theme);
+  ngOnDestroy(): void {
+    if (this.pickerOpen()) {
+      this.theme.clearPreview();
+    }
   }
 }

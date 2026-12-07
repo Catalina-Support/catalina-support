@@ -20,14 +20,6 @@ function brandWithName(name: string, version = '1.0', timeZone = 'America/Guayaq
     sourceUrl: 'https://github.com/Catalina-Support/catalina-support',
     development: false,
     timeZone,
-    primaryColor: '#1d4ed8',
-    colors: {
-      light: '#1d4ed8',
-      dark: '#93b4f5',
-      onLight: '#ffffff',
-      onDark: '#101828',
-      isDefault: false,
-    },
     logo: {
       light: { filled: false },
       dark: { filled: false },
@@ -294,32 +286,7 @@ describe('BrandService', () => {
 
   // **The color preview**: the backend is asked without saving it, the color travels escaped and
   // **the whole brand** comes back, which is what the screen reads.
-  it('previewColor requests the brand with the color and returns what it receives', async () => {
-    const view = brand.previewColor('#1d4ed8');
 
-    const request = http.expectOne('/api/settings/brand?color=%231d4ed8');
-    expect(request.request.method).toBe('GET');
-    const esperada = brandWithName('Catalina Support');
-    request.flush(esperada);
-
-    await expect(view).resolves.toEqual(esperada);
-  });
-});
-
-describe('InstallationTitle', () => {
-  let http: HttpTestingController;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), InstallationTitle],
-    });
-
-    http = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => http.verify());
-
-  // The tab is named after the installation, and **changes when the new name is saved** without a reload.
   it('the tab takes the installation name, and changes when it is saved', async () => {
     const title = TestBed.inject(Title);
     const brand = TestBed.inject(BrandService);

@@ -118,25 +118,24 @@ INSERT INTO ticket_categories (name, normalized, active, created_by_id, developm
     ('Facturación', 'facturacion', true, (SELECT id FROM users WHERE email = 'dev2@demo.com'), true)
 ON CONFLICT DO NOTHING;
 
-INSERT INTO ticket_tag_names (tag, normalized, category_id, development_only, created_by_id)
-SELECT v.tag, v.tag, c.id, true, u.id
+INSERT INTO ticket_tag_names (tag, normalized, category_id, created_by_id)
+SELECT v.tag, v.tag, c.id, u.id
 FROM (VALUES
     ('accesibilidad', 'portal-de-clientes'),
     ('checkout', 'portal-de-clientes'),
     ('notificaciones-push', 'aplicacion-movil'),
     ('rendimiento', 'aplicacion-movil'),
     ('facturas', 'facturacion'),
-    ('reportes', 'facturacion')
+    ('reportes', 'facturacion'),
+    ('mejora', 'portal-de-clientes'),
+    ('nueva-funcionalidad', 'facturacion'),
+    ('prioridad-alta', 'aplicacion-movil')
 ) AS v(tag, categoria)
 JOIN ticket_categories c ON c.normalized = v.categoria
 JOIN users u ON u.email = 'dev1@demo.com'
 ON CONFLICT DO NOTHING;
 
-INSERT INTO ticket_tag_names (tag, normalized, category_id, development_only, created_by_id) VALUES
-    ('mejora', 'mejora', NULL, true, (SELECT id FROM users WHERE email = 'dev1@demo.com')),
-    ('nueva-funcionalidad', 'nueva-funcionalidad', NULL, true, (SELECT id FROM users WHERE email = 'dev1@demo.com')),
-    ('prioridad-alta', 'prioridad-alta', NULL, true, (SELECT id FROM users WHERE email = 'dev1@demo.com'))
-ON CONFLICT DO NOTHING;
+
 -- 4. The 29 tickets, with their assignment, comments and history
 -- ============================================================================
 
@@ -836,120 +835,6 @@ VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM
 -- The numbers used so far: the next sample ticket anyone creates will be 26.
 INSERT INTO ticket_number_counters (ticket_type, year, last_number) VALUES ('incident', 2026, 25), ('development', 2026, 4);
 
--- Tags: **they now live in their own catalog** (`ticket_tag_names`) and tickets carry them
--- by foreign key (docs/modules/tickets.md, decision 72). First the needed ones are registered
--- —distinct, since several repeat across tickets— and then they are linked. They stay lowercase and with
--- a hyphen instead of spaces, which is how they are stored.
---
--- They are registered in the name of Support One. `ON CONFLICT` keeps the file applicable twice in case
--- someone runs it without the cleanup above.
-INSERT INTO ticket_tag_names (tag, normalized, created_by_id)
-SELECT v.tag, v.tag, u.id
-FROM (VALUES
-    ('acceso'),
-    ('adjuntos'),
-    ('alta-usuario'),
-    ('avisos'),
-    ('baja'),
-    ('bandeja'),
-    ('borrado'),
-    ('buscador'),
-    ('caducidad'),
-    ('carpeta-compartida'),
-    ('closed'),
-    ('comentario'),
-    ('contrasena'),
-    ('correo'),
-    ('cuenta'),
-    ('duplicado'),
-    ('escalated'),
-    ('ficha'),
-    ('formato-fecha'),
-    ('idioma'),
-    ('impresora'),
-    ('informe'),
-    ('instalacion'),
-    ('lentitud'),
-    ('logo'),
-    ('manana'),
-    ('movil'),
-    ('nombre'),
-    ('numeracion'),
-    ('numero'),
-    ('orden'),
-    ('permisos'),
-    ('reabrir'),
-    ('segunda-planta'),
-    ('spam'),
-    ('tamano'),
-    ('telefono'),
-    ('tickets'),
-    ('zip')
-) AS v(tag)
-JOIN users u ON u.email = 'support1@demo.com'
-ON CONFLICT DO NOTHING;
-
--- And now each ticket with its own: **two per ticket**, linked by number, which is how they are
--- read here.
-INSERT INTO ticket_tags (ticket_id, tag_id, created_by_id)
-SELECT t.id, n.id, u.id
-FROM (VALUES
-    ('CS-2026-0001', 'contrasena'),
-    ('CS-2026-0001', 'acceso'),
-    ('CS-2026-0002', 'informe'),
-    ('CS-2026-0002', 'formato-fecha'),
-    ('CS-2026-0003', 'alta-usuario'),
-    ('CS-2026-0003', 'permisos'),
-    ('CS-2026-0004', 'impresora'),
-    ('CS-2026-0004', 'segunda-planta'),
-    ('CS-2026-0005', 'adjuntos'),
-    ('CS-2026-0005', 'tamano'),
-    ('CS-2026-0006', 'correo'),
-    ('CS-2026-0006', 'cuenta'),
-    ('CS-2026-0007', 'lentitud'),
-    ('CS-2026-0007', 'manana'),
-    ('CS-2026-0008', 'avisos'),
-    ('CS-2026-0008', 'correo'),
-    ('CS-2026-0009', 'ficha'),
-    ('CS-2026-0009', 'telefono'),
-    ('CS-2026-0010', 'comentario'),
-    ('CS-2026-0010', 'borrado'),
-    ('CS-2026-0011', 'nombre'),
-    ('CS-2026-0011', 'instalacion'),
-    ('CS-2026-0012', 'buscador'),
-    ('CS-2026-0012', 'numero'),
-    ('CS-2026-0013', 'carpeta-compartida'),
-    ('CS-2026-0013', 'permisos'),
-    ('CS-2026-0014', 'correo'),
-    ('CS-2026-0014', 'spam'),
-    ('CS-2026-0015', 'duplicado'),
-    ('CS-2026-0015', 'impresora'),
-    ('CS-2026-0016', 'contrasena'),
-    ('CS-2026-0016', 'caducidad'),
-    ('CS-2026-0017', 'bandeja'),
-    ('CS-2026-0017', 'orden'),
-    ('CS-2026-0018', 'closed'),
-    ('CS-2026-0018', 'reabrir'),
-    ('CS-2026-0019', 'zip'),
-    ('CS-2026-0019', 'adjuntos'),
-    ('CS-2026-0020', 'idioma'),
-    ('CS-2026-0020', 'correo'),
-    ('CS-2026-0021', 'informe'),
-    ('CS-2026-0021', 'tickets'),
-    ('CS-2026-0022', 'logo'),
-    ('CS-2026-0022', 'movil'),
-    ('CS-2026-0023', 'escalated'),
-    ('CS-2026-0023', 'avisos'),
-    ('CS-2026-0024', 'numeracion'),
-    ('CS-2026-0024', 'duplicado'),
-    ('CS-2026-0025', 'baja'),
-    ('CS-2026-0025', 'cuenta')
-) AS v(numero, tag)
-JOIN tickets t ON t.number = v.numero
-JOIN ticket_tag_names n ON n.normalized = v.tag AND n.category_id IS NULL
-JOIN users u ON u.email = 'support1@demo.com'
-ON CONFLICT (ticket_id, tag_id) DO NOTHING;
-
 -- Development ticket tags: each one belongs to the ticket's system.
 INSERT INTO ticket_tags (ticket_id, tag_id, created_by_id)
 SELECT t.id, n.id, u.id
@@ -967,7 +852,7 @@ FROM (VALUES
     ('DEV-2026-0004', 'mejora')
 ) AS v(numero, tag)
 JOIN tickets t ON t.number = v.numero
-JOIN ticket_tag_names n ON n.normalized = v.tag AND (n.category_id = t.category_id OR n.category_id IS NULL)
+JOIN ticket_tag_names n ON n.normalized = v.tag AND n.category_id = t.category_id
 JOIN users u ON u.email = 'dev1@demo.com'
 ON CONFLICT DO NOTHING;
 

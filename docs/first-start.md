@@ -376,12 +376,12 @@ change the five steps, the seal, the logo limits, the catalog or the automatic t
 
 ## 14. Initial appearance and own confirmations
 
-Step 1 brings together name, language, theme, institutional color and the two logos. Language and theme appear
+Step 1 brings together name, language, theme and the two logos. Language and theme appear
 together; the theme offers the eight existing options and changes live through the browser's local
 preference. Below, the color uses the control and preview from Settings. The chosen color
 is kept when changing theme and travels together with name and language when **Siguiente** is pressed.
 
-The step 1 contract adds `primaryColor`. The preview uses the existing color resolution contract
+The step 1 contract adds no color: themes carry their own palettes.
 without persisting; saving reuses the same hexadecimal validation and updates the public
 brand. Reloading keeps the already saved color, while the theme remains a choice of that
 browser and not a new column.
@@ -390,10 +390,10 @@ Deleting a model or a partial file opens `app-dialogo`, presented with the visib
 or closing do not execute the request; confirm uses the dangerous button and keeps the current deletion
 rules.
 
-The tests verify the eight themes, color and preview, persistence when advancing, reload, dialog
+The tests verify the twenty themes, preview, persistence when advancing, reload, dialog
 in light and dark themes, keyboard, PC and mobile. The order and number of steps do not change.
 
-The real run confirmed the full catalog of eight themes, the local persistence of the choice,
+The real run confirmed the full catalog of twenty themes, the local persistence of the choice,
 the resolved color preview and the mobile design at 390 px. Advancing saved the color together with the
 name and the language; the delete dialog opened and closed with Escape without deleting the model.
 

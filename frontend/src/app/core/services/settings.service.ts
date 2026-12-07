@@ -66,7 +66,6 @@ export interface Configuration {
   readonly keycloak: Keycloak;
   readonly mail: EmailOfInstallation;
   readonly language: string;
-  readonly primaryColor: string;
   /**
    * The installation time zone, as an IANA name (`America/Guayaquil`).
    *

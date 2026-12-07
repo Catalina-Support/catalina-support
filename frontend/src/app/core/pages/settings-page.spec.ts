@@ -41,7 +41,6 @@ const CONFIGURATION = {
     passwordSet: true,
   },
   language: 'es',
-  primaryColor: '#1d4ed8',
   timeZone: 'UTC',
   publicAppUrl: 'https://soporte.demo.com',
   numberPrefix: 'CS',
@@ -64,14 +63,6 @@ const BRAND = {
   name: CONFIGURATION.name,
   version: '1.0',
   timeZone: 'America/Guayaquil',
-  primaryColor: '#1d4ed8',
-  colors: {
-    light: '#1d4ed8',
-    dark: '#1d4ed8',
-    onLight: '#ffffff',
-    onDark: '#0d0f12',
-    isDefault: true,
-  },
   logo: {
     light: { filled: false },
     dark: { filled: false },
@@ -176,18 +167,17 @@ describe('SettingsPage: the time zone and the public address', () => {
 
   /** The warning text that the address is not encrypted, or empty if it is not shown. */
   function noticeInsecure(fixture: ComponentFixture<SettingsPage>): string {
-    const notices = Array.from(fixture.nativeElement.querySelectorAll('app-notice')) as HTMLElement[];
+    const notices = Array.from(
+      fixture.nativeElement.querySelectorAll('app-notice'),
+    ) as HTMLElement[];
     return (
-      notices.find((notice) => notice.textContent?.includes('sin cifrar'))?.textContent?.trim() ?? ''
+      notices.find((notice) => notice.textContent?.includes('sin cifrar'))?.textContent?.trim() ??
+      ''
     );
   }
 
   /** Types into a field as a person would: value and `input` event. */
-  function write(
-    fixture: ComponentFixture<SettingsPage>,
-    selector: string,
-    value: string,
-  ): void {
+  function write(fixture: ComponentFixture<SettingsPage>, selector: string, value: string): void {
     const field = fixture.nativeElement.querySelector(selector) as HTMLInputElement;
     field.value = value;
     field.dispatchEvent(new Event('input'));
@@ -320,25 +310,6 @@ describe('SettingsPage: the time zone and the public address', () => {
     expect(text).toMatch(/GMT[+-]\d/);
   });
 
-  // **The color preview is served by the brand**: the screen uses `BrandService` to ask
-  // how the color would look, without saving it, and the request carries the escaped color.
-  it('choosing a color requests the preview from the brand', async () => {
-    const fixture = await montar();
-
-    const field = fixture.nativeElement.querySelector('input[type="color"]') as HTMLInputElement;
-    field.value = '#123456';
-    field.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-
-    const request = http.expectOne('/api/settings/brand?color=%23123456');
-    expect(request.request.method).toBe('GET');
-    request.flush({ ...BRAND, primaryColor: '#123456' });
-    await esperar();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent as string).toContain('#123456');
-  });
-
   it('refreshes without hiding the catalog or allowing two simultaneous requests', async () => {
     const fixture = await montar();
     expect(fixture.nativeElement.textContent as string).toContain('Qwen 1.5B');
@@ -378,7 +349,9 @@ describe('SettingsPage: the time zone and the public address', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent as string).toContain('Algo ha fallado por nuestra parte.');
+    expect(fixture.nativeElement.textContent as string).toContain(
+      'Algo ha fallado por nuestra parte.',
+    );
     expect(button.textContent).toContain('Reintentar');
 
     button.click();

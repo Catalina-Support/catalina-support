@@ -121,10 +121,20 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 	tagsCambian := input.Tags != nil
 
 	if tagsCambian {
-		tags, err = s.tagsOfCatalog(*input.Tags, actor, ticket.CategoryID, ticket.RequestType)
+		effectiveCategory := ticket.CategoryID
+		if categoryCambia && categoryElegida != nil {
+			effectiveCategory = &categoryElegida.ID
+		}
+		tags, err = s.tagsOfCatalog(*input.Tags, actor, effectiveCategory)
 		if err != nil {
 			return Ticket{}, err
 		}
+	}
+
+	// A category change may leave tags that do not belong to the new category. They are removed
+	// instead of keeping a ticket classified outside its category.
+	if categoryCambia {
+		tags = s.tagsOfTheCategory(tags, categoryElegida)
 	}
 
 	now := s.now()
@@ -155,7 +165,7 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 		}
 
 		// Tags are fully replaced, like the text: removing one is removing it from the list.
-		if tagsCambian {
+		if tagsCambian || categoryCambia {
 			if err := s.categories.ReplaceTags(tx, ticket.ID, tags, ticket.CategoryID, ticket.RequestType, actor.ID); err != nil {
 				return err
 			}
@@ -207,49 +217,47 @@ func (s *Service) Update(number string, input UpdateInput, actor auth.Identity) 
 	return updated.Ticket, nil
 }
 
-// tagsOfCatalog normalizes the arriving list and checks that it exists.
-//
-// **The catalog is curated** (decision 84): **only the Administrator introduces tag names**. Whoever
-// is not **chooses from the ones that exist**, so a tag that is not in the catalog is rejected instead
-// of being born on its own when written. It is what the person in charge asked for: tagging is Support's and Development's job,
-// but the catalog is maintained by the Administrator. It lives here because the two doors that change
-// tags use it —the full edition and the tags-only `PATCH`—, and both must apply the same
-// rule.
-func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, categoryID *int64, requestType string) ([]string, error) {
+// tagsOfCatalog normalizes the arriving list and checks that every tag belongs to the ticket's
+// category. Tags are never created from a ticket.
+func (s *Service) tagsOfCatalog(tags []string, actor auth.Identity, categoryID *int64) ([]string, error) {
+	_ = actor
+
 	normalizadas, err := NormalizeTags(tags)
 	if err != nil {
 		return nil, err
 	}
-
-	if actor.Role == auth.RoleAdministrator {
+	if len(normalizadas) == 0 {
 		return normalizadas, nil
 	}
-
-	allowDevelopment := requestType == "development" || actor.Role == auth.RoleDevelopment
+	if categoryID == nil {
+		return nil, ErrTagDesconocida
+	}
 
 	for _, tag := range normalizadas {
-		var found repositories.TicketTagName
-		var err error
-
-		if categoryID != nil {
-			found, err = s.categories.TagNameByNormalized(tag, categoryID)
-		}
-		if categoryID == nil || errors.Is(err, repositories.ErrTagNotFound) {
-			found, err = s.categories.TagNameByNormalized(tag, nil)
-		}
-		if err != nil {
+		if _, err := s.categories.TagNameByNormalized(tag, categoryID); err != nil {
 			if errors.Is(err, repositories.ErrTagNotFound) {
 				return nil, ErrTagDesconocida
 			}
-
 			return nil, err
-		}
-		if found.DevelopmentOnly && !allowDevelopment {
-			return nil, ErrTagDesconocida
 		}
 	}
 
 	return normalizadas, nil
+}
+
+// tagsOfTheCategory keeps only the tags that exist in the new category. It is used when a ticket
+// changes category so that no tag remains attached to the wrong classification.
+func (s *Service) tagsOfTheCategory(tags []string, category *repositories.TicketCategory) []string {
+	if category == nil {
+		return nil
+	}
+	kept := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		if _, err := s.categories.TagNameByNormalized(tag, &category.ID); err == nil {
+			kept = append(kept, tag)
+		}
+	}
+	return kept
 }
 
 // tagsEqual compares two tag lists **regardless of order**: `TagsByTicket` returns them
@@ -320,7 +328,7 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 		}
 	}
 
-	tags, err = s.tagsOfCatalog(tags, actor, main.CategoryID, main.RequestType)
+	tags, err = s.tagsOfCatalog(tags, actor, main.CategoryID)
 	if err != nil {
 		return Ticket{}, err
 	}

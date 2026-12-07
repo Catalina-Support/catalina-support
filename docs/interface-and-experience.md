@@ -541,56 +541,28 @@ here: nothing that competes with the data.
 | `resuelto` | Soft green: done, pending closure |
 | `cerrado` | Muted grey: out of sight |
 
-### 6.2 The themes: eight, and only the colours change
+### 6.2 The themes: twenty, and only the colours change
 
 The shape of the controls **never changes**: a button is the same button in all themes. What
-changes is the palette. That is what makes eight themes not eight different interfaces.
+changes is the palette. That is what makes twenty themes not twenty different interfaces.
 
 | | How many | What they are |
 | --- | --- | --- |
-| **Light** | 3 | Three fixed light palettes |
-| **Dark** | 3 | Three fixed dark palettes |
-| **Customisable** | 1 light and 1 dark | **The primary colour** is changed: the institutional one, to the taste of whoever administers |
+| **Light** | 10 | Light palettes, including the high-contrast one |
+| **Dark** | 10 | Dark palettes, including the high-contrast one |
+| **Factory** | 2 | `light` and `dark`, with fixed accents; they follow the system until someone chooses |
 
-- **How it is implemented**: colours are **CSS variables** (`--color-primario`, `--color-fondo`,
-  `--color-texto`, the state colours…). A theme is a set of values for those variables, and
-  no component knows which theme is active. Adding a ninth theme is writing nine lines.
-- **The two customisable ones are the defaults.** A new installation starts with the customisable theme
-  **light or dark according to what the operating system asks for**, always with the institutional
-  colour: so the first thing everyone sees is the house's face, without anyone having to
-  configure anything.
-- **The primary colour is set by the administrator**, and only by them: it is the institution's colour, and if each
-  person changed it, it would stop being so. What each person can change is **the theme**, choosing
-  among the eight from the header.
-- **Choosing is optional**: whoever touches nothing keeps the installation's. Each person's choice
-  is remembered **in their browser**, which is the simple thing: no need to touch the database or
-  add a profile screen.
-- Each theme's palette has to **pass the contrast** of section 8, including the state
-  colours. A beautiful theme that cannot be read does not enter.
-
-**How it is implemented today** (2026-09-23, with what is built):
-
-- **An attribute on the `html` element**: `data-theme="claro"`, `data-theme="oscuro"` or **none**,
-  which is “follow the system”. The palettes are written **once** with CSS's `light-dark()`
-  function and the attribute only changes `color-scheme`: so there are not two colour lists that can
-  become unsynchronised, and adding a new palette is a few lines, as the table above says.
-- **The choice is remembered in the browser** (`localStorage`), which is the simple thing and what is already
-  decided: it does not touch the database or need a profile screen.
-- **The theme is applied by our code, never by a `script` written in `index.html`**: the production
-  CSP is `script-src 'self'`, without `'unsafe-inline'`, so an inline script **would not
-  work in production** and widening the CSP for this would be trading security for convenience. It is
-  applied before the application starts, from `main.ts`.
-- **The switch shows two options: light and dark. Nothing more.** **“Automatic” is neither shown nor
-  chosen** (owner's decision, 2026-09-23): following the system is **not having chosen**, which is the
-  factory state, and that is why a third option is not needed, which would also be the only way to
-  go back. As long as nobody touches anything, the switch **shows checked what is being seen**
-  —light or dark according to the system—, not an option that does not exist; as soon as someone chooses, they keep
-  what they chose and the system stops governing. If the system changes with the page open and nobody
-  has chosen, the application changes with it, without reloading.
-- **The six fixed palettes** arrive with the complete shell, when their names and
-  colours are approved. As long as the shell header does not exist, the switch lives **next to the language one**.
-- **The factory palette follows the operating system** until someone chooses something else, which is
-  decision 5 of the record.
+- The palettes are CSS variable sets; no component knows which theme is active.
+- The two factory themes are the defaults. Until someone chooses, they follow the operating system.
+- The chooser is a **modal**: light and dark groups, each option with a sample of its colours.
+- **Selecting an option previews it live**, without closing the modal. **Cancel**, Escape or the
+  close button restore the previous theme. **Select** confirms and remembers the choice.
+- The choice lives **in the browser** (`localStorage`); it does not touch the database.
+- The theme is applied from `main.ts` before the application starts, never by an inline script:
+  the production CSP is `script-src 'self'`, without `'unsafe-inline'`.
+- **“Automatic” is neither shown nor chosen**: following the system is **not having chosen**.
+- The **institutional colour control no longer exists**. Every theme carries its own fixed accent.
+- Each palette must pass the contrast requirements of section 8, including state colours.
 
 ### 6.4 The brand: the logo and the installation name
 
@@ -1236,9 +1208,8 @@ attachments, double views and visible errors. Spanish and English are checked in
 
 The review covers spacing, alignment, hierarchy, legibility, cut-offs, overflows, responsive
 adaptation, visible focus, keyboard navigation, accessible names, semantics, contrast and touch
-areas according to the applicable criteria of **WCAG 2.2 AA**. The eight themes keep their automated
+areas according to the applicable criteria of **WCAG 2.2 AA**. The twenty themes keep their automated
 contrast test; the factory light and dark themes also receive the detailed visual journey.
-The six fixed themes are checked through their variables and common tests.
 
 ### 18.2 Inventory and priority
 
@@ -1506,23 +1477,17 @@ to the trigger and closes with Escape. The text remains translated and specifies
 All modal footers are aligned to the right; when there is a cancel action it sits to the left of the
 action that confirms the modal.
 
-### 25.3 Theme and colour in step 1
+### 25.3 Theme in step 1
 
-Next to the language selector appears the same complete selector as the shell: eight themes grouped into
-light and dark. It changes the interface immediately and saves the preference in the browser through
-`ThemeService`; no preference is added to the installation nor an “Automatic” option.
-
-The same block incorporates the institutional colour control from Settings: free selector, hexadecimal
-value and preview resolved by the backend. The change is seen before saving. Name, language
-and colour are saved together when pressing **Next**. Changing the theme keeps the chosen colour; only the
-two factory themes use that accent, while the six fixed themes keep their palette.
+Next to the language selector appears the same theme control as the shell. It opens the modal with
+the twenty themes grouped into light and dark, previews the selected palette live, and remembers the
+choice in the browser. There is no “Automatic” option and no institutional colour control: step 1
+saves the name and the language only.
 
 ### 25.4 Tests and scope
 
-The tests cover absence of `confirm()`, opening, cancellation and confirmation of the dialog in the
-eight themes; focus, Escape and ES/EN texts; selection and memory of the eight themes; preview and
-persistence of the colour when advancing; preservation of the colour when changing theme; and presentation on PC
-and mobile.
+The tests cover opening, cancellation and confirmation of the theme modal, live preview, focus,
+Escape, ES/EN texts, selection and memory of the twenty themes, and presentation on PC and mobile.
 
 The eight palettes, the accessible derivation of the colour, the logo limits, the model
 catalogue, the permissions and production do not change. The owner chose 1A, 2A and 3A for confirmations and theme, and

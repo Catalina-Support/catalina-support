@@ -46,14 +46,6 @@ export interface Brand {
    * already needs the zone.
    */
   readonly timeZone: string;
-  readonly primaryColor: string;
-  readonly colors: {
-    readonly light: string;
-    readonly dark: string;
-    readonly onLight: string;
-    readonly onDark: string;
-    readonly isDefault: boolean;
-  };
   readonly logo: {
     readonly light: { readonly filled: boolean };
     readonly dark: { readonly filled: boolean };
@@ -189,7 +181,6 @@ export class BrandService implements OnDestroy {
     try {
       const brand = await firstValueFrom(this.http.get<Brand>('/api/settings/brand'));
       this.brandCurrent.set(brand);
-      this.applyColor(brand);
       this.applyFavicon(brand);
       this.applyManifest(brand);
       if (brand.language) {
@@ -291,39 +282,11 @@ export class BrandService implements OnDestroy {
   }
 
   /**
-   * Asks the backend how that color would look, **without saving it**.
-   *
-   * The preview is resolved by the backend on purpose: the rule for what is readable and what is not
-   * is a single one, and keeping a copy in the frontend is the sure way for them to disagree some day.
-   * It returns **the whole brand**, which is what the screen reads to paint the preview.
-   */
-  async previewColor(value: string): Promise<Brand> {
-    return firstValueFrom(
-      this.http.get<Brand>(`/api/settings/brand?color=${encodeURIComponent(value)}`),
-    );
-  }
-
-  /**
    * Reads the brand again: this makes the new name and logo visible **without a reload**, as soon as
    * the administrator saves.
    */
   async reload(): Promise<void> {
     await this.load();
-  }
-
-  /**
-   * Sets the institutional color in the theme variables.
-   *
-   * The backend sends four values —light, dark and the text on top of each— because the administrator
-   * chooses **one** color and it must be resolved for both themes without breaking contrast.
-   */
-  private applyColor(brand: Brand): void {
-    const root = document.documentElement.style;
-
-    root.setProperty('--institucional-claro', brand.colors.light);
-    root.setProperty('--institucional-oscuro', brand.colors.dark);
-    root.setProperty('--institucional-texto-claro', brand.colors.onLight);
-    root.setProperty('--institucional-texto-oscuro', brand.colors.onDark);
   }
 
   /**
@@ -342,7 +305,7 @@ export class BrandService implements OnDestroy {
 
     const name = pwaName(brand.language, brand.environmentDevelopment === true);
     this.setMeta('apple-mobile-web-app-title', name);
-    this.setMeta('theme-color', brand.colors.light);
+    this.setMeta('theme-color', '#1d4ed8');
     document.documentElement.lang = pwaLanguage(brand.language);
 
     let apple = document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
@@ -351,7 +314,8 @@ export class BrandService implements OnDestroy {
       apple.rel = 'apple-touch-icon';
       document.head.append(apple);
     }
-    const hasCustom = brand.logo.siteIcon.filled || brand.logo.light.filled || brand.logo.dark.filled;
+    const hasCustom =
+      brand.logo.siteIcon.filled || brand.logo.light.filled || brand.logo.dark.filled;
     if (hasCustom && brand.siteIconRaster === true) {
       const stamp = brand.logoVersion ? `&v=${encodeURIComponent(brand.logoVersion)}` : '';
       apple.href = `/api/settings/brand/site-icon?size=180${stamp}`;

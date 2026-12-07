@@ -5,6 +5,8 @@ import {
   THEMES,
   FACTORY_THEMES,
   FIXED_THEMES,
+  LIGHT_THEMES,
+  DARK_THEMES,
   ThemeService,
 } from './theme.service';
 
@@ -123,13 +125,15 @@ describe('ThemeService', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('all eight themes are applied, and each one sets its attribute', () => {
+  it('all twenty themes are applied, and each one sets its attribute', () => {
     systemFalso = system(false);
     const theme = TestBed.inject(ThemeService);
 
-    expect(THEMES).toHaveLength(8);
+    expect(THEMES).toHaveLength(20);
+    expect(LIGHT_THEMES).toHaveLength(10);
+    expect(DARK_THEMES).toHaveLength(10);
     expect(FACTORY_THEMES).toEqual(['light', 'dark']);
-    expect(FIXED_THEMES).toHaveLength(6);
+    expect(FIXED_THEMES).toHaveLength(18);
     // None is called "automatic": following the system means not having chosen.
     expect(THEMES).not.toContain('sistema');
 
@@ -139,6 +143,21 @@ describe('ThemeService', () => {
       expect(theme.theme()).toBe(cualquiera);
       expect(theme.itDecidesTheSystem()).toBe(false);
     }
+  });
+
+  it('previews without saving and restores the real theme when cancelled', () => {
+    systemFalso = system(false);
+    const theme = TestBed.inject(ThemeService);
+    theme.change('light');
+
+    theme.preview('contrast-dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('contrast-dark');
+    expect(theme.theme()).toBe('contrast-dark');
+    expect(theme.isDark()).toBe(true);
+
+    theme.clearPreview();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(theme.theme()).toBe('light');
   });
 
   it('does not trust a saved theme that does not exist', () => {

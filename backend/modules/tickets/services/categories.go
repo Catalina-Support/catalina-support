@@ -46,10 +46,6 @@ type Catalog interface {
 	CreateSubcategory(subcategory repositories.TicketSubcategory) (repositories.TicketSubcategory, error)
 	UpdateSubcategory(subcategory repositories.TicketSubcategory) error
 	CountActiveSubcategories(categoryID int64) (int64, error)
-	ListTags(prefijo string, limit int, allowDevelopment bool) ([]repositories.TagWithAccount, error)
-	// ListAllTags is the entire catalog, without a limit and by name: it is the maintenance listing, not the
-	// suggestions one (docs/modules/tickets.md, decision 72).
-	ListAllTags() ([]repositories.TagWithAccount, error)
 	ListCategoryTags(categoryID int64) ([]repositories.TagWithAccount, error)
 	CountCategoryTags(categoryID int64) (int64, error)
 	TagsByTicket(ticketID int64) ([]string, error)
@@ -98,11 +94,10 @@ type SubcategoryWithCount struct {
 
 // TagCount is a tag with how many tickets carry it.
 type TagCount struct {
-	ID              int64
-	Tag             string
-	Tickets         int64
-	DevelopmentOnly bool
-	CategoryID      *int64
+	ID         int64
+	Tag        string
+	Tickets    int64
+	CategoryID *int64
 }
 
 // acentos removes accents and the ñ. It is done with a table and not with Unicode normalization —which
@@ -562,17 +557,6 @@ func (s *Service) subcategoryToTicket(category repositories.TicketCategory, id *
 	return &subcategory, nil
 }
 
-// Tags returns the global tag catalog. Without `catalogCompleto` they are the suggestions: at most
-// ten, by usage, to offer while typing. With it, the whole catalog by name, including the tags no
-// ticket carries, because they have to be viewable to be maintained.
-func (s *Service) Tags(q string, catalogCompleto bool) ([]TagCount, error) {
-	filas, err := s.filasOfTags(q, catalogCompleto)
-	if err != nil {
-		return nil, err
-	}
-	return toTagCounts(filas), nil
-}
-
 // CategoryTags returns the tags that belong to one development category.
 func (s *Service) CategoryTags(categoryID int64) ([]TagCount, error) {
 	filas, err := s.categories.ListCategoryTags(categoryID)
@@ -586,65 +570,17 @@ func toTagCounts(filas []repositories.TagWithAccount) []TagCount {
 	tags := make([]TagCount, 0, len(filas))
 	for _, fila := range filas {
 		tags = append(tags, TagCount{
-			ID:              fila.ID,
-			Tag:             fila.Tag,
-			Tickets:         fila.Tickets,
-			DevelopmentOnly: fila.DevelopmentOnly,
-			CategoryID:      fila.CategoryID,
+			ID:         fila.ID,
+			Tag:        fila.Tag,
+			Tickets:    fila.Tickets,
+			CategoryID: fila.CategoryID,
 		})
 	}
 	return tags
 }
 
-func (s *Service) filasOfTags(q string, catalogCompleto bool) ([]repositories.TagWithAccount, error) {
-	if catalogCompleto {
-		return s.categories.ListAllTags()
-	}
-
-	var prefijo string
-	if strings.TrimSpace(q) != "" {
-		normalizada, err := NormalizeTag(q)
-		if err != nil {
-			return []repositories.TagWithAccount{}, nil
-		}
-		prefijo = normalizada
-	}
-
-	return s.categories.ListTags(prefijo, MaxTagsSugeridas, true)
-}
-
-// CreateTag creates a global tag in the catalog, even if no ticket carries it.
-func (s *Service) CreateTag(name string, developmentOnly bool, actor auth.Identity) (TagCount, error) {
-	if !canMantenerTheCatalog(actor) {
-		return TagCount{}, ErrTagForbidden
-	}
-
-	normalizada, err := NormalizeTag(name)
-	if err != nil {
-		return TagCount{}, err
-	}
-
-	if _, err := s.categories.TagNameByNormalized(normalizada, nil); err == nil {
-		return TagCount{}, ErrTagDuplicate
-	} else if !errors.Is(err, repositories.ErrTagNotFound) {
-		return TagCount{}, err
-	}
-
-	created, err := s.categories.CreateTagName(repositories.TicketTagName{
-		Tag:             normalizada,
-		Normalized:      normalizada,
-		DevelopmentOnly: developmentOnly,
-		CreatedByID:     creadorOfCatalog(actor),
-	})
-	if err != nil {
-		return TagCount{}, err
-	}
-
-	return TagCount{ID: created.ID, Tag: created.Tag, DevelopmentOnly: created.DevelopmentOnly}, nil
-}
-
 // CreateCategoryTag creates a tag that belongs to one development category.
-func (s *Service) CreateCategoryTag(categoryID int64, name string, developmentOnly bool, actor auth.Identity) (TagCount, error) {
+func (s *Service) CreateCategoryTag(categoryID int64, name string, actor auth.Identity) (TagCount, error) {
 	if !canMantenerTheCatalog(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
@@ -669,22 +605,21 @@ func (s *Service) CreateCategoryTag(categoryID int64, name string, developmentOn
 	}
 
 	created, err := s.categories.CreateTagName(repositories.TicketTagName{
-		Tag:             normalizada,
-		Normalized:      normalizada,
-		CategoryID:      &categoryID,
-		DevelopmentOnly: developmentOnly,
-		CreatedByID:     creadorOfCatalog(actor),
+		Tag:         normalizada,
+		Normalized:  normalizada,
+		CategoryID:  &categoryID,
+		CreatedByID: creadorOfCatalog(actor),
 	})
 	if err != nil {
 		return TagCount{}, err
 	}
 
-	return TagCount{ID: created.ID, Tag: created.Tag, DevelopmentOnly: created.DevelopmentOnly, CategoryID: created.CategoryID}, nil
+	return TagCount{ID: created.ID, Tag: created.Tag, CategoryID: created.CategoryID}, nil
 }
 
-// UpdateTag renames a tag and sets its development mark. The name applies to every ticket that
-// carries it, because the ticket only stores the foreign key.
-func (s *Service) UpdateTag(id int64, name string, developmentOnly bool, actor auth.Identity) (TagCount, error) {
+// UpdateTag renames a tag. The name applies to every ticket that carries it, because the ticket
+// only stores the foreign key.
+func (s *Service) UpdateTag(id int64, name string, actor auth.Identity) (TagCount, error) {
 	if !canMantenerTheCatalog(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
@@ -711,7 +646,6 @@ func (s *Service) UpdateTag(id int64, name string, developmentOnly bool, actor a
 
 	current.Tag = normalizada
 	current.Normalized = normalizada
-	current.DevelopmentOnly = developmentOnly
 	if err := s.categories.UpdateTagName(current); err != nil {
 		return TagCount{}, err
 	}
@@ -721,7 +655,7 @@ func (s *Service) UpdateTag(id int64, name string, developmentOnly bool, actor a
 		return TagCount{}, err
 	}
 
-	return TagCount{ID: current.ID, Tag: current.Tag, Tickets: total, DevelopmentOnly: current.DevelopmentOnly, CategoryID: current.CategoryID}, nil
+	return TagCount{ID: current.ID, Tag: current.Tag, Tickets: total, CategoryID: current.CategoryID}, nil
 }
 
 // DeleteTag retires a tag from the catalog and removes it from all its tickets.
@@ -737,6 +671,7 @@ func (s *Service) DeleteTag(id int64, actor auth.Identity) error {
 
 	return s.categories.DeleteTagName(tag.ID)
 }
+
 // categoryToTicket validates the category that arrives when creating or editing a ticket: **mandatory**, from the
 // catalog, and active. The three keys are different on purpose, because they are three different things: you did not
 // set it, it does not exist, or it is retired (decisions 65 and 66).

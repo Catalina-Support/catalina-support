@@ -19,8 +19,7 @@ type InstallationSettings struct {
 	SettingsVersion int64  `gorm:"column:settings_version"`
 	// EntryMethod is **the entry method: one at a time** (`local`, `ad` or `keycloak`). The other
 	// two are off, and it can be changed when needed (docs/modules/settings.md, 5.8).
-	EntryMethod  string `gorm:"column:entry_method"`
-	PrimaryColor string `gorm:"column:primary_color"`
+	EntryMethod string `gorm:"column:entry_method"`
 	// InstallationName is **the installation name**: the institution, the company or the team.
 	// It is what is shown where it used to say "Catalina Support" (docs/modules/settings.md).
 	InstallationName string `gorm:"column:installation_name"`

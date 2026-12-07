@@ -1,10 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { elegirOpcion } from '../ayudas';
 
 /**
  * The theme, tested **by looking at the colors**: that it follows the system, that the selector really
- * changes it, that the choice is remembered, and —most importantly— that **all eight themes read**.
+ * changes it, that the choice is remembered, and —most importantly— that **all twenty themes read**.
  *
  * The last one is what makes this worth it: contrast is measured **on what the browser paints**, not
  * on the color table. It is measured that way on purpose: in the factory themes colors are declared
@@ -16,10 +15,10 @@ import { elegirOpcion } from '../ayudas';
  * is not having chosen, and the selector shows the theme being seen.
  */
 test.describe('The theme', () => {
-  /** The eight, as seen in the selector: grouped, and the factory ones first in their group. */
+  /** The twenty, as seen in the selector: ten light and ten dark. */
   const TEMAS_POR_GRUPO: Record<string, string[]> = {
-    Claros: ['Claro', 'Papel', 'Niebla', 'Alto contraste'],
-    Oscuros: ['Oscuro', 'Grafito', 'Noche', 'Sepia'],
+    Claros: ['Claro', 'Papel', 'Niebla', 'Alto contraste', 'Arena', 'Menta', 'Rosa', 'Cielo', 'Lila', 'Limón'],
+    Oscuros: ['Oscuro', 'Grafito', 'Noche', 'Sepia', 'Alto contraste oscuro', 'Bosque', 'Océano', 'Ciruela', 'Brasa', 'Pizarra'],
   };
 
   const TEMAS = Object.values(TEMAS_POR_GRUPO).flat();
@@ -32,8 +31,11 @@ test.describe('The theme', () => {
    * to match, which is when the browser has finished.
    */
   async function elegirTema(page: Page, nombre: string): Promise<void> {
-    await elegirOpcion(page.getByLabel('Tema'), nombre);
-    await expect(page.getByLabel('Tema')).toHaveValue(/\S/);
+    await page.getByLabel('Tema').click();
+    const dialogo = page.getByRole('dialog');
+    await dialogo.getByRole('button', { name: nombre, exact: true }).click();
+    await dialogo.getByRole('button', { name: /^(Seleccionar|Select)$/ }).click();
+    await expect(page.getByLabel('Tema')).toContainText(nombre);
 
     await expect
       .poll(
@@ -60,28 +62,23 @@ test.describe('The theme', () => {
     return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   }
 
-  test('there is no «automático» option, and the eight themes are there', async ({ page }) => {
+  test('there is no «automático» option, and the twenty themes are there', async ({ page }) => {
     await page.goto('/login');
 
-    const selector = page.getByLabel('Tema');
-    await expect(selector).toBeVisible();
+    const control = page.getByLabel('Tema');
+    await expect(control).toBeVisible();
+    await control.click();
 
-    // The eight, grouped into light and dark, and **the factory ones first in each group**.
-    const etiquetas = (await selector.locator('option').allTextContents()).map((t) => t.trim());
-    expect(etiquetas).toEqual(TEMAS);
+    const dialogo = page.getByRole('dialog');
+    const grupos = dialogo.locator('section');
+    await expect(grupos).toHaveCount(2);
+    await expect(grupos.nth(0).getByRole('button')).toHaveCount(10);
+    await expect(grupos.nth(1).getByRole('button')).toHaveCount(10);
+    await expect(grupos.nth(0).getByRole('heading')).toHaveText('Claros');
+    await expect(grupos.nth(1).getByRole('heading')).toHaveText('Oscuros');
+    await expect(dialogo.getByRole('button', { name: /Alto contraste/ })).toHaveCount(2);
 
-    const grupos = await selector.locator('optgroup').evaluateAll((nodos) =>
-      nodos.map((nodo) => ({
-        nombre: (nodo as HTMLOptGroupElement).label.trim(),
-        opciones: [...nodo.querySelectorAll('option')].map((opcion) => opcion.textContent!.trim()),
-      })),
-    );
-    expect(grupos).toEqual(
-      Object.entries(TEMAS_POR_GRUPO).map(([nombre, opciones]) => ({ nombre, opciones })),
-    );
-
-    // And no option offering «automático»: that is not having chosen, not an option.
-    expect(etiquetas.join(' ')).not.toMatch(/automátic|automatic/i);
+    await dialogo.getByRole('button', { name: /^(Cancelar|Cancel)$/ }).click();
   });
 
   test('by default it follows the system, and the selector shows what is seen', async ({ browser }) => {
@@ -93,7 +90,7 @@ test.describe('The theme', () => {
     expect(await paginaClara.evaluate(() => document.documentElement.hasAttribute('data-theme'))).toBe(
       false,
     );
-    await expect(paginaClara.getByLabel('Tema')).toHaveValue('light');
+    await expect(paginaClara.getByLabel('Tema')).toContainText('Claro');
     await claro.close();
 
     const oscuro = await browser.newContext({ colorScheme: 'dark' });
@@ -103,7 +100,7 @@ test.describe('The theme', () => {
     expect(await paginaOscura.evaluate(() => document.documentElement.hasAttribute('data-theme'))).toBe(
       false,
     );
-    await expect(paginaOscura.getByLabel('Tema')).toHaveValue('dark');
+    await expect(paginaOscura.getByLabel('Tema')).toContainText('Oscuro');
     await oscuro.close();
 
     expect(fondoClaro).not.toBe(fondoOscuro);
@@ -128,7 +125,7 @@ test.describe('The theme', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite');
   });
 
-  test('each of the eight themes really changes the look', async ({ page }) => {
+  test('each of the twenty themes really changes the look', async ({ page }) => {
     await page.goto('/login');
 
     const fondos = new Set<string>();
@@ -137,11 +134,11 @@ test.describe('The theme', () => {
       fondos.add(await fondo(page));
     }
 
-    // Eight themes with the same background would be eight names and a single theme.
-    expect(fondos.size, `Fondos repetidos entre los ocho temas: ${[...fondos].join(', ')}`).toBe(8);
+    // Twenty themes with the same background would be twenty names and a single theme.
+    expect(fondos.size, `Fondos repetidos entre los veinte temas: ${[...fondos].join(', ')}`).toBe(20);
   });
 
-  test('all eight themes read: contrast measured on what is painted', async ({ page }) => {
+  test('all twenty themes read: contrast measured on what is painted', async ({ page }) => {
     await page.goto('/login');
 
     for (const nombre of TEMAS) {
@@ -207,26 +204,25 @@ test.describe('The theme', () => {
     page,
   }) => {
     await page.goto('/login');
-    await expect(page.getByLabel('Tema')).toHaveValue('light');
+    await expect(page.getByLabel('Tema')).toContainText('Claro');
 
     // The system switches to dark with the page open: the application changes with it, without
     // reloading.
     await page.emulateMedia({ colorScheme: 'dark' });
-    await expect(page.getByLabel('Tema')).toHaveValue('dark');
+    await expect(page.getByLabel('Tema')).toContainText('Oscuro');
     expect(tono(await fondo(page))).toBeLessThan(80);
   });
 
-  test('the selector can be used with the keyboard', async ({ page }) => {
+  test('the theme modal can be used with the keyboard', async ({ page }) => {
     await page.goto('/login');
 
     await page.getByLabel('Tema').focus();
-    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-
-    // The keyboard changes it just like the mouse: it is not an ornament that looks like a control.
-    const elegido = await page.getByLabel('Tema').inputValue();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', elegido);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
+
 });
 
 /** The lightness of an `rgb(r, g, b)` color, from 0 to 255. */

@@ -54,15 +54,7 @@ export const EN: Texts = {
     iconoSubido: 'Icon uploaded. It is already shown in the browser tab.',
     iconoQuitado: 'The icon is back to the light-theme logo.',
     restaurarIcono: 'Restore light logo',
-    colorElegido: 'Colour',
-    guardarMarca: 'Save the brand',
     guardando: 'Saving…',
-    descartar: 'Discard',
-    marcaGuardada: 'The brand has been saved.',
-    ejemploBoton: 'A sample button',
-    ejemploTexto: 'and some text next to it, to see how it all looks.',
-    colorResuelto: 'On light themes it becomes',
-    colorResueltoOscuro: 'and on dark ones',
     idioma: 'The installation language',
     idiomaAyuda:
       'The language of the whole installation: interface, dates, emails, and AI-generated text.',
@@ -357,17 +349,13 @@ export const EN: Texts = {
   },
 
   tags: {
-    globalTitle: 'Global tags',
-    globalDescription: 'Offered on every ticket; those marked as development are hidden from the main Incident ticket.',
     categoryTitle: 'Category tags',
-    categoryDescription: 'Only offered when the ticket has this category.',
-    development: 'Development',
+    categoryDescription: 'Only offered on categories marked as system.',
     create: 'Create',
     save: 'Save',
     cancel: 'Cancel',
     edit: 'Edit',
     delete: 'Retire',
-    empty: 'There are no global tags yet.',
     emptyCategory: 'This category has no tags yet.',
     created: 'Tag created.',
     updated: 'Tag updated.',
@@ -1157,6 +1145,21 @@ export const EN: Texts = {
     graphite: 'Graphite',
     night: 'Night',
     sepia: 'Sepia',
+    sand: 'Sand',
+    mint: 'Mint',
+    rose: 'Rose',
+    sky: 'Sky',
+    lilac: 'Lilac',
+    lemon: 'Lemon',
+    contrastDark: 'Dark high contrast',
+    forest: 'Forest',
+    ocean: 'Ocean',
+    plum: 'Plum',
+    ember: 'Ember',
+    slate: 'Slate',
+    elegir: 'Choose theme',
+    seleccionar: 'Select',
+    altoContraste: 'High contrast',
     claros: 'Light',
     oscuros: 'Dark',
   },
@@ -1279,7 +1282,8 @@ export const EN: Texts = {
       'The translation changed HTML or a marker. Correct that template manually.',
     'settings.language.reviewRequired':
       'Review all seventeen templates before applying the language.',
-    'settings.language.locked': 'The language is fixed when the installation is completed and cannot be changed.',
+    'settings.language.locked':
+      'The language is fixed when the installation is completed and cannot be changed.',
     'tickets.mention.notAllowed': 'You cannot mention anyone in this ticket.',
 
     'auth.invalidCredentials': 'The email address or the password is not correct.',
@@ -1309,8 +1313,6 @@ export const EN: Texts = {
 
     'settings.name.tooLong': 'The name cannot be longer than 60 characters.',
     'settings.language.unknown': 'That language does not exist.',
-    'settings.primaryColor.invalid':
-      'That colour does not work: it has to be a hexadecimal colour, like #1d4ed8.',
     'settings.numberPrefix.invalid':
       'The prefix must be 2 to 8 characters, uppercase letters and digits.',
     'settings.assignment.unknown': 'That way of handing out tickets does not exist.',
@@ -1474,6 +1476,7 @@ export const EN: Texts = {
     'tickets.tag.required': 'Write something for the tag: it cannot be empty.',
     // The field itself stops it, but if something arrives from another door it is said all the same.
     'tickets.tag.tooLong': 'A tag cannot be longer than 32 characters.',
+    'tickets.tag.categoryRequired': 'The tag must belong to a system category.',
 
     'mail.template.notFound': 'That template does not exist.',
     'mail.template.unknownKey': 'That is not one of the seventeen emails.',

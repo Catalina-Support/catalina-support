@@ -365,64 +365,44 @@ func (c *TicketController) SubcategoryState(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// Tags returns the catalog tags. Without `q`, the most used; with `q`, those that start with what
-// is typed; and with **`all=1`, the entire catalog by name**, which is what the maintenance
-// screen needs to also see those that no ticket carries. **It includes those that nobody carries**,
-// with `tickets: 0` (docs/modules/tickets.md, decision 72).
+// Tags returns the tags of one category. A global catalog no longer exists.
 func (c *TicketController) Tags(w http.ResponseWriter, r *http.Request) {
-	if raw := r.URL.Query().Get("categoryId"); raw != "" {
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if err != nil {
-			httpx.WriteError(w, http.StatusNotFound, "tickets.category.notFound")
-			return
-		}
-		tags, err := c.service.CategoryTags(id)
-		if err != nil {
-			c.fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusOK, dtos.NewTagsResponse(tags))
+	raw := r.URL.Query().Get("categoryId")
+	if raw == "" {
+		httpx.WriteJSON(w, http.StatusOK, dtos.NewTagsResponse(nil))
 		return
 	}
 
-	catalogCompleto := r.URL.Query().Get("all") == "1"
-
-	tags, err := c.service.Tags(r.URL.Query().Get("q"), catalogCompleto)
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "tickets.category.notFound")
+		return
+	}
+	tags, err := c.service.CategoryTags(id)
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
-
 	httpx.WriteJSON(w, http.StatusOK, dtos.NewTagsResponse(tags))
 }
 
-// CreateTag creates a tag in the catalog: Support and the Administrator.
-//
-// **It is not needed to use it** —writing it in a ticket creates it—, but it is what allows leaving it
-// set and correcting it later (docs/modules/tickets.md, decision 72).
+// CreateTag creates a tag in a system category. A tag can no longer be global.
 func (c *TicketController) CreateTag(w http.ResponseWriter, r *http.Request) {
 	var input dtos.TagRequest
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
-
-	if input.CategoryID != nil {
-		tag, err := c.service.CreateCategoryTag(*input.CategoryID, input.Tag, input.DevelopmentOnly, auth.MustFromContext(r.Context()))
-		if err != nil {
-			c.fail(w, err)
-			return
-		}
-		httpx.WriteJSON(w, http.StatusCreated, dtos.TagEnvelope{Tag: dtos.NewTagResponse(tag)})
+	if input.CategoryID == nil {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.tag.categoryRequired")
 		return
 	}
 
-	tag, err := c.service.CreateTag(input.Tag, input.DevelopmentOnly, auth.MustFromContext(r.Context()))
+	tag, err := c.service.CreateCategoryTag(*input.CategoryID, input.Tag, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return
 	}
-
 	httpx.WriteJSON(w, http.StatusCreated, dtos.TagEnvelope{Tag: dtos.NewTagResponse(tag)})
 }
 
@@ -443,7 +423,6 @@ func (c *TicketController) RenameTag(w http.ResponseWriter, r *http.Request) {
 	tag, err := c.service.UpdateTag(
 		id,
 		input.Tag,
-		input.DevelopmentOnly,
 		auth.MustFromContext(r.Context()),
 	)
 	if err != nil {
@@ -495,7 +474,7 @@ func (c *TicketController) CreateCategoryTag(w http.ResponseWriter, r *http.Requ
 		httpx.WriteError(w, http.StatusBadRequest, KeyInternal)
 		return
 	}
-	tag, err := c.service.CreateCategoryTag(id, input.Tag, input.DevelopmentOnly, auth.MustFromContext(r.Context()))
+	tag, err := c.service.CreateCategoryTag(id, input.Tag, auth.MustFromContext(r.Context()))
 	if err != nil {
 		c.fail(w, err)
 		return

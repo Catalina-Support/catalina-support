@@ -61,7 +61,6 @@ export interface InstallationState {
   readonly aiRequired: boolean;
   readonly name: string;
   readonly language: string;
-  readonly primaryColor: string;
   readonly entryMethod: string;
   readonly timeZone: string;
   readonly publicAppUrl: string;
@@ -84,7 +83,6 @@ const WITHOUT_RESPONSE: InstallationState = {
   aiRequired: false,
   name: '',
   language: 'es',
-  primaryColor: '#1d4ed8',
   entryMethod: 'local',
   timeZone: 'UTC',
   publicAppUrl: '',
@@ -132,7 +130,6 @@ const WITHOUT_RESPONSE: InstallationState = {
 export interface Step1 {
   readonly name: string;
   readonly language: string;
-  readonly primaryColor: string;
 }
 
 export interface Step2 {
@@ -316,9 +313,7 @@ export class SetupService {
 
   /** Seals the installation: this is what stops the wizard from appearing again. */
   async finish(): Promise<InstallationState> {
-    const state = await firstValueFrom(
-      this.http.post<InstallationState>('/api/setup/finish', {}),
-    );
+    const state = await firstValueFrom(this.http.post<InstallationState>('/api/setup/finish', {}));
 
     return this.adopt(state);
   }
