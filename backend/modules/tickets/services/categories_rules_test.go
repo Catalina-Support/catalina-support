@@ -88,8 +88,8 @@ func TestDevelopmentRequiresADevelopmentCategory(t *testing.T) {
 	if _, err := service.categoryForRequest("development", pointer(2)); err != nil {
 		t.Fatalf("development rejected a development category: %v", err)
 	}
-	if _, err := service.categoryForRequest("incident", pointer(2)); !errors.Is(err, ErrCategoryDevelopment) {
-		t.Fatalf("incident accepted a development category: %v", err)
+	if _, err := service.categoryForRequest("incident", pointer(2)); err != nil {
+		t.Fatalf("incident rejected a development category: %v", err)
 	}
 
 	if _, err := service.CreateTag("mejora", false, administrator); err != nil {

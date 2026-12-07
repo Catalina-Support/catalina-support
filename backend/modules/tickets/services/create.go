@@ -451,7 +451,7 @@ func idOf(account *auth.Account) *int64 {
 }
 
 // categoryForRequest resolves the category chosen by the requester. Development only accepts a
-// category with the development mark; a main Incident only accepts one without it.
+// category with the development mark; a main Incident accepts any active category.
 func (s *Service) categoryForRequest(kind string, categoryID *int64) (repositories.TicketCategory, error) {
 	if categoryID == nil {
 		return repositories.TicketCategory{}, ErrCategoryRequired
@@ -463,9 +463,6 @@ func (s *Service) categoryForRequest(kind string, categoryID *int64) (repositori
 	}
 
 	if kind == "development" && !category.DevelopmentOnly {
-		return repositories.TicketCategory{}, ErrCategoryDevelopment
-	}
-	if kind != "development" && category.DevelopmentOnly {
 		return repositories.TicketCategory{}, ErrCategoryDevelopment
 	}
 

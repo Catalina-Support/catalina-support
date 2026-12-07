@@ -342,11 +342,7 @@ export class TicketPage implements OnInit, OnDestroy {
       },
       ...this.categories()
         .filter((c) =>
-          c.active
-            ? this.reclassifyType() === 'development'
-              ? c.developmentOnly === true
-              : c.developmentOnly !== true
-            : false,
+          c.active && (this.reclassifyType() !== 'development' || c.developmentOnly === true),
         )
         .map((c) => ({ value: String(c.id), label: c.name, group: this.t().tickets.categoria })),
     ];

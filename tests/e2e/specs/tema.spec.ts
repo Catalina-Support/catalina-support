@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { elegirOpcion } from '../ayudas';
+
 /**
  * The theme, tested **by looking at the colors**: that it follows the system, that the selector really
  * changes it, that the choice is remembered, and —most importantly— that **all eight themes read**.
@@ -30,7 +32,7 @@ test.describe('The theme', () => {
    * to match, which is when the browser has finished.
    */
   async function elegirTema(page: Page, nombre: string): Promise<void> {
-    await page.getByLabel('Tema').selectOption({ label: nombre });
+    await elegirOpcion(page.getByLabel('Tema'), nombre);
     await expect(page.getByLabel('Tema')).toHaveValue(/\S/);
 
     await expect

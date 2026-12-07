@@ -110,7 +110,11 @@ describe('ActionsOfTicket', () => {
   }
 
   /** Mounts the dropdown with that ticket and that role. */
-  function montar(ticket: Ticket, role: string, closureBlocked = false): ComponentFixture<ActionsOfTicket> {
+  function montar(
+    ticket: Ticket,
+    role: string,
+    closureBlocked = false,
+  ): ComponentFixture<ActionsOfTicket> {
     user.set({
       id: 1,
       name: 'María',
@@ -149,14 +153,60 @@ describe('ActionsOfTicket', () => {
   }
 
   /** Chooses a status as the browser would. */
-  function choose(fixture: ComponentFixture<ActionsOfTicket>, state: string): HTMLSelectElement {
+  function choose(
+    fixture: ComponentFixture<ActionsOfTicket>,
+    state: string,
+  ): HTMLSelectElement | null {
     const host = fixture.nativeElement as HTMLElement;
-    const select = selector(host);
-    select.value = state;
-    select.dispatchEvent(new Event('change'));
+    const select = host.querySelector<HTMLSelectElement>('select');
+
+    if (select) {
+      select.value = state;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      return select;
+    }
+
+    const button = host.querySelector<HTMLButtonElement>('app-select button');
+    expect(button).toBeTruthy();
+    button!.click();
     fixture.detectChanges();
 
-    return select;
+    const option = [...host.querySelectorAll<HTMLButtonElement>('dialog [role="option"]')].find(
+      (candidate) => candidate.dataset['value'] === state,
+    );
+    expect(option).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+
+    clickTextOneOf(host, ['Seleccionar', 'Select']);
+    fixture.detectChanges();
+    return null;
+  }
+
+  /** Reads the options of the modal selector, then closes it without applying anything. */
+  function statesInModal(fixture: ComponentFixture<ActionsOfTicket>): string[] {
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector<HTMLButtonElement>('app-select button');
+    expect(button).toBeTruthy();
+    button!.click();
+    fixture.detectChanges();
+
+    const states = [...host.querySelectorAll<HTMLButtonElement>('dialog [role="option"]')]
+      .map((option) => option.dataset['value'] ?? '')
+      .filter((value) => !value.startsWith('actual:'));
+
+    clickTextOneOf(host, ['Cancelar', 'Cancel']);
+    fixture.detectChanges();
+    return states;
+  }
+
+  function clickTextOneOf(host: HTMLElement, texts: readonly string[]): void {
+    const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find((candidate) =>
+      texts.includes(candidate.textContent?.trim() ?? ''),
+    );
+    expect(button).toBeTruthy();
+    button!.click();
   }
 
   /** Writes in the window's text area. */
@@ -202,17 +252,18 @@ describe('ActionsOfTicket', () => {
   });
 
   it('once the main ticket is underway, waiting, escalated, resolved, and closed appear', () => {
-    const host = montar(IN_PROGRESS, 'support').nativeElement as HTMLElement;
+    const fixture = montar(IN_PROGRESS, 'support');
+    const host = fixture.nativeElement as HTMLElement;
 
-    expect(states(host)).toEqual(['waiting', 'escalated', 'resolved', 'closed']);
+    expect(statesInModal(fixture)).toEqual(['waiting', 'escalated', 'resolved', 'closed']);
     // Starting is no longer there: you do not start twice what is already in progress.
     expect(states(host)).not.toContain('in_progress');
   });
 
   it('Support can return a waiting main ticket to in progress', () => {
-    const host = montar({ ...IN_PROGRESS, state: 'waiting' }, 'support').nativeElement as HTMLElement;
+    const fixture = montar({ ...IN_PROGRESS, state: 'waiting' }, 'support');
 
-    expect(states(host)).toEqual(['in_progress', 'escalated', 'resolved', 'closed']);
+    expect(statesInModal(fixture)).toEqual(['in_progress', 'escalated', 'resolved', 'closed']);
   });
 
   it('Development, on an internal ticket underway, sees the statuses of its work', () => {
@@ -252,7 +303,8 @@ describe('ActionsOfTicket', () => {
   });
 
   it('Development reopens a resolved internal ticket without touching the main one', () => {
-    const host = montar({ ...INTERNAL, state: 'resolved' }, 'development').nativeElement as HTMLElement;
+    const host = montar({ ...INTERNAL, state: 'resolved' }, 'development')
+      .nativeElement as HTMLElement;
 
     expect(states(host)).toEqual(['in_progress']);
   });
@@ -309,12 +361,10 @@ describe('ActionsOfTicket', () => {
     const fixture = montar(IN_PROGRESS, 'support');
     const host = fixture.nativeElement as HTMLElement;
 
-    const select = choose(fixture, 'waiting');
+    choose(fixture, 'waiting');
 
-    // **It returns to its place**: it does not keep showing the last chosen status. The current status
-    // option is always the first.
-    expect(select.selectedIndex).toBe(0);
-    expect(select.value).not.toBe('waiting');
+    // **It returns to its place**: it does not keep showing the last chosen status.
+    expect(host.querySelector('app-select button')?.textContent).toContain('En progreso');
 
     // And **a single window** comes out, with its title and **no field at all**: "On hold" only confirms
     // (decision 88). The only status that asks for text is "Closed", with the closing comment.
@@ -347,7 +397,9 @@ describe('ActionsOfTicket', () => {
     await esperar();
     fixture.detectChanges();
 
-    expect(TestBed.inject(ToastService).message()?.text).toBe('Ticket escalado. Se ha avisado a Desarrollo.');
+    expect(TestBed.inject(ToastService).message()?.text).toBe(
+      'Ticket escalado. Se ha avisado a Desarrollo.',
+    );
   });
 
   it('closed does not allow confirming without a comment and warns about it', async () => {
@@ -426,12 +478,19 @@ describe('ActionsOfTicket', () => {
     const fixture = montar(IN_PROGRESS, 'support');
     const host = fixture.nativeElement as HTMLElement;
 
-    const select = selector(host);
-    select.value = select.options[0].value;
-    select.dispatchEvent(new Event('change'));
+    const button = host.querySelector<HTMLButtonElement>('app-select button');
+    button!.click();
     fixture.detectChanges();
 
-    expect(host.querySelector<HTMLDialogElement>('dialog')?.open).toBe(false);
+    const current = [...host.querySelectorAll<HTMLButtonElement>('dialog [role="option"]')].find(
+      (option) => option.dataset['value']?.startsWith('actual:'),
+    );
+    current!.click();
+    fixture.detectChanges();
+    clickTextOneOf(host, ['Seleccionar', 'Select']);
+    fixture.detectChanges();
+
+    expect(host.querySelector<HTMLDialogElement>('dialog')?.open).not.toBe(true);
     http.expectNone('/api/tickets/CS-2026-0001/state');
   });
 });

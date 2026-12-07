@@ -23,7 +23,7 @@ internal work.
 
 | Ticket | Categories offered |
 | --- | --- |
-| Main Incident | Only categories without the development mark |
+| Main Incident | All active categories, whether or not they have the development mark |
 | Development | Only categories with the development mark |
 | Internal | Inherits the main ticket's category; Development may correct it |
 
