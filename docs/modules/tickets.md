@@ -871,6 +871,7 @@ saying different things.
 | --- | --- | --- |
 | `GET /api/tickets` | Queue and lists. Filters: `type`, `state`, `q` (text or number), **`mine`** (only mine), and pagination | According to the matrix: each one sees what corresponds to them |
 | `POST /api/tickets` | Creates a main ticket. `requesterEmail` optional, to create it on behalf of another | User, Support, Development |
+| `GET /api/tickets/requesters?q=...&origin=local\|ad\|keycloak` | Read-only requester search: local accounts, AD people or Keycloak users | Support and Development |
 | `GET /api/tickets/assignees` | Who can be the assignee of each ticket type | Support, Development, and Administrator |
 | `GET /api/tickets/{number}` | Detail, with comments, attachments, and history | Whoever can see it |
 | `POST /api/tickets/{number}/comments` | Comments. **The body may be empty**: its files are uploaded later, so here it is not known whether they will arrive (decision 41) | Whoever can comment |
@@ -1941,75 +1942,71 @@ nor a ticket without `requester_id`. The ticket model does not change.
 
 ### 35.2 Contract
 
-- **Only Support** can send `requesterEmail`; the current rule does not change. Creation adds
-  `requesterName` and `requesterLastName`, which are only used when the account does not exist.
-- **The account exists and is active**: it is used as is. The written names are ignored.
-- **The account does not exist and the method is local**: a `usuario` account is created, origin `local`, active,
-  **without a password and without a registration email**. It does not receive access to the platform; it serves to identify
-  the requester and receive the ticket notices. Access can be given later from Users.
-  `requesterName` and `requesterLastName` are mandatory.
-- **The account does not exist and the method is AD**: the person is searched in the directory by their email.
+- **Support and Development** can send `requesterEmail` and `requesterOrigin`; the latter selects
+  `local`, `ad` or `keycloak` for a new requester. Creation adds `requesterName` and
+  `requesterLastName`. The screen searches through
+  `GET /api/tickets/requesters?q=...&origin=local|ad|keycloak`; local searches help desk accounts,
+  AD and Keycloak only read their source. The creation fields are shown only for local.
+- **The account exists and is active**: it is used as is. The written names and origin are ignored.
+- **The account does not exist and the origin is local**: a `usuario` account is created, origin `local`, active,
+  without a password. The person receives the invitation email with the password link, so the account is
+  announced and can enter. `requesterName` and `requesterLastName` are mandatory.
+- **The account does not exist and the origin is AD**: the person is searched in the directory by their email.
   If they are there, they are created or linked with the directory data, origin `ad`, without a local password and with
   the `usuario` role; the form names do not replace those of the directory. If they are not there, it is
   rejected with `tickets.requester.notInDirectory` and **neither the ticket nor the account is created**.
-- **The account does not exist and the method is Keycloak**: there is no people search in the realm, so
-  it is rejected with `tickets.requester.accountRequired` and it is indicated that the person must exist in
-  Keycloak or sign in once. A local account that could not enter through that method is not created.
+- **The account does not exist and the origin is Keycloak**: the email is looked up in the realm through the
+  Keycloak Admin API. Only if the user exists and is enabled is the `usuario` account created from the
+  realm data; if not, it is rejected with `tickets.requester.notInKeycloak` or `tickets.requester.inactive`.
+  The Keycloak client must have a service account allowed to view users.
 - **The account exists but is deactivated**: it is rejected with `tickets.requester.inactive`; it is not
   reactivated from ticket creation.
 - **The account and the ticket go together**: if the account cannot be created or linked, the ticket is not numbered nor
   saved. If the ticket fails afterwards, the account created in that attempt is preserved and can
   be reused; no half-done ticket is left.
-- **No registration email is sent** to the locally created requester. The ticket notices remain
-  as always: the requester receives the emails of their ticket and can reply when
-  they have access.
-- **If the account is created from AD**, in addition to the ticket, the new email
-  `auth.accountCreated` is sent to the person —"Your account has been created in the help desk; sign in with your organization
-  account"—. It carries no password link or token. If the email fails, the ticket and the account
-  remain created and the failure is recorded in the log.
+- **Every new requester receives an account notice**: the local account receives the invitation email
+  with the password link; AD and Keycloak accounts receive `auth.accountCreated`. The account and ticket
+  remain created if the email fails, and the failure is recorded in the log.
 - The creation response carries `requesterCreated` and `requesterNotified` so that the screen can
-  say what happened: account created for the ticket (without access) or account created from AD with its
-  email sent.
+  say what happened: account created for the ticket with its notice sent.
 - Shift dispatch, assignment, notices, transitions, and the internal ticket card do not change. The internal ticket continues to show the main ticket requester and the developer as
   assignee.
 
 ### 35.3 Interface
 
-The Support creation form keeps "Who is the ticket for?" and adds **First name** and
-**Last name** below the email, with a help text saying what will happen:
+The Support/Development creation form keeps "Who is the ticket for?" as an optional button. The modal
+starts with the **origin**, which decides the rest of the form:
 
-- if the account exists, the existing one is used;
-- if it does not exist and the installation signs in with local accounts, it is created only for the ticket and **does not receive
-  access**;
-- if the installation signs in with AD, the person must be in the directory;
-- if it signs in with Keycloak, the account must already exist in the realm.
+- **Local**: search over help desk accounts, then name, last names and email for a new account;
+- **AD**: read-only directory search and results; the person is selected, not typed;
+- **Keycloak**: read-only realm search and results; the person is selected, not typed.
 
-The name fields are not required on the screen so as not to prevent the case of an account that already
-exists; the backend requires them only when it has to create the local account. The error returns with its
+The same origin/identity component is used by the **New account** dialog in Users, with the role block
+below it. The name and email fields exist only for Local; AD and Keycloak take them from their origin.
+The creation email is sent for every new account. The error returns with its
 key and is read in the form notice.
 
-When the account is created, the ticket says so when opened: "Account created for the ticket" if it was
-local, or "Account created from the directory; the notice has been sent" if it was AD and the email went out.
-If the email fails, the notice says so without undoing the creation. The notice travels in the module service
+When the account is created, the ticket says so when opened: "Account created for the ticket" and the
+notice has been sent. If the email fails, the notice says so without undoing the creation. The notice travels in the module service
 and is consumed only once; it is not passed through the URL.
 
 ### 35.4 Verification
 
-- Service: local account created without a password, without a registration email, and with the `usuario` role; the ticket
-  remains with that account as requester and with Support as creator.
+- Service: local account created without a password, with the invitation email, and with the `usuario`
+  role; the ticket remains with that account as requester and with Support as creator.
 - Service: existing active account is reused; inactive account is rejected; AD found creates or
-  links with the directory data; AD not found and Keycloak not found reject without
-  creating a ticket.
+  links with the directory data and checks its enabled state; Keycloak found/enabled creates from the
+  realm data; AD/Keycloak not found or inactive reject without creating a ticket.
 - Service: if first name or last name is missing in local creation, it is rejected before numbering the ticket.
 - Interface: Support creates a ticket for a new email and the card shows that person as
   requester and Support in "Opened by".
-- Interface: with AD, the journey uses a person from the directory; with Keycloak, the attempt with an
-  unknown email shows the error key and creates nothing.
-- Email: the account created from AD receives `auth.accountCreated` once, without a password
-  link; an existing or linked account does not receive it.
+- Interface: with AD, the journey uses a person from the directory; with Keycloak, the search returns
+  active users and an unknown or inactive email can be neither selected nor created.
+- Email: local receives the invitation link; AD and Keycloak receive `auth.accountCreated` once; an
+  existing or linked account does not receive it again.
 - Interface: after creating a local or AD account, creation navigates to the ticket and the notice appears there,
   once.
-- The 260 frontend tests, the boundaries, the build, the ticket, user, and mail service tests,
+- The 300 frontend tests, the boundaries, the build, the ticket, user, and mail service tests,
   and the interface journey on PC and mobile passed. The `v1.0` migration
   left the 28 template rows in the isolated database.
 
@@ -2080,9 +2077,9 @@ and is consumed only once; it is not passed through the URL.
 > translated as "En curso", the same as `en progreso`, and looked like a duplicate movement. Now the
 > user reads "moved the ticket to the technical team", with no internal jargon.
 >
-> **Proposal of 2026-10-30, approved, implemented, and verified.** Section 35 allows Support to create a ticket on behalf of a
-> person without an account, creating the account in the same submission. The local account is born without access; with AD
-> the person is required to exist in the directory. Permissions for the other roles and the
+> **Proposal of 2026-10-30, approved, implemented, and verified.** Section 35 allows Support and Development to create a ticket on behalf of a
+> person without an account, creating the account in the same submission. The local account receives an invitation; with AD
+> or Keycloak the person is required to exist and be active in the origin. Permissions for the other roles and the
 > ticket model do not change.
 >
 > **Correction approved, implemented, and verified on 2026-10-30.** Section 34 corrects the

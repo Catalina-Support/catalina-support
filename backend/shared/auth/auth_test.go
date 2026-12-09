@@ -225,12 +225,12 @@ func TestRoleCatalogIsClosed(t *testing.T) {
 
 	for _, inventado := range []string{"", "admin", "Administrador", "superusuario"} {
 		if RoleIsValid(inventado) {
-			t.Fatalf("%q no es uno de los tres papeles operativos", inventado)
+			t.Fatalf("%q no es uno de los cuatro papeles válidos", inventado)
 		}
 	}
 
-	if len(Roles()) != 3 {
-		t.Fatalf("hay %d papeles operativos y deben ser tres", len(Roles()))
+	if len(Roles()) != 4 {
+		t.Fatalf("hay %d papeles válidos y deben ser cuatro", len(Roles()))
 	}
 }
 

@@ -89,6 +89,19 @@ type DirectoryAccount struct {
 	Email      string
 	Name       string
 	LastName   string
+	// Active is whether the external account is enabled. Nil means the source did not report it;
+	// callers then treat the account as usable.
+	Active *bool
+}
+
+// RequesterCandidate is a person who can be chosen as a ticket requester before the account exists.
+// Local candidates come from the database; AD and Keycloak candidates come from a read-only lookup.
+type RequesterCandidate struct {
+	Email    string
+	Name     string
+	LastName string
+	Origin   string
+	Username string
 }
 
 // Identity is the account reduced to what is stored in the request context: without the password
@@ -134,4 +147,6 @@ var (
 	ErrRequesterNotInDirectory = errors.New("el solicitante no está en el directorio")
 	ErrRequesterAccountExists  = errors.New("el solicitante necesita una cuenta que ya exista")
 	ErrRequesterDirectoryDown  = errors.New("no se puede comprobar el directorio del solicitante")
+	ErrRequesterNotInKeycloak  = errors.New("el solicitante no está en Keycloak")
+	ErrRequesterKeycloakDown   = errors.New("no se puede comprobar Keycloak")
 )

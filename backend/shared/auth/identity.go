@@ -11,8 +11,8 @@ import (
 	"errors"
 )
 
-// The three operational roles. Administrator remains as the factory and legacy technical identity.
-// New roles are neither created nor are permissions edited from the application, so they are constants and not a table.
+// The four roles. Administrator is also a pure account role: it can create further Administrators,
+// but it does not handle tickets.
 const (
 	RoleUser          = "user"
 	RoleSupport       = "support"
@@ -20,12 +20,12 @@ const (
 	RoleAdministrator = "administrator"
 )
 
-// Roles returns the three operational roles, to validate what comes from outside.
+// Roles returns the roles that can be assigned to an account and validated from outside.
 func Roles() []string {
-	return []string{RoleUser, RoleSupport, RoleDevelopment}
+	return []string{RoleUser, RoleSupport, RoleDevelopment, RoleAdministrator}
 }
 
-// RoleIsValid reports whether the role is one of the three operational roles.
+// RoleIsValid reports whether the role is one of the assignable roles.
 func RoleIsValid(role string) bool {
 	for _, known := range Roles() {
 		if role == known {

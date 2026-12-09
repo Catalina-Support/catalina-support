@@ -153,17 +153,10 @@ func (s *Service) resolveKindOfCreation(pedido string, actor auth.Identity) (rep
 	}
 
 	switch actor.Role {
-	case auth.RoleUser:
-		// Can open any of the active flows.
-	case auth.RoleSupport:
-		if elegido.Code != "incident" {
-			return repositories.TicketType{}, ErrForbidden
-		}
-	case auth.RoleDevelopment:
-		if elegido.Code != "development" {
-			return repositories.TicketType{}, ErrForbidden
-		}
+	case auth.RoleUser, auth.RoleSupport, auth.RoleDevelopment:
+		// Every operational role can open an active Incident or Development ticket.
 	default:
+		// The pure Administrator watches tickets; it does not create them.
 		return repositories.TicketType{}, ErrForbidden
 	}
 	return elegido, nil

@@ -116,7 +116,7 @@ export const routes: Routes = [
             // also removes, can see it. **It goes before `tickets/:number`**: otherwise, `categories` would be read as a
             // ticket number and the detail would answer "that ticket does not exist".
             path: 'tickets/categories',
-            canActivate: [withRole('administrator')],
+            canActivate: [withRole('administrator', 'development')],
             loadComponent: () =>
               import('./modules/tickets/categories-page').then((m) => m.CategoriesPage),
           },

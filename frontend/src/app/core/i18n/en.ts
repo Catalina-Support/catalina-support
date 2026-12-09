@@ -349,6 +349,7 @@ export const EN: Texts = {
   },
 
   tags: {
+    title: 'Tags',
     categoryTitle: 'Category tags',
     categoryDescription: 'Only offered on categories marked as system.',
     create: 'Create',
@@ -863,11 +864,25 @@ export const EN: Texts = {
     campoDescripcionJustificacion: 'Description/Justification',
     archivoRechazado: 'These files were not added:',
     paraQuien: 'Who is the ticket for?',
-    paraQuienAyuda: 'Support can create a ticket on behalf of someone else.',
+    paraQuienAyuda: 'Support and Development can create a ticket on behalf of someone else.',
+    origenSolicitante: 'Requester origin',
+    origenSolicitanteAyuda:
+      'Only used when the person does not exist. Local creates the account in this database; Active Directory and Keycloak check that the person exists and is active before creating it here.',
+    origenBaseDeDatos: 'Local',
+    origenActiveDirectory: 'Active Directory',
+    origenKeycloak: 'Keycloak',
+    quitarSolicitante: 'Remove requester',
+    buscarSolicitante: 'Search for a person',
+    buscarSolicitanteAyuda:
+      'Type at least three characters. Local searches help desk accounts; Active Directory and Keycloak search people in that origin.',
+    sinSolicitante: 'No person was found with that text.',
+    crearSolicitante: 'Create an account for the requester',
+    usarSolicitante: 'Use this requester',
+    solicitanteCorreo: 'Requester email',
     solicitanteNombre: 'First name',
     solicitanteApellidos: 'Last name',
     solicitanteNombreAyuda:
-      'Only if the person has no account. With Active Directory they come from the directory.',
+      'Only if the person has no account. With Active Directory or Keycloak they come from their origin.',
     cuentaCreadaLocal:
       'Account created for the ticket. The person has no access until it is granted from Users.',
     cuentaCreadaAvisada: 'Account created from the directory. The notice has been emailed.',
@@ -1193,7 +1208,6 @@ export const EN: Texts = {
     // installation would be left with nobody able to change the method back**.
     comoAdministrador: 'Sign in as administrator',
     cuentaDeFabrica: 'The factory account password lives in the installation settings.',
-    codigoFuente: 'Source code and license',
   },
 
   olvido: {
@@ -1420,7 +1434,8 @@ export const EN: Texts = {
     'tickets.comment.notFound': 'That comment does not exist.',
     'tickets.assignee.unknown': 'That person cannot be the assignee of this ticket.',
     'tickets.requester.unknown': 'That person does not exist or is deactivated.',
-    'tickets.requester.notAllowed': 'Only Support can create a ticket on behalf of someone else.',
+    'tickets.requester.notAllowed':
+      'Only Support and Development can create a ticket on behalf of someone else.',
     'tickets.requester.emailInvalid': 'The requester email is not valid.',
     'tickets.requester.nameRequired':
       'The first name and last name are required to create the requester account.',
@@ -1431,6 +1446,10 @@ export const EN: Texts = {
       'With Keycloak the account must already exist in the realm or the person must sign in once.',
     'tickets.requester.directoryUnavailable':
       'The directory could not be checked. Try again when it is available.',
+    'tickets.requester.notInKeycloak':
+      'That person does not exist or is not active in Keycloak, so the account cannot be created.',
+    'tickets.requester.keycloakUnavailable':
+      'Keycloak could not be checked. Review the configuration or try again.',
     'tickets.attachment.extension': 'That kind of file is not allowed.',
     'tickets.attachment.tooBig': 'That file is too heavy: the maximum is 25 MB.',
     'tickets.attachment.invalid': 'The file could not be read.',
@@ -1454,11 +1473,12 @@ export const EN: Texts = {
     'tickets.category.linkedToSystem': 'This category belongs to a system. Manage it from Systems.',
     'tickets.category.lastActive':
       'The last active category cannot be retired: the catalogue cannot be left with none.',
-    'tickets.tag.forbidden': 'Only the Administrator can retire a tag.',
+    'tickets.tag.forbidden': 'You do not have permission to manage tags.',
+    'tickets.tag.inUse': 'This tag has tickets: only the Administrator can retire it.',
     'tickets.tag.duplicate': 'That tag already exists.',
     'tickets.cierre.sinComentario': 'To close the ticket you have to say why.',
     'tickets.etiqueta.desconocida':
-      'That tag is not in the catalogue. Only the Administrator can create new tags.',
+      'That tag is not in the catalogue. Create it from the category tag management.',
     'tickets.tag.notFound': 'That tag does not exist.',
     'tickets.category.forbidden': 'Only an Administrator can retire or put back a category.',
     'tickets.subcategory.required':

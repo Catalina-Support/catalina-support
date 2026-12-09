@@ -11,7 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { BrandService } from '../../core/services/brand.service';
@@ -90,7 +90,7 @@ const STATES_OF_NAVIGATION = new Map<string, StateOfNavigation>();
  */
 @Component({
   selector: 'app-inbox-page',
-  imports: [Notice, Button, Field, Switch, Dialog, Status, Icon],
+  imports: [Notice, Button, Field, Switch, Dialog, Status, Icon, RouterLink],
   templateUrl: './inbox-page.html',
 })
 export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
@@ -392,6 +392,14 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
     for (const ticket of page.tickets) {
       if (ticket.sla) this.slaObservedAt.set(ticket.number, moment);
     }
+  }
+
+  /**
+   * Saves the list state before a real link navigates. Ctrl/Cmd/middle click keep the browser's
+   * native new-tab behavior; only normal navigation uses the row handler.
+   */
+  protected prepareLink(ticket: Ticket): void {
+    this.saveStateOfNavigation();
   }
 
   /** Opens the ticket detail, keeping filters, page and position for the return. */

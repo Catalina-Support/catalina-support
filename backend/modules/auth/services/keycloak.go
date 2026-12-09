@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +28,10 @@ type Keycloak interface {
 	AuthURL(state string) (string, error)
 	// Exchange redeems the return code and returns the person, already as a directory account.
 	Exchange(code string) (auth.DirectoryAccount, error)
+	// FindUser checks whether the email exists in the realm and returns its enabled state.
+	FindUser(email string) (auth.DirectoryAccount, bool, error)
+	// SearchUsers searches the realm by name, username or email. It is read-only.
+	SearchUsers(query string, limit int) ([]auth.DirectoryAccount, error)
 }
 
 // The two failures of the OIDC path. They are separated because they are answered differently: one is
@@ -41,6 +46,8 @@ var (
 	// ErrOIDCNotConfigured: this installation has no Keycloak. The screen does not offer the button,
 	// so reaching here means typing the address by hand.
 	ErrOIDCNotConfigured = errors.New("esta instalación no tiene keycloak")
+	// ErrOIDCUserNotFound: the email is not registered in the realm.
+	ErrOIDCUserNotFound = errors.New("la cuenta no existe en Keycloak")
 )
 
 // waitTime is how long Keycloak is waited for. Generous for the exchange —it carries a person's
@@ -381,4 +388,167 @@ func (o *OIDC) internal(endpoint string) string {
 	target.Path = strings.TrimRight(target.Path, "/") + strings.TrimPrefix(u.Path, strings.TrimRight(public.Path, "/"))
 	target.RawQuery = u.RawQuery
 	return target.String()
+}
+
+// KeycloakUser is the part of the Admin API user representation that the help desk needs.
+type KeycloakUser struct {
+	ID        string `json:"id"`
+	Username  string `json:"username"`
+	Email     string `json:"email"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	Enabled   bool   `json:"enabled"`
+}
+
+// FindUser looks up an email through the Keycloak Admin API. The confidential client must have a
+// service account allowed to view users.
+func (o *OIDC) FindUser(email string) (auth.DirectoryAccount, bool, error) {
+	email = strings.TrimSpace(strings.ToLower(email))
+	if email == "" {
+		return auth.DirectoryAccount{}, false, ErrOIDCUserNotFound
+	}
+	if !o.cfg.Configured() {
+		return auth.DirectoryAccount{}, false, ErrOIDCNotConfigured
+	}
+	documento, err := o.documento()
+	if err != nil {
+		return auth.DirectoryAccount{}, false, err
+	}
+	token, err := o.adminToken(documento.TokenEndpoint)
+	if err != nil {
+		return auth.DirectoryAccount{}, false, err
+	}
+	admin, err := o.adminUsersURL(url.Values{"email": {email}, "exact": {"true"}})
+	if err != nil {
+		return auth.DirectoryAccount{}, false, err
+	}
+	peticion, err := http.NewRequest(http.MethodGet, admin, nil)
+	if err != nil {
+		return auth.DirectoryAccount{}, false, ErrOIDCUnavailable
+	}
+	peticion.Header.Set("Authorization", "Bearer "+token)
+	peticion.Header.Set("Accept", "application/json")
+	response, err := o.client.Do(peticion)
+	if err != nil {
+		return auth.DirectoryAccount{}, false, ErrOIDCUnavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return auth.DirectoryAccount{}, false, ErrOIDCUnavailable
+	}
+	var users []KeycloakUser
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&users); err != nil {
+		return auth.DirectoryAccount{}, false, ErrOIDCUnavailable
+	}
+	for _, user := range users {
+		if strings.EqualFold(user.Email, email) {
+			active := user.Enabled
+			return auth.DirectoryAccount{Origin: auth.OriginKeycloak, ExternalID: user.ID,
+				Username: user.Username, Email: user.Email, Name: user.FirstName,
+				LastName: user.LastName, Active: &active}, active, nil
+		}
+	}
+	return auth.DirectoryAccount{}, false, ErrOIDCUserNotFound
+}
+
+// adminToken obtains a service-account token for the Admin API.
+func (o *OIDC) adminToken(endpoint string) (string, error) {
+	form := url.Values{
+		"grant_type":    {"client_credentials"},
+		"client_id":     {o.cfg.ClientID},
+		"client_secret": {o.cfg.ClientSecret},
+	}
+	peticion, err := http.NewRequest(http.MethodPost, o.internal(endpoint), strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", ErrOIDCUnavailable
+	}
+	peticion.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response, err := o.client.Do(peticion)
+	if err != nil {
+		return "", ErrOIDCUnavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return "", ErrOIDCUnavailable
+	}
+	var answer struct {
+		AccessToken string `json:"access_token"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&answer); err != nil || answer.AccessToken == "" {
+		return "", ErrOIDCUnavailable
+	}
+	return answer.AccessToken, nil
+}
+
+// SearchUsers searches the realm through the Admin API. It only reads users.
+func (o *OIDC) SearchUsers(query string, limit int) ([]auth.DirectoryAccount, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return []auth.DirectoryAccount{}, nil
+	}
+	if !o.cfg.Configured() {
+		return nil, ErrOIDCNotConfigured
+	}
+	if limit < 1 || limit > 50 {
+		limit = 10
+	}
+	documento, err := o.documento()
+	if err != nil {
+		return nil, err
+	}
+	token, err := o.adminToken(documento.TokenEndpoint)
+	if err != nil {
+		return nil, err
+	}
+	admin, err := o.adminUsersURL(url.Values{
+		"search": {query},
+		"max":    {strconv.Itoa(limit)},
+	})
+	if err != nil {
+		return nil, err
+	}
+	peticion, err := http.NewRequest(http.MethodGet, admin, nil)
+	if err != nil {
+		return nil, ErrOIDCUnavailable
+	}
+	peticion.Header.Set("Authorization", "Bearer "+token)
+	peticion.Header.Set("Accept", "application/json")
+	response, err := o.client.Do(peticion)
+	if err != nil {
+		return nil, ErrOIDCUnavailable
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, ErrOIDCUnavailable
+	}
+	var users []KeycloakUser
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&users); err != nil {
+		return nil, ErrOIDCUnavailable
+	}
+	people := make([]auth.DirectoryAccount, 0, len(users))
+	for i := range users {
+		user := users[i]
+		active := user.Enabled
+		people = append(people, auth.DirectoryAccount{
+			Origin: auth.OriginKeycloak, ExternalID: user.ID, Username: user.Username,
+			Email: user.Email, Name: user.FirstName, LastName: user.LastName, Active: &active,
+		})
+	}
+	return people, nil
+}
+
+// adminUsersURL converts the realm issuer into the Admin API users endpoint.
+func (o *OIDC) adminUsersURL(query url.Values) (string, error) {
+	base := o.cfg.InternalIssuer
+	if base == "" {
+		base = o.cfg.Issuer
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme == "" || u.Host == "" || !strings.Contains(u.Path, "/realms/") {
+		return "", ErrOIDCUnavailable
+	}
+	u.Path = strings.Replace(u.Path, "/realms/", "/admin/realms/", 1)
+	u.Path = strings.TrimRight(u.Path, "/") + "/users"
+	u.RawQuery = query.Encode()
+	return u.String(), nil
 }
