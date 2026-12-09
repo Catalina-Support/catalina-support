@@ -319,7 +319,7 @@ changes is what each one can do inside, not the screen.
 | **The Administrator list** | `/tickets` | Administrator | **Tickets** |
 | Creation | `/tickets/new` | User, Support and Development | — (it is entered from the inbox button) |
 | Detail | `/tickets/{numero}` | Whoever can see it | — |
-| **Categorías** | `/tickets/categories` | Support (consults the catalogue) and Administrator (maintains it) | **Categorías** |
+| **Categorías** | `/tickets/categories` | Support (consults the catalogue), Development (tags-only) and Administrator (maintains it) | **Categorías** / **Etiquetas** |
 | The prefix and dispatch | `/settings` | Administrator | **Settings** |
 
 - **A single list screen with different names**: it is the role that decides what is seen inside. The name is the only thing that changes.
@@ -3017,3 +3017,31 @@ at `y: 0–59`, closed, and returned on reload.
 > scripts**). The switch has **two options, light and dark**: **“automatic” is neither shown
 > nor selectable**, because following the system is not having chosen. The six fixed palettes remain for the
 > complete shell, when their names and colours are approved.
+
+## 54. Version 1.2: ticket creation, requester origins and new tabs
+
+> **As-built on 2026-12-09.**
+
+- **Support and Development can create Incident and Development tickets.** The type selector offers
+  both active request types; the pure Administrator cannot create tickets.
+- **Support and Development can create a ticket on behalf of another user.** The requester is
+  optional. Choosing one opens a modal whose **first field is the origin**. Local shows a local
+  account search and its name/last names/email fields. Active Directory and Keycloak show only a
+  read-only search and their results; they never create users in those systems. The origin/identity
+  block is the same component used by the New account form in Users.
+- **Local** creates the account in the database and sends its invitation; **Active Directory** and
+  **Keycloak** check that the person exists and is active in the origin before creating the help desk
+  account. They never create users in the external system.
+- **The Administrator role is assignable as a pure account role.** The interface calls it
+  **Administrator**, and the user list, record and filters accept it. A pure Administrator does not
+  create or handle tickets.
+- **Development may open the Categories module in tags-only mode.** It sees only system categories and
+  their tags; category and subcategory maintenance remains Administrator-only.
+- Development may create, rename and retire empty tags. A tag that is carried by tickets can only be
+  retired by an Administrator. The API enforces the rule with `409 tickets.tag.inUse`.
+- The screen title is **Tags/Etiquetas** for Development and **Categories/Categorías** for the
+  Administrator.
+- Ticket numbers and subjects are real links to the ticket detail. The command palette also uses
+  real links. Ctrl+click, Cmd+click, middle click and the browser’s “Open in a new tab” therefore
+  work without changing the normal same-tab behaviour.
+- Normal row clicks keep the in-app navigation; controls such as checkboxes never open a ticket.

@@ -208,6 +208,13 @@ func canMantenerTheCatalog(actor auth.Identity) bool {
 	return actor.IsAdministrator()
 }
 
+// canManageTags: **the Administrator and Development maintain the tag catalogue** (version 1.1).
+// Categories and subcategories remain Administrator-only. A tag that already has tickets can only
+// be retired by the Administrator; that data-dependent rule lives in DeleteTag.
+func canManageTags(actor auth.Identity) bool {
+	return actor.IsAdministrator() || actor.Role == auth.RoleDevelopment
+}
+
 // Categories returns the catalog with its ticket count.
 //
 // **Anyone who has logged in sees it** —creating a ticket needs the categories—, but retired ones
@@ -581,7 +588,7 @@ func toTagCounts(filas []repositories.TagWithAccount) []TagCount {
 
 // CreateCategoryTag creates a tag that belongs to one development category.
 func (s *Service) CreateCategoryTag(categoryID int64, name string, actor auth.Identity) (TagCount, error) {
-	if !canMantenerTheCatalog(actor) {
+	if !canManageTags(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
 
@@ -620,7 +627,7 @@ func (s *Service) CreateCategoryTag(categoryID int64, name string, actor auth.Id
 // UpdateTag renames a tag. The name applies to every ticket that carries it, because the ticket
 // only stores the foreign key.
 func (s *Service) UpdateTag(id int64, name string, actor auth.Identity) (TagCount, error) {
-	if !canMantenerTheCatalog(actor) {
+	if !canManageTags(actor) {
 		return TagCount{}, ErrTagForbidden
 	}
 
@@ -659,14 +666,25 @@ func (s *Service) UpdateTag(id int64, name string, actor auth.Identity) (TagCoun
 }
 
 // DeleteTag retires a tag from the catalog and removes it from all its tickets.
+//
+// Development may retire an empty tag. A tag that still has tickets is Administrator-only:
+// deleting it would silently remove it from every ticket that carries it.
 func (s *Service) DeleteTag(id int64, actor auth.Identity) error {
-	if !actor.IsAdministrator() {
+	if !canManageTags(actor) {
 		return ErrTagForbidden
 	}
 
 	tag, err := s.categories.TagNameByID(id)
 	if err != nil {
 		return ErrTagNotFound
+	}
+
+	tickets, err := s.categories.CountTicketsWithTag(tag.ID)
+	if err != nil {
+		return err
+	}
+	if tickets > 0 && !actor.IsAdministrator() {
+		return ErrTagInUse
 	}
 
 	return s.categories.DeleteTagName(tag.ID)

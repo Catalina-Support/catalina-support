@@ -157,38 +157,32 @@
       />
 
       <!--
-        Support can create the ticket on behalf of someone else: they are identified by their email, which is
-        what is at hand when someone calls.
+        The requester is optional. Choosing one opens a search modal; the fields for creating a new
+        person live there so the creation form does not become a second account form.
       -->
       @if (canChooseRequester()) {
-        <app-field
-          identificador="ticket-solicitante"
-          type="email"
-          [label]="t().tickets.paraQuien"
-          [help]="t().tickets.paraQuienAyuda"
-          [value]="requester()"
-          (valueChange)="requester.set($event)"
-        />
-
-        <!--
-          **The names are only needed if the account does not exist** (docs/modules/tickets.md, section
-          35): with AD they are taken from the directory, and if the account already exists they are ignored. That is why they are not
-          required on the screen; the backend asks for them when creating the local account.
-        -->
-        <app-field
-          identificador="ticket-solicitante-nombre"
-          [label]="t().tickets.solicitanteNombre"
-          [help]="t().tickets.solicitanteNombreAyuda"
-          [value]="requesterName()"
-          (valueChange)="requesterName.set($event)"
-        />
-
-        <app-field
-          identificador="ticket-solicitante-apellidos"
-          [label]="t().tickets.solicitanteApellidos"
-          [value]="requesterLastNames()"
-          (valueChange)="requesterLastNames.set($event)"
-        />
+        <div class="flex flex-col gap-2">
+          <span class="text-sm font-medium text-texto">{{ t().tickets.paraQuien }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <app-button
+              variant="secundario"
+              [text]="t().tickets.elegirSolicitante"
+              (clicked)="openRequesterPicker()"
+            />
+            @if (requesterLabel()) {
+              <span class="text-sm text-texto">{{ requesterLabel() }}</span>
+              <button
+                type="button"
+                class="text-sm text-apagado underline hover:text-peligro"
+                (click)="clearRequester()"
+              >
+                {{ t().tickets.quitarSolicitante }}
+              </button>
+            } @else {
+              <span class="text-sm text-apagado">{{ t().tickets.paraQuienAyuda }}</span>
+            }
+          </div>
+        </div>
       }
 
       <div
@@ -215,4 +209,47 @@
       </div>
     </form>
   </app-card>
+
+  @if (canChooseRequester()) {
+    <app-dialog
+      [title]="t().tickets.elegirSolicitante"
+      [labelClose]="t().comun.cerrar"
+      [open]="requesterPickerOpen()"
+      (closed)="requesterPickerOpen.set(false)"
+    >
+      <app-person-origin-fields
+        [origin]="requesterOrigin()"
+        (originChange)="changeRequesterOrigin($event)"
+        [name]="requesterName()"
+        (nameChange)="requesterName.set($event)"
+        [lastName]="requesterLastNames()"
+        (lastNameChange)="requesterLastNames.set($event)"
+        [email]="newRequesterEmail()"
+        (emailChange)="newRequesterEmail.set($event)"
+        [query]="requesterQuery()"
+        (searchRequested)="searchRequesters($event)"
+        [originOptions]="optionsOfRequesterOrigin()"
+        [originLabel]="t().tickets.origenSolicitante"
+        [originHelp]="t().tickets.origenSolicitanteAyuda"
+        [nameLabel]="t().tickets.solicitanteNombre"
+        [lastNameLabel]="t().tickets.solicitanteApellidos"
+        [emailLabel]="t().tickets.solicitanteCorreo"
+        [searchLabel]="t().tickets.buscarSolicitante"
+        [searchHelp]="t().tickets.buscarSolicitanteAyuda"
+        [loadingText]="t().comun.cargando"
+        [emptyText]="t().tickets.sinSolicitante"
+        [results]="requesterResults()"
+        [searching]="searchingRequesters()"
+        [errorText]="requesterSearchError()"
+        [showLocalSearch]="true"
+        (personChosen)="chooseRequester($event)"
+      >
+        <app-button
+          [text]="t().tickets.usarSolicitante"
+          [disabled]="!canUseRequester()"
+          (clicked)="createRequesterFromPicker()"
+        />
+      </app-person-origin-fields>
+    </app-dialog>
+  }
 </main>

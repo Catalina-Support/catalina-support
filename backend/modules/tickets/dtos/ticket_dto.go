@@ -27,8 +27,10 @@ type CreateTicketRequest struct {
 	// email is what they have at hand when someone calls.
 	RequesterID    *int64 `json:"requesterId"`
 	RequesterEmail string `json:"requesterEmail"`
-	// Name and last names are used only when the requester's account does not exist and must be created
-	// locally (docs/modules/tickets.md, section 35).
+	// RequesterOrigin chooses local, ad or keycloak when the requester does not exist.
+	RequesterOrigin string `json:"requesterOrigin"`
+	// Name and last names are used when the requester's account does not exist and must be created
+	// without a directory (docs/modules/tickets.md, section 35).
 	RequesterName     string `json:"requesterName"`
 	RequesterLastName string `json:"requesterLastName"`
 }
@@ -143,6 +145,34 @@ func NewAssigneesResponse(byKind map[string][]auth.Account) AssigneesResponse {
 		Main:     convert(byKind["principal"]),
 		Internal: convert(byKind["interno"]),
 	}
+}
+
+// RequesterCandidateResponse is a person who can be chosen as requester. It may come from the
+// local database or from a read-only AD/Keycloak lookup, so it has no account identifier or role.
+type RequesterCandidateResponse struct {
+	Email    string `json:"email"`
+	Name     string `json:"name"`
+	LastName string `json:"lastName"`
+	Origin   string `json:"origin"`
+	Username string `json:"username,omitempty"`
+}
+
+// RequestersResponse is the operational requester search result.
+type RequestersResponse struct {
+	Requesters []RequesterCandidateResponse `json:"requesters"`
+}
+
+// NewRequestersResponse translates account search results.
+func NewRequestersResponse(people []auth.RequesterCandidate) RequestersResponse {
+	candidates := make([]RequesterCandidateResponse, 0, len(people))
+	for i := range people {
+		person := people[i]
+		candidates = append(candidates, RequesterCandidateResponse{
+			Email: person.Email, Name: person.Name, LastName: person.LastName,
+			Origin: person.Origin, Username: person.Username,
+		})
+	}
+	return RequestersResponse{Requesters: candidates}
 }
 
 // PersonResponse is an account reduced to what is shown inside a ticket.

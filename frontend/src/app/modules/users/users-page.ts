@@ -11,6 +11,8 @@ import { Button } from '../../shared/components/button';
 import { Field } from '../../shared/components/field';
 import { Switch, type SwitchOption } from '../../shared/components/switch';
 import { Dialog } from '../../shared/components/dialog';
+import { PersonOriginFields } from '../../shared/components/person-origin-fields';
+import type { PersonCandidate } from '../../shared/people';
 import { ActionMenu, type ActionMenuItem } from '../../shared/components/action-menu';
 import { Select } from '../../shared/components/select';
 import { errorKey } from '../../shared/errors';
@@ -63,6 +65,7 @@ const WAIT_OF_SEARCH = 300;
     Field,
     Switch,
     Dialog,
+    PersonOriginFields,
     Select,
     ActionMenu,
   ],
@@ -450,6 +453,16 @@ export class UsersPage {
     return optionsOfOrigin(this.t(), this.directoryAvailable());
   }
 
+  protected readonly directoryCandidates = computed<readonly PersonCandidate[]>(() =>
+    this.resultsDirectory().map((person) => ({
+      name: person.name,
+      lastName: person.lastName,
+      email: person.email,
+      origin: 'ad',
+      username: person.username,
+    })),
+  );
+
   protected searchInDirectory(value: string): void {
     const version = ++this.versionSearchDirectory;
     this.queryDirectory.set(value);
@@ -474,8 +487,13 @@ export class UsersPage {
     }, WAIT_OF_SEARCH);
   }
 
-  protected selectPerson(person: PersonOfDirectory): void {
-    this.personDirectory.set(person);
+  protected selectPerson(person: PersonCandidate): void {
+    this.personDirectory.set({
+      username: person.username ?? person.email,
+      name: person.name,
+      lastName: person.lastName,
+      email: person.email,
+    });
   }
 
   /** Creates the account and, if it goes well, closes the dialog and refreshes the list. */

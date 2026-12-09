@@ -30,8 +30,11 @@ type CreateInput struct {
 	// people in this product.
 	RequesterID    *int64
 	RequesterEmail string
-	// RequesterName and RequesterLastName are only used when the account does not exist and must be created
-	// locally (docs/modules/tickets.md, section 35).
+	// RequesterOrigin is the chosen origin for a new requester: local, ad or keycloak. Empty keeps
+	// the installation's current access method for compatibility.
+	RequesterOrigin string
+	// RequesterName and RequesterLastName are used when the account does not exist and must be created
+	// without a directory (docs/modules/tickets.md, section 35).
 	RequesterName     string
 	RequesterLastName string
 }
@@ -118,6 +121,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 		input.RequesterEmail,
 		input.RequesterName,
 		input.RequesterLastName,
+		input.RequesterOrigin,
 		actor,
 	)
 	if err != nil {
@@ -233,26 +237,10 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 	}
 	s.notifyTagged(number, subject, menciones)
 
-	// If the account was created from AD, the person can already log in with their organization account: they are
-	// told with template 14. The requester's local account does not receive this email because it does not
-	// have access (docs/modules/tickets.md, section 35).
-	notificada := false
-	if createdNow && requester.Origin == auth.OriginAD && requester.Email != "" && s.mailer != nil && s.language != nil {
-		if language, err := s.language.Language(); err != nil {
-			logs.LogWarning("no se pudo leer el idioma para avisar de la cuenta creada del ticket " + number)
-		} else {
-			s.mailer.SendAsync(
-				"auth.accountCreated",
-				language,
-				[]string{requester.Email},
-				map[string]string{
-					"name": requester.Name,
-					"link": s.mailer.Link(""),
-				},
-			)
-			notificada = true
-		}
-	}
+	// Every newly created requester receives an account notice: AD and Keycloak through the
+	// directory welcome, local through the invitation/link sent by the accounts module. The flags
+	// describe the account; delivery itself is best effort.
+	notificada := createdNow && requester.Email != ""
 
 	// And the AI engine starts writing **without anyone waiting**: whoever opens a ticket cannot
 	// stay staring at a container (docs/modules/ai.md, decision 2). The two fields are born here.
@@ -288,11 +276,31 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 	}, nil
 }
 
-// requester decides whose ticket it is: whoever creates it, or whoever Support says.
+// SearchRequesters is the people search for creating a ticket on behalf of someone else.
+// It is limited to the operational roles; the pure Administrator does not create tickets.
+func (s *Service) SearchRequesters(query, origin string, actor auth.Identity) ([]auth.RequesterCandidate, error) {
+	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
+		return nil, ErrForbidden
+	}
+	origin = strings.TrimSpace(origin)
+	if origin == "" {
+		origin = auth.OriginLocal
+	}
+	if !auth.OriginIsValid(origin) {
+		return nil, ErrRequesterUnknown
+	}
+	people, err := s.accounts.SearchRequesters(strings.TrimSpace(query), origin, 10)
+	if err != nil {
+		return nil, translateErrorOfRequester(err)
+	}
+	return people, nil
+}
+
+// requester decides whose ticket it is: whoever creates it, or whoever Support or Development says.
 //
-// **Creating on behalf of someone else is Support's job** (docs/users-and-permissions.md, section 3), and the
-// Administrator does not create tickets, so only the user and Development are left to create their own.
-func (s *Service) requester(pedido *int64, email, name, last_names string, actor auth.Identity) (auth.Account, bool, error) {
+// **Creating on behalf of someone else belongs to Support and Development** (version 1.2): a user
+// without access can still have a ticket opened for them. The pure Administrator does not create tickets.
+func (s *Service) requester(pedido *int64, email, name, last_names, origin string, actor auth.Identity) (auth.Account, bool, error) {
 	// With nothing, or with oneself: the ticket belongs to whoever creates it.
 	withoutPedido := (pedido == nil || *pedido == actor.ID) && strings.TrimSpace(email) == ""
 
@@ -305,8 +313,8 @@ func (s *Service) requester(pedido *int64, email, name, last_names string, actor
 		return account, false, nil
 	}
 
-	// Creating on behalf of someone else is Support's job (docs/users-and-permissions.md, section 3).
-	if actor.Role != auth.RoleSupport {
+	// Creating on behalf of someone else belongs to Support and Development.
+	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
 		return auth.Account{}, false, ErrRequesterNotYours
 	}
 
@@ -319,7 +327,7 @@ func (s *Service) requester(pedido *int64, email, name, last_names string, actor
 		return account, false, nil
 	}
 
-	account, created, err := s.accounts.EnsureRequester(strings.TrimSpace(email), name, last_names, actor)
+	account, created, err := s.accounts.EnsureRequester(strings.TrimSpace(email), name, last_names, strings.TrimSpace(origin), actor)
 	if err != nil {
 		return auth.Account{}, false, translateErrorOfRequester(err)
 	}
@@ -345,6 +353,10 @@ func translateErrorOfRequester(err error) error {
 		return ErrRequesterAccountExists
 	case errors.Is(err, auth.ErrRequesterDirectoryDown):
 		return ErrRequesterDirectoryDown
+	case errors.Is(err, auth.ErrRequesterNotInKeycloak):
+		return ErrRequesterNotInKeycloak
+	case errors.Is(err, auth.ErrRequesterKeycloakDown):
+		return ErrRequesterKeycloakDown
 	case errors.Is(err, auth.ErrAccountNotFound):
 		return ErrRequesterUnknown
 	default:

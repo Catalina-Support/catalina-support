@@ -51,6 +51,20 @@ func RequireAdmin(next http.Handler) http.Handler {
 	})
 }
 
+// RequireTagManager lets the Administrator and Development manage the tag catalogue.
+// The service still checks the data-dependent rule: only the Administrator may retire a tag
+// that is already used by tickets.
+func RequireTagManager(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		identity, ok := auth.FromContext(r.Context())
+		if !ok || !(identity.IsAdministrator() || identity.Role == auth.RoleDevelopment) {
+			httpx.WriteError(w, http.StatusForbidden, KeyForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func RequireStaff(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		identity, ok := auth.FromContext(r.Context())

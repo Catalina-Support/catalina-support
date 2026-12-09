@@ -181,6 +181,73 @@ func (s *Service) updateFromTheDirectorio(user repositories.User, data auth.Dire
 // Support and Administrator see the list: Support needs it to find whoever reports, and that is why
 // **it does not carry anyone's profile** beyond what the list itself shows
 // (docs/modules/users.md, section 4).
+// SearchRequesters finds people for the operational requester picker.
+//
+// Local searches the database. AD and Keycloak only read the external source and never create or
+// modify anything there; the caller receives candidates and the ticket creation validates them again.
+func (s *Service) SearchRequesters(query, origin string, limit int) ([]auth.RequesterCandidate, error) {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return []auth.RequesterCandidate{}, nil
+	}
+	if limit < 1 || limit > 20 {
+		limit = 10
+	}
+	switch origin {
+	case auth.OriginLocal:
+		active := true
+		users, err := s.repo.List(repositories.Filters{Query: query, IsActive: &active}, 1, limit)
+		if err != nil {
+			return nil, err
+		}
+		people := make([]auth.RequesterCandidate, 0, len(users))
+		for i := range users {
+			account := users[i].Account()
+			people = append(people, auth.RequesterCandidate{
+				Email: account.Email, Name: account.Name, LastName: account.LastName,
+				Origin: account.Origin,
+			})
+		}
+		return people, nil
+	case auth.OriginAD:
+		finder, ok := s.directory.(DirectorySearch)
+		if !ok || !finder.DirectoryEnabled() {
+			return nil, auth.ErrRequesterDirectoryDown
+		}
+		people, err := finder.SearchDirectory(query, true, limit)
+		if err != nil {
+			return nil, auth.ErrRequesterDirectoryDown
+		}
+		return candidatesOfDirectory(people), nil
+	case auth.OriginKeycloak:
+		if s.keycloak == nil {
+			return nil, auth.ErrRequesterKeycloakDown
+		}
+		people, err := s.keycloak.SearchKeycloakUsers(query, limit)
+		if err != nil {
+			return nil, auth.ErrRequesterKeycloakDown
+		}
+		return candidatesOfDirectory(people), nil
+	default:
+		return nil, ErrOriginUnknown
+	}
+}
+
+func candidatesOfDirectory(people []auth.DirectoryAccount) []auth.RequesterCandidate {
+	candidates := make([]auth.RequesterCandidate, 0, len(people))
+	for i := range people {
+		person := people[i]
+		if person.Active != nil && !*person.Active {
+			continue
+		}
+		candidates = append(candidates, auth.RequesterCandidate{
+			Email: person.Email, Name: person.Name, LastName: person.LastName,
+			Origin: person.Origin, Username: person.Username,
+		})
+	}
+	return candidates
+}
+
 func (s *Service) List(filters Filters, page, byPage int) (Page, error) {
 	if page < 1 {
 		page = 1

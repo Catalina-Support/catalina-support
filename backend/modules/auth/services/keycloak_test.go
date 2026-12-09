@@ -222,6 +222,20 @@ func (k *keycloakOfMentira) AuthURL(state string) (string, error) {
 	return "https://sso.ejemplo.com/auth?state=" + url.QueryEscape(state), nil
 }
 
+func (k *keycloakOfMentira) FindUser(string) (auth.DirectoryAccount, bool, error) {
+	if k.err != nil {
+		return auth.DirectoryAccount{}, false, k.err
+	}
+	return k.data, true, nil
+}
+
+func (k *keycloakOfMentira) SearchUsers(string, int) ([]auth.DirectoryAccount, error) {
+	if k.err != nil {
+		return nil, k.err
+	}
+	return []auth.DirectoryAccount{k.data}, nil
+}
+
 func (k *keycloakOfMentira) Exchange(string) (auth.DirectoryAccount, error) {
 	if k.err != nil {
 		return auth.DirectoryAccount{}, k.err
@@ -474,5 +488,62 @@ func TestOIDCNoFollowsRedirectWithCredentials(t *testing.T) {
 	}
 	if receiveds != 0 {
 		t.Fatal("se enviaron credenciales al destino de la redirección")
+	}
+}
+
+// TestFindUserUsesTheAdminAPI: the requester creation must check the realm, not create a user there.
+func TestFindUserUsesTheAdminAPI(t *testing.T) {
+	var askedEmail, askedExact, authorization string
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/realms/demo/.well-known/openid-configuration":
+			json.NewEncoder(w).Encode(map[string]string{
+				"issuer":                 server.URL + "/realms/demo",
+				"authorization_endpoint": server.URL + "/realms/demo/auth",
+				"token_endpoint":         server.URL + "/realms/demo/protocol/openid-connect/token",
+				"userinfo_endpoint":      server.URL + "/realms/demo/protocol/openid-connect/userinfo",
+			})
+		case "/realms/demo/protocol/openid-connect/token":
+			_ = r.ParseForm()
+			if r.Form.Get("grant_type") != "client_credentials" || r.Form.Get("client_id") != "catalina" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]string{"access_token": "admin-token"})
+		case "/admin/realms/demo/users":
+			askedEmail = r.URL.Query().Get("email")
+			askedExact = r.URL.Query().Get("exact")
+			authorization = r.Header.Get("Authorization")
+			json.NewEncoder(w).Encode([]map[string]any{{
+				"id": "kc-1", "username": "ana", "email": "ana@example.invalid",
+				"firstName": "Ana", "lastName": "Pérez", "enabled": true,
+			}})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	oidc := NewOIDC(config.OIDC{
+		Issuer:       server.URL + "/realms/demo",
+		ClientID:     "catalina",
+		ClientSecret: "secret",
+		RedirectURI:  "https://dev.catalina-support.com/callback",
+	})
+	person, active, err := oidc.FindUser("ANA@example.invalid")
+	if err != nil {
+		t.Fatalf("la consulta a Keycloak falló: %v", err)
+	}
+	if !active || person.ExternalID != "kc-1" || person.Name != "Ana" || person.Origin != auth.OriginKeycloak {
+		t.Fatalf("la persona de Keycloak no se leyó bien: %+v activa=%v", person, active)
+	}
+	if askedEmail != "ana@example.invalid" || askedExact != "true" || authorization != "Bearer admin-token" {
+		t.Fatalf("la petición al Admin API no es la esperada: email=%q exact=%q auth=%q", askedEmail, askedExact, authorization)
+	}
+
+	people, err := oidc.SearchUsers("ana", 10)
+	if err != nil || len(people) != 1 || people[0].Email != "ana@example.invalid" {
+		t.Fatalf("la búsqueda de Keycloak no devolvió la persona: %v %v", people, err)
 	}
 }

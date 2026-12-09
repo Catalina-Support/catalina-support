@@ -329,96 +329,54 @@
     <form class="flex flex-col gap-4" (submit)="$event.preventDefault(); create()">
       <p class="text-sm text-apagado">{{ t().usuarios.altaAyuda }}</p>
 
-      <app-select
-        identificador="alta-origen"
-        [label]="t().usuarios.origen"
-        [options]="optionsOfOriginOfCreation()"
-        [help]="t().usuarios.origenNota"
-        [value]="creation().origin"
-        (valueChange)="fieldOfCreationChosen('origin', $event)"
-      />
-
-      @if (creation().origin === 'ad') {
-        <app-field
-          identificador="alta-directorio"
-          [label]="t().usuarios.directorioBuscar"
-          [help]="t().usuarios.directorioBuscarAyuda"
-          [value]="queryDirectory()"
-          (valueChange)="searchInDirectory($event)"
+      <app-person-origin-fields
+        [origin]="creation().origin"
+        (originChange)="fieldOfCreationChosen('origin', $event)"
+        [name]="creation().name"
+        (nameChange)="fieldOfCreation('name', $event)"
+        [lastName]="creation().lastName"
+        (lastNameChange)="fieldOfCreation('lastName', $event)"
+        [email]="creation().email"
+        (emailChange)="fieldOfCreation('email', $event)"
+        [query]="queryDirectory()"
+        (searchRequested)="searchInDirectory($event)"
+        [originOptions]="optionsOfOriginOfCreation()"
+        [originLabel]="t().usuarios.origen"
+        [originHelp]="t().usuarios.origenNota"
+        [nameLabel]="t().usuarios.nombre"
+        [lastNameLabel]="t().usuarios.apellidos"
+        [emailLabel]="t().usuarios.correo"
+        [searchLabel]="t().usuarios.directorioBuscar"
+        [searchHelp]="t().usuarios.directorioBuscarAyuda"
+        [loadingText]="t().usuarios.directorioBuscando"
+        [emptyText]="t().usuarios.directorioSinResultados"
+        [results]="directoryCandidates()"
+        [searching]="searchingDirectory()"
+        [showLocalSearch]="false"
+        (personChosen)="selectPerson($event)"
+      >
+        <app-select
+          identificador="alta-papel"
+          [label]="t().usuarios.role"
+          [options]="optionsOfRoleOfCreation()"
+          [value]="creation().role"
+          (valueChange)="fieldOfCreationChosen('role', $event)"
         />
-        @if (searchingDirectory()) {
-          <p class="text-sm text-apagado">{{ t().usuarios.directorioBuscando }}</p>
-        } @else if (queryDirectory().trim().length >= 3 && !resultsDirectory().length) {
-          <p class="text-sm text-apagado">{{ t().usuarios.directorioSinResultados }}</p>
+
+        @if (
+          isAdministrator() && (creation().role === 'support' || creation().role === 'development')
+        ) {
+          <label class="flex min-h-12 items-center gap-3 text-sm font-medium text-texto">
+            <input
+              type="checkbox"
+              class="size-5 accent-primary"
+              [checked]="creation().isAdmin"
+              (change)="administratorOfCreation($any($event.target).checked)"
+            />
+            {{ t().papeles.administrator }}
+          </label>
         }
-        @if (resultsDirectory().length) {
-          <ul class="max-h-64 overflow-auto rounded-md border border-borde">
-            @for (person of resultsDirectory(); track person.username) {
-              <li class="border-b border-borde last:border-0">
-                <button
-                  type="button"
-                  class="w-full px-3 py-3 text-left hover:bg-superficie-suave"
-                  [class.bg-superficie-suave]="personDirectory()?.username === person.username"
-                  (click)="selectPerson(person)"
-                >
-                  <span class="block font-medium text-texto"
-                    >{{ person.name }} {{ person.lastName }}</span
-                  >
-                  <span class="block text-sm text-apagado"
-                    >{{ person.username }} · {{ person.email }}</span
-                  >
-                </button>
-              </li>
-            }
-          </ul>
-        }
-      }
-
-      @if (creation().origin === 'local') {
-        <app-field
-          identificador="alta-nombre"
-          [label]="t().usuarios.nombre"
-          [value]="creation().name"
-          (valueChange)="fieldOfCreation('name', $event)"
-        />
-
-        <app-field
-          identificador="alta-apellidos"
-          [label]="t().usuarios.apellidos"
-          [value]="creation().lastName"
-          (valueChange)="fieldOfCreation('lastName', $event)"
-        />
-
-        <app-field
-          identificador="alta-correo"
-          type="email"
-          [label]="t().usuarios.correo"
-          [value]="creation().email"
-          (valueChange)="fieldOfCreation('email', $event)"
-        />
-      }
-
-      <app-select
-        identificador="alta-papel"
-        [label]="t().usuarios.role"
-        [options]="optionsOfRoleOfCreation()"
-        [value]="creation().role"
-        (valueChange)="fieldOfCreationChosen('role', $event)"
-      />
-
-      @if (
-        isAdministrator() && (creation().role === 'support' || creation().role === 'development')
-      ) {
-        <label class="flex min-h-12 items-center gap-3 text-sm font-medium text-texto">
-          <input
-            type="checkbox"
-            class="size-5 accent-primary"
-            [checked]="creation().isAdmin"
-            (change)="administratorOfCreation($any($event.target).checked)"
-          />
-          {{ t().papeles.administrator }}
-        </label>
-      }
+      </app-person-origin-fields>
 
       <div class="flex flex-wrap justify-end gap-2">
         <app-button

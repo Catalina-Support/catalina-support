@@ -416,12 +416,12 @@ sidebar, aligned to the right**, and **in the footer of the entry screen**
   startup: thus the menu and the entry screen have it **without a second call** and without a session,
   because the entry is painted before anyone signs in. **A product version is not a secret**,
   and it says nothing about anyone.
-- **It is shown as `v1.0`**: the `v` is added by the interface, and the value the backend stores and publishes
-  is `1.0.0`.
+- **It is shown as `v1.2`**: the `v` is added by the interface, and the value the backend stores and publishes
+  is `1.2`.
 - **No build date**: it would change on every build, and two installations with the same code
   would say different things. What needs to be known —which version is installed— is said by the number.
-- **The application version and the database schema version are the same thing**: `1.0.0` is the version
-  of this repository, which is the one named by the migration `v1.0.sql`. When there is a `v1.0.sql`,
+- **The application version is 1.1**. Version 1.2 has no schema change, so the database keeps the stable
+  migration `v1.0.sql`.
   there will be a `1.0` version to state.
 
 ### 5.10 The time zone and the public address
@@ -828,7 +828,7 @@ publication are defined in `docs/open-project.md`; the presentation is defined i
 `docs/interface-and-experience.md`, section 21. Persistence, permissions and the other brand settings
 do not change.
 
-The implementation also delivers `development`, which allows presenting `v1.0 · dev` without inferring it
+The implementation also delivers `development`, which allows presenting `v1.2 · dev` without inferring it
 from the URL. The 2026-10-10 verification passed all controller, DTO and settings service tests. The isolated
 brand walkthrough checked the public contract and its consumption on PC and mobile.
 ## 15. Implementation: missing settings row

@@ -155,7 +155,12 @@
                     "
                   />
                 }
-                <p class="whitespace-nowrap font-semibold text-primario">{{ ticket.number }}</p>
+                <a
+                  [routerLink]="['/tickets', ticket.number]"
+                  class="block whitespace-nowrap font-semibold text-primario hover:underline"
+                  (click)="prepareLink(ticket); $event.stopPropagation()"
+                  >{{ ticket.number }}</a
+                >
                 <div class="mt-2 flex flex-col items-start gap-1">
                   <span
                     class="inline-flex items-center gap-1 rounded border border-borde-fuerte px-2 py-1 text-xs font-medium text-texto"
@@ -168,7 +173,12 @@
               </td>
 
               <td class="border-b border-borde px-3 py-3 align-top">
-                <p class="line-clamp-2 text-sm text-texto">{{ ticket.subject }}</p>
+                <a
+                  [routerLink]="['/tickets', ticket.number]"
+                  class="line-clamp-2 block text-sm text-texto hover:underline"
+                  (click)="prepareLink(ticket); $event.stopPropagation()"
+                  >{{ ticket.subject }}</a
+                >
 
                 <div class="mt-2 flex flex-wrap gap-1">
                   @if (ticket.category || ticket.subcategory) {
@@ -271,7 +281,12 @@
                   "
                 />
               }
-              <span class="font-semibold text-primario">{{ ticket.number }}</span>
+              <a
+                [routerLink]="['/tickets', ticket.number]"
+                class="font-semibold text-primario hover:underline"
+                (click)="prepareLink(ticket); $event.stopPropagation()"
+                >{{ ticket.number }}</a
+              >
               <span
                 class="inline-flex items-center gap-1 rounded border border-borde-fuerte px-2 py-1 text-xs font-medium text-texto"
               >
@@ -301,9 +316,13 @@
               }
             </div>
 
-            <p class="line-clamp-2 text-sm text-texto" [attr.title]="ticket.subject">
-              {{ ticket.subject }}
-            </p>
+            <a
+              [routerLink]="['/tickets', ticket.number]"
+              class="line-clamp-2 block text-sm text-texto hover:underline"
+              [attr.title]="ticket.subject"
+              (click)="prepareLink(ticket); $event.stopPropagation()"
+              >{{ ticket.subject }}</a
+            >
 
             <div class="flex flex-wrap items-center gap-1">
               @if (ticket.category || ticket.subcategory) {

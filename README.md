@@ -40,6 +40,7 @@ response.
 - **Two levels, one clear flow:** User → Support → Development.
 - **Main and internal tickets** with separate conversations and a side-by-side view.
 - **Your sign-in:** local accounts, Active Directory or Keycloak—one method at a time.
+- **Flexible ticket creation:** operational roles can create Incident and Development tickets, and Support or Development can open one for a user without access.
 - **SLA and live timers:** total time and two advance notices per priority, a countdown inside every ticket, and honest response/resolution metrics.
 - **Operational details:** categories and subcategories, category-owned tags, priority, attachments, mentions and watchers.
 - **Yours to shape:** editable emails, branding, time zone, public URL and twenty themes with a live-preview chooser.

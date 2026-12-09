@@ -49,7 +49,7 @@ enforces the same rule.
 
 The screen is `/tickets/categories`. It shows the category list with its subcategories and the
 **tags of each system category**, so the classification catalog lives in one place. There are no
-global tags. Inside a system category, **subcategories are on the left and its tags on the right**;
+global tags. Development reaches this screen in **tags-only mode** for system categories; the Administrator keeps the full catalogue. Inside a system category, **subcategories are on the left and its tags on the right**;
 a normal category shows only the subcategory column. Retiring a category, a subcategory or a tag asks
 for confirmation first.
 

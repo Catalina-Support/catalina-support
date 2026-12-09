@@ -83,6 +83,13 @@ type DirectorySearch interface {
 	DirectoryEnabled() bool
 }
 
+// KeycloakSearch is what the accounts module needs to check an external Keycloak account without
+// creating it. It is declared here in the consumer; `auth` implements it.
+type KeycloakSearch interface {
+	FindKeycloakUser(email string) (auth.DirectoryAccount, bool, error)
+	SearchKeycloakUsers(query string, limit int) ([]auth.DirectoryAccount, error)
+}
+
 // Access is what this module needs from `settings`: the current sign-in method. It is declared here,
 // in the consumer, and `settings` implements it without knowing this package.
 type Access interface {
@@ -100,6 +107,7 @@ type Service struct {
 	links     PasswordLinks
 	welcome   AccountWelcome
 	directory Directory
+	keycloak  KeycloakSearch
 	access    Access
 }
 
@@ -122,6 +130,9 @@ func (s *Service) SetWelcome(welcome AccountWelcome) { s.welcome = welcome }
 // account is still there before reactivating it. Without it, that path does not exist and the
 // reactivation of an AD account is rejected saying it cannot be checked.
 func (s *Service) SetDirectory(directory Directory) { s.directory = directory }
+
+// SetKeycloak connects the external Keycloak lookup used by ticket requester creation.
+func (s *Service) SetKeycloak(keycloak KeycloakSearch) { s.keycloak = keycloak }
 
 // SetAccess connects the sign-in settings: the creation of a requester from a ticket needs to know
 // whether the installation signs in with local accounts, with AD or with Keycloak.

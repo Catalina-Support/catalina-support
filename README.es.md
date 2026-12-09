@@ -40,6 +40,7 @@ publicando cada respuesta.
 - **Dos niveles, un flujo claro:** Usuario → Soporte → Desarrollo.
 - **Tickets principales e internos** con conversaciones separadas y vista simultánea.
 - **Tu forma de entrar:** cuentas locales, Active Directory o Keycloak, un método a la vez.
+- **Creación flexible:** los roles operativos pueden crear tickets de Incidente y Desarrollo, y Soporte o Desarrollo pueden abrir uno para un usuario sin acceso.
 - **SLA y cronómetros:** tiempo total y dos avisos por prioridad, cuenta atrás dentro de cada ticket y métricas reales de respuesta y resolución.
 - **Detalles operativos:** categorías y subcategorías, etiquetas propias de cada categoría, prioridad, adjuntos, menciones y observadores.
 - **A tu manera:** correos editables, marca, zona horaria, dirección pública y veinte temas con vista previa.

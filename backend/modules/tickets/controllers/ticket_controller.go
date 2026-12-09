@@ -150,6 +150,7 @@ func (c *TicketController) Create(w http.ResponseWriter, r *http.Request) {
 		Tags:              input.Tags,
 		RequesterID:       input.RequesterID,
 		RequesterEmail:    input.RequesterEmail,
+		RequesterOrigin:   input.RequesterOrigin,
 		RequesterName:     input.RequesterName,
 		RequesterLastName: input.RequesterLastName,
 		Priority:          input.Priority,
@@ -181,6 +182,18 @@ func (c *TicketController) Priority(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, dtos.TicketEnvelope{Ticket: dtos.NewTicketResponse(ticket), Warning: notice})
+}
+
+// SearchRequesters finds active users for the requester picker.
+func (c *TicketController) SearchRequesters(w http.ResponseWriter, r *http.Request) {
+	accounts, err := c.service.SearchRequesters(
+		r.URL.Query().Get("q"), r.URL.Query().Get("origin"), auth.MustFromContext(r.Context()),
+	)
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewRequestersResponse(accounts))
 }
 
 // Assignees returns who can be responsible for each ticket type.
@@ -993,6 +1006,10 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.requester.accountRequired")
 	case errors.Is(err, services.ErrRequesterDirectoryDown):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "tickets.requester.directoryUnavailable")
+	case errors.Is(err, services.ErrRequesterNotInKeycloak):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.requester.notInKeycloak")
+	case errors.Is(err, services.ErrRequesterKeycloakDown):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "tickets.requester.keycloakUnavailable")
 	case errors.Is(err, services.ErrAttachmentFormat):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.attachment.extension")
 	case errors.Is(err, services.ErrAttachmentTooBig):
@@ -1046,9 +1063,11 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusConflict, "tickets.subcategory.duplicate")
 	case errors.Is(err, services.ErrSubcategoryForbidden):
 		httpx.WriteError(w, http.StatusForbidden, "tickets.subcategory.forbidden")
+	case errors.Is(err, services.ErrTagInUse):
+		httpx.WriteError(w, http.StatusConflict, "tickets.tag.inUse")
 	case errors.Is(err, services.ErrTagForbidden):
-		// Creating and renaming a tag is Support's and the Administrator's, and **retiring it is**
-		// **Administrator-only**, because it touches all the tickets that carry it (decision 73).
+		// The Administrator and Development maintain tags; retiring one that is in use is
+		// Administrator-only.
 		httpx.WriteError(w, http.StatusForbidden, "tickets.tag.forbidden")
 	case errors.Is(err, services.ErrTicketTypeInactive):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.type.inactive")

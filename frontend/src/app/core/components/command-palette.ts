@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -34,6 +34,7 @@ export interface PaletteLink {
 /** Global keyboard entry point: navigate and find tickets without leaving the keyboard. */
 @Component({
   selector: 'app-command-palette',
+  imports: [RouterLink],
   template: `
     @if (open()) {
       <div class="fixed inset-0 z-[80] bg-black/40 p-4" (click)="close.emit()">
@@ -61,13 +62,13 @@ export interface PaletteLink {
           <div class="max-h-[60vh] overflow-y-auto p-2">
             @if (!query().trim()) {
               @for (link of links(); track link.route) {
-                <button
-                  type="button"
+                <a
+                  [routerLink]="link.route"
                   class="block w-full rounded-md px-3 py-2 text-left text-sm text-texto hover:bg-superficie-suave"
-                  (click)="go(link.route)"
+                  (click)="close.emit()"
                 >
                   {{ link.label }}
-                </button>
+                </a>
               }
             } @else {
               @if (loading()) {
@@ -76,33 +77,33 @@ export interface PaletteLink {
                 <p class="px-3 py-2 text-sm text-apagado">{{ texts().tickets.sinResultados }}</p>
               } @else {
                 @for (ticket of results(); track ticket.number) {
-                  <button
-                    type="button"
+                  <a
+                    [routerLink]="['/tickets', ticket.number]"
                     class="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-superficie-suave"
-                    (click)="go('/tickets/' + ticket.number)"
+                    (click)="close.emit()"
                   >
                     <span class="font-medium text-texto">{{ ticket.number }}</span>
                     <span class="ml-2 text-apagado">{{ ticket.subject }}</span>
-                  </button>
+                  </a>
                 }
                 @for (user of users(); track user.id) {
-                  <button
-                    type="button"
+                  <a
+                    [routerLink]="['/users', user.id]"
                     class="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-superficie-suave"
-                    (click)="go('/users/' + user.id)"
+                    (click)="close.emit()"
                   >
                     <span class="font-medium text-texto">{{ user.name }}</span>
                     <span class="ml-2 text-apagado">{{ user.email }}</span>
-                  </button>
+                  </a>
                 }
                 @for (section of settingsLinks(); track section.route) {
-                  <button
-                    type="button"
+                  <a
+                    [routerLink]="section.route"
                     class="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-superficie-suave"
-                    (click)="go(section.route)"
+                    (click)="close.emit()"
                   >
                     {{ section.label }}
-                  </button>
+                  </a>
                 }
               }
             }
@@ -119,7 +120,6 @@ export class CommandPalette {
 
   private readonly http = inject(HttpClient);
   private readonly textsService = inject(TranslationService);
-  private readonly router = inject(Router);
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
 
   protected readonly query = signal('');
@@ -192,10 +192,5 @@ export class CommandPalette {
 
   protected onKey(event: KeyboardEvent): void {
     if (event.key === 'Escape') this.close.emit();
-  }
-
-  protected go(route: string): void {
-    this.close.emit();
-    void this.router.navigateByUrl(route);
   }
 }
