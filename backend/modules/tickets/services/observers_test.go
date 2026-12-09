@@ -52,7 +52,19 @@ func (c accountsStub) ActiveByRole(role string) ([]auth.Account, error) {
 	return accounts, nil
 }
 
-func (c accountsStub) EnsureRequester(email, _name, _lastName string, _ auth.Identity) (auth.Account, bool, error) {
+func (c accountsStub) SearchRequesters(_query, _origin string, _limit int) ([]auth.RequesterCandidate, error) {
+	people := make([]auth.RequesterCandidate, 0, len(c))
+	for _, account := range c {
+		if account.IsActive {
+			people = append(people, auth.RequesterCandidate{
+				Email: account.Email, Name: account.Name, LastName: account.LastName, Origin: account.Origin,
+			})
+		}
+	}
+	return people, nil
+}
+
+func (c accountsStub) EnsureRequester(email, _name, _lastName, _origin string, _ auth.Identity) (auth.Account, bool, error) {
 	account, err := c.ByEmail(email)
 	if err != nil {
 		return auth.Account{}, false, auth.ErrRequesterNotInDirectory

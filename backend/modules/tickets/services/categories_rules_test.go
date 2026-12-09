@@ -16,6 +16,8 @@ type catalogRulesStub struct {
 	categoryTag int64
 	tag         repositories.TicketTagName
 	created     []repositories.TicketTagName
+	tagTickets  int64
+	deleted     []int64
 }
 
 func (c *catalogRulesStub) CategoryByID(id int64) (repositories.TicketCategory, error) {
@@ -69,7 +71,14 @@ func (c *catalogRulesStub) UpdateTagName(tag repositories.TicketTagName) error {
 	return nil
 }
 
-func (c *catalogRulesStub) CountTicketsWithTag(id int64) (int64, error) { return 0, nil }
+func (c *catalogRulesStub) CountTicketsWithTag(id int64) (int64, error) {
+	return c.tagTickets, nil
+}
+
+func (c *catalogRulesStub) DeleteTagName(id int64) error {
+	c.deleted = append(c.deleted, id)
+	return nil
+}
 
 func TestDevelopmentRequiresADevelopmentCategory(t *testing.T) {
 	plain := &catalogRulesStub{category: repositories.TicketCategory{ID: 1, Name: "Red", Active: true}}
@@ -139,3 +148,58 @@ func TestCategoryTagRequiresADevelopmentCategory(t *testing.T) {
 }
 
 func pointer(value int64) *int64 { return &value }
+
+func TestDevelopmentManagesTagsWithoutBeingAdministrator(t *testing.T) {
+	stub := &catalogRulesStub{
+		category: repositories.TicketCategory{ID: 4, Name: "Portal", DevelopmentOnly: true, Active: true},
+	}
+	service := &Service{categories: stub}
+	development := auth.Identity{Role: auth.RoleDevelopment}
+	support := auth.Identity{Role: auth.RoleSupport}
+
+	created, err := service.CreateCategoryTag(4, "checkout", development)
+	if err != nil {
+		t.Fatalf("Development could not create a tag: %v", err)
+	}
+	if created.CategoryID == nil || *created.CategoryID != 4 {
+		t.Fatalf("unexpected created tag: %#v", created)
+	}
+
+	if _, err := service.CreateCategoryTag(4, "support", support); !errors.Is(err, ErrTagForbidden) {
+		t.Fatalf("Support must not manage tags, got %v", err)
+	}
+
+	stub.tag = repositories.TicketTagName{ID: 7, Tag: "old", Normalized: "old", CategoryID: pointer(4)}
+	renamed, err := service.UpdateTag(7, "new", development)
+	if err != nil || renamed.ID != 7 {
+		t.Fatalf("Development could not rename a tag: %#v %v", renamed, err)
+	}
+}
+
+func TestOnlyAdministratorRetiresATagWithTickets(t *testing.T) {
+	stub := &catalogRulesStub{
+		tag:        repositories.TicketTagName{ID: 9, Tag: "in-use", Normalized: "in-use"},
+		tagTickets: 3,
+	}
+	service := &Service{categories: stub}
+	development := auth.Identity{Role: auth.RoleDevelopment}
+	administrator := auth.Identity{Role: auth.RoleAdministrator}
+
+	if err := service.DeleteTag(9, development); !errors.Is(err, ErrTagInUse) {
+		t.Fatalf("Development should not retire a tag with tickets, got %v", err)
+	}
+	if len(stub.deleted) != 0 {
+		t.Fatal("the tag was deleted despite being in use")
+	}
+	if err := service.DeleteTag(9, administrator); err != nil {
+		t.Fatalf("Administrator could not retire an in-use tag: %v", err)
+	}
+	if len(stub.deleted) != 1 || stub.deleted[0] != 9 {
+		t.Fatalf("unexpected deletions: %v", stub.deleted)
+	}
+
+	stub.tagTickets = 0
+	if err := service.DeleteTag(9, development); err != nil {
+		t.Fatalf("Development could not retire an empty tag: %v", err)
+	}
+}

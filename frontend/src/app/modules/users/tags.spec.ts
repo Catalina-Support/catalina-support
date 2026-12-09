@@ -31,17 +31,13 @@ describe('the labels of the users module', () => {
     expect(options.find((option) => option.value === 'local')?.disabled).toBe(false);
     expect(options.find((option) => option.value === 'ad')?.disabled).toBe(true);
     expect(options.find((option) => option.value === 'keycloak')?.disabled).toBe(true);
-    expect(optionsOfOrigin(ES, true).find((option) => option.value === 'ad')?.disabled).toBe(
-      false,
-    );
+    expect(optionsOfOrigin(ES, true).find((option) => option.value === 'ad')?.disabled).toBe(false);
     expect(ORIGINS_OF_DIRECTORY).toEqual(['keycloak']);
   });
 
   it('Support cannot hand out roles: only its own is offered for creation', () => {
     expect(optionsOfRole(ES, ['user']).map((option) => option.value)).toEqual(['user']);
-    expect(optionsOfRole(ES, ['user', 'support', 'development', 'administrator'])).toHaveLength(
-      4,
-    );
+    expect(optionsOfRole(ES, ['user', 'support', 'development', 'administrator'])).toHaveLength(4);
   });
 });
 

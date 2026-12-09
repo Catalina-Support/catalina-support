@@ -352,6 +352,7 @@ export const ES = {
   },
 
   tags: {
+    title: 'Etiquetas',
     categoryTitle: 'Etiquetas de la categoría',
     categoryDescription: 'Solo se ofrecen en categorías marcadas como sistema.',
     create: 'Crear',
@@ -889,13 +890,26 @@ export const ES = {
     campoDescripcionJustificacion: 'Descripción/Justificación',
     archivoRechazado: 'Estos archivos no se han añadido:',
     paraQuien: '¿Para quién es el ticket?',
-    paraQuienAyuda: 'Soporte puede crear un ticket en nombre de otra persona.',
+    paraQuienAyuda: 'Soporte y Desarrollo pueden crear un ticket en nombre de otra persona.',
+    origenSolicitante: 'Origen del solicitante',
+    origenSolicitanteAyuda:
+      'Sólo se usa si la persona no existe. Local crea la cuenta en esta base de datos; Active Directory y Keycloak comprueban que la persona exista y esté activa en su origen antes de crearla aquí.',
+    origenBaseDeDatos: 'Local',
+    origenActiveDirectory: 'Active Directory',
+    origenKeycloak: 'Keycloak',
+    quitarSolicitante: 'Quitar solicitante',
+    buscarSolicitante: 'Buscar una persona',
+    buscarSolicitanteAyuda:
+      'Escribe al menos tres caracteres. En Local se buscan cuentas de la mesa de ayuda; en Active Directory y Keycloak, personas de ese origen.',
+    sinSolicitante: 'No se ha encontrado ninguna persona con ese texto.',
+    crearSolicitante: 'Crear una cuenta para el solicitante',
+    usarSolicitante: 'Usar este solicitante',
+    solicitanteCorreo: 'Correo del solicitante',
     solicitanteNombre: 'Nombre',
     solicitanteApellidos: 'Apellidos',
     solicitanteNombreAyuda:
-      'Sólo si la persona no tiene cuenta. Con Active Directory se toman del directorio.',
-    cuentaCreadaLocal:
-      'Cuenta creada para el ticket. La persona no recibe acceso hasta que se le dé desde Usuarios.',
+      'Sólo si la persona no tiene cuenta. Con Active Directory o Keycloak se toman de su origen.',
+    cuentaCreadaLocal: 'Cuenta creada para el ticket. Se le ha enviado el correo de alta.',
     cuentaCreadaAvisada: 'Cuenta creada desde el directorio. Se le ha enviado el aviso por correo.',
     cuentaCreadaSinAviso: 'Cuenta creada, pero no se ha podido preparar el aviso por correo.',
     elegirSolicitante: 'La persona',
@@ -1234,7 +1248,6 @@ export const ES = {
     comoAdministrador: 'Entrar como administrador',
     cuentaDeFabrica:
       'La contraseña de la cuenta de fábrica vive en la configuración de la instalación.',
-    codigoFuente: 'Código fuente y licencia',
   },
 
   olvido: {
@@ -1468,7 +1481,8 @@ export const ES = {
     'tickets.comment.notFound': 'Ese comentario no existe.',
     'tickets.assignee.unknown': 'Esa persona no puede ser la responsable de este ticket.',
     'tickets.requester.unknown': 'Esa persona no existe o está desactivada.',
-    'tickets.requester.notAllowed': 'Sólo Soporte puede crear un ticket en nombre de otra persona.',
+    'tickets.requester.notAllowed':
+      'Solo Soporte y Desarrollo pueden crear un ticket en nombre de otra persona.',
     'tickets.requester.emailInvalid': 'El correo del solicitante no es válido.',
     'tickets.requester.nameRequired':
       'Para crear la cuenta del solicitante hacen falta el nombre y los apellidos.',
@@ -1479,6 +1493,10 @@ export const ES = {
       'Con Keycloak la cuenta tiene que existir ya en el reino o la persona tiene que entrar una vez.',
     'tickets.requester.directoryUnavailable':
       'No se ha podido comprobar el directorio. Inténtalo de nuevo cuando esté disponible.',
+    'tickets.requester.notInKeycloak':
+      'Esa persona no existe o no está activa en Keycloak, así que no se puede crear la cuenta.',
+    'tickets.requester.keycloakUnavailable':
+      'No se ha podido comprobar Keycloak. Revisa la configuración o inténtalo de nuevo.',
     'tickets.attachment.extension': 'Ese tipo de archivo no se admite.',
     'tickets.attachment.tooBig': 'Ese archivo pesa demasiado: el máximo son 25 MB.',
     'tickets.attachment.invalid': 'No se ha podido leer el archivo.',
@@ -1504,11 +1522,12 @@ export const ES = {
       'La categoría pertenece a un sistema. Gestiónala desde Sistemas.',
     'tickets.category.lastActive':
       'No se puede retirar la última categoría activa: el catálogo no se puede quedar sin ninguna.',
-    'tickets.tag.forbidden': 'Sólo el Administrador puede retirar una etiqueta.',
+    'tickets.tag.forbidden': 'No tienes permiso para gestionar etiquetas.',
+    'tickets.tag.inUse': 'Esta etiqueta tiene tickets: sólo el Administrador puede retirarla.',
     'tickets.tag.duplicate': 'Esa etiqueta ya existe.',
     'tickets.cierre.sinComentario': 'Para cerrar el ticket hay que decir por qué.',
     'tickets.etiqueta.desconocida':
-      'Esa etiqueta no está en el catálogo. Sólo el Administrador puede crear etiquetas nuevas.',
+      'Esa etiqueta no está en el catálogo. Créala desde la gestión de etiquetas de la categoría.',
     'tickets.tag.notFound': 'Esa etiqueta no existe.',
     'tickets.category.forbidden':
       'Sólo el Administrador puede retirar o volver a poner una categoría.',

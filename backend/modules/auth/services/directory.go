@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -221,7 +222,7 @@ func (l *LDAP) search(conexion *ldap.Conn, identificador string, partial bool, l
 		int(l.timeout.Seconds()),
 		false,
 		filter,
-		[]string{user, l.cfg.AttrEmail, l.cfg.AttrName, l.cfg.AttrLastName, l.cfg.AttrID},
+		[]string{user, l.cfg.AttrEmail, l.cfg.AttrName, l.cfg.AttrLastName, l.cfg.AttrID, "userAccountControl"},
 		nil,
 	)
 
@@ -265,9 +266,16 @@ func (l *LDAP) account(input *ldap.Entry) auth.DirectoryAccount {
 	if externalID == "" {
 		externalID = input.DN
 	}
-	return auth.DirectoryAccount{Origin: auth.OriginAD, ExternalID: externalID,
+	account := auth.DirectoryAccount{Origin: auth.OriginAD, ExternalID: externalID,
 		Username: primerValue(input, user), Email: primerValue(input, l.cfg.AttrEmail),
 		Name: primerValue(input, l.cfg.AttrName), LastName: primerValue(input, l.cfg.AttrLastName)}
+	if raw := primerValue(input, "userAccountControl"); raw != "" {
+		if flags, err := strconv.Atoi(raw); err == nil {
+			active := flags&2 == 0
+			account.Active = &active
+		}
+	}
+	return account
 }
 
 func guidCanonical(raw []byte) string {

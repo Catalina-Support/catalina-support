@@ -309,6 +309,7 @@ func run() error {
 	// answered by `auth` **with the saved settings**: the same search and the same service
 	// account used to sign in (docs/modules/users.md, section 5, point 4).
 	usersService.SetDirectory(authService)
+	usersService.SetKeycloak(authService)
 	// Creating a requester from a ticket needs to know how the installation is entered:
 	// local accounts, AD or Keycloak (docs/modules/users.md, section 18).
 	usersService.SetAccess(settingsService)
@@ -513,6 +514,7 @@ func run() error {
 	mux.Handle("POST /api/tickets", authenticated(http.HandlerFunc(ticketsController.Create)))
 	// The list of possible assignees: provided by `tickets` so the screen does not have to call
 	// `/api/users` (docs/architecture.md, section 4).
+	mux.Handle("GET /api/tickets/requesters", authenticated(http.HandlerFunc(ticketsController.SearchRequesters)))
 	mux.Handle("GET /api/tickets/assignees", authenticated(http.HandlerFunc(ticketsController.Assignees)))
 	mux.Handle("GET /api/tickets/types", authenticated(http.HandlerFunc(ticketsController.TicketTypes)))
 	mux.Handle("PUT /api/tickets/types", admin(http.HandlerFunc(ticketsController.UpdateTicketTypes)))
@@ -542,11 +544,11 @@ func run() error {
 	mux.Handle("PATCH /api/tickets/subcategories/{id}", admin(http.HandlerFunc(ticketsController.RenameSubcategory)))
 	mux.Handle("POST /api/tickets/subcategories/{id}/state", admin(http.HandlerFunc(ticketsController.SubcategoryState)))
 	mux.Handle("GET /api/tickets/tags", authenticated(http.HandlerFunc(ticketsController.Tags)))
-	mux.Handle("POST /api/tickets/tags", admin(http.HandlerFunc(ticketsController.CreateTag)))
+	mux.Handle("POST /api/tickets/tags", authenticated(authz.RequireTagManager(http.HandlerFunc(ticketsController.CreateTag))))
 	// Tag maintenance: renamed —the change applies to every ticket that carries it— and retired
 	// —removed from them—. Tags belong to one system category.
-	mux.Handle("PATCH /api/tickets/tags/{id}", admin(http.HandlerFunc(ticketsController.RenameTag)))
-	mux.Handle("DELETE /api/tickets/tags/{id}", admin(http.HandlerFunc(ticketsController.DeleteTag)))
+	mux.Handle("PATCH /api/tickets/tags/{id}", authenticated(authz.RequireTagManager(http.HandlerFunc(ticketsController.RenameTag))))
+	mux.Handle("DELETE /api/tickets/tags/{id}", authenticated(authz.RequireTagManager(http.HandlerFunc(ticketsController.DeleteTag))))
 	// Observers are added in two ways —a mention in a comment or the button on the ticket
 	// panel since 2026-09-28— and both leave the same result. Adding and removing are for Support and Development
 	// (decision 63), and the service checks both: who is asking and whether the account is valid.

@@ -69,6 +69,8 @@ var (
 	ErrRequesterNotInDirectory = errors.New("tickets.requester.notInDirectory")
 	ErrRequesterAccountExists  = errors.New("tickets.requester.accountRequired")
 	ErrRequesterDirectoryDown  = errors.New("tickets.requester.directoryUnavailable")
+	ErrRequesterNotInKeycloak  = errors.New("tickets.requester.notInKeycloak")
+	ErrRequesterKeycloakDown   = errors.New("tickets.requester.keycloakUnavailable")
 	// ErrMentionNotAllowed: the body tags someone invalid —whoever writes is not Support or Development
 	// , or the identifier is not an active account of those two roles—. **The entire body is
 	// rejected**, like the sanitizer: a text stored halfway is worse than one that is rejected
@@ -90,12 +92,12 @@ var (
 	// `required` is a ticket that arrives without a category —it cannot exist—, `notFound` a category that
 	// is not in the catalog, and `inactive` a retired one, which already-created tickets keep but
 	// creation cannot choose again.
-	ErrCategoryRequired     = errors.New("tickets.category.required")
-	ErrCategoryNotFound     = errors.New("tickets.category.notFound")
-	ErrCategoryInactive     = errors.New("tickets.category.inactive")
-	ErrCategoryNameRequired = errors.New("tickets.category.name.required")
-	ErrCategoryDuplicate    = errors.New("tickets.category.duplicate")
-	ErrCategoryLastActive   = errors.New("tickets.category.lastActive")
+	ErrCategoryRequired       = errors.New("tickets.category.required")
+	ErrCategoryNotFound       = errors.New("tickets.category.notFound")
+	ErrCategoryInactive       = errors.New("tickets.category.inactive")
+	ErrCategoryNameRequired   = errors.New("tickets.category.name.required")
+	ErrCategoryDuplicate      = errors.New("tickets.category.duplicate")
+	ErrCategoryLastActive     = errors.New("tickets.category.lastActive")
 	ErrCategoryForbidden      = errors.New("tickets.category.forbidden")
 	ErrCategoryLinkedToSystem = errors.New("tickets.category.linkedToSystem")
 	ErrCategoryInUse          = errors.New("tickets.category.inUse")
@@ -127,7 +129,8 @@ var (
 	ErrTagDuplicate   = errors.New("tickets.tag.duplicate")
 	ErrTagForbidden   = errors.New("tickets.tag.forbidden")
 	ErrTagCategory    = errors.New("tickets.tag.category")
-	ErrTagInUse       = errors.New("tickets.tag.inUse")
+	// ErrTagInUse: Development cannot retire a tag that still has tickets; an Administrator can.
+	ErrTagInUse = errors.New("tickets.tag.inUse")
 )
 
 // The notice templates. They are the `mail_templates` keys and are not written in two
@@ -191,9 +194,12 @@ type Accounts interface {
 	// ActiveByRole are the active accounts with that role: the shift technicians and the assignees
 	// that can be chosen.
 	ActiveByRole(role string) ([]auth.Account, error)
+	// SearchRequesters finds people for the operational requester picker. Origin local searches
+	// the database; ad and keycloak only read the external source.
+	SearchRequesters(query, origin string, limit int) ([]auth.RequesterCandidate, error)
 	// EnsureRequester is the creation of a requester without an account, with their name and last names. It returns whether
 	// the account has just been created (docs/modules/tickets.md, section 35).
-	EnsureRequester(email, name, lastName string, actor auth.Identity) (auth.Account, bool, error)
+	EnsureRequester(email, name, lastName, origin string, actor auth.Identity) (auth.Account, bool, error)
 }
 
 // Mailer is what this module needs from mail: send a notice —in the background— and build the

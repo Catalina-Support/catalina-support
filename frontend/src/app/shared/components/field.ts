@@ -52,7 +52,7 @@ import { Component, input, model, output } from '@angular/core';
 export class Field {
   readonly identificador = input.required<string>();
   readonly label = input.required<string>();
-  readonly type = input<'text' | 'email' | 'password'>('text');
+  readonly type = input<'text' | 'email' | 'password' | 'search'>('text');
   /** What the browser can autofill. `current-password` and `new-password` are the ones
    *  that make a password manager offer to save (or not) the right thing. */
   readonly autocomplete = input<string>('off');

@@ -13,8 +13,8 @@ import type { Account } from './users.service';
  * templates.
  */
 
-/** The three operational roles, in the order they are offered. */
-export const ROLES = ['user', 'support', 'development'] as const;
+/** The four account roles, in the order they are offered. */
+export const ROLES = ['user', 'support', 'development', 'administrator'] as const;
 
 /** The three origins of an account. */
 export const ORIGINS = ['local', 'ad', 'keycloak'] as const;

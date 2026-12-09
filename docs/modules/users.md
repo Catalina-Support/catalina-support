@@ -371,34 +371,35 @@ and mobile.
 
 ## 18. Requester account from ticket creation
 
-> **Approved, implemented and verified on 2026-10-30.** When Support opens a ticket for someone who has no account, the
-> ticket creation needs a `usuario` account that identifies them. This section fixes how `users` creates it
-> without granting access and without opening a new administrative path.
+> **Approved, implemented and verified on 2026-10-30; amended on 2026-12-09.** When Support or Development
+> opens a ticket for someone who has no account, the ticket creation needs a `usuario` account that identifies
+> them. Local accounts are created here; AD and Keycloak accounts are only validated in their origin and then
+> created in the help desk.
 
 ### 18.1 Contract
 
-- **Who requests it**: only the `tickets` module, when Support creates a ticket with
+- **Who requests it**: only the `tickets` module, when Support or Development creates a ticket with
   `requesterEmail` and there is no account. The contract is declared in `tickets` and implemented by `users`,
   like the rest of the accounts that appear in a ticket; `main.go` connects them. It returns the account
   and whether it was **created now** or reused.
-- **The account is normal**: role `usuario`, origin `local`, active, without a password and **without a creation
-  email**. It has no administrative capability and cannot enter until someone gives it access from
-  Users or until it enters via AD or Keycloak with the same email.
-- **`Create` is not reused**: the normal creation sends the link to set a password, and here
-  precisely access is not wanted. The validations of name, last names and
-  email are reused, but the path is its own and sends no email.
+- **The local account is normal**: role `usuario`, origin `local`, active, without a password. The account
+  receives the invitation email with the link to set its password, so the person is notified and can enter.
+- **AD and Keycloak are read-only sources**: the person is looked up in the configured origin, by exact
+  email for creation and by search for the picker. Only if the account exists and is active is the help desk
+  account created with role `usuario` and the origin data. If it does not exist or is inactive, neither the
+  account nor the ticket is created. No user is created, modified or deactivated in AD or Keycloak.
 - **If the account already exists active**, it is returned and not touched. If it exists deactivated, it is rejected; it is not
   reactivated from the creation of a ticket.
-- **With AD as the current method**: the person is searched in the directory by their exact email and
-  created or linked with `CreateFromDirectory` (role `usuario`, no admin, directory data). If they are not
-  in the directory, it is rejected and nothing is created. It does not fall back to a local account: with AD, a local
-  requester account could not enter and the person should already be in the directory. If the
-  account is **created** (not if an existing one is only linked), the ticket flow sends the
-  `auth.accountCreated` email.
-- **With Keycloak**: there is no people search in the realm, so nothing is created or linked.
-  It is rejected with a key that says the account has to exist in Keycloak or enter once.
-- **With the local method**: the account is created without access. If later the installation switches to AD or
-  Keycloak, that account is linked by email on the first entry, like any local account.
+- **With AD**: the person is searched in the directory by their exact email. If the account exists and is
+  active, it is created or linked with the directory data (role `usuario`, no admin); if it does not exist
+  or is disabled, it is rejected and nothing is created. The local account receives the account-created notice.
+- **With Keycloak**: the email is checked through the Keycloak Admin API with the confidential client's
+  service account. If the user exists and is enabled, the help desk account is created from the realm data;
+  otherwise it is rejected. The Keycloak client must allow the service account to view users.
+- **The Users New account dialog** reuses the same origin/identity component. Keycloak stays disabled for
+  manual account creation; AD only selects a directory person to create the help desk account.
+- **With the local method**: the account is created with an invitation email. If later the installation
+  switches to AD or Keycloak, that account is linked by email on the first entry, like any local account.
 - **Duplicates**: the database is still the one that guarantees the unique email. If two requests try to
   create the same account, one wins and the other re-reads the created account; a duplicate error is not returned
   to the ticket.
@@ -414,26 +415,27 @@ and mobile.
 
 The ticket stores `requester_id` as a mandatory foreign key and all the reading, the notices and the
 requester's permissions depend on that account. Adding a requester without an account would force
-changing the model, the lists, the emails and the permission matrix. The minimum account without access
-solves the case without touching any of that.
+changing the model, the lists, the emails and the permission matrix. A normal `usuario` account —local
+with an invitation, or created from an active AD/Keycloak identity— solves the case without touching any of that.
 
 ### 18.3 Verification
 
 - Service: creating the local account from the creation of a ticket leaves `origin=local`, `role=usuario`,
-  `is_active=true` and `password_hash` null; no creation email is sent.
+  `is_active=true` and `password_hash` null; the invitation email is sent.
 - Service: an existing active account is reused; an inactive one is rejected; a local creation
   without a name or last names is rejected.
 - Service: with AD, a person from the directory is created or linked with their data and without a local
   password; a person who is not in AD rejects the ticket.
-- Service: with Keycloak nothing is created and the required-account key is returned.
+- Service: with Keycloak the realm is queried read-only; an active user creates the local account and an
+  inactive or unknown user is rejected. Nothing is created in Keycloak.
 - The database guarantees the unique email; if the creation collides with another request, the service re-reads the
   created account and the ticket reuses it.
-- Interface: the ticket shows the created account as requester and Support as creator.
+- Interface: the ticket shows the created account as requester and Support or Development as creator.
 
 ## Document control
 
 > **State:** as-built
-> **Last updated:** 2026-10-30
+> **Last updated:** 2026-12-09
 >
 > **Proposal of 2026-10-30, approved, implemented and verified.** Section 18 creates a requester account from the creation of a
 > ticket when Support types an email that has no account. The local account is born without a password

@@ -195,15 +195,6 @@ import { Card } from '../../shared/components/card';
             @if (versionOfSystem(); as version) {
               <p class="text-xs text-apagado">{{ version }}</p>
             }
-            @if (source(); as source) {
-              <a
-                class="text-xs text-apagado underline hover:text-texto"
-                [href]="source.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ t().entrada.codigoFuente }} · {{ source.license }}</a
-              >
-            }
           </div>
         </section>
       </div>
@@ -270,7 +261,6 @@ export class LoginPage implements OnInit {
 
   /** The system version, with its `v`, in the screen footer. */
   protected readonly versionOfSystem = this.brand.versionOfSystem;
-  protected readonly source = this.brand.source;
 
   /**
    * If there is already a session, this screen has nothing to do: return to the home route.

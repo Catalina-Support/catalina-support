@@ -29,6 +29,7 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/tickets/categories',
     ]);
 
     expect(entriesFor('administrator').map((entry) => entry.route)).toEqual([
@@ -40,12 +41,15 @@ describe('entriesFor', () => {
     ]);
   });
 
-  it('only those with the Administrator capability see Categories', () => {
+  it('Development sees Categories only to manage tags', () => {
     const entry = ENTRIES.find((candidate) => candidate.route === '/tickets/categories');
 
     expect(entry?.key).toBe('categorias');
-    expect(entry?.roles).toEqual(['administrator']);
-    for (const role of ['user', 'support', 'development']) {
+    expect(entry?.roles).toEqual(['administrator', 'development']);
+    expect(entriesFor('development').map((candidate) => candidate.route)).toContain(
+      '/tickets/categories',
+    );
+    for (const role of ['user', 'support']) {
       expect(entriesFor(role).map((candidate) => candidate.route)).not.toContain(
         '/tickets/categories',
       );

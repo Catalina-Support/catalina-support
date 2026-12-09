@@ -23,7 +23,12 @@ import {
   labelOfOrigin,
   labelOfRole,
 } from './tags';
-import { UsersService, type AdminEvent, type ChangesOfAccount, type Account } from './users.service';
+import {
+  UsersService,
+  type AdminEvent,
+  type ChangesOfAccount,
+  type Account,
+} from './users.service';
 
 /**
  * An account's record: everything there is to know about it and everything that can be done with it.
@@ -116,9 +121,7 @@ export class UserPage implements OnInit {
   protected readonly thereAreChanges = computed(() => Object.keys(this.changes()).length > 0);
 
   /** Whether the chosen origin differs from the one it has: it is what turns its button on. */
-  protected readonly changesOrigin = computed(
-    () => this.originChosen() !== this.account()?.origin,
-  );
+  protected readonly changesOrigin = computed(() => this.originChosen() !== this.account()?.origin);
 
   /**
    * Whether that account is the viewer's own.

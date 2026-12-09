@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
@@ -83,6 +83,16 @@ export class CategoriesPage implements OnInit {
   /** Whether the viewer is an Administrator: that is the only one who retires and puts back. */
   protected readonly isAdministrator = this.session.isAdministrator;
 
+  /** Development reuses this module only to maintain tags; categories remain Administrator-only. */
+  protected readonly tagsOnly = computed(
+    () => this.session.user()?.role === 'development' && !this.isAdministrator(),
+  );
+
+  /** The Administrator and Development maintain the tag catalogue. */
+  protected readonly canManageTags = computed(
+    () => this.isAdministrator() || this.session.user()?.role === 'development',
+  );
+
   private readonly toast = inject(ToastService);
 
   ngOnInit(): void {
@@ -151,11 +161,19 @@ export class CategoriesPage implements OnInit {
     }
   }
 
-  protected tagActions(): readonly ActionMenuItem[] {
-    return [
+  protected tagActions(tag: Tag): readonly ActionMenuItem[] {
+    const actions: ActionMenuItem[] = [
       { id: 'rename', label: this.t().tags.edit, disabled: this.working() },
-      { id: 'remove', label: this.t().tags.delete, danger: true, disabled: this.working() },
     ];
+    if (this.isAdministrator() || tag.tickets === 0) {
+      actions.push({
+        id: 'remove',
+        label: this.t().tags.delete,
+        danger: true,
+        disabled: this.working(),
+      });
+    }
+    return actions;
   }
 
   protected runTagAction(tag: Tag, action: string): void {
@@ -452,15 +470,18 @@ export class CategoriesPage implements OnInit {
     try {
       const catalog = await this.tickets.categories();
 
-      const development = catalog.categories.filter((category) => category.developmentOnly);
+      const visible = this.tagsOnly()
+        ? catalog.categories.filter((category) => category.developmentOnly)
+        : catalog.categories;
+      const withTags = visible.filter((category) => category.developmentOnly);
       const perCategory = await Promise.all(
-        development.map(async (category) => {
+        withTags.map(async (category) => {
           const tags = await this.tickets.categoryTags(category.id);
           return [category.id, tags.tags] as const;
         }),
       );
 
-      this.categories.set(catalog.categories);
+      this.categories.set(visible);
       this.tagsByCategory.set(Object.fromEntries(perCategory) as Record<number, readonly Tag[]>);
     } catch (error) {
       this.message.set({ variant: 'error', text: this.texts.error(errorKey(error)) });

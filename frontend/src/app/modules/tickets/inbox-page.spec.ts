@@ -504,7 +504,7 @@ describe('InboxPage', () => {
     await esperar();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('tbody tr')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('a[href="/tickets/CS-2026-0001"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/tickets/CS-2026-0001"]')).not.toBeNull();
   });
   it('clicking a row navigates to the detail without opening a modal', async () => {
     const fixture = await montar();
@@ -519,5 +519,4 @@ describe('InboxPage', () => {
     expect(host.querySelector('dialog[open]')).toBeNull();
     http.expectNone('/api/tickets/CS-2026-0001');
   });
-
 });

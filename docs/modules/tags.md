@@ -26,7 +26,8 @@ category tags are available.
 - A category with tickets or tags cannot lose the system mark.
 - Renaming a tag changes every ticket that carries it.
 - Retiring a tag removes it from the tickets that carry it.
-- Only the Administrator maintains tags.
+- The Administrator and Development maintain tags. Development may retire only a tag with no tickets;
+  retiring a tag that is used is Administrator-only.
 
 ## 4. Screen
 
@@ -45,7 +46,8 @@ name exists in the new category remain.
 - `GET /api/tickets/tags?categoryId={id}`.
 - `POST /api/tickets/tags` with `tag` and `categoryId`; the category must be a system category.
 - `PATCH /api/tickets/tags/{id}`.
-- `DELETE /api/tickets/tags/{id}`.
+- `DELETE /api/tickets/tags/{id}`; a tag with tickets only accepts an Administrator and otherwise answers
+  `409 tickets.tag.inUse`.
 
 There is no global creation or global listing. The tag request has no `developmentOnly`.
 

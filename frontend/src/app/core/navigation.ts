@@ -69,7 +69,7 @@ export const ENTRIES: readonly EntryOfMenu[] = [
     route: '/tickets/categories',
     key: 'categorias',
     icon: 'categorias',
-    roles: ['administrator'],
+    roles: ['administrator', 'development'],
   },
   { route: '/users', key: 'usuarios', icon: 'usuarios', roles: ['administrator'] },
   { route: '/settings', key: 'configuracion', icon: 'configuracion', roles: ['administrator'] },

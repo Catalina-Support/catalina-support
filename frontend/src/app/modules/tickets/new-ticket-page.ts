@@ -14,6 +14,9 @@ import { Select, type SelectOption } from '../../shared/components/select';
 import { Icon } from '../../shared/components/icon';
 import { Card } from '../../shared/components/card';
 import { Toast, ToastService } from '../../shared/components/toast';
+import { Dialog } from '../../shared/components/dialog';
+import { PersonOriginFields } from '../../shared/components/person-origin-fields';
+import type { PersonCandidate } from '../../shared/people';
 import { errorKey } from '../../shared/errors';
 import { interpolate, optionsOfCategory, optionsOfSubcategory } from './tags';
 import {
@@ -50,7 +53,19 @@ import {
  */
 @Component({
   selector: 'app-new-ticket-page',
-  imports: [RouterLink, Notice, Button, Field, EditorWithAttachments, Select, Card, Icon, Toast],
+  imports: [
+    RouterLink,
+    Notice,
+    Button,
+    Field,
+    EditorWithAttachments,
+    Select,
+    Card,
+    Icon,
+    Toast,
+    Dialog,
+    PersonOriginFields,
+  ],
   templateUrl: './new-ticket-page.html',
 })
 export class NewTicketPage implements OnInit {
@@ -64,8 +79,17 @@ export class NewTicketPage implements OnInit {
   protected readonly subject = signal('');
   protected readonly description = signal('');
   protected readonly requester = signal('');
+  protected readonly requesterOrigin = signal('local');
   protected readonly requesterName = signal('');
   protected readonly requesterLastNames = signal('');
+  protected readonly requesterPickerOpen = signal(false);
+  protected readonly requesterQuery = signal('');
+  protected readonly requesterResults = signal<readonly PersonCandidate[]>([]);
+  protected readonly searchingRequesters = signal(false);
+  protected readonly requesterSearchError = signal('');
+  protected readonly newRequesterEmail = signal('');
+  private requesterSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private requesterSearchVersion = 0;
   protected readonly priority = signal<Priority>('medium');
 
   /** The catalog, the chosen category and the subcategory when the category asks for it. */
@@ -85,8 +109,114 @@ export class NewTicketPage implements OnInit {
   /** The number of the newly created ticket, when not all attachments have uploaded. */
   protected readonly created = signal('');
 
-  /** Only Support creates a ticket for someone else. */
-  protected readonly canChooseRequester = computed(() => this.session.user()?.role === 'support');
+  /** Support and Development create tickets for someone else. */
+  protected readonly canChooseRequester = computed(() => {
+    const role = this.session.user()?.role;
+    return role === 'support' || role === 'development';
+  });
+
+  protected optionsOfRequesterOrigin(): readonly SelectOption[] {
+    const texts = this.t().tickets;
+    return [
+      { value: 'local', label: texts.origenBaseDeDatos, group: texts.origenSolicitante },
+      { value: 'ad', label: texts.origenActiveDirectory, group: texts.origenSolicitante },
+      { value: 'keycloak', label: texts.origenKeycloak, group: texts.origenSolicitante },
+    ];
+  }
+
+  protected readonly requesterLabel = computed(() => {
+    const email = this.requester().trim();
+    if (!email) return '';
+    const name = `${this.requesterName().trim()} ${this.requesterLastNames().trim()}`.trim();
+    return name ? `${name} · ${email}` : email;
+  });
+
+  protected readonly newRequesterEmailIsValid = computed(() =>
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.newRequesterEmail().trim()),
+  );
+
+  protected readonly canUseRequester = computed(() =>
+    this.requesterOrigin() === 'local'
+      ? this.newRequesterEmailIsValid() &&
+        this.requesterName().trim() !== '' &&
+        this.requesterLastNames().trim() !== ''
+      : this.requester().trim() !== '',
+  );
+
+  protected openRequesterPicker(): void {
+    this.requesterQuery.set(this.requester());
+    this.requesterResults.set([]);
+    this.requesterSearchError.set('');
+    this.requesterPickerOpen.set(true);
+  }
+
+  protected searchRequesters(query: string): void {
+    const text = query.trim();
+    this.requesterQuery.set(text);
+    if (text.includes('@')) this.newRequesterEmail.set(text);
+    this.requesterSearchError.set('');
+    this.requesterSearchVersion++;
+    const version = this.requesterSearchVersion;
+    if (this.requesterSearchTimer) clearTimeout(this.requesterSearchTimer);
+    if ([...text].length < 3) {
+      this.requesterResults.set([]);
+      this.searchingRequesters.set(false);
+      return;
+    }
+    this.requesterSearchTimer = setTimeout(async () => {
+      this.searchingRequesters.set(true);
+      try {
+        const result = await this.tickets.searchRequesters(text, this.requesterOrigin());
+        if (version === this.requesterSearchVersion) this.requesterResults.set(result.requesters);
+      } catch (error) {
+        if (version === this.requesterSearchVersion) {
+          this.requesterResults.set([]);
+          this.requesterSearchError.set(this.texts.error(errorKey(error)));
+        }
+      } finally {
+        if (version === this.requesterSearchVersion) this.searchingRequesters.set(false);
+      }
+    }, 300);
+  }
+
+  protected chooseRequester(person: PersonCandidate): void {
+    this.requester.set(person.email);
+    this.requesterName.set(person.name);
+    this.requesterLastNames.set(person.lastName);
+    this.requesterOrigin.set(person.origin);
+    this.newRequesterEmail.set(person.email);
+    this.requesterPickerOpen.set(false);
+  }
+
+  protected changeRequesterOrigin(origin: string): void {
+    this.requesterOrigin.set(origin);
+    this.requesterSearchVersion++;
+    if (this.requesterSearchTimer) clearTimeout(this.requesterSearchTimer);
+    this.requester.set('');
+    this.requesterName.set('');
+    this.requesterLastNames.set('');
+    this.requesterQuery.set('');
+    this.requesterResults.set([]);
+    this.requesterSearchError.set('');
+    this.newRequesterEmail.set('');
+  }
+
+  protected createRequesterFromPicker(): void {
+    if (!this.canUseRequester()) return;
+    if (this.requesterOrigin() === 'local') {
+      this.requester.set(this.newRequesterEmail().trim());
+    }
+    this.requesterPickerOpen.set(false);
+  }
+
+  protected clearRequester(): void {
+    this.requester.set('');
+    this.requesterName.set('');
+    this.requesterLastNames.set('');
+    this.requesterOrigin.set('local');
+    this.newRequesterEmail.set('');
+    this.requesterPickerOpen.set(false);
+  }
 
   /** The categories offered: **only the active ones** —retired ones are not offered when creating—. */
   protected readonly categoriesActive = computed(() =>
@@ -124,12 +254,7 @@ export class NewTicketPage implements OnInit {
 
   /** The types this role can create. Support only Incident; Development only Development. */
   protected readonly typesAvailable = computed(() => {
-    const role = this.session.user()?.role;
-    return this.types().filter((type) => {
-      if (role === 'support') return type.code === 'incident';
-      if (role === 'development') return type.code === 'development';
-      return true;
-    });
+    return this.types().filter((type) => this.session.user()?.role !== 'administrator');
   });
 
   protected readonly canChooseType = computed(() => this.typesAvailable().length > 1);
@@ -279,6 +404,7 @@ export class NewTicketPage implements OnInit {
         categoryId: category,
         ...(subcategory ? { subcategoryId: subcategory } : {}),
         requesterEmail: this.canChooseRequester() ? this.requester().trim() : undefined,
+        requesterOrigin: this.canChooseRequester() ? this.requesterOrigin() : undefined,
         requesterName: this.canChooseRequester() ? this.requesterName().trim() : undefined,
         requesterLastName: this.canChooseRequester() ? this.requesterLastNames().trim() : undefined,
       });

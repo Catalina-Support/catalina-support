@@ -18,6 +18,25 @@ func (a accessOfTest) Access() (config.Access, error) {
 	return config.Access{Method: string(a)}, nil
 }
 
+type linksOfTest struct{ invited bool }
+
+func (l *linksOfTest) Invite(auth.Account, *int64) error   { l.invited = true; return nil }
+func (l *linksOfTest) Recovery(auth.Account, *int64) error { return nil }
+
+type keycloakOfTest struct {
+	person auth.DirectoryAccount
+	active bool
+	err    error
+}
+
+func (k keycloakOfTest) FindKeycloakUser(string) (auth.DirectoryAccount, bool, error) {
+	return k.person, k.active, k.err
+}
+
+func (k keycloakOfTest) SearchKeycloakUsers(string, int) ([]auth.DirectoryAccount, error) {
+	return []auth.DirectoryAccount{k.person}, k.err
+}
+
 type directorioOfTest struct {
 	people []auth.DirectoryAccount
 	active bool
@@ -55,15 +74,17 @@ func servicioOfRequesters(t *testing.T) (*Service, func()) {
 	}
 }
 
-func TestEnsureRequesterCreatesLocalAccountWithoutAccess(t *testing.T) {
+func TestEnsureRequesterCreatesLocalAccountWithInvitation(t *testing.T) {
 	servicio, cerrar := servicioOfRequesters(t)
 	defer cerrar()
 	servicio.SetAccess(accessOfTest(auth.OriginLocal))
+	links := &linksOfTest{}
+	servicio.SetPasswordLinks(links)
 
 	sufijo := strconv.FormatInt(time.Now().UnixNano(), 36)
 	email := "solicitante-" + sufijo + "@example.invalid"
 
-	account, created, err := servicio.EnsureRequester(email, "Ana", "Pérez", auth.Identity{ID: 1, Role: auth.RoleSupport})
+	account, created, err := servicio.EnsureRequester(email, "Ana", "Pérez", auth.OriginLocal, auth.Identity{ID: 1, Role: auth.RoleSupport})
 	if err != nil {
 		t.Fatalf("el alta local falló: %v", err)
 	}
@@ -81,8 +102,11 @@ func TestEnsureRequesterCreatesLocalAccountWithoutAccess(t *testing.T) {
 	if user.PasswordHash != nil {
 		t.Fatal("la cuenta de solicitante no puede tener contraseña")
 	}
+	if !links.invited {
+		t.Fatal("la cuenta local tiene que recibir la invitación")
+	}
 
-	_, createdOtherVez, err := servicio.EnsureRequester(email, "", "", auth.Identity{ID: 1, Role: auth.RoleSupport})
+	_, createdOtherVez, err := servicio.EnsureRequester(email, "", "", auth.OriginLocal, auth.Identity{ID: 1, Role: auth.RoleSupport})
 	if err != nil || createdOtherVez {
 		t.Fatalf("una cuenta existente se reutiliza sin crearla otra vez: creada=%v err=%v", createdOtherVez, err)
 	}
@@ -98,6 +122,7 @@ func TestEnsureRequesterRequiresLocalAccountNames(t *testing.T) {
 		"sinnombre-"+sufijo+"@example.invalid",
 		"",
 		"",
+		auth.OriginLocal,
 		auth.Identity{ID: 1, Role: auth.RoleSupport},
 	)
 	if !errors.Is(err, auth.ErrRequesterNameRequired) {
@@ -105,20 +130,53 @@ func TestEnsureRequesterRequiresLocalAccountNames(t *testing.T) {
 	}
 }
 
-func TestEnsureRequesterRejectsKeycloakWithoutAccount(t *testing.T) {
+func TestEnsureRequesterCreatesKeycloakAccountFromExternalUser(t *testing.T) {
 	servicio, cerrar := servicioOfRequesters(t)
 	defer cerrar()
 	servicio.SetAccess(accessOfTest(auth.OriginKeycloak))
 
 	sufijo := strconv.FormatInt(time.Now().UnixNano(), 36)
+	email := "keycloak-" + sufijo + "@example.invalid"
+	servicio.SetKeycloak(keycloakOfTest{
+		active: true,
+		person: auth.DirectoryAccount{
+			Origin:     auth.OriginKeycloak,
+			ExternalID: "kc-" + sufijo,
+			Username:   "keycloak-" + sufijo,
+			Email:      email,
+			Name:       "Ana",
+			LastName:   "Pérez",
+		},
+	})
+
+	account, created, err := servicio.EnsureRequester(email, "", "", auth.OriginKeycloak, auth.Identity{ID: 1, Role: auth.RoleSupport})
+	if err != nil || !created {
+		t.Fatalf("se esperaba una cuenta Keycloak creada desde el usuario externo: creada=%v err=%v", created, err)
+	}
+	if account.Origin != auth.OriginKeycloak || account.Role != auth.RoleUser || account.HasPassword() {
+		t.Fatalf("la cuenta Keycloak no quedó como debía: %+v", account)
+	}
+	if account.Name != "Ana" || account.LastName != "Pérez" {
+		t.Fatalf("los datos de Keycloak no mandaron: %+v", account)
+	}
+}
+
+func TestEnsureRequesterRejectsInactiveKeycloakUser(t *testing.T) {
+	servicio, cerrar := servicioOfRequesters(t)
+	defer cerrar()
+	servicio.SetAccess(accessOfTest(auth.OriginKeycloak))
+	servicio.SetKeycloak(keycloakOfTest{active: false})
+
+	sufijo := strconv.FormatInt(time.Now().UnixNano(), 36)
 	_, _, err := servicio.EnsureRequester(
-		"keycloak-"+sufijo+"@example.invalid",
+		"keycloak-inactive-"+sufijo+"@example.invalid",
 		"Ana",
 		"Pérez",
+		auth.OriginKeycloak,
 		auth.Identity{ID: 1, Role: auth.RoleSupport},
 	)
-	if !errors.Is(err, auth.ErrRequesterAccountExists) {
-		t.Fatalf("se esperaba ErrRequesterAccountExists y llegó %v", err)
+	if !errors.Is(err, auth.ErrRequesterInactive) {
+		t.Fatalf("se esperaba ErrRequesterInactive y llegó %v", err)
 	}
 }
 
@@ -133,6 +191,7 @@ func TestEnsureRequesterRejectsADNotInDirectory(t *testing.T) {
 		"ad-"+sufijo+"@example.invalid",
 		"Ana",
 		"Pérez",
+		auth.OriginAD,
 		auth.Identity{ID: 1, Role: auth.RoleSupport},
 	)
 	if !errors.Is(err, auth.ErrRequesterNotInDirectory) {
@@ -159,7 +218,7 @@ func TestEnsureRequesterCreatesFromADWithDirectoryData(t *testing.T) {
 		}},
 	})
 
-	account, created, err := servicio.EnsureRequester(email, "", "", auth.FactoryIdentity())
+	account, created, err := servicio.EnsureRequester(email, "", "", auth.OriginAD, auth.FactoryIdentity())
 	if err != nil {
 		t.Fatalf("el alta desde AD falló: %v", err)
 	}

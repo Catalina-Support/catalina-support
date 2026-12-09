@@ -404,9 +404,10 @@ Administrator reads and does not comment.
 > resolving the main ticket resolves the internal one; "not a code change" is a return with result
 > `devuelto`; and a requester reply moves the main ticket from `en espera` back to `en progreso`.
 >
-> **Proposal of 2026-10-30, approved, implemented and verified.** Section 3.2 allows Support to open the ticket on behalf of a
-> person without an account, creating it in the same step. The local account does not receive access; with AD the person is required to
-> be in the directory. The journey and the emails do not change.
+> **Proposal of 2026-10-30, approved, implemented and verified; amended 2026-12-09.** Section 3.2 allows
+> Support and Development to open the ticket on behalf of a person without an account, creating it in the same
+> step. Local creates the account and sends the invitation; AD and Keycloak validate that the person exists and is
+> active in their origin. The journey and the ticket emails do not change.
 >
 > **Amendment implemented for 1.0.0, 2026-10-14.** Section 14 adds the single notice to all active
 > Support when a ticket reaches critical priority for the first time. No code is modified

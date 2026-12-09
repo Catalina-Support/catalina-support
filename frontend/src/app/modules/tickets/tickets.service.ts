@@ -1,5 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
+
+import type { PersonCandidate } from '../../shared/people';
 import { firstValueFrom } from 'rxjs';
 
 /** An account, reduced to what is shown inside a ticket. */
@@ -333,8 +335,10 @@ export interface CreationOfTicket {
   readonly subcategoryId?: number;
   /** The ticket's tags, already normalized by the screen. Optional. */
   readonly tags?: readonly string[];
-  /** Only Support: the ticket belongs to someone else, and is identified by their email. */
+  /** Support and Development: the ticket belongs to someone else, identified by their email. */
   readonly requesterEmail?: string;
+  /** The origin chosen for a new requester: local, ad or keycloak. */
+  readonly requesterOrigin?: string;
   /** First and last names for when the requester's account does not exist and has to be created. */
   readonly requesterName?: string;
   readonly requesterLastName?: string;
@@ -574,6 +578,18 @@ export class TicketsService {
       this.http.get<{ main: readonly Person[]; internal: readonly Person[] }>(
         '/api/tickets/assignees',
       ),
+    );
+  }
+
+  /** Search active accounts for the requester picker. */
+  searchRequesters(
+    query: string,
+    origin: string,
+  ): Promise<{ requesters: readonly PersonCandidate[] }> {
+    return firstValueFrom(
+      this.http.get<{ requesters: readonly PersonCandidate[] }>('/api/tickets/requesters', {
+        params: { q: query, origin },
+      }),
     );
   }
 

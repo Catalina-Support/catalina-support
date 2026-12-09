@@ -44,8 +44,9 @@ created (section 9).
 | **Choose the ticket category** | ✅ (their own) | ✅ | — | — |
 | **Add, change and remove the ticket tags** | — | ✅ (from the main ticket) | ✅ (from the internal one) | — |
 | **Maintain the category catalog** (create, rename and retire) | — | — | — | ✅ |
-| **Maintain tags** (create, rename and retire, on all tickets) | — | — | — | ✅ |
-| **Retire a tag** from the catalog and from the tickets | — | — | — | ✅ |
+| **Maintain tags** (create and rename) | — | — | ✅ | ✅ |
+| **Retire an empty tag** | — | — | ✅ | ✅ |
+| **Retire a tag that has tickets** | — | — | — | ✅ |
 | **Retire** a category from the catalog | — | — | — | ✅ |
 | **Tag** another technician or developer (and thereby make them a watcher) | — | ✅ | ✅ | — |
 | **Remove** a watcher | — | ✅ | ✅ | — |
@@ -496,6 +497,10 @@ order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
 > (decision 73 of `docs/modules/tickets.md`). This was the rule initially implemented; the
 > amendment of 2026-09-29 that appears just above replaced it with decision 83 and closed the matter:
 > today only the Administrator maintains the whole catalog.
+>
+> **Amended on 2026-12-08 (version 1.1):** Development may create and rename tags and retire empty
+> tags. Retiring a tag that still has tickets remains Administrator-only; the API answers
+> `409 tickets.tag.inUse`. Development reaches the catalogue through the tags-only view of Categories.
 >
 > **Amended on 2026-09-27 (second time)**, when **categories and tags** came in: the matrix
 > debuts three rows —choosing them, maintaining the catalog and **retiring a category, which is only the

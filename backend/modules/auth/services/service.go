@@ -410,6 +410,36 @@ func (s *Service) Knows(email string) (bool, error) {
 	return s.directorioOf(acceso.Directory).Knows(email)
 }
 
+// SearchKeycloakUsers searches the realm through the Admin API. It is read-only.
+func (s *Service) SearchKeycloakUsers(query string, limit int) ([]auth.DirectoryAccount, error) {
+	access, err := s.access.Access()
+	if err != nil {
+		return nil, err
+	}
+	if !access.OIDC.Configured() {
+		return nil, ErrOIDCNotConfigured
+	}
+	return s.keycloakOf(access.OIDC).SearchUsers(query, limit)
+}
+
+// FindKeycloakUser checks an email through the configured Keycloak Admin API. It uses the OIDC
+// client credential; the Keycloak client must have a service account with permission to view users.
+func (s *Service) FindKeycloakUser(email string) (auth.DirectoryAccount, bool, error) {
+	access, err := s.access.Access()
+	if err != nil {
+		return auth.DirectoryAccount{}, false, err
+	}
+	if !access.OIDC.Configured() {
+		return auth.DirectoryAccount{}, false, ErrOIDCNotConfigured
+	}
+	keycloak := s.keycloakOf(access.OIDC)
+	person, active, err := keycloak.FindUser(email)
+	if errors.Is(err, ErrOIDCUserNotFound) {
+		return auth.DirectoryAccount{}, false, auth.ErrRequesterNotInKeycloak
+	}
+	return person, active, err
+}
+
 // SearchDirectory looks up people in AD for the administrative users creation. It only exists when AD
 // is the current method; Keycloak does not offer a query without an administrative service account.
 func (s *Service) SearchDirectory(query string, partial bool, limit int) ([]auth.DirectoryAccount, error) {

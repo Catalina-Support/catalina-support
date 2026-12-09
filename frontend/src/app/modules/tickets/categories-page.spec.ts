@@ -68,10 +68,12 @@ function clickTagMenu(fixture: { detectChanges(): void }, host: HTMLElement, tex
 describe('CategoriesPage', () => {
   let http: HttpTestingController;
   let isAdministrator: WritableSignal<boolean>;
+  let user: WritableSignal<{ role: string }>;
 
   beforeEach(async () => {
     localStorage.clear();
     isAdministrator = signal(false);
+    user = signal({ role: 'support' });
 
     await TestBed.configureTestingModule({
       imports: [CategoriesPage],
@@ -79,7 +81,7 @@ describe('CategoriesPage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         // The session is replaced by the only thing the screen looks at: the role of whoever signs in.
-        { provide: SessionService, useValue: { isAdministrator } },
+        { provide: SessionService, useValue: { isAdministrator, user } },
       ],
     }).compileComponents();
 
@@ -289,6 +291,34 @@ describe('CategoriesPage', () => {
 
     // The two categories, the subcategory and the two tags, each with its overflow menu.
     expect(buttonsOfTheRows(host, '⋯').length).toBe(4);
+  });
+
+  it('shows only tags to Development and lets it manage them', async () => {
+    user.set({ role: 'development' });
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+    const text = host.textContent ?? '';
+
+    expect(text).toContain('Etiquetas');
+    const buttonLabels = [...host.querySelectorAll('button')].map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(buttonLabels).not.toContain('Nueva categoría');
+    expect(buttonLabels).not.toContain('Nueva subcategoría');
+    expect(text).not.toContain('Subcategorías');
+    expect(text).toContain('Nueva etiqueta');
+
+    // The tag with tickets can be renamed, but Development is not offered the removal action.
+    clickTagMenu(fixture, host, 'Editar');
+    expect(host.textContent).toContain('revision');
+  });
+
+  it('does not offer Development the removal of a tag with tickets', async () => {
+    user.set({ role: 'development' });
+    const fixture = await montar();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(buttonsOfTheRows(host, 'Retirar').length).toBe(0);
   });
 
   it('creates a tag inside its development category', async () => {
