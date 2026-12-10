@@ -62,7 +62,7 @@ read_value() {
 
 DB_USER="$(read_value POSTGRES_USER)"
 DB_NAME="$(read_value POSTGRES_DB)"
-DB_PORT="$(valor PGPORT)"
+DB_PORT="$(read_value PGPORT)"
 
 if [ -z "$DB_USER" ] || [ -z "$DB_NAME" ] || [ -z "$DB_PORT" ]; then
     echo "Missing POSTGRES_USER, POSTGRES_DB or PGPORT in $ENV: nothing can be copied." >&2

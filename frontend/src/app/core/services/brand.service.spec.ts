@@ -3,12 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 
-import {
-  BrandService,
-  FACTORY_LOGO_LIGHT,
-  FACTORY_LOGO_DARK,
-  FACTORY_NAME,
-} from './brand.service';
+import { BrandService, FACTORY_LOGO_LIGHT, FACTORY_LOGO_DARK, FACTORY_NAME } from './brand.service';
 import { InstallationTitle } from './title.strategy';
 
 /** The brand the backend answers with, using whatever name is given to it. */
@@ -19,6 +14,7 @@ function brandWithName(name: string, version = '1.0', timeZone = 'America/Guayaq
     license: 'AGPL-3.0-only',
     sourceUrl: 'https://github.com/Catalina-Support/catalina-support',
     development: false,
+    environmentDevelopment: false,
     timeZone,
     logo: {
       light: { filled: false },
@@ -92,9 +88,7 @@ describe('BrandService', () => {
       'meta[name="apple-mobile-web-app-title"]',
     );
     expect(manifest?.getAttribute('href')).toBe('/api/settings/manifest.webmanifest?v=7');
-    expect(apple?.getAttribute('href')).toBe(
-      '/api/settings/brand/site-icon?size=180&v=stamp',
-    );
+    expect(apple?.getAttribute('href')).toBe('/api/settings/brand/site-icon?size=180&v=stamp');
     expect(title?.content).toBe('Mesa de ayuda (dev)');
   });
 
@@ -157,7 +151,7 @@ describe('BrandService', () => {
     const load = brand.load();
     http.expectOne('/api/settings/brand').flush({
       ...brandWithName('Catalina Support'),
-      development: true,
+      environmentDevelopment: true,
     });
     await load;
 
@@ -166,6 +160,18 @@ describe('BrandService', () => {
       url: 'https://github.com/Catalina-Support/catalina-support',
       license: 'AGPL-3.0-only',
     });
+  });
+
+  it('does not show dev in production, even when the software version is open', async () => {
+    const load = brand.load();
+    http.expectOne('/api/settings/brand').flush({
+      ...brandWithName('Catalina Support'),
+      development: true,
+      environmentDevelopment: false,
+    });
+    await load;
+
+    expect(brand.versionOfSystem()).toBe('v1.0');
   });
 
   it('does not invent a link if the source is missing or not HTTPS', async () => {

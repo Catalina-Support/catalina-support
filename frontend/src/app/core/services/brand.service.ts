@@ -142,7 +142,7 @@ export class BrandService implements OnDestroy {
     if (!version) {
       return '';
     }
-    return this.brandCurrent()?.development ? `v${version} · dev` : `v${version}`;
+    return this.brandCurrent()?.environmentDevelopment ? `v${version} · dev` : `v${version}`;
   });
 
   /** Matching source and license, only when the backend delivers a valid HTTPS URL. */
