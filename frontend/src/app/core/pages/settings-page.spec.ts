@@ -233,6 +233,9 @@ describe('SettingsPage: the time zone and the public address', () => {
       'Debe quedar al menos un tipo de solicitud activo.',
     );
     expect(fixture.nativeElement.querySelector('#reparto-desarrollo')).not.toBeNull();
+    expect(
+      (fixture.nativeElement.querySelector('#tipo-activo-development') as HTMLInputElement).checked,
+    ).toBe(true);
   });
 
   it('allows configuring empty methods and keeps local when saving is rejected', async () => {

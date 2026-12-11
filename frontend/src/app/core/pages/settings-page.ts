@@ -620,12 +620,14 @@ export class SettingsPage implements OnDestroy {
     );
   }
 
-  protected changeActiveType(code: string, active: boolean): void {
+  protected changeActiveType(code: string, active: boolean, event?: Event): void {
     const current = this.typesRequest();
     if (!active && current.filter((type) => type.active).length <= 1) {
       this.message.set({ variant: 'error', text: this.t().configuracion.tipoActivoRequerido });
-      // Put the checkbox back: the signal must change even though the value did not.
-      this.typesRequest.set([...current]);
+      // Put the checkbox back immediately; Angular may not repaint a bound checked state
+      // when the model value did not change.
+      if (event?.target instanceof HTMLInputElement) event.target.checked = true;
+      this.typesRequest.set(current.map((type) => ({ ...type })));
       return;
     }
 

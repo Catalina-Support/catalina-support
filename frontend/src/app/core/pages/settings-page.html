@@ -519,7 +519,7 @@
                   [id]="'tipo-activo-' + type.code"
                   type="checkbox"
                   [checked]="type.active"
-                  (change)="changeActiveType(type.code, $any($event.target).checked)"
+                  (change)="changeActiveType(type.code, $any($event.target).checked, $event)"
                 />
                 {{ t().configuracion.tipoActivo }}
               </label>
