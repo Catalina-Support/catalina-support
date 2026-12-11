@@ -40,6 +40,8 @@ export interface ContextOfActions {
   readonly isDevelopment: boolean;
   readonly isUser: boolean;
   readonly isOwn: boolean;
+  readonly isAdministrator: boolean;
+  readonly canChangeState: boolean;
   readonly readOnly: boolean;
   /** The main ticket has an internal one that is not resolved yet: it cannot be closed. */
   readonly closureBlocked: boolean;
@@ -58,7 +60,14 @@ export interface ContextOfActions {
  * duplicating them (decision 78).
  */
 export function actionsAvailable(context: ContextOfActions): readonly ActionOfState[] {
-  const { ticket, isSupport, isDevelopment, isUser, isOwn, readOnly, closureBlocked } = context;
+  const { ticket, isUser, isOwn, readOnly, closureBlocked } = context;
+  const isSupport = context.isSupport || context.isAdministrator;
+  const isDevelopment = context.isDevelopment || context.isAdministrator;
+
+  if (!context.canChangeState) return [];
+  if (!ticket.internal && context.isDevelopment && !context.isAdministrator) return [];
+  if (ticket.internal && context.isSupport && !context.isAdministrator) return [];
+
   const state = ticket.state;
   const internal = ticket.internal;
   const isDevelopmentDirect = !internal && ticket.requestType === 'development';
@@ -262,11 +271,18 @@ export class ActionsOfTicket {
   protected readonly isUser = computed(() => this.session.user()?.role === 'user');
   protected readonly isSupport = computed(() => this.session.user()?.role === 'support');
   protected readonly isDevelopment = computed(() => this.session.user()?.role === 'development');
-  /** The **pure** Administrator watches tickets: does not move statuses (section 4.4). */
-  protected readonly readOnly = computed(() => this.session.user()?.role === 'administrator');
+  protected readonly isAdministrator = computed(() => this.session.isAdministrator());
+  /** The pure Administrator is operational in 1.4; the server capability still governs the screen. */
+  protected readonly readOnly = computed(() => false);
   protected readonly isOwn = computed(
     () => this.ticket().requester?.id === this.session.user()?.id,
   );
+  protected readonly canChangeState = computed(() => {
+    if (this.isAdministrator()) return true;
+    if (this.ticket().internal) return this.isDevelopment();
+    if (this.ticket().requestType === 'development') return this.isDevelopment();
+    return this.isSupport() || (this.isUser() && this.isOwn());
+  });
 
   /** What decides **what can be done**, without repeating any rule in the view. */
   private readonly context = computed<ContextOfActions>(() => ({
@@ -275,6 +291,8 @@ export class ActionsOfTicket {
     isDevelopment: this.isDevelopment(),
     isUser: this.isUser(),
     isOwn: this.isOwn(),
+    isAdministrator: this.isAdministrator(),
+    canChangeState: this.canChangeState(),
     readOnly: this.readOnly(),
     closureBlocked: this.closureBlocked(),
   }));

@@ -12,13 +12,14 @@ import (
 // **It is the same object at login and in `me`**: having two ways to describe someone is the sure
 // way for them to say different things one day (docs/modules/auth.md, decision 20).
 type UserResponse struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	LastName string `json:"lastName"`
-	Email    string `json:"email"`
-	Role     string `json:"role"`
-	IsAdmin  bool   `json:"isAdmin"`
-	Origin   string `json:"origin"`
+	ID               int64  `json:"id"`
+	Name             string `json:"name"`
+	LastName         string `json:"lastName"`
+	Email            string `json:"email"`
+	Role             string `json:"role"`
+	IsAdmin          bool   `json:"isAdmin"`
+	CanCreateTickets bool   `json:"canCreateTickets"`
+	Origin           string `json:"origin"`
 	// Factory distinguishes the factory account, which is not in the database and cannot be touched.
 	Factory     bool                 `json:"factory"`
 	AdminEvents []AdminEventResponse `json:"adminEvents,omitempty"`
@@ -34,14 +35,15 @@ type AdminEventResponse struct {
 // NewUserResponse builds the account that is shown.
 func NewUserResponse(identity auth.Identity) UserResponse {
 	response := UserResponse{
-		ID:       identity.ID,
-		Name:     identity.Name,
-		LastName: identity.LastName,
-		Email:    identity.Email,
-		Role:     identity.Role,
-		IsAdmin:  identity.IsAdministrator(),
-		Origin:   identity.Origin,
-		Factory:  identity.Factory,
+		ID:               identity.ID,
+		Name:             identity.Name,
+		LastName:         identity.LastName,
+		Email:            identity.Email,
+		Role:             identity.Role,
+		IsAdmin:          identity.IsAdministrator(),
+		CanCreateTickets: identity.Can(auth.RoleUser, auth.RoleSupport, auth.RoleDevelopment, auth.RoleAdministrator),
+		Origin:           identity.Origin,
+		Factory:          identity.Factory,
 	}
 	if event := identity.AdminEvent; event != nil {
 		response.AdminEvents = []AdminEventResponse{{

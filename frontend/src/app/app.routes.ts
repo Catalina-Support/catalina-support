@@ -121,10 +121,11 @@ export const routes: Routes = [
               import('./modules/tickets/categories-page').then((m) => m.CategoriesPage),
           },
           {
-            // The creation form: user, Support and Development create tickets (Support also on behalf of someone else).
-            // **It has no menu entry** since 2026-09-26: you enter through the inbox button.
+            // The creation form: User, Support, Development and the Administrator create tickets
+            // (the operational roles also on behalf of someone else). It has no menu entry: the
+            // button lives in Tickets, except for the User, whose only list is My tickets.
             path: 'tickets/new',
-            canActivate: [withRole('user', 'support', 'development')],
+            canActivate: [withRole('user', 'support', 'development', 'administrator')],
             loadComponent: () =>
               import('./modules/tickets/new-ticket-page').then((m) => m.NewTicketPage),
           },

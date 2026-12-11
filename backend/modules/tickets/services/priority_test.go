@@ -86,23 +86,32 @@ func TestCriticalDevelopmentNotifiesTheDevelopmentTeam(t *testing.T) {
 }
 
 func TestPermissionsToChangePriority(t *testing.T) {
-	servicio := &Service{}
+	incidentMain := Ticket{RequestType: "incident"}
+	incidentInternal := Ticket{Internal: true, RequestType: "incident"}
+	developmentMain := Ticket{RequestType: "development"}
+
 	cases := []struct {
 		name   string
-		number string
 		actor  auth.Identity
+		ticket Ticket
+		quiere bool
 	}{
-		{"el usuario no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleUser}},
-		{"desarrollo no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleDevelopment}},
-		{"el administrador no cambia el principal", "CS-2026-0001", auth.Identity{Role: auth.RoleAdministrator}},
-		{"soporte no cambia desde el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleSupport}},
-		{"el usuario no cambia el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleUser}},
-		{"el administrador no cambia el interno", "INT-CS-2026-0001", auth.Identity{Role: auth.RoleAdministrator}},
+		{"el usuario no cambia el principal", auth.Identity{Role: auth.RoleUser}, incidentMain, false},
+		{"desarrollo no cambia el principal", auth.Identity{Role: auth.RoleDevelopment}, incidentMain, false},
+		{"soporte cambia el principal", auth.Identity{Role: auth.RoleSupport}, incidentMain, true},
+		{"el administrador cambia el principal", auth.Identity{Role: auth.RoleAdministrator}, incidentMain, true},
+		{"soporte no cambia desde el interno", auth.Identity{Role: auth.RoleSupport}, incidentInternal, false},
+		{"desarrollo cambia el interno", auth.Identity{Role: auth.RoleDevelopment}, incidentInternal, true},
+		{"el usuario no cambia el interno", auth.Identity{Role: auth.RoleUser}, incidentInternal, false},
+		{"el administrador cambia el interno", auth.Identity{Role: auth.RoleAdministrator}, incidentInternal, true},
+		{"soporte no cambia Desarrollo", auth.Identity{Role: auth.RoleSupport}, developmentMain, false},
+		{"desarrollo cambia Desarrollo", auth.Identity{Role: auth.RoleDevelopment}, developmentMain, true},
+		{"el administrador cambia Desarrollo", auth.Identity{Role: auth.RoleAdministrator}, developmentMain, true},
 	}
 	for _, caso := range cases {
 		t.Run(caso.name, func(t *testing.T) {
-			if _, _, err := servicio.ChangePriority(caso.number, repositories.PriorityHigh, caso.actor); !errors.Is(err, ErrForbidden) {
-				t.Fatalf("se esperaba %v y salió %v", ErrForbidden, err)
+			if got := canChangePriority(caso.actor, caso.ticket); got != caso.quiere {
+				t.Fatalf("se esperaba %v y salió %v", caso.quiere, got)
 			}
 		})
 	}

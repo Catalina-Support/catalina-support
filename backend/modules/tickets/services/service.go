@@ -234,7 +234,13 @@ type WritingSuggestion struct {
 }
 
 type Capabilities struct {
-	AIWriting bool
+	AIWriting         bool
+	CanComment        bool
+	CanEdit           bool
+	CanAssign         bool
+	CanChangeState    bool
+	CanChangePriority bool
+	CanManageTags     bool
 }
 
 // TicketSettings is the tickets configuration, as this module needs it.
@@ -245,14 +251,14 @@ type SLAConfig struct {
 }
 
 type TicketSettings struct {
-	NumberPrefix         string
+	NumberPrefix            string
 	MainAssignment          string
 	MainNotification        string
 	InternalAssignment      string
 	InternalNotification    string
 	DevelopmentAssignment   string
 	DevelopmentNotification string
-	SLA                  map[string]SLAConfig
+	SLA                     map[string]SLAConfig
 }
 
 // The configuration values, which are the same ones the database accepts.
@@ -493,35 +499,30 @@ func canView(actor auth.Identity, ticket Ticket) bool {
 }
 
 // canComment: “if you can comment on a ticket, you can attach to it”.
+//
+// Read-only access is still read-only with comments: Support sees the internal Incident and
+// Development tickets without editing them, and Development sees the Incident main ticket without
+// editing it. Everyone operational can comment, and that is the only write those cases allow.
 func canComment(actor auth.Identity, ticket Ticket) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
 	if ticket.Internal {
 		return actor.Role == auth.RoleSupport || actor.Role == auth.RoleDevelopment
 	}
-	if ticket.RequestType == "development" {
-		switch actor.Role {
-		case auth.RoleDevelopment:
-			return true
-		case auth.RoleUser:
-			return isSuyo(actor, ticket)
-		default:
-			return false
-		}
-	}
-
-	switch actor.Role {
-	case auth.RoleSupport, auth.RoleDevelopment:
+	if actor.Role == auth.RoleSupport || actor.Role == auth.RoleDevelopment {
 		return true
-	case auth.RoleUser:
-		return isSuyo(actor, ticket)
-	default:
-		return false
 	}
+	return actor.Role == auth.RoleUser && isSuyo(actor, ticket)
 }
 
-// canEdit: the subject and description are changed by the requester and Support.
+// canEdit: the subject and description belong to the requester and to the team that owns the flow.
 func canEdit(actor auth.Identity, ticket Ticket) bool {
 	if ticket.Internal {
 		return false
+	}
+	if actor.IsAdministrator() {
+		return true
 	}
 	if ticket.RequestType == "development" {
 		return actor.Role == auth.RoleDevelopment || (actor.Role == auth.RoleUser && isSuyo(actor, ticket))
@@ -537,11 +538,67 @@ func canEdit(actor auth.Identity, ticket Ticket) bool {
 	}
 }
 
+// canChangePriority follows the same ownership as editing: Support on the Incident main ticket and
+// Development on the internal Incident and Development tickets. The Administrator can change any.
+func canChangePriority(actor auth.Identity, ticket Ticket) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
+	if ticket.Internal {
+		return actor.Role == auth.RoleDevelopment
+	}
+	if ticket.RequestType == "development" {
+		return actor.Role == auth.RoleDevelopment
+	}
+	return actor.Role == auth.RoleSupport
+}
+
+// canChangeState says whether the ticket can move at all. The exact transition is checked by the
+// transition table and by canRelocate; this only drives the UI capability.
+func canChangeState(actor auth.Identity, ticket Ticket) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
+	if ticket.Internal {
+		return actor.Role == auth.RoleDevelopment
+	}
+	if ticket.RequestType == "development" {
+		return actor.Role == auth.RoleDevelopment
+	}
+	return actor.Role == auth.RoleSupport || (actor.Role == auth.RoleUser && isSuyo(actor, ticket))
+}
+
+// canManageTicketTags: the internal ticket allows Development to tag, and the main ticket follows
+// editing, plus the Administrator everywhere.
+func canManageTicketTags(actor auth.Identity, ticket Ticket) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
+	if ticket.Internal {
+		return actor.Role == auth.RoleDevelopment
+	}
+	return canEdit(actor, ticket)
+}
+
 func canImproveWriting(actor auth.Identity, ticket Ticket) bool {
-	if ticket.State == "closed" || !actor.Can(auth.RoleSupport, auth.RoleDevelopment) {
+	if ticket.State == "closed" || !actor.Can(auth.RoleSupport, auth.RoleDevelopment, auth.RoleAdministrator) {
 		return false
 	}
 	return canEdit(actor, ticket) || canComment(actor, ticket)
+}
+
+// capabilitiesOf is the single source the screen uses to decide which controls to show. The
+// backend still authorizes every request; these flags are a view of the same rules.
+func (s *Service) capabilitiesOf(actor auth.Identity, ticket Ticket) Capabilities {
+	return Capabilities{
+		AIWriting:         s.capacidadOfWriting(actor, ticket),
+		CanComment:        canComment(actor, ticket),
+		CanEdit:           canEdit(actor, ticket),
+		CanAssign:         s.canAssign(actor, ticket),
+		CanChangeState:    canChangeState(actor, ticket),
+		CanChangePriority: canChangePriority(actor, ticket),
+		CanManageTags:     canManageTicketTags(actor, ticket),
+	}
 }
 
 func (s *Service) capacidadOfWriting(actor auth.Identity, ticket Ticket) bool {

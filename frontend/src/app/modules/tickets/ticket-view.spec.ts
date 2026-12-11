@@ -480,9 +480,7 @@ describe('TicketView', () => {
     expect(TestBed.inject(ToastService).message()?.text).toBe('Ticket asignado.');
   });
 
-  it('Support reassigns an internal ticket without an assignee: the button is there and the request goes to the internal one', async () => {
-    // **The internal one is born without an assignee** with the default distribution (`ninguna`), and Support also
-    // reassigns internal ones (decision 50). The record hid it: it only showed it to Development.
+  it('Support has read-only access to an internal ticket: no assignment control', () => {
     const fixture = montar('support', INTERNAL_DETAIL, {
       main: [SUPPORT],
       internal: [DEVELOPMENT],
@@ -490,27 +488,7 @@ describe('TicketView', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.textContent).toContain('Sin responsable');
-    clickAria(host, 'Asignar a');
-    fixture.detectChanges();
-
-    const selector = host.querySelector<HTMLSelectElement>('#asignar-INT-CS-2026-0001');
-    expect(selector).toBeTruthy();
-
-    selector!.value = '2';
-    selector!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-
-    clickText(host, 'Asignar');
-
-    const request = http.expectOne('/api/tickets/INT-CS-2026-0001/assign');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ assigneeId: 2 });
-    request.flush({ ticket: INTERNAL_DETAIL.ticket });
-
-    await esperar();
-    fixture.detectChanges();
-
-    expect(TestBed.inject(ToastService).message()?.text).toBe('Ticket asignado.');
+    expect(host.querySelector('button[aria-label="Asignar a"]')).toBeNull();
   });
 
   it('Support with Admin capability works as Support: keeps reassigning', () => {
@@ -523,12 +501,12 @@ describe('TicketView', () => {
     expect(host.querySelector('button[aria-label="Asignar a"]')).toBeTruthy();
   });
 
-  it('a plain Administrator still cannot reassign even with the administrative capability', () => {
+  it('a plain Administrator reassigns any ticket', () => {
     isAdministrator.set(true);
     const fixture = montar('administrator');
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('button[aria-label="Asignar a"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Asignar a"]')).toBeTruthy();
   });
 
   it('those who cannot reassign are not shown the assignee button', () => {

@@ -248,6 +248,12 @@ export interface DetailOfTicket {
   readonly history: readonly EntryOfHistory[];
   readonly capabilities?: {
     readonly aiWriting: boolean;
+    readonly canComment?: boolean;
+    readonly canEdit?: boolean;
+    readonly canAssign?: boolean;
+    readonly canChangeState?: boolean;
+    readonly canChangePriority?: boolean;
+    readonly canManageTags?: boolean;
   };
   /**
    * Who **watches** the ticket: the technicians and developers who have been tagged

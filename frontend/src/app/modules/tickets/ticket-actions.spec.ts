@@ -273,23 +273,11 @@ describe('ActionsOfTicket', () => {
     expect(states(host)).toEqual(['waiting', 'resolved']);
   });
 
-  it('Support returns the internal ticket without closing it and sends the returned result', async () => {
-    const fixture = montar({ ...INTERNAL, state: 'waiting' }, 'support');
-    const host = fixture.nativeElement as HTMLElement;
+  it('Support has read-only access to the internal ticket and only comments', () => {
+    const host = montar({ ...INTERNAL, state: 'waiting' }, 'support').nativeElement as HTMLElement;
 
-    expect(states(host)).toEqual(['in_progress', 'resolved']);
-    choose(fixture, 'resolved');
-    write(fixture, 'No es un cambio de código.');
-    clickText(host, 'Confirmar');
-
-    const request = http.expectOne('/api/tickets/INT-CS-2026-0001/state');
-    expect(request.request.body).toEqual({
-      to: 'resolved',
-      comment: 'No es un cambio de código.',
-      resolutionKind: 'returned',
-    });
-    request.flush({ ticket: { ...INTERNAL, state: 'resolved', resolutionKind: 'returned' } });
-    await esperar();
+    expect(states(host)).toEqual([]);
+    expect(host.querySelector('select')).toBeNull();
   });
 
   it('Development chooses the result when resolving an internal ticket', () => {
@@ -335,19 +323,17 @@ describe('ActionsOfTicket', () => {
     expect(options(host)[0].textContent?.trim()).toBe('Cerrado');
   });
 
-  it('Development also moves statuses on a main Incident ticket', () => {
+  it('Development has read-only access to a main Incident ticket', () => {
     const host = montar(NEW, 'development').nativeElement as HTMLElement;
 
-    expect(host.querySelector('select')).not.toBeNull();
+    expect(host.querySelector('select')).toBeNull();
   });
 
-  it('the Administrator does not see the dropdown: they do not move statuses', () => {
+  it('the Administrator moves statuses on every ticket', () => {
     isAdministrator.set(true);
     const host = montar(NEW, 'administrator').nativeElement as HTMLElement;
 
-    // Neither control nor window: there is nothing to do, so nothing is shown.
-    expect(host.querySelector('select')).toBeNull();
-    expect(host.querySelector('dialog')).toBeNull();
+    expect(host.querySelector('select')).not.toBeNull();
   });
 
   it('Support with Admin capability still moves statuses: for tickets, the operational role rules', () => {

@@ -18,7 +18,7 @@ They come from `docs/purpose-and-scope.md`. Here only how each one signs in is a
 | **User** | Whoever needs attention. Creates tickets and replies. | Any of the three paths |
 | **Technical Support** | First contact. Attends, escalates and manages account creation. | Any of the three paths |
 | **Development** | Second level. Resolves what has been escalated. | Any of the three paths |
-| **Administrator** | Manages accounts. Does not attend tickets. | Any of the three paths |
+| **Administrator** | Manages accounts and, since 1.4, can operate every ticket. | Any of the three paths |
 
 The role is **one per account** and it is not changed from the screen: it is decided when the account is
 created (section 9).
@@ -27,62 +27,50 @@ created (section 9).
 
 | Action | User | Support | Development | Administrator |
 | --- | :---: | :---: | :---: | :---: |
-| See their own tickets —for a technician, the ones assigned or currently watched— | ✅ | ✅ | ✅ | — |
-| See **all** main tickets | — | ✅ | ✅ (read-only, rule 2) | ✅ (read-only) |
-| See **internal** tickets | — | ✅ | ✅ | ✅ (read-only) |
-| Create their own ticket | ✅ | ✅ | ✅ | — |
-| Create a ticket **on behalf of another user** | — | ✅ | — | — |
-| Comment on the main ticket | ✅ (their own) | ✅ | — | — |
-| Comment on the internal ticket | — | ✅ | ✅ | — |
-| Assign an assignee | — | ✅ | ✅ (the internal ones) | — |
-| Set `en progreso` / `en espera` | — | ✅ | ✅ (the internal ones) | — |
-| **Escalate** to Development | — | ✅ | — | — |
-| **Resolve** the internal ticket (`trabajo` or `devuelto`) | — | ✅ (`devuelto` only) | ✅ | — |
-| **Reopen** the internal ticket (`resuelto` → `en progreso`) | — | — | ✅ | — |
-| Mark the main ticket as `resuelto` **without escalating** | — | ✅ | — | — |
-| **Close and reopen** the main ticket | ✅ (their own) | ✅ | — | — |
-| **Choose the ticket category** | ✅ (their own) | ✅ | — | — |
-| **Add, change and remove the ticket tags** | — | ✅ (from the main ticket) | ✅ (from the internal one) | — |
-| **Maintain the category catalog** (create, rename and retire) | — | — | — | ✅ |
-| **Maintain tags** (create and rename) | — | — | ✅ | ✅ |
-| **Retire an empty tag** | — | — | ✅ | ✅ |
-| **Retire a tag that has tickets** | — | — | — | ✅ |
+| See their own tickets | ✅ | ✅ | ✅ | — |
+| See **all** Incident main tickets | — | ✅ | ✅ (read-only) | ✅ |
+| See **all** Incident internal tickets | — | ✅ (read-only) | ✅ | ✅ |
+| See **all** Development tickets | — | ✅ (read-only) | ✅ | ✅ |
+| Create their own ticket | ✅ | ✅ | ✅ | ✅ |
+| Create a ticket **on behalf of another user** | — | ✅ | ✅ | ✅ |
+| Comment and attach on an Incident main ticket | ✅ (their own) | ✅ | ✅ (read-only) | ✅ |
+| Comment and attach on an Incident internal ticket | — | ✅ (read-only) | ✅ | ✅ |
+| Comment and attach on a Development ticket | ✅ (their own) | ✅ (read-only) | ✅ | ✅ |
+| Edit subject, description and category | ✅ (their own) | ✅ (Incident main) | ✅ (Development) | ✅ (main tickets) |
+| Assign an assignee | — | ✅ (Incident main) | ✅ (internal Incident and Development) | ✅ (all) |
+| Change state, priority and tags | ✅ (close/reopen own main) | ✅ (Incident main) | ✅ (internal Incident and Development) | ✅ (all) |
+| **Escalate** to Development | — | ✅ | — | ✅ |
+| **Reclassify** a ticket | — | — | — | ✅ |
 | **Retire** a category from the catalog | — | — | — | ✅ |
-| **Tag** another technician or developer (and thereby make them a watcher) | — | ✅ | ✅ | — |
-| **Remove** a watcher | — | ✅ | ✅ | — |
+| Maintain the category and tag catalog | — | — | Tags | ✅ |
 | See the list of users (name and email) | — | ✅ | — | ✅ |
 | Create a user | — | ✅ (`usuario` role only) | — | ✅ (any role) |
 | Deactivate or reactivate an account | — | ✅ | — | ✅ |
-| Change the **origin** of an account | — | — | — | ✅ |
-| Change the **role** of an account | — | — | — | ✅ |
-| Configure the **installation** (numbering, dispatch, notices, appearance and email texts) | — | — | — | ✅ |
+| Change the **origin** or **role** of an account | — | — | — | ✅ |
+| Configure the **installation** | — | — | — | ✅ |
 | **Reset the password** of a user | — | ✅ | — | ✅ |
 
-Five rules that the matrix cannot express and that go separately:
+Rules that the matrix cannot express:
 
-1. **The user only sees their own.** Not other people's tickets, nor the list of users, nor the internal ticket
-   of their own incident: they see their main ticket and nothing else.
-2. **"Mine" is calculated with the current relation** (updated on 2026-10-19): the User keeps
-   the main tickets they requested; for Support and Development they are the tickets assigned to them or
-   where they currently appear as watchers. Opening or commenting does not add a ticket, and no longer
-   watching it removes it unless it is still assigned. Support gathers only main tickets and Development only
-   internal ones, even if they also have the Admin capability. The **Main tickets** and
-   **Internal tickets** lists contain the rest of the authorised scope. The pure Administrator keeps
-   their general read-only inbox (`docs/modules/tickets.md`, section 29).
-3. **Being a watcher is not being the assignee.** A ticket has **at most one assignee** —the one who
-   attends it— and **many watchers** —those who follow it, because someone tagged them—. **Watching grants
-   no permissions**: it does not let someone write who did not write, nor move states who did not move them; it only makes
-   the ticket be in their inbox (`docs/modules/tickets.md`, decision 60).
-4. **Development does not write on the main ticket.** It reads it for context, but everything it
-   has to say goes on the internal ticket, and it is Support who decides what is passed on to the user.
-5. **Support creates users, but only with the `usuario` role.** If Support could create an
-   `administrador`, the highest role would stop being protected. Handing out `soporte`, `desarrollo` and
-   `administrador` is an Administrator's business.
-
-The internal ticket has no close of its own: it ends in `resuelto`, and closing the main ticket sets
-its shared `closed_at`. **The main ticket is not closed while the internal ticket is unresolved.**
-Re-escalating the main ticket returns the internal ticket to `en progreso`. The detail is in
-`docs/modules/tickets.md`, section 3.2.
+1. **The user only sees their own.** They see their main tickets and nothing else, not the internal ticket
+   of their own incident, not Development tickets from other people and not the user directory.
+2. **Every operational role and the Administrator can read every ticket.** The difference is the write
+   scope: Support only writes the Incident main ticket; Development writes the Incident internal and
+   Development tickets; the Administrator writes all. “Read-only” still allows comments and attachments
+   inside a comment, but no edits, assignment, tags, priority or state changes.
+3. **The creator does not obtain extra permissions.** Support can create a Development ticket and
+   Development can create an Incident ticket, but after creation the role's write scope applies.
+4. **“Mine” is the assigned subset.** Support and Development see in **My tickets** only what is
+   assigned to them. The User sees what they requested, including tickets created on their behalf.
+   Watching does not add a ticket to **My tickets**. The **Tickets** module shows every ticket,
+   including the assigned ones.
+5. **The Admin capability accumulates.** Support + Admin and Development + Admin have the full
+   ticket scope of an Administrator while keeping their operating identity for creation and display.
+6. **Being a watcher is not being the assignee.** A ticket has at most one assignee and many watchers;
+   watching only adds visibility and notices, never permissions.
+7. **Development has no internal ticket.** Its flow has only a main ticket. The Incident internal
+   ticket is the escalation of an Incident and ends in `resuelto`; closing the main ticket sets its
+   shared `closed_at`. The main ticket cannot be closed while its internal ticket is unresolved.
 
 ## 4. The three entry paths
 
@@ -243,9 +231,8 @@ Details that matter:
   and this one exists from before the first start.
 - **As it is not a row, it cannot appear in a ticket** as author, requester or assignee: the
   tickets point to accounts that exist. Its job is to get the system running, not to attend.
-- **It sees everything read-only**, tickets included: it can check what is happening, but not comment,
-  nor move states, nor assign. The `administrador` role is the highest in **configuration**
-  (users, numbering and appearance) and **read-only** in everything else.
+- **It can operate every ticket in 1.4**, including comments, assignment, states and creation, while
+  keeping the highest **configuration** role (users, numbering and appearance).
 - **It always gets in, whatever the entry method** (amendment of 2026-09-25), and that is why it is
   the first thing checked on signing in. It is what makes choosing the wrong method not leave the installation
   without an exit: with the method set to `keycloak` the sign-in screen has no form, so **its
@@ -321,8 +308,8 @@ this operating permission.
 | Action | User | Support | Development | Administrator |
 | --- | --- | --- | --- | --- |
 | Propose priority on creation | Yes | Yes, when creating on behalf of a User | No | No |
-| Change the priority of an open ticket | No | Yes | Yes, if it can access its internal ticket | No |
-| See priority and history | Its tickets | Yes | Yes, on the tickets it accesses | Yes, read-only |
+| Change the priority of an open ticket | No | Yes, on Incident main | Yes, on internal Incident and Development | Yes, on all |
+| See priority and history | Its tickets | Yes | Yes, on every ticket | Yes |
 
 Development's change modifies the same field of the main ticket. The User sees the current value and the
 history with the previous priority, the new one, the author and the date, including the real name of whoever changed it.
@@ -352,18 +339,19 @@ Every grant and withdrawal leaves an immutable record with actor, affected accou
 visible in that account's record. The affected person receives on the next identity load a
 notice with no email that remains until they close it explicitly.
 
-The matrix of section 3 still describes the operating permissions; its Administrator column now
-describes an additional capability or the pure factory identity. When two permissions coincide
-it is enough that one dimension grants it; when a rule restricts the ticket side, the operating
-role rules. This expressly corrects the current assumption of four mutually exclusive roles.
+The matrix of section 3 describes the operating permissions and the Administrator column. The
+administrative capability accumulates in 1.4: Support + Admin and Development + Admin can read,
+write, assign and create on every ticket, including the internal Incident and Development flows.
+Their original role remains visible and is used for the operating labels, but it no longer narrows
+their ticket permissions.
 
 The migration, the constraints and the authorisation tests were verified on 2026-10-18.
 
 ## 15. Dashboard and reporting
 
-User has no access. Support consults main and internal tickets; Development only internal ones; a pure
-Administrator consults everything. An operating account with the Admin capability accumulates the total
-scope. Only an Administrator modifies the delay thresholds. Opening a row grants no new permissions: the ticket
+User has no access. Support consults main and internal tickets; Development consults every ticket; a
+pure Administrator consults everything. An operating account with the Admin capability accumulates the
+total scope. Only an Administrator modifies the delay thresholds. Opening a row grants no new permissions: the ticket
 record applies its normal authorisation again.
 
 The backend resolves this scope on every endpoint. The real test confirmed 403 for User and the
@@ -372,11 +360,12 @@ scope defined in section 14.
 
 ## 16. Scope of "My tickets"
 
-For Support and Development, **My tickets** is not an additional read grant but a
-personal subset of what is already authorised: assigned to the account or currently watched by it.
-Support gathers only main tickets and Development only internal ones. Opening, requesting or commenting does not add the
-ticket; lacking an assignee does not either. Removing the watch removes membership, unless the
-assignment is still current.
+For Support and Development, **My tickets** is the personal queue of tickets **assigned** to the
+account. Watching, opening or commenting does not add a ticket, and removing a watch does not remove
+an assignment. Support gathers only Incident main tickets and Development gathers Incident internal
+and Development tickets. The **Tickets** module shows every ticket, including those assigned to the
+person. For the User, **My tickets** contains the tickets they requested, including those created on
+their behalf. The Administrator has no personal queue.
 
 The Admin capability does not modify this rule because on tickets the operating role rules. Access to the
 rest continues in the general lists and each record applies its normal permissions again. The permissions
@@ -386,26 +375,27 @@ to assign, self-assign, watch or remove watchers are not modified.
 
 | Action | User | Support | Development | Pure Administrator |
 | --- | :---: | :---: | :---: | :---: |
-| Read public comment on the main ticket | Its ticket | Yes | Yes | Yes, read-only |
-| Read private comment on the main ticket | No | Yes | Yes | Yes, read-only |
-| Create public comment on the main ticket | Yes, on its ticket | Yes | No | No |
-| Create private comment on the main ticket | No | Yes | Yes | No |
-| Edit the body of a comment | Only its own public one | Only its own | Only its own private one | No |
-| Change Public / Private | No | Only its own | Only its own private one | No |
+| Read public comment on the main ticket | Its ticket | Yes | Yes | Yes |
+| Read private comment on the main ticket | No | Yes | Yes | Yes |
+| Create public comment on the main ticket | Yes, on its ticket | Yes | No | Yes |
+| Create private comment on the main ticket | No | Yes | Yes | Yes |
+| Edit the body of a comment | Only its own public one | Only its own | Only its own private one | Only its own |
+| Change Public / Private | No | Only its own | Only its own private one | Only its own |
 
-The cumulative Admin capability does not alter the operating role. The User cannot infer a private
-note through conversation, searches, summaries, attachments, emails or differentiated responses:
-the direct download returns 404. Development keeps the prohibition to reply publicly on
-the main ticket; the only extension is to collaborate internally through `private`. Comments from
-state movements follow the current public rules.
+The cumulative Admin capability grants the full Administrator scope in 1.4. Read-only access to
+the Incident internal ticket and to Development tickets still allows commenting and attaching
+inside the comment. Development keeps the prohibition to reply publicly on an Incident main
+ticket; its comments there are private notes. The User cannot infer a private note through
+conversation, searches, summaries, attachments, emails or differentiated responses: a direct
+download returns 404.
 
 ## 18. Administrative modules and unified Tickets
 
 | Module or action | User | Support | Development | Administrator capability |
 | --- | :---: | :---: | :---: | :---: |
 | My tickets | According to its tickets | Yes | Yes | Only if it also has an operating role |
-| Tickets · Main | — | Yes | Yes | Only if it also has an operating role |
-| Tickets · Internal | — | Yes | Yes | Only if it also has an operating role |
+| Tickets · Main | — | Yes | Yes | Yes |
+| Tickets · Internal | — | Yes | Yes | Yes |
 | Users and AD query | — | — | — | Yes |
 | Classification: maintenance | — | — | — | Yes |
 | Consult categories/tags to work | According to the form | Yes | Yes | According to its operating role |
@@ -419,18 +409,19 @@ Classification separates operating consultation from maintenance. Support and De
 assigning existing categories and tags inside the ticket. Only the Admin capability accesses the
 administrative screen and can create, edit, activate or retire catalog entries.
 
-The pure Administrator keeps their read-only inbox, Users, Classification and Settings,
-but does not receive the operating Tickets module. A combined account accumulates both groups and sees, in this
-order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
+The pure Administrator uses the operational **Tickets** module, with every action in 1.4, plus
+Users, Classification and Settings. It has no personal queue. A combined account accumulates both
+groups and sees, in this order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
 
 ## Systems and the global list (1.0)
 
-- `/tickets` shows all principals (Incident and Development) to Support, the Administrator and
-  Development. It is not scoped by assignment and no longer has a Principal/Internal switch.
-- Support reads Development tickets but cannot comment, assign or move them.
-- The Administrator reads all and does not act.
-- Development reads and acts on both Incident and Development principals in `/tickets`; assignment
-  and escalation remain Support operations.
+- `/tickets` shows every ticket to Support, Development and the Administrator. It is not scoped
+  by assignment and has no Principal/Internal switch.
+- Support reads the internal Incident and Development tickets; it can comment and attach there,
+  but cannot assign or move them.
+- The Administrator reads, writes, assigns and moves every ticket.
+- Development reads Incident main tickets and can comment there; it writes and moves the internal
+  Incident and Development tickets.
 - `/systems` is visible to the Administrator and Development. Support has no access.
 - Global Support tags are maintained by the Administrator. System tags are maintained by the
   Administrator and Development.
@@ -443,7 +434,16 @@ order: Dashboard, My tickets, Tickets, Classification, Users and Settings.
 > **Version 1.0.** Development tickets are not visible to Support; the Administrator reclassifies.
 >
 > **State:** as-built
-> **Last updated:** 2026-11-24
+> **Last updated:** 2026-12-11
+>
+> **Version 1.4 amendment, implemented on 2026-12-11.** The permission matrix is the one in section 3:
+> Support writes only Incident main tickets and has read-only access, with comments and attachments,
+> to internal Incident and Development tickets; Development writes internal Incident and Development
+> tickets and has read-only access, with comments and attachments, to Incident main tickets; the
+> Administrator writes and creates everything. The Admin capability accumulates the full scope.
+> **My tickets** contains only assigned tickets for Support and Development, and the tickets a User
+> requested. **Tickets** contains every ticket. The New ticket button lives in Tickets, except for the
+> User, whose only module remains My tickets.
 >
 > **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket is not closed: it ends in `resuelto` and its close is shared. Support can only return it (`devuelto`); Development resolves `trabajo` or `devuelto` and reopens `resuelto → en progreso`.
 >

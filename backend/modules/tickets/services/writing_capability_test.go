@@ -28,7 +28,7 @@ func TestCanImproveWritingPreservesRoleEditorAndClosure(t *testing.T) {
 		{"Soporte en interno", auth.Identity{Role: auth.RoleSupport}, internal, true},
 		{"Desarrollo en interno", auth.Identity{Role: auth.RoleDevelopment}, internal, true},
 		{"Usuario", auth.Identity{Role: auth.RoleUser}, main, false},
-		{"Administrador", auth.Identity{Role: auth.RoleAdministrator}, main, false},
+		{"Administrador", auth.Identity{Role: auth.RoleAdministrator}, main, true},
 		{"Cerrado", auth.Identity{Role: auth.RoleSupport}, Ticket{State: "closed"}, false},
 	}
 

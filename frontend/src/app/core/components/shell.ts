@@ -225,7 +225,7 @@ export class Shell {
 
   /** Only one entry represents the current route, including auxiliary screens without a link. */
   protected entryActive(entry: EntryOfMenu): boolean {
-    const active = routeOfMenuActive(this.routeActive());
+    const active = routeOfMenuActive(this.routeActive(), this.user()?.role);
 
     // A ticket detail resolves to the inbox, but the pure Administrator no longer has that
     // entry: its list is Tickets.

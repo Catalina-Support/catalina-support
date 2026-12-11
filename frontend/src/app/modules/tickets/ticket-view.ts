@@ -391,8 +391,12 @@ export class TicketView implements OnDestroy {
   protected readonly isUser = computed(() => this.role() === 'user');
   protected readonly isSupport = computed(() => this.role() === 'support');
   protected readonly isDevelopment = computed(() => this.role() === 'development');
-  /** The **pure** Administrator watches tickets: does not comment, does not move statuses and does not assign (section 4.4). */
-  protected readonly readOnly = computed(() => this.role() === 'administrator');
+  protected readonly isAdministrator = computed(() => this.session.isAdministrator());
+  /**
+   * The pure Administrator is operational in 1.4: it can comment, edit, assign and move any ticket.
+   * The tenant's operational limits are now expressed by the server's capability flags.
+   */
+  protected readonly readOnly = computed(() => false);
   protected readonly isOwn = computed(
     () => this.ticket().requester?.id === this.session.user()?.id,
   );
@@ -667,19 +671,29 @@ export class TicketView implements OnDestroy {
     if (this.readOnly() || this.closed()) {
       return false;
     }
+    const capability = this.detail().capabilities?.canComment;
+    if (capability !== undefined) {
+      return capability;
+    }
 
     if (this.ticket().internal) {
       return this.isSupport() || this.isDevelopment();
     }
 
-    return this.isSupport() || this.isDevelopment() || (this.isUser() && this.isOwn());
+    return (
+      this.isAdministrator() ||
+      this.isSupport() ||
+      this.isDevelopment() ||
+      (this.isUser() && this.isOwn())
+    );
   }
 
   protected showSelectorOfVisibility(): boolean {
     const isDevelopmentDirect =
       !this.ticket().internal && this.ticket().requestType === 'development';
     return (
-      !this.ticket().internal && (this.isSupport() || (this.isDevelopment() && isDevelopmentDirect))
+      !this.ticket().internal &&
+      (this.isAdministrator() || this.isSupport() || (this.isDevelopment() && isDevelopmentDirect))
     );
   }
 
@@ -699,6 +713,9 @@ export class TicketView implements OnDestroy {
   }
 
   protected canEdit(): boolean {
+    if (this.readOnly() || this.closed()) return false;
+    const capability = this.detail().capabilities?.canEdit;
+    if (capability !== undefined) return capability;
     return canEditTheTicket({
       readOnly: this.readOnly(),
       closed: this.closed(),
@@ -738,6 +755,9 @@ export class TicketView implements OnDestroy {
    * `puedeEtiquetarElTicket`, so as not to repeat it.
    */
   protected canOpenLabels(): boolean {
+    if (this.readOnly() || this.closed()) return false;
+    const capability = this.detail().capabilities?.canManageTags;
+    if (capability !== undefined) return capability;
     return canTagTheTicket({
       readOnly: this.readOnly(),
       closed: this.closed(),
@@ -751,11 +771,14 @@ export class TicketView implements OnDestroy {
     if (this.readOnly() || this.closed()) {
       return false;
     }
+    const capability = this.detail().capabilities?.canAssign;
+    if (capability !== undefined) return capability;
 
-    // **On the main ticket Support reassigns; on the internal one, Support and Development** (decision 50). The
-    // Admin capability does not change the operational role: a Support account with that capability keeps
-    // reassigning as Support (section 14 of `users-and-permissions.md`).
-    return this.ticket().internal ? this.isSupport() || this.isDevelopment() : this.isSupport();
+    if (this.isAdministrator()) return true;
+    if (this.ticket().internal) return this.isDevelopment();
+    return this.ticket().requestType === 'development'
+      ? this.isDevelopment()
+      : this.isSupport();
   }
 
   protected canTouchComment(comment: Comment): boolean {
@@ -778,6 +801,8 @@ export class TicketView implements OnDestroy {
     isDevelopment: this.isDevelopment(),
     isUser: this.isUser(),
     isOwn: this.isOwn(),
+    isAdministrator: this.isAdministrator(),
+    canChangeState: this.detail().capabilities?.canChangeState ?? true,
     readOnly: this.readOnly(),
     closureBlocked: this.closureBlocked(),
   }));
@@ -813,7 +838,13 @@ export class TicketView implements OnDestroy {
 
   protected canChangePriority(): boolean {
     if (this.readOnly() || this.ticket().state === 'closed') return false;
-    return this.ticket().internal ? this.isSupport() || this.isDevelopment() : this.isSupport();
+    const capability = this.detail().capabilities?.canChangePriority;
+    if (capability !== undefined) return capability;
+    if (this.isAdministrator()) return true;
+    if (this.ticket().internal) return this.isDevelopment();
+    return this.ticket().requestType === 'development'
+      ? this.isDevelopment()
+      : this.isSupport();
   }
 
   protected when(iso: string): string {

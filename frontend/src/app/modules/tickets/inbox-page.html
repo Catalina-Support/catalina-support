@@ -16,15 +16,6 @@
       </span>
     }
 
-    @if (withChipOfView()) {
-      <app-switch
-        [label]="t().tickets.vista"
-        [options]="optionsOfView()"
-        [value]="filters().view ?? ''"
-        (valueChange)="filter('view', $event)"
-      />
-    }
-
     <!--
     The filters, in sight: status, text and ticket type. The type chip is carried by whoever
     can have both —Support, Development and the Administrator—, and it is not carried by whoever has a

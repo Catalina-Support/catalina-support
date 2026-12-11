@@ -52,11 +52,34 @@ en el README. No uses datos ni credenciales reales en pruebas, capturas o commit
 
 - `dev` es la rama de integración: recibe los cambios revisados de las ramas de trabajo.
 - `main` es la rama de producción. **Solo recibe pull requests que vengan de `dev`**.
-- Ninguna rama recibe pushes directos: ambas están protegidas y exigen pull request, revisión de
-  conversaciones, rama actualizada e historial lineal.
+- Ninguna rama recibe pushes directos: ambas están protegidas y exigen pull request, una aprobación,
+  revisión de conversaciones, rama actualizada e historial lineal.
 - El flujo es: rama de trabajo → pull request a `dev` → pull request de `dev` a `main`.
 - El check `main-only-from-dev` falla si un pull request intenta entrar a `main` desde otra rama,
   aunque los demás checks pasen.
+- No se puede aprobar el pull request propio. Se necesita otra persona autorizada.
+- El propietario `@juanky-estevez` tiene una excepción explícita de bypass para seguir publicando
+  mientras sea el único maintainer. No es una aprobación: es una excepción de la lista de bypass.
+
+## Quién puede revisar y autorizar
+
+Para que una aprobación cuente, la persona debe tener permiso **Write** en el repositorio:
+
+- **Read:** puede leer y comentar, pero no autoriza;
+- **Triage:** gestiona issues y pull requests, pero no sustituye la aprobación;
+- **Write:** puede revisar, aprobar y fusionar;
+- **Maintain/Admin:** también pueden hacerlo y administrar el repositorio.
+
+Para autorizar a otra persona:
+
+1. si no pertenece a la organización, invitarla desde **People → Invite member**;
+2. en el repositorio, abrir **Settings → Collaborators and teams → Add people**;
+3. darle rol **Write**;
+4. si también debe poder publicar sin esperar otra aprobación, añadirla a la lista de **bypass**
+   de los rulesets `Protect dev` y `Protect main`.
+
+No se usa `CODEOWNERS`: el control se basa en el permiso de escritura y en la lista explícita de
+bypass.
 
 ## Pull requests
 

@@ -42,9 +42,9 @@ Closing does not have an internal-pending guard because there is no internal tic
 ## 4. Conversation and permissions
 
 - Development can write public comments or private notes on the ticket. The requester only writes public comments.
-- Support can read Development tickets in the global `/tickets` list, but cannot comment, assign or move them.
-- The Administrator reads all tickets and is the only role that can reclassify them.
-- Development can assign a Development technician, move states, resolve, close and reopen.
+- Support can read Development tickets in the global `/tickets` list and comment there, with attachments, but cannot edit, assign, tag, change priority or move them.
+- The Administrator reads and writes all tickets, can create and assign them, and is the only role that can reclassify them.
+- Development can assign a Development technician, move states, resolve, close and reopen. The Administrator can do the same and also create tickets.
 - Only Development closes or reopens the ticket. When Development is waiting for an answer, a new
   requester comment moves the ticket back to `en progreso`.
 
@@ -87,3 +87,8 @@ technical contract is in [tickets](modules/tickets.md).
 > **Version 1.0.** Development is a separate flow. It uses one main ticket, no internal ticket, no
 > escalation and a direct public conversation between Development and the requester. Support does not
 > participate in or access these tickets.
+
+> **Version 1.4 amendment, implemented on 2026-12-11.** Support can read Development tickets and
+> comment there, including attachments, but cannot edit, assign, tag, change priority or move them.
+> Development writes and moves Development tickets; the Administrator can do everything and can
+> create Development tickets. The current matrix is `docs/users-and-permissions.md`, section 3.

@@ -8,7 +8,8 @@ Tickets have a `request_type`: `incidente` or `desarrollo`.
   internal ticket after escalation.
 - **Development** has only a main ticket. It has no internal ticket or escalation, is assigned
   directly to Development, and its public conversation is between Development and the requester.
-  Support has no access. Development resolves; Development or the requester closes and reopens.
+  Support can read it and comment, including attachments, but cannot assign, move or edit it.
+  Development resolves; Development or the requester closes and reopens.
 - Each type has its own configurable prefix and yearly sequence. The current Incident prefix is
   preserved; Development starts with `DEV`. Prefixes are unique, uppercase, 2–8 characters and cannot
   be `INT`.
@@ -89,15 +90,19 @@ If an Incident with an open internal ticket is reclassified, the internal ticket
   a category tag is offered to any ticket whose category is that system category, Incident included.
   A normal category has no tags.
 - The category is the canonical dimension for filters and reports, including Development tickets.
-- `/my-tickets` for Development defaults to **Assigned** and shows Development tickets plus assigned
-  internal Incident tickets.
-- `/tickets` is a global list of **principals only** (Incident and Development), for Support,
-  Administrator and Development. It has no Principal/Internal switch. Internal Incident tickets are
-  reached from their principal.
-- Support reads Development tickets in `/tickets` but cannot comment, assign or move them. The
-  Administrator reads all and does not act. Development reads and acts on every ticket in that list,
-  including Incident principals, while assignment and escalation remain Support operations.
-- Closing and reopening a Development ticket belong to Development; the requester does not close it.
+- `/my-tickets` shows only the tickets **assigned** to Support or Development. For Development it
+  includes Development tickets and assigned internal Incident tickets. It has no All/Assigned/Watching
+  selector.
+- `/tickets` is the complete list of main and internal tickets, for Support, Development and the
+  Administrator. It includes the tickets assigned to the viewer as well.
+- Support reads internal Incident and Development tickets and can comment there, with attachments, but
+  cannot edit, assign, tag, change priority or move them. The Administrator can read, write, create,
+  assign and move every ticket. Development reads Incident main tickets and can comment there; it
+  writes and moves internal Incident and Development tickets.
+- The **New ticket** button lives in `/tickets` for Support, Development and the Administrator. The
+  User keeps it in `/my-tickets`, because it is the only ticket module they have.
+- Closing and reopening a Development ticket belong to Development and the Administrator; the
+  requester does not close it.
 - Reclassification asks for a category; when the target is Development, only a category with the
   development mark is accepted.
 
@@ -879,8 +884,8 @@ saying different things.
 | Method and route | What it does | Who |
 | --- | --- | --- |
 | `GET /api/tickets` | Queue and lists. Filters: `type`, `state`, `q` (text or number), **`mine`** (only mine), and pagination | According to the matrix: each one sees what corresponds to them |
-| `POST /api/tickets` | Creates a main ticket. `requesterEmail` optional, to create it on behalf of another | User, Support, Development |
-| `GET /api/tickets/requesters?q=...&origin=local\|ad\|keycloak` | Read-only requester search: local accounts, AD people or Keycloak users | Support and Development |
+| `POST /api/tickets` | Creates a main ticket. `requesterEmail` optional, to create it on behalf of another | User, Support, Development and Administrator |
+| `GET /api/tickets/requesters?q=...&origin=local\|ad\|keycloak` | Read-only requester search: local accounts, AD people or Keycloak users | Support, Development and Administrator |
 | `GET /api/tickets/assignees` | Who can be the assignee of each ticket type | Support, Development, and Administrator |
 | `GET /api/tickets/{number}` | Detail, with comments, attachments, and history | Whoever can see it |
 | `POST /api/tickets/{number}/comments` | Comments. **The body may be empty**: its files are uploaded later, so here it is not known whether they will arrive (decision 41) | Whoever can comment |
@@ -889,11 +894,11 @@ saying different things.
 | `POST /api/tickets/{number}/attachments` | Uploads an attachment (`multipart`) | Whoever can comment |
 | `GET /api/tickets/{number}/attachments/{id}` | Downloads, with permission check | Whoever can see the ticket |
 | `PATCH /api/tickets/{number}` | Edits the subject, description, or category, with its mark. **If the body brings only `tags`**, it is the tags door: **Development can use it from an internal number**, and the change goes **to the main ticket**, which is whose tags they are (decision 85) | The requester and Support, on the main ticket. **Only tags**: also Development, from the internal ticket |
-| `POST /api/tickets/{number}/assign` | Assigns an assignee | Support; Development on internal tickets |
+| `POST /api/tickets/{number}/assign` | Assigns an assignee | Support on Incident main; Development on internal Incident and Development; Administrator on all |
 | `POST /api/tickets/{number}/state` | Moves the state: `en progreso`, `en espera`, `resuelto`, `cerrado`, with `{ "state": "…", "comment": "…" }` —**the state is also accepted in `to`**, which is the name of this table, and both are valid—. **When closing, the comment is mandatory** (decision 81): without it it responds **422** with `tickets.cierre.sinComentario`, and with it **it remains as a comment of the conversation** | Whoever can make that movement (section 3) |
-| `POST /api/tickets/{number}/escalate` | Escalates. Requires a reason. Creates the internal ticket or reopens it | Support |
-| `POST /api/tickets/{number}/reopen` | Reopens a closed main ticket | Support or the requester |
-| `GET /api/tickets?view=…` | In addition to the usual filters, **`view`**: `assigned` (assigned to me), `watching` (those I currently watch), or empty (the union of both). It is the "My tickets" selector. **`view` nuances "mine", it does not replace it**: `mine=1` remains the switch, and `assigned`/`watching` imply it by themselves. The general lists send neither `mine` nor `view` and continue returning everything (section 29) |
+| `POST /api/tickets/{number}/escalate` | Escalates. Requires a reason. Creates the internal ticket or reopens it | Support and Administrator |
+| `POST /api/tickets/{number}/reopen` | Reopens a closed main ticket | Support, the requester, Development on Development, and Administrator |
+| `GET /api/tickets?view=…` | `view=assigned` is the personal queue. **My tickets** always uses it for Support and Development; observed tickets do not enter. The general lists send neither `mine` nor `view` and return every ticket (section 29) |
 | `GET /api/tickets/categories` | The catalog: active ones for everyone —the create form needs them— and retired ones for those who maintain them |
 | `POST /api/tickets/categories` | Creates a category | Support and Administrator |
 | `PATCH /api/tickets/categories/{id}` | Renames it | Support and Administrator |
@@ -911,12 +916,11 @@ saying different things.
 
 - **The API is addressed by number, not by `id`.** `ACME-2026-0042` is what people say out loud
   and what appears in emails; the internal `id` does not leave the database.
-- **`mine` is "mine", and it is asked in the backend, not on the screen** (updated in section
-  29). For Support and Development a ticket is mine if **it has been assigned to me** or if **I currently watch
-  it**; requesting or commenting is not enough. The filter is applied to the query —with an
-  `EXISTS` over the current watchers— and not by bringing everything to discard it afterwards: the list is paginated, and filtering on the screen would give pages of different
-  sizes. **A user still sees only their own**, with or without `mine` (section 3 of
-  `docs/users-and-permissions.md`).
+- **`mine` is the assigned queue, and it is resolved in the backend** (updated in section 29).
+  For Support and Development a ticket is mine only if **it is assigned to me**; watching,
+  requesting or commenting is not enough. The filter is applied to the paginated query.
+  **A user still sees only their own**, with or without `mine` (section 3 of
+  `docs/users-and-permissions.md`). The complete list is `/tickets`.
 - **The internal ticket is read with the same endpoint**, passing its number (`INT-ACME-2026-0042`): it is a
   ticket, and does not need its own route.
 - **The only deletion that exists is that of a comment, and it is logical**: the row remains with its
@@ -1012,7 +1016,7 @@ created by people.
 
 | Module | Screens |
 | --- | --- |
-| `tickets` | **My tickets** (mine, with type chip for Support and Development), **Main tickets**, **Internal tickets**, the Administrator queue, the ticket detail (conversation, attachments, history), ticket creation, and the escalation form |
+| `tickets` | **My tickets** (assigned for Support and Development; requested for the User), **Tickets** (the complete list, including main and internal), the ticket detail (conversation, attachments, history), ticket creation, and the escalation form |
 | `users` | User list, creation, deactivation, and origin change |
 | — (`core`) | Sign in, sign out, password recovery, and session guards, as commanded by `docs/users-and-permissions.md` |
 
@@ -2385,3 +2389,13 @@ and is consumed only once; it is not passed through the URL.
 > synchronization rules, the return, re-escalation, closing, reopening, comments
 > (edit, delete), attachments (upload, download, the invalid extension, the svg, the 25 MB), and the
 > permissions of the four roles. **The screens are missing.**
+
+> **Version 1.4 amendment, implemented on 2026-12-11.** The current matrix is in
+> `docs/users-and-permissions.md`, section 3. Support writes only Incident main tickets and has
+> read-only access, with comments and attachments, to internal Incident and Development tickets.
+> Development writes internal Incident and Development tickets and has read-only access, with
+> comments and attachments, to Incident main tickets. The Administrator writes, creates, assigns and
+> moves every ticket. **My tickets** contains only assigned tickets for Support and Development; the
+> User's own requests remain there. **Tickets** is the complete list and includes assigned tickets.
+> The **New ticket** button lives in Tickets, except for the User, who keeps it in My tickets. The
+> Administrator has no personal queue and uses Tickets.

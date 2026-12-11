@@ -87,15 +87,19 @@ export function keyOfEntry(entry: EntryOfMenu, role: string): MenuKey {
  * screens without an entry of their own keep the membership agreed in
  * `docs/interface-and-experience.md`, section 45.
  */
-export function routeOfMenuActive(routeCurrent: string): string | null {
+export function routeOfMenuActive(routeCurrent: string, role = 'user'): string | null {
   const route = routeCurrent.split(/[?#]/, 1)[0].replace(/\/$/, '') || '/';
 
   if (ENTRIES.some((entry) => entry.route === route)) {
     return route;
   }
 
-  if (route === '/tickets/new' || /^\/tickets\/[^/]+$/.test(route)) {
-    return '/my-tickets';
+  if (route === '/tickets/new') {
+    return role === 'user' ? '/my-tickets' : '/tickets';
+  }
+
+  if (/^\/tickets\/[^/]+$/.test(route)) {
+    return role === 'administrator' ? '/tickets' : '/my-tickets';
   }
 
   if (/^\/users\/[^/]+$/.test(route)) {

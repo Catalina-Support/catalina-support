@@ -136,6 +136,8 @@ describe('routeOfMenuActive', () => {
 
   it('keeps auxiliary screens within their agreed module', () => {
     expect(routeOfMenuActive('/tickets/new')).toBe('/my-tickets');
+    expect(routeOfMenuActive('/tickets/new', 'support')).toBe('/tickets');
+    expect(routeOfMenuActive('/tickets/new', 'administrator')).toBe('/tickets');
     expect(routeOfMenuActive('/tickets/CS-2026-0001')).toBe('/my-tickets');
     expect(routeOfMenuActive('/tickets/INT-CS-2026-0001?view=both')).toBe('/my-tickets');
     expect(routeOfMenuActive('/users/42')).toBe('/users');

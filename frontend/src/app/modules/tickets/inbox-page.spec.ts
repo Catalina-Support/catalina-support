@@ -164,8 +164,8 @@ describe('InboxPage', () => {
     fixture.detectChanges();
 
     const header = (fixture.nativeElement as HTMLElement).querySelector('main > div');
-    expect(header?.textContent).toContain('Asignados');
-    expect(header?.textContent).toContain('Observo');
+    expect(header?.textContent).not.toContain('Asignados');
+    expect(header?.textContent).not.toContain('Observo');
     expect(header?.textContent).not.toContain('1 filtro');
   });
 
@@ -519,4 +519,50 @@ describe('InboxPage', () => {
     expect(host.querySelector('dialog[open]')).toBeNull();
     http.expectNone('/api/tickets/CS-2026-0001');
   });
+
+
+  it('moves New ticket to Tickets for Support, and keeps it in My tickets for the User', async () => {
+    user.set({
+      id: 2,
+      name: 'Persona',
+      lastName: 'Prueba',
+      email: 'persona@demo.com',
+      role: 'support',
+      origin: 'local',
+      factory: false,
+      canCreateTickets: true,
+    });
+
+    const mine = TestBed.createComponent(InboxPage);
+    mine.componentRef.setInput('list', 'mios');
+    mine.detectChanges();
+    http.expectOne((request) => request.url === '/api/tickets').flush(PAGE);
+    http.expectOne('/api/tickets/categories').flush(WITHOUT_CATEGORIES);
+    await esperar();
+    mine.detectChanges();
+    expect((mine.nativeElement as HTMLElement).textContent).not.toContain('Nuevo ticket');
+    mine.destroy();
+
+    const all = TestBed.createComponent(InboxPage);
+    all.componentRef.setInput('list', 'general');
+    all.detectChanges();
+    http.expectOne((request) => request.url === '/api/tickets').flush(PAGE);
+    http.expectOne('/api/tickets/categories').flush(WITHOUT_CATEGORIES);
+    await esperar();
+    all.detectChanges();
+    expect((all.nativeElement as HTMLElement).textContent).toContain('Nuevo ticket');
+    all.destroy();
+
+    user.set({
+      id: 3,
+      name: 'Usuario',
+      lastName: 'Final',
+      email: 'usuario@demo.com',
+      role: 'user',
+      origin: 'local',
+      factory: false,
+      canCreateTickets: true,
+    });
+  });
+
 });

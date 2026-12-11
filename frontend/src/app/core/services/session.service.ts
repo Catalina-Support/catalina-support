@@ -12,6 +12,7 @@ export interface User {
   readonly email: string;
   readonly role: string;
   readonly isAdmin?: boolean;
+  readonly canCreateTickets?: boolean;
   readonly origin: string;
   readonly factory: boolean;
   readonly adminEvents?: readonly AdminEvent[];

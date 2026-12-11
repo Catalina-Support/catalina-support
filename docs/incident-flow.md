@@ -345,51 +345,55 @@ Variants outside the minimal journey:
 
 | Action | Requester | Support | Development | Administrator | Automatic |
 | --- | --- | --- | --- | --- | --- |
-| Create the main ticket | ✅ | ✅ (on behalf of another) | ✅ | — | — |
-| `nuevo → en progreso` | — | ✅ | — | — | — |
-| `en progreso → en espera` | — | ✅ | — | — | — |
-| `en espera → en progreso` | — | ✅ | — | — | ✅ when the requester comments |
-| Escalate | — | ✅ | — | — | — |
-| `resuelto → escalado` | — | ✅ | — | — | — |
-| Resolve the main ticket | — | ✅ | — | — | — |
-| `resuelto → en progreso` | — | ✅ | — | — | — |
-| Close the main ticket | ✅ (their own) | ✅ | — | — | — |
-| Reopen the main ticket | ✅ (their own) | ✅ | — | — | — |
-| Internal `nuevo → en progreso` | — | — | ✅ | — | — |
-| Internal `en progreso → en espera` | — | — | ✅ | — | — |
-| Internal `en espera → en progreso` | — | ✅ | ✅ | — | — |
-| Internal → `resuelto` (`trabajo`) | — | — | ✅ | — | — |
-| Internal → `resuelto` (`devuelto`) | — | ✅ | ✅ | — | — |
-| Internal `resuelto → en progreso` | — | — | ✅ | — | — |
+| Create the main ticket | ✅ | ✅ (on behalf of another) | ✅ | ✅ (on behalf of another) | — |
+| `nuevo → en progreso` | — | ✅ | — | ✅ | — |
+| `en progreso → en espera` | — | ✅ | — | ✅ | — |
+| `en espera → en progreso` | — | ✅ | — | ✅ | ✅ when the requester comments |
+| Escalate | — | ✅ | — | ✅ | — |
+| `resuelto → escalado` | — | ✅ | — | ✅ | — |
+| Resolve the main ticket | — | ✅ | — | ✅ | — |
+| `resuelto → en progreso` | — | ✅ | — | ✅ | — |
+| Close the main ticket | ✅ (their own) | ✅ | — | ✅ | — |
+| Reopen the main ticket | ✅ (their own) | ✅ | — | ✅ | — |
+| Internal `nuevo → en progreso` | — | — | ✅ | ✅ | — |
+| Internal `en progreso → en espera` | — | — | ✅ | ✅ | — |
+| Internal `en espera → en progreso` | — | — | ✅ | ✅ | — |
+| Internal → `resuelto` (`trabajo`) | — | — | ✅ | ✅ | — |
+| Internal → `resuelto` (`devuelto`) | — | — | ✅ | ✅ | — |
+| Internal `resuelto → en progreso` | — | — | ✅ | ✅ | — |
 | Internal `cerrado` | — | — | — | — | ✅ when the main ticket closes |
 | Resolve the internal ticket when the main ticket is resolved | — | — | — | — | ✅ `cierre_principal` |
 
-Assigning an assignee **does not change the state**: Support does it on the main ticket; Support
-and Development do it on the internal ticket. Closing the main ticket requires that there is no
-internal ticket or that it is `resuelto`; otherwise it responds `tickets.close.internalPending`.
+Assigning an assignee **does not change the state**: Support does it on the Incident main ticket;
+Development does it on the internal Incident; the Administrator can do it on any ticket. Support has
+read-only access to the internal ticket and only comments there. Closing the main ticket requires
+that there is no internal ticket or that it is `resuelto`; otherwise it responds
+`tickets.close.internalPending`.
 
 ### 16.3 Who can comment
 
 | Comment | Requester | Support | Development | Administrator |
 | --- | --- | --- | --- | --- |
-| Main ticket, public | ✅ (their own only) | ✅ | ❌ | ❌ |
-| Main ticket, private note | ❌ | ✅ | ✅ | ❌ |
-| Internal ticket | ❌ | ✅ | ✅ | ❌ |
+| Main ticket, public | ✅ (their own only) | ✅ | ❌ | ✅ |
+| Main ticket, private note | ❌ | ✅ | ✅ | ✅ |
+| Internal ticket | ❌ | ✅ | ✅ | ✅ |
 | Closed main ticket | ❌ | ❌ | ❌ | ❌ |
 | Internal ticket with shared close | ❌ | ❌ | ❌ | ❌ |
 
-Development **does not publish on the main ticket**: if it comments there, the backend forces a
-private note. The requester cannot write on the internal ticket or choose a private note. The
-Administrator reads and does not comment.
+Development **does not publish on the Incident main ticket**: if it comments there, the backend forces
+a private note. Support can comment on the internal Incident and on Development tickets, but only
+comments and attachments; it cannot edit, assign or move those tickets. The requester cannot write on
+the internal ticket or choose a private note. The Administrator can comment everywhere.
 
 ## 1.0 Global list
 
-- Support, the Administrator and Development see all **principals** in `/tickets`; internal tickets
-  stay linked to their principal and are not separate rows in that list.
-- Support reads Development tickets but does not modify them.
-- The Administrator reads everything and does not modify.
-- Development may act on the Incident principals shown in `/tickets`; assignment and escalation
-  remain Support operations.
+- Support, the Administrator and Development see all tickets in `/tickets`; the list includes
+  main and internal tickets.
+- Support reads Development and internal Incident tickets and can comment there, but does not edit,
+  assign or move them.
+- The Administrator reads, writes, assigns, creates and moves every ticket.
+- Development reads Incident main tickets and can comment there; it writes and moves internal Incident
+  and Development tickets.
 - The Principal/Internal switch is not part of `/tickets`.
 
 ## Document control
@@ -436,3 +440,9 @@ Administrator reads and does not comment.
 >
 > With this document, **the product chain is complete**: `auth`, `users` and `tickets` can be
 > implemented in that order. `environments.md` remains for deployment and testing.
+
+> **Version 1.4 amendment, implemented on 2026-12-11.** Support has read-only access, with comments
+> and attachments, to internal Incident tickets; it cannot assign or move them. Development has
+> read-only access to Incident main tickets, with comments and attachments; it writes internal
+> Incident tickets. The Administrator can create, write, assign and move both. The current matrix is
+> `docs/users-and-permissions.md`, section 3.

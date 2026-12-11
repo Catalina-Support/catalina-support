@@ -86,12 +86,12 @@ func TestMainTransitions(t *testing.T) {
 		{repositories.StateInProgreso, repositories.StateClosed, support, true},
 		{repositories.StateWaiting, repositories.StateClosed, support, true},
 		{repositories.StateClosed, repositories.StateInProgreso, support, false},
-		// Development does not move the main ticket: it reads it for context (rule 2 of the matrix).
-		{repositories.StateNew, repositories.StateInProgreso, development, true},
-		{repositories.StateNew, repositories.StateClosed, development, true},
-		// The Administrator watches: moves nothing.
-		{repositories.StateNew, repositories.StateInProgreso, administrator, false},
-		{repositories.StateNew, repositories.StateClosed, administrator, false},
+		// Development reads the Incident main ticket and comments; it does not move it.
+		{repositories.StateNew, repositories.StateInProgreso, development, false},
+		{repositories.StateNew, repositories.StateClosed, development, false},
+		// The Administrator operates every ticket in 1.4.
+		{repositories.StateNew, repositories.StateInProgreso, administrator, true},
+		{repositories.StateNew, repositories.StateClosed, administrator, true},
 	}
 
 	for _, caso := range cases {
@@ -119,13 +119,14 @@ func TestInternalTransitions(t *testing.T) {
 		{repositories.StateNew, repositories.StateInProgreso, support, false},
 		{repositories.StateInProgreso, repositories.StateWaiting, development, true},
 		{repositories.StateInProgreso, repositories.StateWaiting, support, false},
-		// Support answers what Development asked: `on hold → in progress` belongs to both.
-		{repositories.StateWaiting, repositories.StateInProgreso, support, true},
+		// Support has read-only access to the internal ticket: it only comments.
+		{repositories.StateWaiting, repositories.StateInProgreso, support, false},
 		{repositories.StateWaiting, repositories.StateInProgreso, development, true},
 		{repositories.StateInProgreso, repositories.StateResolved, development, true},
 		{repositories.StateWaiting, repositories.StateResolved, development, true},
 		// Resolving the internal ticket is not Support's job: Development works the internal ticket.
 		{repositories.StateInProgreso, repositories.StateResolved, support, false},
+		{repositories.StateInProgreso, repositories.StateResolved, administrator, true},
 		// The internal ticket is no longer closed: its last state is resolved.
 		{repositories.StateResolved, repositories.StateClosed, development, false},
 		{repositories.StateResolved, repositories.StateClosed, support, false},
@@ -212,37 +213,41 @@ func TestWhoSeesWhat(t *testing.T) {
 
 // TestWhoCanAssign: the matrix of decision 50, also with the cumulative Admin capability.
 //
-// In tickets the operational role rules (docs/users-and-permissions.md, section 14): Support + Admin
-// reassigns as Support. The pure Administrator does not reassign.
+// Support assigns the Incident main; Development assigns internal Incident and Development; the
+// Administrator assigns everything. The Admin capability accumulates in 1.4.
 func TestWhoCanAssign(t *testing.T) {
 	servicio := &Service{}
 
 	supportWithAdmin := auth.Identity{ID: support.ID, Role: auth.RoleSupport, IsAdmin: true}
 	developmentWithAdmin := auth.Identity{ID: development.ID, Role: auth.RoleDevelopment, IsAdmin: true}
+	incidentMain := Ticket{RequestType: "incident"}
+	incidentInternal := Ticket{RequestType: "incident", Internal: true}
+	developmentMain := Ticket{RequestType: "development"}
 
 	cases := []struct {
+		name     string
 		who      auth.Identity
-		internal bool
+		ticket   Ticket
 		expected bool
 	}{
-		{support, false, true},
-		{development, false, false},
-		{user, false, false},
-		{administrator, false, false},
-		{supportWithAdmin, false, true},
-		// **On the internal ticket both teams reassign** (decision 50).
-		{support, true, true},
-		{development, true, true},
-		{user, true, false},
-		{administrator, true, false},
-		{supportWithAdmin, true, true},
-		{developmentWithAdmin, true, true},
+		{"support incident main", support, incidentMain, true},
+		{"development incident main", development, incidentMain, false},
+		{"user incident main", user, incidentMain, false},
+		{"administrator incident main", administrator, incidentMain, true},
+		{"support with admin incident main", supportWithAdmin, incidentMain, true},
+		{"support internal", support, incidentInternal, false},
+		{"development internal", development, incidentInternal, true},
+		{"user internal", user, incidentInternal, false},
+		{"administrator internal", administrator, incidentInternal, true},
+		{"support development", support, developmentMain, false},
+		{"development development", development, developmentMain, true},
+		{"administrator development", administrator, developmentMain, true},
+		{"development with admin development", developmentWithAdmin, developmentMain, true},
 	}
 
 	for _, caso := range cases {
-		if obtenido := servicio.canAssign(caso.who, caso.internal); obtenido != caso.expected {
-			t.Fatalf("asignar con papel %s (interno=%v, admin=%v): se esperaba %v y salió %v",
-				caso.who.Role, caso.internal, caso.who.IsAdmin, caso.expected, obtenido)
+		if obtenido := servicio.canAssign(caso.who, caso.ticket); obtenido != caso.expected {
+			t.Fatalf("%s: se esperaba %v y salió %v", caso.name, caso.expected, obtenido)
 		}
 	}
 }
@@ -260,13 +265,13 @@ func TestWhoComments(t *testing.T) {
 	}{
 		{support, main, true},
 		{development, main, true},
-		{administrator, main, false},
+		{administrator, main, true},
 		{user, main, true},
 		{user, ajeno, false},
 		{support, internal, true},
 		{development, internal, true},
 		{user, internal, false},
-		{administrator, internal, false},
+		{administrator, internal, true},
 	}
 
 	for _, caso := range cases {
@@ -281,13 +286,13 @@ func TestWhoComments(t *testing.T) {
 func TestWhoEdits(t *testing.T) {
 	main := Ticket{Number: "CS-2026-0001", Requester: &auth.Account{ID: user.ID}}
 
-	if !canEdit(support, main) || !canEdit(user, main) {
-		t.Fatal("el solicitante y Soporte tienen que poder editar el principal")
+	if !canEdit(support, main) || !canEdit(user, main) || !canEdit(administrator, main) {
+		t.Fatal("el solicitante, Soporte y el Administrador tienen que poder editar el principal")
 	}
-	if canEdit(development, main) || canEdit(administrator, main) {
-		t.Fatal("Desarrollo y el Administrador leen el principal, no lo editan")
+	if canEdit(development, main) {
+		t.Fatal("Desarrollo lee el Incidente principal, no lo edita")
 	}
-	if canEdit(support, Ticket{Internal: true}) {
+	if canEdit(support, Ticket{Internal: true}) || canEdit(administrator, Ticket{Internal: true}) {
 		t.Fatal("el motivo del escalado no se edita")
 	}
 }
@@ -443,5 +448,60 @@ func TestPriorities(t *testing.T) {
 	})
 	if filters.Order != "priority" || len(filters.Priorities) != 2 || filters.Priorities[0] != "critical" || filters.Priorities[1] != "high" {
 		t.Fatalf("los filtros de prioridad no se normalizaron: %+v", filters)
+	}
+}
+
+// TestMyTicketsIsOnlyAssigned keeps "My tickets" as a personal work queue: the general
+// "Tickets" module is the complete list, and observed tickets do not enter the personal one.
+func TestMyTicketsIsOnlyAssigned(t *testing.T) {
+	service := &Service{}
+	mine := support.ID
+
+	supportFilters := service.filtersForActor(repositories.Filters{Mine: &mine, Type: TypeMain}, support)
+	if supportFilters.View != repositories.ViewAssigned || supportFilters.RequestType != "incident" {
+		t.Fatalf("Soporte debe recibir solo asignados de Incidente: %+v", supportFilters)
+	}
+
+	developmentFilters := service.filtersForActor(repositories.Filters{Mine: &mine, Type: TypeInternal}, development)
+	if developmentFilters.View != repositories.ViewAssigned || developmentFilters.RequestType != "incident" {
+		t.Fatalf("Desarrollo debe recibir solo internos asignados de Incidente: %+v", developmentFilters)
+	}
+
+	userFilters := service.filtersForActor(repositories.Filters{}, user)
+	if userFilters.RequesterID == nil || *userFilters.RequesterID != user.ID || userFilters.View != "" {
+		t.Fatalf("El Usuario debe recibir lo creado a su nombre: %+v", userFilters)
+	}
+}
+
+// TestCapabilitiesFollowTheMatrix checks the flags the frontend receives.
+func TestCapabilitiesFollowTheMatrix(t *testing.T) {
+	service := &Service{}
+	incidentMain := Ticket{RequestType: "incident"}
+	incidentInternal := Ticket{RequestType: "incident", Internal: true}
+	developmentMain := Ticket{RequestType: "development"}
+
+	cases := []struct {
+		name   string
+		who    auth.Identity
+		ticket Ticket
+		check  func(Capabilities) bool
+	}{
+		{"Soporte comenta el interno pero no lo asigna", support, incidentInternal,
+			func(c Capabilities) bool { return c.CanComment && !c.CanAssign && !c.CanEdit }},
+		{"Soporte comenta Desarrollo pero no lo edita", support, developmentMain,
+			func(c Capabilities) bool { return c.CanComment && !c.CanEdit && !c.CanAssign }},
+		{"Desarrollo comenta el principal pero no lo edita", development, incidentMain,
+			func(c Capabilities) bool { return c.CanComment && !c.CanEdit && !c.CanAssign }},
+		{"Desarrollo modifica el interno", development, incidentInternal,
+			func(c Capabilities) bool { return c.CanComment && c.CanAssign && c.CanChangePriority }},
+		{"Administrador puede todo", administrator, incidentMain,
+			func(c Capabilities) bool { return c.CanComment && c.CanEdit && c.CanAssign && c.CanChangeState }},
+	}
+	for _, caso := range cases {
+		t.Run(caso.name, func(t *testing.T) {
+			if got := service.capabilitiesOf(caso.who, caso.ticket); !caso.check(got) {
+				t.Fatalf("capacidades inesperadas: %+v", got)
+			}
+		})
 	}
 }

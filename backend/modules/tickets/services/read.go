@@ -39,8 +39,9 @@ func (s *Service) filtersForActor(filters repositories.Filters, actor auth.Ident
 	}
 
 	if actor.Role == auth.RoleSupport && filters.Mine != nil {
-		// Support's personal inbox remains Incident-only.
+		// Support's personal inbox remains Incident-only and contains what is assigned to them.
 		filters.RequestType = "incident"
+		filters.View = repositories.ViewAssigned
 	}
 	if actor.Role == auth.RoleDevelopment && filters.Mine != nil {
 		if filters.Type == TypeMain {
@@ -48,6 +49,7 @@ func (s *Service) filtersForActor(filters repositories.Filters, actor auth.Ident
 		} else if filters.Type == TypeInternal {
 			filters.RequestType = "incident"
 		}
+		filters.View = repositories.ViewAssigned
 	}
 	if actor.Role == auth.RoleUser {
 		filters.Type = TypeMain
@@ -143,7 +145,7 @@ func (s *Service) ByNumber(number string, actor auth.Identity) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
-	detail.Capabilities.AIWriting = s.capacidadOfWriting(actor, detail.Ticket)
+	detail.Capabilities = s.capabilitiesOf(actor, detail.Ticket)
 	return detail, nil
 }
 

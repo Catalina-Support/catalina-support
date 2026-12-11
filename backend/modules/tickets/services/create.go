@@ -54,11 +54,6 @@ type CreateResult struct {
 // The number and the ticket are born **in the same transaction**: a ticket without a number cannot exist, and
 // two tickets created at once cannot take the same one (docs/modules/tickets.md, section 2.2).
 func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, error) {
-	// The Administrator watches tickets, does not create them (docs/users-and-permissions.md, section 3).
-	if actor.Role == auth.RoleAdministrator {
-		return CreateResult{}, ErrForbidden
-	}
-
 	subject := strings.TrimSpace(input.Subject)
 	if subject == "" {
 		return CreateResult{}, ErrSubjectRequired
@@ -278,9 +273,10 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 }
 
 // SearchRequesters is the people search for creating a ticket on behalf of someone else.
-// It is limited to the operational roles; the pure Administrator does not create tickets.
+// User, Support, Development and the Administrator can open a ticket; only the operational roles
+// and the Administrator can choose another requester here.
 func (s *Service) SearchRequesters(query, origin string, actor auth.Identity) ([]auth.RequesterCandidate, error) {
-	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
+	if !actor.Can(auth.RoleSupport, auth.RoleDevelopment, auth.RoleAdministrator) {
 		return nil, ErrForbidden
 	}
 	origin = strings.TrimSpace(origin)
@@ -299,8 +295,8 @@ func (s *Service) SearchRequesters(query, origin string, actor auth.Identity) ([
 
 // requester decides whose ticket it is: whoever creates it, or whoever Support or Development says.
 //
-// **Creating on behalf of someone else belongs to Support and Development** (version 1.2): a user
-// without access can still have a ticket opened for them. The pure Administrator does not create tickets.
+// **Creating on behalf of someone else belongs to Support, Development and the Administrator**:
+// a user without access can still have a ticket opened for them.
 func (s *Service) requester(pedido *int64, email, name, last_names, origin string, actor auth.Identity) (auth.Account, bool, error) {
 	// With nothing, or with oneself: the ticket belongs to whoever creates it.
 	withoutPedido := (pedido == nil || *pedido == actor.ID) && strings.TrimSpace(email) == ""
@@ -314,8 +310,8 @@ func (s *Service) requester(pedido *int64, email, name, last_names, origin strin
 		return account, false, nil
 	}
 
-	// Creating on behalf of someone else belongs to Support and Development.
-	if actor.Role != auth.RoleSupport && actor.Role != auth.RoleDevelopment {
+	// Creating on behalf of someone else belongs to Support, Development and the Administrator.
+	if !actor.Can(auth.RoleSupport, auth.RoleDevelopment, auth.RoleAdministrator) {
 		return auth.Account{}, false, ErrRequesterNotYours
 	}
 

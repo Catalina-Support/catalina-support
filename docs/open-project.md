@@ -357,15 +357,14 @@ resolved.
 
 ### 14.3 Protection of `dev` and `main`
 
-Both branches will require a pull request, one approval and these four checks:
+Both branches require a pull request, one approval and these checks:
 
 - `CI / backend`;
 - `CI / frontend`;
-- `CI / third-party-notices`;
-- `CLA / cla`.
+- `CI / third-party-notices`.
 
-They will not allow deletion or force push and will block direct push during normal work. The
-owner may use the rule's manual bypass, necessary while he is the only maintainer and
+`main` also requires `main-only-from-dev`. They do not allow deletion or force push and block direct
+push for normal contributors. The owner has an explicit bypass because he is the only maintainer and
 cannot approve his own pull request. The exception does not replace the usual flow: it is reserved
 for administrative tasks, recovery or a blockage that cannot be resolved through a PR.
 
@@ -377,8 +376,8 @@ the bot records acceptances there. Protecting it would prevent the flow already 
 The owner chose 40A–44A: English description, focused topics, empty website, protection of both
 branches and owner bypass. In the second review he chose 45A–49A: default `main`, squash
 only, approval renewed after changes, up-to-date branch and automatic cleanup. In the final
-review he chose 50A–54A: linear history, no mandatory signing or `CODEOWNERS`, four checks on both
-branches and direct push blocked except manual bypass. No open decisions remain.
+review he chose 50A–54A: linear history, no mandatory signing or `CODEOWNERS`, the current checks
+and direct push blocked except for the explicit owner bypass. No open decisions remain.
 
 The implementation was verified by reading the effective configuration again, not just trusting the
 form. GitHub keeps `main` as default, the description and the eight agreed topics,
@@ -481,27 +480,28 @@ applied after `main` and `dev` reached the same tree.
 
 Both `Protect main` (`24942297`) and `Protect dev` (`24963846`) are active. They prevent deletion
 and force push, require linear history and pull requests, require the branch to be up to date,
-require resolved conversations, allow only squash merges, and have zero mandatory approvals while
-there is a single maintainer.
+require resolved conversations, allow only squash merges, and require **one approval**.
 
-`main` and `dev` require `backend`, `frontend` and `third-party-notices`. The repository also
-contains the `main-only-from-dev` workflow, which fails unless the pull request comes from the
-repository's `dev` branch. It must be added to the required checks of `Protect main` once the
-workflow is present on `main`; until then the source-branch rule is documented but not technically
-enforced. GitHub branch rules alone do not restrict the source branch of a pull request.
+`main` and `dev` require `backend`, `frontend` and `third-party-notices`. `main` also requires
+`main-only-from-dev`, which fails unless the pull request comes from the repository's `dev`
+branch. A fork or any other source branch cannot promote to `main` even if it passes the other
+checks.
 
-After the workflow reaches `main`, add `main-only-from-dev` to the `Protect main` required checks.
-From that moment a fork or any other source branch cannot promote to `main` even if it passes the
-other checks.
+No `CODEOWNERS` is used. The authorization is based on the repository's **Write** permission:
+Read can comment but not authorize; Triage does not replace approval; Write can review, approve and
+merge. The author of a pull request cannot approve it.
 
-The administrator bypass is limited to pull-request recovery or administrative tasks. It is not
-part of the normal flow.
+The owner `@juanky-estevez` is the only initial bypass actor on both rulesets, with the explicit
+purpose of continuing to publish while there is a single maintainer. Bypass is not an approval; it
+is an exception to the rules. It is not used as the normal path. A future authorized maintainer can
+be added to the bypass list only after receiving Write access.
 
 ### 16.3 Verification
 
-The two rulesets were read after the change on 2026-12-02 and both remain active. The branch-policy
-check is required on `main`; the obsolete `cla` check is no longer required. The previous details
-about the shared ruleset, CLA check and single-maintainer approval are historical.
+The two rulesets were read after the change and both remain active. `dev` and `main` require one
+approval, `main` requires `main-only-from-dev`, and the current checks are `backend`, `frontend` and
+`third-party-notices`. `CODEOWNERS` does not exist. The owner bypass actor is `@juanky-estevez` on
+both rulesets. The obsolete CLA check and shared ruleset details are historical.
 
 ## 17. Bilingual front page, public demonstration and support for the project
 
@@ -618,7 +618,7 @@ settings when changing the set. The resolved Compose configuration contains only
 > `README.md`, `README.es.md` and two complementary real screenshots were published. The demo, the
 > external site, production and the private restore script were not modified.
 >
-> **Seventh amendment implemented and verified on 2026-10-13: rules for a single maintainer.** Section 16 separates `main` and `dev`, keeps PRs and the technical protections, and sets zero approvals while only one maintainer exists. The owner chose 1A, 2A and 3A, closed the review with 1A–4A and explicitly approved the document. The rulesets were read again and PR `#7` was merged normally, without administrative bypass.
+> **Seventh amendment implemented and verified on 2026-10-13: rules for a single maintainer.** Section 16 separates `main` and `dev`, keeps PRs and the technical protections, and originally set zero approvals while only one maintainer existed. That initial configuration was later replaced by one approval plus the owner's explicit bypass. The owner chose 1A, 2A and 3A, closed the review with 1A–4A and explicitly approved the document. The rulesets were read again and PR `#7` was merged normally, without administrative bypass.
 >
 > **Open publication closed on 2026-10-12.** The accessible history of `main`, `dev` and
 > `cla-signatures` expresses AGPL-3.0-only; PR `#2` published the current tree on `main` through

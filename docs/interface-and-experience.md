@@ -93,9 +93,9 @@ The order matters: when two clash, the one higher up wins.
 | Role | Menu options |
 | --- | --- |
 | **User** | My tickets |
-| **Support** | My tickets · Main tickets · Internal tickets · Users |
-| **Development** | My tickets · Main tickets · Internal tickets |
-| **Administrator** | Tickets (read-only) · **Categorías** · Users · Settings |
+| **Support** | My tickets · Tickets · Users |
+| **Development** | My tickets · Tickets |
+| **Administrator** | Tickets · **Categorías** · Users · Settings |
 
 **The menu shows only the entries each role can use**, and **the controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
 **They were four until 2026-09-27**, when the screen now called **“Categorías”** entered with the categories: it is a
@@ -103,10 +103,11 @@ ticket screen —the catalogue is ticket data, not installation configuration—
 it lives in the menu and not inside Settings (`docs/modules/tickets.md`, decision 64). If any role
 were to need more options, it would be a sign that something has become complicated elsewhere.
 
-**“New ticket” is no longer in the menu** (owner's decision, 2026-09-26): it was confused with a
-module, and creating a ticket is an action of the inbox, not a place to go. The button lives **inside
-the inbox** —at the top and also when it is empty—, so **nothing is lost**: the route
-`/tickets/new` still exists and is still the same screen.
+**“New ticket” is not in the menu** (owner's decision, 2026-09-26): it was confused with a
+module, and creating a ticket is an action of a list, not a place to go. Since 1.4 the button lives
+in **Tickets** for Support, Development and the Administrator, at the top and in the empty state.
+The User keeps it in **My tickets**, because it is the only ticket module they have. The route
+`/tickets/new` still exists and returns to the module that opened it.
 
 **Support has five** because, in addition to its own, it is the only role —with Development— that sees **everything
 there is**, and now that is seen in two places at once: main and internal. Before, everything was together
@@ -118,16 +119,14 @@ in the inbox, which is what stopped working when the inbox became “mine”.
 Administrator list —the content and the title change—, because separating them into three screens would triple the table, the filters and the pagination
 to change one condition (`docs/modules/tickets.md`, section 8).
 
-| Inbox | Who | What it shows |
+| Module | Who | What it shows |
 | --- | --- | --- |
-| **My tickets** (`/tickets`) | User, Support and Development | User: their requested main tickets. Teams: assigned or currently watched, limited to their operational level |
-| **Main tickets** (`/tickets/main`) | Support and Development | **All** main tickets |
-| **Internal tickets** (`/tickets/internal`) | Support and Development | **All** internal tickets |
-| **Administrator list** (`/tickets`) | Administrator | Both types, with their chip and read-only |
+| **My tickets** (`/my-tickets`) | User, Support and Development | User: the tickets they requested, including those created on their behalf. Support and Development: only the tickets assigned to them |
+| **Tickets** (`/tickets`) | Support, Development and Administrator | Every ticket, including the assigned ones; main and internal, Incident and Development |
 
-- **“Mine” is a current relationship** (updated on 2026-10-19): for Support and Development it is what is
-  assigned or currently watched. Opening or commenting does not add the ticket, and ceasing to watch it
-  removes it unless it remains assigned. Support sees only main tickets here and Development only internal ones.
+- **“Mine” is the assigned queue** (1.4): for Support and Development only the current assignment
+  counts. Watching, opening or commenting does not add the ticket. The User sees what they requested.
+  The complete list is **Tickets**.
 - **The list is a table** on PC and **cards** on mobile, where a table of eight columns cannot be read.
   The columns are: **Ticket** · **Subject** · **Reason** · **Last action** · **Classification** ·
   **State** · **Requested by** · **Assignee** · **Update date** (the two names at the
@@ -205,12 +204,13 @@ to change one condition (`docs/modules/tickets.md`, section 8).
   left reassignment to another colleague undone.
 - The filters are **visible chips** above the list, not a hidden form: state, text and
   nothing else.
-- **“My tickets” carries the selector in its first row —All · Assigned · Watching—** for Support
-  and Development (updated on 2026-10-19), and **starts on “All”**. “All” is the union, without
-  duplicates, of current assignment and watching; the visible selector does not count as search.
-- **The level is not chosen in “My tickets”**: Support sees only main tickets and Development only internal ones,
-  even when the account accumulates the Admin capability. **The user does not carry the selector** and the
-  pure Administrator keeps their general read-only inbox with the type selector.
+- **“My tickets” has no All · Assigned · Watching selector** in 1.4: for Support and Development it
+  is strictly the assigned queue. Watching still exists inside a ticket, but it does not create
+  membership in this module.
+- Support gathers only Incident main tickets and Development gathers internal Incident and Development
+  tickets in **My tickets**. The Admin capability does not change that personal subset; it widens what
+  they can do in **Tickets**. The User does not carry the selector and the Administrator has no
+  personal queue.
 - **The two “everything” inboxes do not carry a type chip** for the reason above: “Main tickets”
   shows main tickets and “Internal tickets”, internal ones. They do carry the **state** chip and the search.
 - The **state goes with colour and text**: colour helps scan the list, the text says what it is.
@@ -313,11 +313,9 @@ changes is what each one can do inside, not the screen.
 
 | Screen | Route | Who sees it | What it is called in the menu |
 | --- | --- | --- | --- |
-| **My tickets** | `/tickets` | User, Support and Development | **My tickets** |
-| **Main tickets** | `/tickets/main` | Support and Development | **Main tickets** |
-| **Internal tickets** | `/tickets/internal` | Support and Development | **Internal tickets** |
-| **The Administrator list** | `/tickets` | Administrator | **Tickets** |
-| Creation | `/tickets/new` | User, Support and Development | — (it is entered from the inbox button) |
+| **My tickets** | `/my-tickets` | User, Support and Development | **My tickets** |
+| **Tickets** | `/tickets` | Support, Development and Administrator | **Tickets** |
+| Creation | `/tickets/new` | User, Support, Development and Administrator | — (entered from the list button) |
 | Detail | `/tickets/{numero}` | Whoever can see it | — |
 | **Categorías** | `/tickets/categories` | Support (consults the catalogue), Development (tags-only) and Administrator (maintains it) | **Categorías** / **Etiquetas** |
 | The prefix and dispatch | `/settings` | Administrator | **Settings** |
@@ -340,10 +338,8 @@ changes is what each one can do inside, not the screen.
 - **Creating a tag uses a dialog**, like creating a category or a subcategory: a button opens it and
   it asks for the name and the development mark. Inside a development category, **subcategories are
   on the left and tags on the right**; a normal category shows only the subcategory column.
-- **The Administrator uses the single Tickets list**, with its type chip and read-only
-  (owner's decision, 2026-09-26): **they do not have their own tickets**, so “My tickets” means
-  nothing to them, and the two “everything” inboxes would give them the same as they already have, split in
-  two.
+- **The Administrator uses the single Tickets list**, with its type chip and full operational actions
+  since 1.4. They have no personal queue, so “My tickets” means nothing to them.
 - **Creation is a screen and not a dialog**, unlike creating an account: here a long
   text is written and files are attached, and that needs room. On mobile it is a full screen.
 - **The addresses were fixed by the backend before the screen**: the emails that already go out carry
@@ -2200,14 +2196,15 @@ temporal labels, absence of tickets and workbook content.
 ## 45. Single active state of the sidebar
 
 The sidebar shows **a single active entry**. The routes of its lists match exactly:
-`/tickets`, `/tickets/main`, `/tickets/internal` and `/tickets/categories` are not activated by
+`/my-tickets`, `/tickets` and `/tickets/categories` are not activated by
 prefix nor can they light up simultaneously. The active entry keeps the background
 `bg-superficie-suave`, the main text and the current medium weight; it does not add shadow, border or a
 second decorative signal. The link also exposes `aria-current="page"`.
 
 Screens that do not have their own entry keep the agreed functional belonging:
 
-- `/tickets/new` and `/tickets/:numero` activate **My tickets / Inbox**;
+- `/tickets/new` activates **Tickets** for Support, Development and the Administrator, and **My tickets** for the User;
+- `/tickets/:numero` activates **My tickets** for the User and **Tickets** for the Administrator;
 - `/users/:id` activates **Users**;
 - `/mail` activates **Settings**;
 - the other routes without their own entry do not select any module.
@@ -3022,9 +3019,10 @@ at `y: 0–59`, closed, and returned on reload.
 
 > **As-built on 2026-12-09.**
 
-- **Support and Development can create Incident and Development tickets.** The type selector offers
-  both active request types; the pure Administrator cannot create tickets.
-- **Support and Development can create a ticket on behalf of another user.** The requester is
+- **User, Support, Development and the Administrator can create Incident and Development tickets.**
+  The type selector offers both active request types; the Administrator also receives retired types in
+  Settings but never in the create form.
+- **User, Support, Development and the Administrator can create a ticket on behalf of another user.** The requester is
   optional. Choosing one opens a modal whose **first field is the origin**. Local shows a local
   account search and its name/last names/email fields. Active Directory and Keycloak show only a
   read-only search and their results; they never create users in those systems. The origin/identity
@@ -3033,8 +3031,8 @@ at `y: 0–59`, closed, and returned on reload.
   **Keycloak** check that the person exists and is active in the origin before creating the help desk
   account. They never create users in the external system.
 - **The Administrator role is assignable as a pure account role.** The interface calls it
-  **Administrator**, and the user list, record and filters accept it. A pure Administrator does not
-  create or handle tickets.
+  **Administrator**, and the user list, record and filters accept it. In 1.4 the pure Administrator
+  creates, writes, assigns and moves every ticket.
 - **Development may open the Categories module in tags-only mode.** It sees only system categories and
   their tags; category and subcategory maintenance remains Administrator-only.
 - Development may create, rename and retire empty tags. A tag that is carried by tickets can only be
@@ -3045,3 +3043,10 @@ at `y: 0–59`, closed, and returned on reload.
   real links. Ctrl+click, Cmd+click, middle click and the browser’s “Open in a new tab” therefore
   work without changing the normal same-tab behaviour.
 - Normal row clicks keep the in-app navigation; controls such as checkboxes never open a ticket.
+
+> **Version 1.4 amendment, implemented on 2026-12-11.** The ticket modules are now **My tickets**
+> and **Tickets**. Support and Development see only their assigned tickets in My tickets; the User
+> sees the tickets they requested. Tickets is the complete list for Support, Development and the
+> Administrator, including assigned tickets. The **New ticket** button moved from My tickets to
+> Tickets for Support, Development and the Administrator; the User keeps it in My tickets because it
+> is their only ticket module. The Administrator operates every ticket and can create tickets.

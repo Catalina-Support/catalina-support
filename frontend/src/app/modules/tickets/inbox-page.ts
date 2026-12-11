@@ -193,16 +193,16 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
   protected readonly isAdministratorPure = computed(() => this.role() === 'administrator');
 
   /**
-   * Who can create a ticket from here: the user, Support and Development, **and only in the
-   * inbox** —"My tickets"—, which is where the button lives since it left the menu
-   * (decision 53). The two "all" lists are for looking at and working on what is there, not for creating.
+   * Who can create a ticket from here. The button moved to **Tickets** for Support,
+   * Development and the Administrator. The User keeps it in **My tickets**, the only list they
+   * have. The server capability decides whether the button exists at all.
    */
-  protected readonly canCreate = computed(
-    () =>
-      !this.isListOfAll() &&
-      !this.isAdministratorPure() &&
-      (this.isUser() || this.isSupport() || this.isDevelopment()),
-  );
+  protected readonly canCreate = computed(() => {
+    const allowed = this.session.user()?.canCreateTickets ?? true;
+    if (!allowed) return false;
+    // The User has no Tickets module, so its button stays in My tickets.
+    return this.isUser() && this.list() === 'mios' ? true : this.isListGeneral();
+  });
 
   /** Whether the inbox shows internal tickets, which is what decides the status chips and the name of things. */
   protected readonly lookingInternal = computed(() => this.filters().type === TYPE_INTERNAL);
@@ -215,27 +215,14 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
    * ones you opened, ones you commented on and ones you watch are mixed (decision 62). The user does not
    * need it —everything of theirs is theirs— and the Administrator looks at the whole inbox.
    */
-  protected readonly withChipOfView = computed(
-    () => this.list() === 'mios' && (this.isSupport() || this.isDevelopment()),
-  );
+  /** "My tickets" is strictly the assigned subset; there is no view chip in 1.4. */
+  protected readonly withChipOfView = computed(() => false);
 
-  /**
-   * "My tickets" opens by combining assigned and watched; the other listings do not have this view.
-   */
   private viewInitial(): { view?: string } {
-    if (this.isDevelopment() && this.list() === 'mios') {
+    if (this.list() === 'mios' && (this.isSupport() || this.isDevelopment())) {
       return { view: 'assigned' };
     }
-    return this.withChipOfView() ? { view: '' } : {};
-  }
-
-  /** The three views visible in the header, with the combination as the entry point. */
-  protected optionsOfView(): readonly SwitchOption[] {
-    return [
-      { value: '', label: this.t().tickets.vistaTodos },
-      { value: 'assigned', label: this.t().tickets.vistaAsignados },
-      { value: 'watching', label: this.t().tickets.vistaObservo },
-    ];
+    return {};
   }
 
   protected readonly withChipOfType = computed(() => this.isAdministratorPure());
@@ -970,7 +957,9 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   protected goToNew(): void {
-    void this.router.navigate(['/tickets/new']);
+    void this.router.navigate(['/tickets/new'], {
+      queryParams: { from: this.list() },
+    });
   }
 
   /**
@@ -978,7 +967,7 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
    * main ones and Development internal ones; an accumulative Admin capability does not widen that level.
    */
   private typeInitial(_view = this.filters().view): string {
-    if (this.isListGeneral()) return TYPE_MAIN;
+    if (this.isListGeneral()) return '';
     if (this.isDevelopment()) {
       return '';
     }
@@ -1051,7 +1040,10 @@ export class InboxPage implements OnInit, AfterViewInit, OnDestroy {
         category: f.category || null,
         subcategory: f.subcategory || null,
         tag: f.tag || null,
-        view: this.withChipOfView() && f.view !== this.viewInitial().view ? f.view || 'all' : null,
+        view:
+          this.list() === 'mios' && (this.isSupport() || this.isDevelopment())
+            ? 'assigned'
+            : null,
         priority: f.priorities?.length ? f.priorities : null,
         order: f.order === 'updated' ? 'updated' : null,
         page: null,

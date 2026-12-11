@@ -331,7 +331,13 @@ type TicketDetailResponse struct {
 }
 
 type CapabilitiesResponse struct {
-	AIWriting bool `json:"aiWriting"`
+	AIWriting         bool `json:"aiWriting"`
+	CanComment        bool `json:"canComment"`
+	CanEdit           bool `json:"canEdit"`
+	CanAssign         bool `json:"canAssign"`
+	CanChangeState    bool `json:"canChangeState"`
+	CanChangePriority bool `json:"canChangePriority"`
+	CanManageTags     bool `json:"canManageTags"`
 }
 
 // TicketsResponse is the inbox, with what pagination needs.
@@ -568,12 +574,20 @@ func NewHistoryResponse(input services.HistoryEntry) HistoryResponse {
 // NewTicketDetailResponse translates a ticket with everything hanging from it.
 func NewTicketDetailResponse(detail services.Detail) TicketDetailResponse {
 	response := TicketDetailResponse{
-		Ticket:       NewTicketResponse(detail.Ticket),
-		Comments:     make([]CommentResponse, 0, len(detail.Comments)),
-		Attachments:  make([]AttachmentResponse, 0, len(detail.Attachments)),
-		History:      make([]HistoryResponse, 0, len(detail.History)),
-		Observers:    make([]ObserverResponse, 0, len(detail.Observers)),
-		Capabilities: CapabilitiesResponse{AIWriting: detail.Capabilities.AIWriting},
+		Ticket:      NewTicketResponse(detail.Ticket),
+		Comments:    make([]CommentResponse, 0, len(detail.Comments)),
+		Attachments: make([]AttachmentResponse, 0, len(detail.Attachments)),
+		History:     make([]HistoryResponse, 0, len(detail.History)),
+		Observers:   make([]ObserverResponse, 0, len(detail.Observers)),
+		Capabilities: CapabilitiesResponse{
+			AIWriting:         detail.Capabilities.AIWriting,
+			CanComment:        detail.Capabilities.CanComment,
+			CanEdit:           detail.Capabilities.CanEdit,
+			CanAssign:         detail.Capabilities.CanAssign,
+			CanChangeState:    detail.Capabilities.CanChangeState,
+			CanChangePriority: detail.Capabilities.CanChangePriority,
+			CanManageTags:     detail.Capabilities.CanManageTags,
+		},
 	}
 
 	for _, comment := range detail.Comments {

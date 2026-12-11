@@ -17,14 +17,14 @@ func (s *Service) ChangePriority(number, value string, actor auth.Identity) (Tic
 		return Ticket{}, "", err
 	}
 	number = strings.TrimSpace(number)
-	isInternal := strings.HasPrefix(number, "INT-")
-	if isInternal {
-		if actor.Role != auth.RoleDevelopment {
-			return Ticket{}, "", ErrForbidden
-		}
-	} else if actor.Role != auth.RoleSupport {
+	detail, err := s.ByNumber(number, actor)
+	if err != nil {
+		return Ticket{}, "", err
+	}
+	if !canChangePriority(actor, detail.Ticket) {
 		return Ticket{}, "", ErrForbidden
 	}
+	isInternal := detail.Ticket.Internal
 
 	var main repositories.Ticket
 	notify := false
@@ -92,7 +92,7 @@ func (s *Service) ChangePriority(number, value string, actor auth.Identity) (Tic
 			warning = "tickets.priority.notificationFailed"
 		}
 	}
-	detail, err := s.ByNumber(number, actor)
+	detail, err = s.ByNumber(number, actor)
 	if err != nil {
 		return Ticket{}, warning, err
 	}

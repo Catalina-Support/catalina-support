@@ -1,5 +1,5 @@
 import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { SessionService } from '../../core/services/session.service';
@@ -73,6 +73,7 @@ export class NewTicketPage implements OnInit {
   private readonly texts = inject(TranslationService);
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly types = signal<readonly TicketType[]>([]);
   protected readonly typeChosen = signal<'incident' | 'development'>('incident');
@@ -109,11 +110,19 @@ export class NewTicketPage implements OnInit {
   /** The number of the newly created ticket, when not all attachments have uploaded. */
   protected readonly created = signal('');
 
-  /** Support and Development create tickets for someone else. */
+  /** Support, Development and the Administrator create tickets for someone else. */
   protected readonly canChooseRequester = computed(() => {
     const role = this.session.user()?.role;
-    return role === 'support' || role === 'development';
+    return role === 'support' || role === 'development' || role === 'administrator';
   });
+
+  /** The module that opened the form: Tickets for the operational team, My tickets for the User. */
+  protected readonly backRoute = computed(() =>
+    this.route.snapshot.queryParamMap.get('from') === 'general' ||
+    this.session.user()?.role !== 'user'
+      ? '/tickets'
+      : '/my-tickets',
+  );
 
   protected optionsOfRequesterOrigin(): readonly SelectOption[] {
     const texts = this.t().tickets;
@@ -252,10 +261,8 @@ export class NewTicketPage implements OnInit {
     void this.loadTypes();
   }
 
-  /** The types this role can create. Support only Incident; Development only Development. */
-  protected readonly typesAvailable = computed(() => {
-    return this.types().filter((type) => this.session.user()?.role !== 'administrator');
-  });
+  /** The active types can be created by every role; the Administrator also receives retired ones. */
+  protected readonly typesAvailable = computed(() => this.types().filter((type) => type.active));
 
   protected readonly canChooseType = computed(() => this.typesAvailable().length > 1);
 

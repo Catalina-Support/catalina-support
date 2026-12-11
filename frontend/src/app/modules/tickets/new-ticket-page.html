@@ -10,7 +10,7 @@
       header that already carries the title.
     -->
     <a
-      routerLink="/my-tickets"
+      [routerLink]="backRoute()"
       class="inline-flex h-11 w-11 items-center justify-center rounded-md border border-borde-fuerte text-texto hover:bg-superficie-suave"
       [attr.aria-label]="t().tickets.volver"
       [attr.title]="t().tickets.volver"
@@ -201,7 +201,7 @@
           "
         />
         <a
-          routerLink="/my-tickets"
+          [routerLink]="backRoute()"
           class="inline-flex min-h-11 items-center rounded-md border border-borde-fuerte px-4 text-sm text-texto hover:bg-superficie-suave"
         >
           {{ t().tickets.cancelar }}

@@ -299,9 +299,8 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 	}
 
 	if isInternal {
-		// **From the internal ticket Development tags**, which is who works there; Support tags the
-		// main ticket, which is their place (decision 85). Neither the user nor the Administrator touch tags.
-		if actor.Role != auth.RoleDevelopment {
+		// The internal ticket belongs to Development; Support reads and comments only.
+		if !canManageTicketTags(actor, Ticket{Internal: true}) {
 			return Ticket{}, ErrForbidden
 		}
 
@@ -318,9 +317,7 @@ func (s *Service) UpdateTags(number string, tags []string, actor auth.Identity) 
 			return Ticket{}, err
 		}
 
-		// On the main ticket the usual rule rules: the requester and Support edit. Development —and the
-		// Administrator— receive `403`.
-		if !canEdit(actor, detail.Ticket) {
+		if !canManageTicketTags(actor, detail.Ticket) {
 			return Ticket{}, ErrForbidden
 		}
 		if main.State == repositories.StateClosed {
@@ -378,11 +375,7 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 		return Ticket{}, err
 	}
 
-	if !internal && ticket.RequestType == "development" {
-		if actor.Role != auth.RoleDevelopment {
-			return Ticket{}, ErrForbidden
-		}
-	} else if !s.canAssign(actor, internal) {
+	if !s.canAssign(actor, Ticket{Internal: internal, RequestType: ticket.RequestType}) {
 		return Ticket{}, ErrForbidden
 	}
 
@@ -787,9 +780,8 @@ func (s *Service) synchronizeWithTheMain(tx *gorm.DB, main repositories.Ticket, 
 
 // Escalate escalates a main ticket: it creates the internal ticket or reopens it, and leaves the main ticket in `escalated`.
 func (s *Service) Escalate(number, reason string, actor auth.Identity) (Ticket, error) {
-	// Escalating is Support's job (docs/users-and-permissions.md, section 3): Development receives what is escalated and
-	// the Administrator watches.
-	if actor.Role != auth.RoleSupport {
+	// Escalating belongs to Support; the Administrator can operate every ticket in 1.4.
+	if !actor.Can(auth.RoleSupport, auth.RoleAdministrator) {
 		return Ticket{}, ErrForbidden
 	}
 
@@ -937,12 +929,12 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 		return Ticket{}, err
 	}
 
-	// On Incident, Support and the requester reopen. On Development, Development and the requester.
-	can := actor.Role == auth.RoleSupport || (actor.Role == auth.RoleUser && isSuyo(actor, detail.Ticket))
+	// On Incident, Support and the requester reopen. On Development, Development reopens.
+	can := actor.IsAdministrator()
 	if ticket.RequestType == "development" {
-		can = actor.Role == auth.RoleDevelopment
-	} else {
 		can = can || actor.Role == auth.RoleDevelopment
+	} else {
+		can = can || actor.Role == auth.RoleSupport || (actor.Role == auth.RoleUser && isSuyo(actor, detail.Ticket))
 	}
 	if !can {
 		return Ticket{}, ErrForbidden
@@ -1007,12 +999,18 @@ func (s *Service) Reopen(number string, actor auth.Identity) (Ticket, error) {
 	return reabierto.Ticket, nil
 }
 
-// canAssign applies the matrix: on the main ticket Support assigns, and on the internal ticket Support and Development.
-func (s *Service) canAssign(actor auth.Identity, internal bool) bool {
-	if internal {
-		return actor.Role == auth.RoleSupport || actor.Role == auth.RoleDevelopment
+// canAssign applies the matrix: Support assigns the Incident main ticket; Development assigns
+// internal Incident and Development tickets; the Administrator can assign any ticket.
+func (s *Service) canAssign(actor auth.Identity, ticket Ticket) bool {
+	if actor.IsAdministrator() {
+		return true
 	}
-
+	if ticket.Internal {
+		return actor.Role == auth.RoleDevelopment
+	}
+	if ticket.RequestType == "development" {
+		return actor.Role == auth.RoleDevelopment
+	}
 	return actor.Role == auth.RoleSupport
 }
 
@@ -1073,6 +1071,9 @@ func (s *Service) canRelocateWithResult(actor auth.Identity, ticket repositories
 }
 
 func (s *Service) canRelocateMain(actor auth.Identity, ticket repositories.Ticket, from, to string) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
 	isSupport := actor.Role == auth.RoleSupport
 	isDevelopment := actor.Role == auth.RoleDevelopment
 	isRequester := actor.Role == auth.RoleUser && ticket.RequesterID == actor.ID
@@ -1089,9 +1090,9 @@ func (s *Service) canRelocateMain(actor auth.Identity, ticket repositories.Ticke
 
 	switch to {
 	case repositories.StateInProgreso, repositories.StateWaiting, repositories.StateResolved:
-		return isSupport || isDevelopment
+		return isSupport
 	case repositories.StateClosed:
-		return isSupport || isDevelopment || isRequester
+		return isSupport || isRequester
 	}
 
 	return false
@@ -1102,23 +1103,18 @@ func (s *Service) canRelocateInternal(actor auth.Identity, from, to string) bool
 }
 
 func (s *Service) canRelocateInternalWithResult(actor auth.Identity, from, to, resolutionKind string) bool {
+	if actor.IsAdministrator() {
+		return true
+	}
+	// Support has read-only access to the internal ticket; it may only comment.
 	isDevelopment := actor.Role == auth.RoleDevelopment
-	isSupport := actor.Role == auth.RoleSupport
 
 	switch to {
 	case repositories.StateInProgreso:
-		// Support answers what Development asked: `waiting → in_progress` belongs to both.
-		return isDevelopment || (isSupport && from == repositories.StateWaiting)
-
+		return isDevelopment
 	case repositories.StateWaiting:
 		return isDevelopment
-
 	case repositories.StateResolved:
-		if resolutionKind == ResolutionReturned {
-			// Returning is not resolving work: Support can decide it too.
-			return isDevelopment || isSupport
-		}
-		// Resolving the work is Development's job, and it is not resolved from `new`.
 		return isDevelopment && from != repositories.StateNew
 	}
 
