@@ -26,6 +26,8 @@ type SettingsResponse struct {
 	MainNotification           string       `json:"mainNotification"`
 	InternalAssignment         string       `json:"internalAssignment"`
 	InternalNotification       string       `json:"internalNotification"`
+	DevelopmentAssignment      string       `json:"developmentAssignment"`
+	DevelopmentNotification    string       `json:"developmentNotification"`
 	ReportOverdueCriticalHours int          `json:"reportOverdueCriticalHours"`
 	ReportOverdueHighHours     int          `json:"reportOverdueHighHours"`
 	ReportOverdueMediumHours   int          `json:"reportOverdueMediumHours"`
@@ -106,6 +108,8 @@ type UpdateSettingsRequest struct {
 	MainNotification           string       `json:"mainNotification"`
 	InternalAssignment         string       `json:"internalAssignment"`
 	InternalNotification       string       `json:"internalNotification"`
+	DevelopmentAssignment      string       `json:"developmentAssignment"`
+	DevelopmentNotification    string       `json:"developmentNotification"`
 	ReportOverdueCriticalHours int          `json:"reportOverdueCriticalHours"`
 	ReportOverdueHighHours     int          `json:"reportOverdueHighHours"`
 	ReportOverdueMediumHours   int          `json:"reportOverdueMediumHours"`
@@ -233,6 +237,8 @@ func NewSettingsResponse(config services.Config) SettingsResponse {
 		MainNotification:           config.MainNotification,
 		InternalAssignment:         config.InternalAssignment,
 		InternalNotification:       config.InternalNotification,
+		DevelopmentAssignment:      config.DevelopmentAssignment,
+		DevelopmentNotification:    config.DevelopmentNotification,
 		ReportOverdueCriticalHours: config.ReportOverdueCriticalHours,
 		ReportOverdueHighHours:     config.ReportOverdueHighHours,
 		ReportOverdueMediumHours:   config.ReportOverdueMediumHours,

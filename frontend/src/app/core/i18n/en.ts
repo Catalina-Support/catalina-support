@@ -261,6 +261,7 @@ export const EN: Texts = {
       'Changing it does not change numbers already issued: tickets that exist keep theirs.',
     repartoPrincipal: 'Main tickets',
     repartoInterno: 'Internal tickets',
+    repartoDesarrollo: 'Development tickets',
     asignacion: 'Sharing out',
     aviso: 'Email notice',
     asignacionNinguna: 'Not shared out',

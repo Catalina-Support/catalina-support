@@ -1434,8 +1434,8 @@ settings when changing the set. The resolved Compose configuration contains only
 
 > **As-built on 2026-12-10.**
 
-Version **1.3** fixes production operations without changing the schema: it keeps `v1.2.sql` as the
-latest migration and updates the application version only.
+Version **1.3** fixes production operations and adds the configuration of Development tickets. It
+keeps `v1.2.sql` and adds `v1.3.sql` for the new Development assignment and notification columns.
 
 - **`backup-db.sh` reads `DB_PORT="$(read_value PGPORT)"`**, so the production backup uses the same
   PostgreSQL port as the backend. The previous `valor` call was undefined and stopped the backup.
@@ -1449,8 +1449,8 @@ latest migration and updates the application version only.
 
 The production update path remains `scripts/update.sh`. It requires a clean `main` checkout that can
 fast-forward from `origin/main`; it builds both artifacts, starts the migration container, updates
-the containers and restarts the backend. Because 1.3 has no pending schema migration, no new SQL is
-applied; run `scripts/backup-db.sh prod` before updating anyway.
+the containers and restarts the backend. Because 1.3 has a pending schema migration, the runner creates and checks the
+pre-migration backup before applying `v1.3.sql`; run `scripts/backup-db.sh prod` before updating anyway.
 
 `update.sh` does not run the test suites, does not publish the separate `web` repository, does not
 update the demo and does not create tags or releases. The normal release sequence is: CI green,

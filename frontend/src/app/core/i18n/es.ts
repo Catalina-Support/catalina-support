@@ -262,6 +262,7 @@ export const ES = {
       'Cambiarlo no cambia los números ya emitidos: los tickets que existen conservan el suyo.',
     repartoPrincipal: 'Tickets principales',
     repartoInterno: 'Tickets internos',
+    repartoDesarrollo: 'Tickets de Desarrollo',
     asignacion: 'Reparto',
     aviso: 'Aviso por correo',
     asignacionNinguna: 'No se reparten',

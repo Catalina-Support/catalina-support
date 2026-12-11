@@ -5,8 +5,8 @@
 // What needs to be known —which version is installed— is said by the number.
 //
 // **It changes when a version is closed**, in the same work in which the repository is tagged: the
-// application version and the database schema version are the same thing. Version 1.3 is a
-// deployment and presentation fix; it keeps the schema from `backend/migrations/v1.2.sql`.
+// application version and the database schema version are the same thing. Version 1.3 adds the
+// Development ticket assignment and notification settings in `backend/migrations/v1.3.sql`.
 //
 // The format is **FEATURE.PATCH**: the first number identifies a feature and the second a
 // patch. It lives in `shared` because the module that publishes the brand reads it and anyone can read it.

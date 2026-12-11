@@ -71,11 +71,13 @@ func (a ticketSettings) TicketSettings() (ticketservices.TicketSettings, error) 
 	}
 
 	return ticketservices.TicketSettings{
-		NumberPrefix:         config.NumberPrefix,
-		MainAssignment:       config.MainAssignment,
-		MainNotification:     config.MainNotification,
-		InternalAssignment:   config.InternalAssignment,
-		InternalNotification: config.InternalNotification,
+		NumberPrefix:            config.NumberPrefix,
+		MainAssignment:          config.MainAssignment,
+		MainNotification:        config.MainNotification,
+		InternalAssignment:      config.InternalAssignment,
+		InternalNotification:    config.InternalNotification,
+		DevelopmentAssignment:   config.DevelopmentAssignment,
+		DevelopmentNotification: config.DevelopmentNotification,
 		SLA: map[string]ticketservices.SLAConfig{
 			"critical": {Hours: config.ReportOverdueCriticalHours, Notice1: config.SLANotice1CriticalHours, Notice2: config.SLANotice2CriticalHours},
 			"high":     {Hours: config.ReportOverdueHighHours, Notice1: config.SLANotice1HighHours, Notice2: config.SLANotice2HighHours},

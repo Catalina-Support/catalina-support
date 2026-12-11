@@ -53,6 +53,8 @@ const CONFIGURATION: Configuration = {
   mainNotification: 'assignee',
   internalAssignment: 'none',
   internalNotification: 'nobody',
+  developmentAssignment: 'round_robin',
+  developmentNotification: 'whole_team',
   updatedAt: '2026-09-29T00:00:00Z',
   aiUrl: 'http://catalina_support_ai:8080',
   aiModel: 'qwen2.5-1.5b-instruct',

@@ -139,10 +139,11 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 	role := auth.RoleSupport
 	internals := false
 	if kind.Code == "development" {
-		// Development enters directly: it always tries to distribute among the Development team.
-		asignacion = AssignmentRoundRobin
+		// Development has its own assignment setting, but it is still a main ticket: the rotation
+		// reads the main ticket history, not the incident internal-ticket history.
+		asignacion = config.DevelopmentAssignment
 		role = auth.RoleDevelopment
-		internals = true
+		internals = false
 	}
 	responsable, err := s.repartir(asignacion, role, internals)
 	if err != nil {
@@ -225,7 +226,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 
 	// The notice goes out **after** the ticket exists: email is a notice, not the action.
 	if kind.Code == "development" {
-		s.avisarCreacionDevelopment(number, subject, requester, responsable, ticket.ID)
+		s.avisarCreacionDevelopment(config, number, subject, requester, responsable, ticket.ID)
 	} else {
 		s.avisarCreacion(config, number, subject, requester, responsable, ticket.ID)
 	}

@@ -35,8 +35,8 @@ stored, which one is shown in each theme and how to return to the factory one.
 | **Institutional primary color** | a color, in hexadecimal | the institutional blue |
 | **The brand**: the logo | up to **two** files: one for light themes and one for dark themes, **both optional** | none: the two factory logos are used, one per theme |
 | **The numbering prefix** | uppercase letters and digits, 2 to 8 characters | `CS` |
-| **The assignment of new tickets** | `ninguna` or `por_turnos`, **for each ticket type** | main `por_turnos`; internal `ninguna` |
-| **The new-ticket notification** | `a_nadie`, `a_todo_el_equipo` or `al_asignado`, **for each ticket type** | main `al_asignado`; internal `a_nadie` |
+| **The assignment of new tickets** | `ninguna` or `por_turnos`, **for each ticket type** | main `por_turnos`; internal `ninguna`; Development `por_turnos` |
+| **The new-ticket notification** | `a_nadie`, `a_todo_el_equipo` or `al_asignado`, **for each ticket type** | main `al_asignado`; internal `a_nadie`; Development `a_todo_el_equipo` |
 | **The entry method** | `local`, `ad` or `keycloak`. **One at a time** | `local` |
 | **The organization directory** | server, port, TLS, service account **with its password**, where it searches, the filter and four attributes | empty: there is no AD path |
 | **Keycloak** | realm issuer, client, **its secret** and the redirect address | empty: there is no Keycloak path |
@@ -170,6 +170,8 @@ order** (`\d installation_settings`) and the default values are those of the mig
 | `main_notification` | `text` | no | `'al_asignado'` | The new main ticket notification: `a_nadie`, `a_todo_el_equipo` or `al_asignado` |
 | `internal_assignment` | `text` | no | `'ninguna'` | The internal assignment: same as the main one |
 | `internal_notification` | `text` | no | `'a_nadie'` | The new internal ticket notification: same as the main one |
+| `development_assignment` | `text` | no | `'por_turnos'` | The Development ticket assignment: `ninguna` or `por_turnos` |
+| `development_notification` | `text` | no | `'a_todo_el_equipo'` | The new Development ticket notification: `a_nadie`, `a_todo_el_equipo` or `al_asignado` |
 | `updated_at` | `timestamptz` | no | `now()` | When the row was changed |
 | `updated_by_id` | `bigint` | yes | — (null) | Who changed it: `users(id)` with `ON DELETE SET NULL` |
 
@@ -183,8 +185,8 @@ order** (`\d installation_settings`) and the default values are those of the mig
 **A constraint that cannot be forgotten**: with an assignment of `ninguna`, the `al_asignado` notification makes no
 sense —there is no one to notify— and the database rejects it, **in both ticket types**:
 (`CHECK (main_assignment = 'por_turnos' OR main_notification <> 'al_asignado')` and the same with
-`internal_assignment`/`internal_notification`), just as the screen does, which does not offer that
-combination.
+`internal_assignment`/`internal_notification` and `development_assignment`/`development_notification`), just
+as the screen does, which does not offer that combination.
 
 The fifth single-row table is **`ai_settings`**: mode, provider, URL, model, authentication,
 encrypted credential, privacy confirmation and last test. Its details and API are in §12.3.
@@ -422,8 +424,8 @@ sidebar, aligned to the right**, and **in the footer of the entry screen**
   production it is shown as `v1.3 · dev`; in production it is only `v1.3`, with no dot or suffix.
 - **No build date**: it would change on every build, and two installations with the same code
   would say different things. What needs to be known —which version is installed— is said by the number.
-- **The application version is 1.3**. Version 1.3 has no schema change, so the database keeps
-  `v1.2.sql` as its latest migration.
+- **The application version is 1.3**. Version 1.3 adds the Development assignment and notification
+  settings in `v1.3.sql`; the database keeps `v1.2.sql` and then applies `v1.3.sql`.
   there will be a `1.0` version to state.
 
 ### 5.10 The time zone and the public address
@@ -484,7 +486,7 @@ assignment**. It was ordered like this, from what the installation **is** to how
 | 1 | **The installation** | The name and the current language as read-only text. One button: **Save the installation** |
 | 2 | **The brand** | **The logo**. The logo is saved when uploaded; the institutional colour was removed in version 1.0 |
 | 3 | **Authentication method** | The method and its two configurations, with their connection tests (section 5.8) |
-| 4 | **Numbering and assignment** | The prefix and the assignment of the two ticket types (sections 2.2 and 3.3 of `docs/modules/tickets.md`) |
+| 4 | **Numbering and assignment** | The prefix and the assignment/notification of Incident main, Incident internal and Development (sections 2.2 and 3.3 of `docs/modules/tickets.md`) |
 | 5 | **Time zone and public address** | The time zone and the address (section 5.10) |
 | 6 | **The AI engine** | Mode, provider, connection or local catalog, model and **Test and activate** (sections 5.13 and 12) |
 | 7 | **Emails** | The link to the editor, which belongs to the `mail` module |

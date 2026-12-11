@@ -83,6 +83,8 @@ export interface Configuration {
   readonly mainNotification: string;
   readonly internalAssignment: string;
   readonly internalNotification: string;
+  readonly developmentAssignment: string;
+  readonly developmentNotification: string;
   readonly reportOverdueCriticalHours: number;
   readonly reportOverdueHighHours: number;
   readonly reportOverdueMediumHours: number;

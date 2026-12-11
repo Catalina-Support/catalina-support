@@ -28,14 +28,16 @@ func TestUpdateValidatesBeforeTheDatabase(t *testing.T) {
 	administrator := auth.Identity{ID: 1, Role: auth.RoleAdministrator}
 
 	valid := UpdateInput{
-		Name:                 NameOfFabrica,
-		EntryMethod:          auth.MethodLocal,
-		Language:             "es",
-		NumberPrefix:         "CS",
-		MainAssignment:       "round_robin",
-		MainNotification:     "assignee",
-		InternalAssignment:   "none",
-		InternalNotification: "nobody",
+		Name:                    NameOfFabrica,
+		EntryMethod:             auth.MethodLocal,
+		Language:                "es",
+		NumberPrefix:            "CS",
+		MainAssignment:          "round_robin",
+		MainNotification:        "assignee",
+		InternalAssignment:      "none",
+		InternalNotification:    "nobody",
+		DevelopmentAssignment:   "round_robin",
+		DevelopmentNotification: "whole_team",
 	}
 
 	cases := []struct {
@@ -58,6 +60,9 @@ func TestUpdateValidatesBeforeTheDatabase(t *testing.T) {
 		{"prefijo en minúsculas", func(i *UpdateInput) { i.NumberPrefix = "cs" }, ErrNumberPrefixInvalid},
 		{"prefijo de una letra", func(i *UpdateInput) { i.NumberPrefix = "C" }, ErrNumberPrefixInvalid},
 		{"prefijo de nueve", func(i *UpdateInput) { i.NumberPrefix = "ABCDEFGHI" }, ErrNumberPrefixInvalid},
+		{"asignación de Desarrollo inventada", func(i *UpdateInput) { i.DevelopmentAssignment = "manual" }, ErrAssignmentUnknown},
+		{"aviso de Desarrollo inventado", func(i *UpdateInput) { i.DevelopmentNotification = "correo" }, ErrNotificationUnknown},
+		{"avisar al asignado de Desarrollo sin repartir", func(i *UpdateInput) { i.DevelopmentAssignment = "none"; i.DevelopmentNotification = "assignee" }, ErrNotificationWithoutAssigment},
 		{"asignación inventada", func(i *UpdateInput) { i.MainAssignment = "a_mano" }, ErrAssignmentUnknown},
 		{"aviso inventado", func(i *UpdateInput) { i.MainNotification = "por_correo" }, ErrNotificationUnknown},
 		{
@@ -112,14 +117,16 @@ func TestUpdateWithValidDataReachesTheDatabase(t *testing.T) {
 
 	_, _ = servicio.Update(UpdateInput{
 		// Exactly sixty: the limit is where it says, not one less.
-		Name:                 strings.Repeat("á", MaxNameLength),
-		EntryMethod:          auth.MethodLocal,
-		Language:             "es",
-		NumberPrefix:         "ACME",
-		MainAssignment:       "none",
-		MainNotification:     "whole_team",
-		InternalAssignment:   "none",
-		InternalNotification: "nobody",
+		Name:                    strings.Repeat("á", MaxNameLength),
+		EntryMethod:             auth.MethodLocal,
+		Language:                "es",
+		NumberPrefix:            "ACME",
+		MainAssignment:          "none",
+		MainNotification:        "whole_team",
+		InternalAssignment:      "none",
+		InternalNotification:    "nobody",
+		DevelopmentAssignment:   "round_robin",
+		DevelopmentNotification: "whole_team",
 		// **The time zone and the address are required in validation** (decisions 14 and 15):
 		// without them the database is not reached, which is what this test checks.
 		TimeZone:     "America/Guayaquil",

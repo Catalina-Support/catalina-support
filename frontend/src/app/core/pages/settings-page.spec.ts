@@ -48,6 +48,8 @@ const CONFIGURATION = {
   mainNotification: 'assignee',
   internalAssignment: 'none',
   internalNotification: 'nobody',
+  developmentAssignment: 'round_robin',
+  developmentNotification: 'whole_team',
   aiUrl: 'http://catalina_support_ai:8080',
   aiModel: 'qwen2.5-1.5b-instruct',
   updatedAt: '2026-09-29T00:00:00Z',
@@ -359,5 +361,39 @@ describe('SettingsPage: the time zone and the public address', () => {
     await esperar();
     fixture.detectChanges();
     expect(button.textContent).toContain('Refrescar catálogo');
+  });
+});
+
+describe('SettingsPage: Development distribution', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    await TestBed.configureTestingModule({
+      imports: [SettingsPage],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+    TestBed.inject(TranslationService).change('es');
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  it('offers the Development assignment and notification controls', async () => {
+    const fixture = TestBed.createComponent(SettingsPage);
+    fixture.detectChanges();
+    http.expectOne('/api/settings').flush(CONFIGURATION);
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/tickets/types').flush({ types: [] });
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/settings/ai/models').flush(CATALOG);
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#reparto-desarrollo')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#aviso-desarrollo')).not.toBeNull();
   });
 });

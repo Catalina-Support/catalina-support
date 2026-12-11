@@ -461,6 +461,26 @@
           />
         </div>
 
+        <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
+          <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoDesarrollo }}</h3>
+
+          <app-select
+            identificador="reparto-desarrollo"
+            [label]="t().configuracion.asignacion"
+            [options]="optionsOfAssignment()"
+            [value]="assignmentDevelopment()"
+            (valueChange)="changeAssignment('desarrollo', $event)"
+          />
+
+          <app-select
+            identificador="aviso-desarrollo"
+            [label]="t().configuracion.aviso"
+            [options]="optionsOfNotice(assignmentDevelopment())"
+            [value]="noticeDevelopment()"
+            (valueChange)="noticeDevelopment.set($event)"
+          />
+        </div>
+
         <div>
           <app-button
             [text]="t().configuracion.guardarNumeracion"
@@ -800,8 +820,7 @@
               @for (model of catalog.models; track model.id) {
                 <article class="flex flex-col gap-2 rounded-md bg-superficie-suave p-3 text-sm">
                   <div class="flex flex-wrap justify-between gap-2">
-                    <strong>{{ model.name }}</strong
-                    ><span>{{
+                    <strong>{{ model.name }}</strong><span>{{
                       model.active
                         ? t().configuracion.iaActivo +
                           ' · ' +

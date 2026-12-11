@@ -230,6 +230,8 @@ export class SettingsPage implements OnDestroy {
   protected readonly noticeMain = signal('assignee');
   protected readonly assignmentInternal = signal('none');
   protected readonly noticeInternal = signal('nobody');
+  protected readonly assignmentDevelopment = signal('round_robin');
+  protected readonly noticeDevelopment = signal('whole_team');
 
   /**
    * The installation time zone.
@@ -339,7 +341,9 @@ export class SettingsPage implements OnDestroy {
       this.assignmentMain() !== configuration.mainAssignment ||
       this.noticeMain() !== configuration.mainNotification ||
       this.assignmentInternal() !== configuration.internalAssignment ||
-      this.noticeInternal() !== configuration.internalNotification
+      this.noticeInternal() !== configuration.internalNotification ||
+      this.assignmentDevelopment() !== configuration.developmentAssignment ||
+      this.noticeDevelopment() !== configuration.developmentNotification
     );
   });
 
@@ -693,6 +697,8 @@ export class SettingsPage implements OnDestroy {
           mainNotification: this.noticeMain(),
           internalAssignment: this.assignmentInternal(),
           internalNotification: this.noticeInternal(),
+          developmentAssignment: this.assignmentDevelopment(),
+          developmentNotification: this.noticeDevelopment(),
           reportOverdueCriticalHours: this.reportCritical(),
           reportOverdueHighHours: this.reportCreation(),
           reportOverdueMediumHours: this.reportMedia(),
@@ -764,7 +770,7 @@ export class SettingsPage implements OnDestroy {
   }
 
   /** Changing assignment drags the notice with it: without assignment, the assignee cannot be notified. */
-  protected changeAssignment(type: 'principal' | 'interno', value: string): void {
+  protected changeAssignment(type: 'principal' | 'interno' | 'desarrollo', value: string): void {
     if (type === 'principal') {
       this.assignmentMain.set(value);
       if (value === 'none' && this.noticeMain() === 'assignee') {
@@ -772,10 +778,17 @@ export class SettingsPage implements OnDestroy {
       }
       return;
     }
+    if (type === 'interno') {
+      this.assignmentInternal.set(value);
+      if (value === 'none' && this.noticeInternal() === 'assignee') {
+        this.noticeInternal.set('nobody');
+      }
+      return;
+    }
 
-    this.assignmentInternal.set(value);
-    if (value === 'none' && this.noticeInternal() === 'assignee') {
-      this.noticeInternal.set('nobody');
+    this.assignmentDevelopment.set(value);
+    if (value === 'none' && this.noticeDevelopment() === 'assignee') {
+      this.noticeDevelopment.set('nobody');
     }
   }
 
@@ -1267,6 +1280,8 @@ export class SettingsPage implements OnDestroy {
     this.noticeMain.set(configuration.mainNotification);
     this.assignmentInternal.set(configuration.internalAssignment);
     this.noticeInternal.set(configuration.internalNotification);
+    this.assignmentDevelopment.set(configuration.developmentAssignment);
+    this.noticeDevelopment.set(configuration.developmentNotification);
   }
 
   /** Fills the AI engine fields with what is stored. */

@@ -246,10 +246,12 @@ type SLAConfig struct {
 
 type TicketSettings struct {
 	NumberPrefix         string
-	MainAssignment       string
-	MainNotification     string
-	InternalAssignment   string
-	InternalNotification string
+	MainAssignment          string
+	MainNotification        string
+	InternalAssignment      string
+	InternalNotification    string
+	DevelopmentAssignment   string
+	DevelopmentNotification string
 	SLA                  map[string]SLAConfig
 }
 
