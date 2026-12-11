@@ -99,9 +99,13 @@ func (s *Service) ChangePriority(number, value string, actor auth.Identity) (Tic
 	return detail.Ticket, warning, nil
 }
 
-// notifyCriticalPriority notifies all of Support once and reports the delivery failure.
+// notifyCriticalPriority notifies the operational team once and reports the delivery failure.
 func (s *Service) notifyCriticalPriority(ticket repositories.Ticket, requester auth.Account) error {
-	team, err := s.accounts.ActiveByRole(auth.RoleSupport)
+	role := auth.RoleSupport
+	if ticket.RequestType == "development" {
+		role = auth.RoleDevelopment
+	}
+	team, err := s.accounts.ActiveByRole(role)
 	if err != nil {
 		return err
 	}

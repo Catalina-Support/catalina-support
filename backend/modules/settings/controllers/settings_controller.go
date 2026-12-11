@@ -128,6 +128,8 @@ func (c *SettingsController) Update(w http.ResponseWriter, r *http.Request) {
 		MainNotification:           input.MainNotification,
 		InternalAssignment:         input.InternalAssignment,
 		InternalNotification:       input.InternalNotification,
+		DevelopmentAssignment:      input.DevelopmentAssignment,
+		DevelopmentNotification:    input.DevelopmentNotification,
 		ReportOverdueCriticalHours: input.ReportOverdueCriticalHours,
 		ReportOverdueHighHours:     input.ReportOverdueHighHours,
 		ReportOverdueMediumHours:   input.ReportOverdueMediumHours,

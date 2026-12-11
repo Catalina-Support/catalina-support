@@ -225,11 +225,19 @@ export class SettingsPage implements OnDestroy {
   protected readonly typesRequest = signal<readonly TypeOfRequest[]>([]);
   protected readonly savingTypes = signal(false);
   protected readonly typesOriginales = signal('');
+  protected readonly incidentActive = computed(
+    () => this.typesRequest().find((type) => type.code === 'incident')?.active ?? true,
+  );
+  protected readonly developmentActive = computed(
+    () => this.typesRequest().find((type) => type.code === 'development')?.active ?? true,
+  );
   private typesLoaded = false;
   protected readonly assignmentMain = signal('round_robin');
   protected readonly noticeMain = signal('assignee');
   protected readonly assignmentInternal = signal('none');
   protected readonly noticeInternal = signal('nobody');
+  protected readonly assignmentDevelopment = signal('round_robin');
+  protected readonly noticeDevelopment = signal('whole_team');
 
   /**
    * The installation time zone.
@@ -339,7 +347,9 @@ export class SettingsPage implements OnDestroy {
       this.assignmentMain() !== configuration.mainAssignment ||
       this.noticeMain() !== configuration.mainNotification ||
       this.assignmentInternal() !== configuration.internalAssignment ||
-      this.noticeInternal() !== configuration.internalNotification
+      this.noticeInternal() !== configuration.internalNotification ||
+      this.assignmentDevelopment() !== configuration.developmentAssignment ||
+      this.noticeDevelopment() !== configuration.developmentNotification
     );
   });
 
@@ -610,10 +620,25 @@ export class SettingsPage implements OnDestroy {
     );
   }
 
-  protected changeActiveType(code: string, active: boolean): void {
-    this.typesRequest.update((types) =>
-      types.map((t) => (t.code === code ? { ...t, active: active } : t)),
-    );
+  protected changeActiveType(code: string, active: boolean, event?: Event): void {
+    const current = this.typesRequest();
+    if (!active && current.filter((type) => type.active).length <= 1) {
+      this.message.set({ variant: 'error', text: this.t().configuracion.tipoActivoRequerido });
+      // Put the checkbox back immediately; Angular may not repaint a bound checked state
+      // when the model value did not change.
+      if (event?.target instanceof HTMLInputElement) event.target.checked = true;
+      this.typesRequest.set(current.map((type) => ({ ...type })));
+      return;
+    }
+
+    let next = current.map((type) => (type.code === code ? { ...type, active: active } : type));
+    if (!active && current.find((type) => type.code === code)?.isDefault) {
+      const replacement = next.find((type) => type.active);
+      if (replacement) {
+        next = next.map((type) => ({ ...type, isDefault: type.code === replacement.code }));
+      }
+    }
+    this.typesRequest.set(next);
   }
 
   protected markDefault(code: string): void {
@@ -693,6 +718,8 @@ export class SettingsPage implements OnDestroy {
           mainNotification: this.noticeMain(),
           internalAssignment: this.assignmentInternal(),
           internalNotification: this.noticeInternal(),
+          developmentAssignment: this.assignmentDevelopment(),
+          developmentNotification: this.noticeDevelopment(),
           reportOverdueCriticalHours: this.reportCritical(),
           reportOverdueHighHours: this.reportCreation(),
           reportOverdueMediumHours: this.reportMedia(),
@@ -764,7 +791,7 @@ export class SettingsPage implements OnDestroy {
   }
 
   /** Changing assignment drags the notice with it: without assignment, the assignee cannot be notified. */
-  protected changeAssignment(type: 'principal' | 'interno', value: string): void {
+  protected changeAssignment(type: 'principal' | 'interno' | 'desarrollo', value: string): void {
     if (type === 'principal') {
       this.assignmentMain.set(value);
       if (value === 'none' && this.noticeMain() === 'assignee') {
@@ -772,10 +799,17 @@ export class SettingsPage implements OnDestroy {
       }
       return;
     }
+    if (type === 'interno') {
+      this.assignmentInternal.set(value);
+      if (value === 'none' && this.noticeInternal() === 'assignee') {
+        this.noticeInternal.set('nobody');
+      }
+      return;
+    }
 
-    this.assignmentInternal.set(value);
-    if (value === 'none' && this.noticeInternal() === 'assignee') {
-      this.noticeInternal.set('nobody');
+    this.assignmentDevelopment.set(value);
+    if (value === 'none' && this.noticeDevelopment() === 'assignee') {
+      this.noticeDevelopment.set('nobody');
     }
   }
 
@@ -1267,6 +1301,8 @@ export class SettingsPage implements OnDestroy {
     this.noticeMain.set(configuration.mainNotification);
     this.assignmentInternal.set(configuration.internalAssignment);
     this.noticeInternal.set(configuration.internalNotification);
+    this.assignmentDevelopment.set(configuration.developmentAssignment);
+    this.noticeDevelopment.set(configuration.developmentNotification);
   }
 
   /** Fills the AI engine fields with what is stored. */

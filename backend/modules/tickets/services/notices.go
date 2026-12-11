@@ -231,7 +231,7 @@ func (s *Service) enlaceOfTicket(number string) string {
 
 // avisarCreacionDevelopment notifies the Development team of a ticket created directly in their flow.
 // It does not notify Support: they do not participate in these tickets.
-func (s *Service) avisarCreacionDevelopment(number, subject string, requester auth.Account, responsable *auth.Account, mainID int64) {
+func (s *Service) avisarCreacionDevelopment(config TicketSettings, number, subject string, requester auth.Account, responsable *auth.Account, mainID int64) {
 	data := map[string]string{
 		"number":    number,
 		"subject":   subject,
@@ -239,18 +239,28 @@ func (s *Service) avisarCreacionDevelopment(number, subject string, requester au
 		"link":      s.enlaceOfTicket(number),
 	}
 	observers := s.observersOf(repositories.DestinationOfMain(mainID))
-	var people []auth.Account
-	if responsable != nil {
-		people = append(people, *responsable)
-	}
-	equipo, err := s.accounts.ActiveByRole(auth.RoleDevelopment)
-	if err != nil {
-		logs.LogWarning("no se ha podido leer el equipo de Desarrollo al avisar el ticket " + number)
+
+	switch config.DevelopmentNotification {
+	case NotifyNobody:
 		return
+	case NotifyAssigned:
+		people := observers
+		if responsable != nil {
+			people = append([]auth.Account{*responsable}, observers...)
+		}
+		if len(people) == 0 {
+			logs.LogWarning("el ticket " + number + " se ha creado sin responsable y sin aviso: no hay ningún desarrollador activo")
+			return
+		}
+		s.avisarPersonal(EmailTicketCreated, data, people)
+	default:
+		equipo, err := s.accounts.ActiveByRole(auth.RoleDevelopment)
+		if err != nil {
+			logs.LogWarning("no se ha podido leer el equipo de Desarrollo al avisar el ticket " + number)
+			return
+		}
+		s.avisarPersonal(EmailTicketCreated, data, append(equipo, observers...))
 	}
-	people = append(people, equipo...)
-	people = append(people, observers...)
-	s.avisarPersonal(EmailTicketCreated, data, people)
 }
 
 func (s *Service) avisarReclasificacion(previous, nuevo repositories.Ticket) {

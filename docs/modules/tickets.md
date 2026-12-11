@@ -14,7 +14,8 @@ Tickets have a `request_type`: `incidente` or `desarrollo`.
   be `INT`.
 - Both types are active by default. When only one is active, the creation form fixes it. The default
   type is configurable.
-- Disabling a type stops new tickets of that type but does not hide or renumber existing ones.
+- Disabling a type stops new tickets of that type, hides its assignment and notification controls in
+  Settings (their stored values are kept), and does not hide or renumber existing ones.
 
 ### Reclassification
 
@@ -787,11 +788,14 @@ The default values, which are the ones decided here:
 
 | | Assignment | Notice |
 | --- | --- | --- |
-| **Main tickets** | `por turnos` | `al asignado` |
-| **Internal tickets** | `ninguna` | `a nadie` |
+| **Incident main tickets** | `por turnos` | `al asignado` |
+| **Incident internal tickets** | `ninguna` | `a nadie` |
+| **Development tickets** | `por turnos` | `a todo el equipo` |
 
-Internal tickets are born without dispatch and without notice: Development team communication is internal and
-they are the ones watching their queue.
+Internal tickets are born without dispatch and without notice by default: Development team communication is
+internal and they are the ones watching their queue. Development tickets have their own assignment and
+notification settings; their rotation is kept in the main ticket table, not in `internal_tickets`, because a
+Development ticket has no internal ticket.
 
 **Among whom each type is dispatched** (clarified on 2026-09-24, when implementing it): the shift for
 **main** tickets is kept among active users with the `soporte` role, and for **internal** tickets,
@@ -800,6 +804,11 @@ type keeps **its own account**: whoever has gone longest without receiving one o
 dispatch of internal tickets **comes turned off** (`ninguna`) and it is the Administrator who turns it on
 (owner correction, 2026-09-24); the list of people for each role is given by `users` to
 `tickets` through its service, like the rest.
+
+**Development tickets** have their own `development_assignment` and `development_notification`
+(version 1.3). Their rotation is kept in the main ticket table, not in `internal_tickets`, because a
+Development ticket has no internal ticket. With `none`, the ticket is born without an assignee and can
+be assigned manually; their critical-priority notice goes to active Development, not Support.
 
 ## 4. Attachments: whose they are
 

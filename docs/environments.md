@@ -1430,19 +1430,27 @@ settings when changing the set. The resolved Compose configuration contains only
 > With this document, **the documentation chain is complete**: there are no more documents planned, and
 > whatever is missing is decided in the document of the corresponding area.
 
-## 28. Version 1.2 and the production update path
+## 28. Version 1.3 and the production update path
 
-> **As-built on 2026-12-09.**
+> **As-built on 2026-12-10.**
 
-Version **1.2** updates the `users_role_check` constraint so that the pure Administrator can be
-created. It keeps `v1.0.sql` and adds `v1.2.sql`; the migration runner applies the new file once and
-records its checksum.
+Version **1.3** fixes production operations and adds the configuration of Development tickets. It
+keeps `v1.2.sql` and adds `v1.3.sql` for the new Development assignment and notification columns.
+
+- **`backup-db.sh` reads `DB_PORT="$(read_value PGPORT)"`**, so the production backup uses the same
+  PostgreSQL port as the backend. The previous `valor` call was undefined and stopped the backup.
+- **`prod-build.sh` preserves the brand folder** when the deployment moves from the legacy
+  `source/_files/brand` layout to `$OUT_DIR/_files/brand`. It copies only `brand`, without
+  overwriting a destination that already has a logo. If no legacy folder exists, the logos must be
+  uploaded again from Settings; the script does not invent files.
+- **The `dev` suffix is hidden in production**: the interface uses `environmentDevelopment`, so
+  production shows `v1.3` and development shows `v1.3 · dev`, in the login footer and the sidebar.
+- **`update.sh` does not touch `_files`**: the brand and its files survive the artifact rotation.
 
 The production update path remains `scripts/update.sh`. It requires a clean `main` checkout that can
 fast-forward from `origin/main`; it builds both artifacts, starts the migration container, updates
-the containers and restarts the backend. Because 1.2 has a pending schema migration, the runner creates and verifies the automatic
-pre-migration database backup before applying it. An additional manual `scripts/backup-db.sh prod`
-is still recommended as an operational precaution.
+the containers and restarts the backend. Because 1.3 has a pending schema migration, the runner creates and checks the
+pre-migration backup before applying `v1.3.sql`; run `scripts/backup-db.sh prod` before updating anyway.
 
 `update.sh` does not run the test suites, does not publish the separate `web` repository, does not
 update the demo and does not create tags or releases. The normal release sequence is: CI green,

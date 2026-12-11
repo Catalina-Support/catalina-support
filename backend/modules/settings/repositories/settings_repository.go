@@ -68,6 +68,8 @@ type TicketSettings struct {
 	MainNotification           string    `gorm:"column:main_notification"`
 	InternalAssignment         string    `gorm:"column:internal_assignment"`
 	InternalNotification       string    `gorm:"column:internal_notification"`
+	DevelopmentAssignment      string    `gorm:"column:development_assignment"`
+	DevelopmentNotification    string    `gorm:"column:development_notification"`
 	ReportOverdueCriticalHours int       `gorm:"column:report_overdue_critical_hours"`
 	ReportOverdueHighHours     int       `gorm:"column:report_overdue_high_hours"`
 	ReportOverdueMediumHours   int       `gorm:"column:report_overdue_medium_hours"`

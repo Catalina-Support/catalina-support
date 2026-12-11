@@ -251,6 +251,7 @@ export const EN: Texts = {
     tipoPredeterminado: 'Default type',
     tiposGuardados: 'Request types saved.',
     tiposAviso: 'Disabling a type does not hide its existing tickets or change their numbers.',
+    tipoActivoRequerido: 'At least one request type must remain active.',
     guardarTipos: 'Save types',
     numeracion: 'Numbering and how tickets are shared out',
     numeracionAyuda:
@@ -261,6 +262,7 @@ export const EN: Texts = {
       'Changing it does not change numbers already issued: tickets that exist keep theirs.',
     repartoPrincipal: 'Main tickets',
     repartoInterno: 'Internal tickets',
+    repartoDesarrollo: 'Development tickets',
     asignacion: 'Sharing out',
     aviso: 'Email notice',
     asignacionNinguna: 'Not shared out',

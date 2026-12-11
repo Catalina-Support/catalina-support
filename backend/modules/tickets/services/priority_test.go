@@ -9,12 +9,14 @@ import (
 )
 
 type emailPriority struct {
-	envios  int
-	failure error
+	envios        int
+	failure       error
+	destinatarios []string
 }
 
-func (c *emailPriority) Send(string, string, []string, map[string]string) error {
+func (c *emailPriority) Send(_ string, _ string, to []string, _ map[string]string) error {
 	c.envios++
+	c.destinatarios = append(c.destinatarios, to...)
 	return c.failure
 }
 func (*emailPriority) SendAsync(string, string, []string, map[string]string) {}
@@ -63,6 +65,23 @@ func TestChangePriorityIsTransactionalAndTheNoticeIsUnique(t *testing.T) {
 	}
 	if history != 3 {
 		t.Fatalf("se esperaban tres cambios en historial y hay %d", history)
+	}
+}
+
+func TestCriticalDevelopmentNotifiesTheDevelopmentTeam(t *testing.T) {
+	mail := &emailPriority{}
+	service := &Service{accounts: accountsStub{
+		1: {ID: 1, Role: auth.RoleSupport, IsActive: true, Email: "support@example.invalid"},
+		2: {ID: 2, Role: auth.RoleDevelopment, IsActive: true, Email: "development@example.invalid"},
+	}, mailer: mail}
+
+	if err := service.notifyCriticalPriority(repositories.Ticket{
+		Number: "DEV-2026-0001", RequestType: "development", Subject: "Critical request",
+	}, auth.Account{Name: "Requester", Email: "requester@example.invalid"}); err != nil {
+		t.Fatalf("el aviso crítico falló: %v", err)
+	}
+	if len(mail.destinatarios) != 1 || mail.destinatarios[0] != "development@example.invalid" {
+		t.Fatalf("el aviso crítico de Desarrollo fue a %v", mail.destinatarios)
 	}
 }
 

@@ -55,9 +55,36 @@ cleanup_build_override() {
 }
 trap cleanup_build_override EXIT
 
+# The legacy production layout kept `_files` next to the source checkout while the
+# deployment compose now mounts `$OUT_DIR/_files`. Preserve the custom brand when moving
+# to the new layout: the database still points to those file names, and losing them would
+# silently replace the installation logo with the factory one. The copy is brand-only and
+# never overwrites an existing destination; attachments keep their own migration policy.
+preserve_legacy_brand() {
+  local legacy source target
+  source="$(cd "$REPO_DIR" && pwd -P)/_files/brand"
+  target="$(cd "$OUT_DIR" && pwd -P)/_files/brand"
+  legacy="$source"
+
+  [ "$legacy" = "$target" ] && return 0
+  [ -d "$legacy" ] || {
+    [ -d "$target" ] || echo "brand: no legacy brand folder found at $legacy" >&2
+    return 0
+  }
+  if [ -d "$target" ] && [ -n "$(find "$target" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+    return 0
+  fi
+
+  mkdir -p "$target"
+  cp -a "$legacy/." "$target/"
+  echo "brand: preserved legacy files from $legacy to $target"
+}
+
 # The three directories mounted by the containers, and the database backups folder already
 # used by scripts/backup-db.sh prod (docs/environments.md, section 6).
 mkdir -p "$FRONTEND_STATIC_PATH" "$OUT_DIR/backend" "$OUT_DIR/_files" "$OUT_DIR/_logs" "$OUT_DIR/backups"
+
+preserve_legacy_brand
 
 # **The compose file and what it needs go to the deployment folder, before building**: the build
 # stages write to `./frontend` and `./backend`, which are relative to `prod.yml` itself, so

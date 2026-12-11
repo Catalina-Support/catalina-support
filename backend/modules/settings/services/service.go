@@ -172,6 +172,8 @@ type UpdateInput struct {
 	MainNotification           string
 	InternalAssignment         string
 	InternalNotification       string
+	DevelopmentAssignment      string
+	DevelopmentNotification    string
 	ReportOverdueCriticalHours int
 	ReportOverdueHighHours     int
 	ReportOverdueMediumHours   int
@@ -255,6 +257,8 @@ type Config struct {
 	MainNotification           string
 	InternalAssignment         string
 	InternalNotification       string
+	DevelopmentAssignment      string
+	DevelopmentNotification    string
 	ReportOverdueCriticalHours int
 	ReportOverdueHighHours     int
 	ReportOverdueMediumHours   int
@@ -480,6 +484,8 @@ func (s *Service) Config() (Config, error) {
 		MainNotification:           tickets.MainNotification,
 		InternalAssignment:         tickets.InternalAssignment,
 		InternalNotification:       tickets.InternalNotification,
+		DevelopmentAssignment:      tickets.DevelopmentAssignment,
+		DevelopmentNotification:    tickets.DevelopmentNotification,
 		ReportOverdueCriticalHours: tickets.ReportOverdueCriticalHours,
 		ReportOverdueHighHours:     tickets.ReportOverdueHighHours,
 		ReportOverdueMediumHours:   tickets.ReportOverdueMediumHours,
@@ -597,10 +603,12 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		return Config{}, ErrNumberPrefixInvalid
 	}
 
-	if !contains(assignments, input.MainAssignment) || !contains(assignments, input.InternalAssignment) {
+	if !contains(assignments, input.MainAssignment) || !contains(assignments, input.InternalAssignment) ||
+		!contains(assignments, input.DevelopmentAssignment) {
 		return Config{}, ErrAssignmentUnknown
 	}
-	if !contains(notifications, input.MainNotification) || !contains(notifications, input.InternalNotification) {
+	if !contains(notifications, input.MainNotification) || !contains(notifications, input.InternalNotification) ||
+		!contains(notifications, input.DevelopmentNotification) {
 		return Config{}, ErrNotificationUnknown
 	}
 	if input.ReportOverdueCriticalHours == 0 && input.ReportOverdueHighHours == 0 && input.ReportOverdueMediumHours == 0 && input.ReportOverdueLowHours == 0 {
@@ -624,7 +632,8 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 	// Notifying "the assignee" without assigning makes no sense: there is no one to notify. The database
 	// also checks it, but it is reported here so it can be said with its key.
 	if onlyAvisaToAssignee(input.MainAssignment, input.MainNotification) ||
-		onlyAvisaToAssignee(input.InternalAssignment, input.InternalNotification) {
+		onlyAvisaToAssignee(input.InternalAssignment, input.InternalNotification) ||
+		onlyAvisaToAssignee(input.DevelopmentAssignment, input.DevelopmentNotification) {
 		return Config{}, ErrNotificationWithoutAssigment
 	}
 
@@ -721,6 +730,8 @@ func (s *Service) Update(input UpdateInput, actor auth.Identity) (Config, error)
 		"main_notification":             input.MainNotification,
 		"internal_assignment":           input.InternalAssignment,
 		"internal_notification":         input.InternalNotification,
+		"development_assignment":        input.DevelopmentAssignment,
+		"development_notification":      input.DevelopmentNotification,
 		"report_overdue_critical_hours": input.ReportOverdueCriticalHours,
 		"report_overdue_high_hours":     input.ReportOverdueHighHours,
 		"report_overdue_medium_hours":   input.ReportOverdueMediumHours,
