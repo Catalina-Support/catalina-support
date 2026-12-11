@@ -4,7 +4,8 @@
 
 The SLA card configures the four priority totals and their two advance notices; the expiry email is fixed and uses the notice 2 recipients. The ticket settings card configures `incidente` and `desarrollo`: active flag, unique prefix and the
 default type. At least one type must remain active and the default must be active. Disabling a type
-does not hide or renumber existing tickets.
+does not hide or renumber existing tickets, stops new tickets of that type, and hides its assignment and
+notification controls; the stored values are kept for when the type is activated again.
 
 ## 1. Scope of this document
 

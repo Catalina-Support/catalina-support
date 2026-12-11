@@ -225,6 +225,12 @@ export class SettingsPage implements OnDestroy {
   protected readonly typesRequest = signal<readonly TypeOfRequest[]>([]);
   protected readonly savingTypes = signal(false);
   protected readonly typesOriginales = signal('');
+  protected readonly incidentActive = computed(
+    () => this.typesRequest().find((type) => type.code === 'incident')?.active ?? true,
+  );
+  protected readonly developmentActive = computed(
+    () => this.typesRequest().find((type) => type.code === 'development')?.active ?? true,
+  );
   private typesLoaded = false;
   protected readonly assignmentMain = signal('round_robin');
   protected readonly noticeMain = signal('assignee');
@@ -615,9 +621,22 @@ export class SettingsPage implements OnDestroy {
   }
 
   protected changeActiveType(code: string, active: boolean): void {
-    this.typesRequest.update((types) =>
-      types.map((t) => (t.code === code ? { ...t, active: active } : t)),
-    );
+    const current = this.typesRequest();
+    if (!active && current.filter((type) => type.active).length <= 1) {
+      this.message.set({ variant: 'error', text: this.t().configuracion.tipoActivoRequerido });
+      // Put the checkbox back: the signal must change even though the value did not.
+      this.typesRequest.set([...current]);
+      return;
+    }
+
+    let next = current.map((type) => (type.code === code ? { ...type, active: active } : type));
+    if (!active && current.find((type) => type.code === code)?.isDefault) {
+      const replacement = next.find((type) => type.active);
+      if (replacement) {
+        next = next.map((type) => ({ ...type, isDefault: type.code === replacement.code }));
+      }
+    }
+    this.typesRequest.set(next);
   }
 
   protected markDefault(code: string): void {

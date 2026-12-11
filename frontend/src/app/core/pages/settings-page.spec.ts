@@ -186,6 +186,55 @@ describe('SettingsPage: the time zone and the public address', () => {
     fixture.detectChanges();
   }
 
+  it('hides the Incident distribution when Incident is disabled and keeps the other flow active', async () => {
+    const fixture = await montar();
+    const incident = fixture.nativeElement.querySelector(
+      '#tipo-activo-incident',
+    ) as HTMLInputElement;
+    incident.checked = false;
+    incident.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#reparto-principal')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#reparto-interno')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#reparto-desarrollo')).not.toBeNull();
+  });
+
+  it('hides the Development distribution when Development is disabled', async () => {
+    const fixture = await montar();
+    const development = fixture.nativeElement.querySelector(
+      '#tipo-activo-development',
+    ) as HTMLInputElement;
+    development.checked = false;
+    development.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('#reparto-desarrollo')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#reparto-principal')).not.toBeNull();
+  });
+
+  it('does not allow disabling the last active flow', async () => {
+    const fixture = await montar();
+    const incident = fixture.nativeElement.querySelector(
+      '#tipo-activo-incident',
+    ) as HTMLInputElement;
+    incident.checked = false;
+    incident.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const development = fixture.nativeElement.querySelector(
+      '#tipo-activo-development',
+    ) as HTMLInputElement;
+    development.checked = false;
+    development.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'Debe quedar al menos un tipo de solicitud activo.',
+    );
+    expect(fixture.nativeElement.querySelector('#reparto-desarrollo')).not.toBeNull();
+  });
+
   it('allows configuring empty methods and keeps local when saving is rejected', async () => {
     const fixture = await montar();
     const selector = fixture.nativeElement.querySelector('#metodo-entrada') as HTMLSelectElement;

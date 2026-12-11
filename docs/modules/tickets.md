@@ -14,7 +14,8 @@ Tickets have a `request_type`: `incidente` or `desarrollo`.
   be `INT`.
 - Both types are active by default. When only one is active, the creation form fixes it. The default
   type is configurable.
-- Disabling a type stops new tickets of that type but does not hide or renumber existing ones.
+- Disabling a type stops new tickets of that type, hides its assignment and notification controls in
+  Settings (their stored values are kept), and does not hide or renumber existing ones.
 
 ### Reclassification
 

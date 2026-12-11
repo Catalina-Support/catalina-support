@@ -252,6 +252,7 @@ export const ES = {
     tipoPredeterminado: 'Tipo predeterminado',
     tiposGuardados: 'Tipos de solicitud guardados.',
     tiposAviso: 'Desactivar un tipo no oculta sus tickets existentes ni cambia sus números.',
+    tipoActivoRequerido: 'Debe quedar al menos un tipo de solicitud activo.',
     guardarTipos: 'Guardar los tipos',
     numeracion: 'La numeración y el reparto',
     numeracionAyuda:

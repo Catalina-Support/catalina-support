@@ -421,65 +421,71 @@
       [description]="t().configuracion.numeracionAyuda"
     >
       <div class="flex flex-col gap-6">
-        <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
-          <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoPrincipal }}</h3>
+        @if (incidentActive()) {
+          <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
+            <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoPrincipal }}</h3>
 
-          <app-select
-            identificador="reparto-principal"
-            [label]="t().configuracion.asignacion"
-            [options]="optionsOfAssignment()"
-            [value]="assignmentMain()"
-            (valueChange)="changeAssignment('principal', $event)"
-          />
+            <app-select
+              identificador="reparto-principal"
+              [label]="t().configuracion.asignacion"
+              [options]="optionsOfAssignment()"
+              [value]="assignmentMain()"
+              (valueChange)="changeAssignment('principal', $event)"
+            />
 
-          <app-select
-            identificador="aviso-principal"
-            [label]="t().configuracion.aviso"
-            [options]="optionsOfNotice(assignmentMain())"
-            [value]="noticeMain()"
-            (valueChange)="noticeMain.set($event)"
-          />
-        </div>
+            <app-select
+              identificador="aviso-principal"
+              [label]="t().configuracion.aviso"
+              [options]="optionsOfNotice(assignmentMain())"
+              [value]="noticeMain()"
+              (valueChange)="noticeMain.set($event)"
+            />
+          </div>
 
-        <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
-          <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoInterno }}</h3>
+          <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
+            <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoInterno }}</h3>
 
-          <app-select
-            identificador="reparto-interno"
-            [label]="t().configuracion.asignacion"
-            [options]="optionsOfAssignment()"
-            [value]="assignmentInternal()"
-            (valueChange)="changeAssignment('interno', $event)"
-          />
+            <app-select
+              identificador="reparto-interno"
+              [label]="t().configuracion.asignacion"
+              [options]="optionsOfAssignment()"
+              [value]="assignmentInternal()"
+              (valueChange)="changeAssignment('interno', $event)"
+            />
 
-          <app-select
-            identificador="aviso-interno"
-            [label]="t().configuracion.aviso"
-            [options]="optionsOfNotice(assignmentInternal())"
-            [value]="noticeInternal()"
-            (valueChange)="noticeInternal.set($event)"
-          />
-        </div>
+            <app-select
+              identificador="aviso-interno"
+              [label]="t().configuracion.aviso"
+              [options]="optionsOfNotice(assignmentInternal())"
+              [value]="noticeInternal()"
+              (valueChange)="noticeInternal.set($event)"
+            />
+          </div>
+        }
 
-        <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
-          <h3 class="text-sm font-medium text-texto">{{ t().configuracion.repartoDesarrollo }}</h3>
+        @if (developmentActive()) {
+          <div class="flex flex-col gap-4 rounded-md border border-borde bg-superficie-suave p-4">
+            <h3 class="text-sm font-medium text-texto">
+              {{ t().configuracion.repartoDesarrollo }}
+            </h3>
 
-          <app-select
-            identificador="reparto-desarrollo"
-            [label]="t().configuracion.asignacion"
-            [options]="optionsOfAssignment()"
-            [value]="assignmentDevelopment()"
-            (valueChange)="changeAssignment('desarrollo', $event)"
-          />
+            <app-select
+              identificador="reparto-desarrollo"
+              [label]="t().configuracion.asignacion"
+              [options]="optionsOfAssignment()"
+              [value]="assignmentDevelopment()"
+              (valueChange)="changeAssignment('desarrollo', $event)"
+            />
 
-          <app-select
-            identificador="aviso-desarrollo"
-            [label]="t().configuracion.aviso"
-            [options]="optionsOfNotice(assignmentDevelopment())"
-            [value]="noticeDevelopment()"
-            (valueChange)="noticeDevelopment.set($event)"
-          />
-        </div>
+            <app-select
+              identificador="aviso-desarrollo"
+              [label]="t().configuracion.aviso"
+              [options]="optionsOfNotice(assignmentDevelopment())"
+              [value]="noticeDevelopment()"
+              (valueChange)="noticeDevelopment.set($event)"
+            />
+          </div>
+        }
 
         <div>
           <app-button
@@ -510,6 +516,7 @@
               }}</strong>
               <label class="flex items-center gap-2 text-sm text-texto">
                 <input
+                  [id]="'tipo-activo-' + type.code"
                   type="checkbox"
                   [checked]="type.active"
                   (change)="changeActiveType(type.code, $any($event.target).checked)"
