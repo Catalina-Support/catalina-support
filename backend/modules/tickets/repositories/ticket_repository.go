@@ -336,7 +336,8 @@ func (r *TicketRepository) List(filters Filters) ([]Ticket, int64, error) {
 	// **What has been waiting the longest, first**, and closed ones at the end: a closed ticket does not
 	// get in the way of what must be handled (docs/interface-and-experience.md, section 3.3).
 	var tickets []Ticket
-	consulta := withFiltersOfTicket(r.db.Model(&Ticket{}), filters)
+	consulta := withFiltersOfTicket(r.db.Model(&Ticket{}), filters).
+		Order("CASE WHEN state = 'closed' THEN 1 ELSE 0 END ASC")
 	if filters.Order == "updated" {
 		consulta = consulta.Order("updated_at DESC")
 	} else {
@@ -361,7 +362,9 @@ func (r *TicketRepository) ListInternals(filters Filters) ([]InternalTicket, int
 	}
 
 	var internals []InternalTicket
-	consulta := withFiltersOfInternal(r.db.Model(&InternalTicket{}), filters).Select("internal_tickets.*")
+	consulta := withFiltersOfInternal(r.db.Model(&InternalTicket{}), filters).
+		Select("internal_tickets.*").
+		Order("CASE WHEN internal_tickets.closed_at IS NOT NULL THEN 1 ELSE 0 END ASC")
 	if filters.Order == "updated" {
 		consulta = consulta.Order("internal_tickets.updated_at DESC")
 	} else {
