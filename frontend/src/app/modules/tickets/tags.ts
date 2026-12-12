@@ -23,6 +23,7 @@ import type { SelectOption } from '../../shared/components/select';
 /** The six statuses of the main ticket. */
 export const STATES_OF_MAIN = [
   'new',
+  'assigned',
   'in_progress',
   'waiting',
   'escalated',
@@ -31,7 +32,7 @@ export const STATES_OF_MAIN = [
 ] as const;
 
 /** The four of the internal one: the internal one **is** the escalation and its closure is shared. */
-export const STATES_OF_INTERNAL = ['new', 'in_progress', 'waiting', 'resolved'] as const;
+export const STATES_OF_INTERNAL = ['new', 'assigned', 'in_progress', 'waiting', 'resolved'] as const;
 
 /** For filters and chips: the closed internal one is presented as `closed`, even if in the database it is still resolved. */
 export const STATES_OF_INTERNAL_FILTER = [...STATES_OF_INTERNAL, 'closed'] as const;

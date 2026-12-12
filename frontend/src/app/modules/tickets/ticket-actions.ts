@@ -65,7 +65,14 @@ export function actionsAvailable(context: ContextOfActions): readonly ActionOfSt
   const isDevelopment = context.isDevelopment || context.isAdministrator;
 
   if (!context.canChangeState) return [];
-  if (!ticket.internal && context.isDevelopment && !context.isAdministrator) return [];
+  if (
+    !ticket.internal &&
+    ticket.requestType !== 'development' &&
+    context.isDevelopment &&
+    !context.isAdministrator
+  ) {
+    return [];
+  }
   if (ticket.internal && context.isSupport && !context.isAdministrator) return [];
 
   const state = ticket.state;
@@ -77,7 +84,10 @@ export function actionsAvailable(context: ContextOfActions): readonly ActionOfSt
 
   if (isDevelopmentDirect) {
     // Development flow: closing and reopening is only for Development.
-    if (isDevelopment && (state === 'new' || state === 'waiting' || state === 'resolved')) {
+    if (
+      isDevelopment &&
+      (state === 'new' || state === 'assigned' || state === 'waiting' || state === 'resolved')
+    ) {
       actions.push('empezar');
     }
     if (isDevelopment && state === 'in_progress') {
@@ -98,10 +108,10 @@ export function actionsAvailable(context: ContextOfActions): readonly ActionOfSt
   // Starting to work on it: `nuevo → en progreso`, and on the internal one also Support's answer.
   if (
     internal
-      ? (isDevelopment && (state === 'new' || state === 'resolved')) ||
+      ? (isDevelopment && (state === 'new' || state === 'assigned' || state === 'resolved')) ||
         (isSupport && state === 'waiting')
       : (isSupport || isDevelopment) &&
-        (state === 'new' || state === 'waiting' || state === 'resolved')
+        (state === 'new' || state === 'assigned' || state === 'waiting' || state === 'resolved')
   ) {
     actions.push('empezar');
   }

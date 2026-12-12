@@ -409,6 +409,11 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 				return err
 			}
 
+			from, to := "", ""
+			if ticketInternal.State == repositories.StateNew {
+				from, to = ticketInternal.State, repositories.StateAssigned
+				ticketInternal.State = repositories.StateAssigned
+			}
 			ticketInternal.AssigneeID = &elegido.ID
 			if err := s.tickets.UpdateInternal(tx, ticketInternal); err != nil {
 				return err
@@ -418,12 +423,17 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 				repositories.DestinationOfInternal(ticketInternal.ID),
 				&actor.ID,
 				"assigned",
-				"",
-				"",
+				from,
+				to,
 				elegido.FullName(),
 			))
 		}
 
+		from, to := "", ""
+		if ticket.State == repositories.StateNew {
+			from, to = ticket.State, repositories.StateAssigned
+			ticket.State = repositories.StateAssigned
+		}
 		ticket.AssigneeID = &elegido.ID
 		if err := s.tickets.UpdateTicket(tx, ticket); err != nil {
 			return err
@@ -433,8 +443,8 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 			repositories.DestinationOfMain(ticket.ID),
 			&actor.ID,
 			"assigned",
-			"",
-			"",
+			from,
+			to,
 			elegido.FullName(),
 		))
 	})
@@ -841,10 +851,11 @@ func (s *Service) Escalate(number, reason string, actor auth.Identity) (Ticket, 
 			return s.historyOfState(tx, repositories.DestinationOfInternal(internal.ID), &actor.ID, previous, repositories.StateInProgreso)
 		}
 
+		internalState := stateForAssignee(responsable)
 		created, err := s.tickets.CreateInternal(tx, repositories.CreateInternalInput{
 			TicketID:         main.ID,
 			Number:           number,
-			State:            repositories.StateNew,
+			State:            internalState,
 			EscalationReason: razon,
 			CreatedByID:      actor.ID,
 			AssigneeID:       idOf(responsable),
@@ -859,7 +870,7 @@ func (s *Service) Escalate(number, reason string, actor auth.Identity) (Ticket, 
 			&actor.ID,
 			"created",
 			"",
-			repositories.StateNew,
+			internalState,
 			"",
 		))
 	})
@@ -1024,15 +1035,15 @@ func transitionExists(isInternal bool, from, to string) bool {
 		switch {
 		case to == repositories.StateInProgreso:
 			// `resolved → in_progress` reopens the internal ticket; the main ticket does not change.
-			return from == repositories.StateNew || from == repositories.StateWaiting ||
-				from == repositories.StateResolved
+			return from == repositories.StateNew || from == repositories.StateAssigned ||
+				from == repositories.StateWaiting || from == repositories.StateResolved
 		case to == repositories.StateWaiting:
 			return from == repositories.StateInProgreso
 		case to == repositories.StateResolved:
 			// `new → resolved` is only valid with result `returned`. The permission is checked by
 			// `canRelocateInternalWithResult`.
-			return from == repositories.StateNew || from == repositories.StateInProgreso ||
-				from == repositories.StateWaiting
+			return from == repositories.StateNew || from == repositories.StateAssigned ||
+				from == repositories.StateInProgreso || from == repositories.StateWaiting
 		}
 
 		return false
@@ -1042,15 +1053,16 @@ func transitionExists(isInternal bool, from, to string) bool {
 	case to == repositories.StateInProgreso:
 		// `escalated → in_progress` is caused by the internal ticket; `closed → in_progress` is reopening, which has
 		// its own action. `resolved → in_progress` is Support's manual return.
-		return from == repositories.StateNew || from == repositories.StateWaiting ||
-			from == repositories.StateResolved
+		return from == repositories.StateNew || from == repositories.StateAssigned ||
+			from == repositories.StateWaiting || from == repositories.StateResolved
 	case to == repositories.StateWaiting:
 		return from == repositories.StateInProgreso
 	case to == repositories.StateResolved:
 		return from == repositories.StateInProgreso || from == repositories.StateWaiting
 	case to == repositories.StateClosed:
-		return from == repositories.StateNew || from == repositories.StateInProgreso ||
-			from == repositories.StateWaiting || from == repositories.StateResolved
+		return from == repositories.StateNew || from == repositories.StateAssigned ||
+			from == repositories.StateInProgreso || from == repositories.StateWaiting ||
+			from == repositories.StateResolved
 	}
 
 	// `escalated` and reopening are not requested here: they have their own action.
@@ -1115,7 +1127,10 @@ func (s *Service) canRelocateInternalWithResult(actor auth.Identity, from, to, r
 	case repositories.StateWaiting:
 		return isDevelopment
 	case repositories.StateResolved:
-		return isDevelopment && from != repositories.StateNew
+		if resolutionKind == ResolutionReturned {
+			return isDevelopment
+		}
+		return isDevelopment && from != repositories.StateNew && from != repositories.StateAssigned
 	}
 
 	return false

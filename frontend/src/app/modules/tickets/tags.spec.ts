@@ -45,8 +45,10 @@ describe('the labels of the tickets module', () => {
 
   it('the internal ticket has no `escalated` among its statuses: the internal ticket **is** the escalation', () => {
     expect(STATES_OF_MAIN).toContain('escalated');
+    expect(STATES_OF_MAIN).toContain('assigned');
     expect(STATES_OF_INTERNAL).not.toContain('escalated');
-    expect(STATES_OF_INTERNAL.length).toBe(4);
+    expect(STATES_OF_INTERNAL).toContain('assigned');
+    expect(STATES_OF_INTERNAL.length).toBe(5);
   });
 
   it('the status chips carry "all" in front and so do the ticket type chips', () => {

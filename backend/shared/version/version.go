@@ -6,7 +6,7 @@
 //
 // **It changes when a version is closed**, in the same work in which the repository is tagged: the
 // application version and the database schema version are the same thing. Version 1.4 changes the
-// ticket permission matrix; it adds no schema migration.
+// ticket permission matrix and adds the `assigned` ticket state in `backend/migrations/v1.4.sql`.
 //
 // The format is **FEATURE.PATCH**: the first number identifies a feature and the second a
 // patch. It lives in `shared` because the module that publishes the brand reads it and anyone can read it.

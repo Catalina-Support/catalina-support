@@ -771,7 +771,7 @@ VALUES ((SELECT id FROM internal_tickets WHERE number = 'INT-CS-2026-0025'), (SE
 -- a system and its tags. They do not create `internal_tickets`.
 
 INSERT INTO tickets (number, request_type, number_year, number_seq, subject, description, state, requester_id, created_by_id, assignee_id, resolved_at, closed_at, created_at, updated_at, category_id, subcategory_id)
-VALUES ('DEV-2026-0001', 'development', 2026, 1, 'Improve checkout accessibility', '<p>Keyboard users cannot finish the checkout: the payment button loses focus and the order cannot be confirmed.</p>', 'new',
+VALUES ('DEV-2026-0001', 'development', 2026, 1, 'Improve checkout accessibility', '<p>Keyboard users cannot finish the checkout: the payment button loses focus and the order cannot be confirmed.</p>', 'assigned',
         (SELECT id FROM users WHERE email = 'user5@demo.com'), (SELECT id FROM users WHERE email = 'user5@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
         NULL, NULL,
         (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'), (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'),
@@ -802,7 +802,7 @@ VALUES ('DEV-2026-0004', 'development', 2026, 4, 'Password reset from the portal
 INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
 VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'), (SELECT id FROM users WHERE email = 'user5@demo.com'), 'created', NULL, 'new', NULL, (date_trunc('day', now()) - interval '2 days' + interval '9 hours 0 minutes'));
 INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
-VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'), (SELECT id FROM users WHERE email = 'dev1@demo.com'), 'assigned', NULL, NULL, 'Developer One', (date_trunc('day', now()) - interval '2 days' + interval '10 hours 0 minutes'));
+VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'), (SELECT id FROM users WHERE email = 'dev1@demo.com'), 'assigned', 'new', 'assigned', 'Developer One', (date_trunc('day', now()) - interval '2 days' + interval '10 hours 0 minutes'));
 INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)
 VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'), (SELECT id FROM users WHERE email = 'user2@demo.com'), 'created', NULL, 'new', NULL, (date_trunc('day', now()) - interval '6 days' + interval '9 hours 0 minutes'));
 INSERT INTO ticket_history (ticket_id, actor_id, event, from_state, to_state, detail, created_at)

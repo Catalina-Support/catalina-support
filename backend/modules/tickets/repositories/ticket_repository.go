@@ -14,6 +14,7 @@ import (
 // The states, which are a closed value and live here so that the database and the code say the same thing.
 const (
 	StateNew        = "new"
+	StateAssigned   = "assigned"
 	StateInProgreso = "in_progress"
 	StateWaiting    = "waiting"
 	StateEscalated  = "escalated"
@@ -30,8 +31,8 @@ const (
 
 // The states each ticket type accepts (docs/modules/tickets.md, section 2.4).
 var (
-	StatesOfMain     = []string{StateNew, StateInProgreso, StateWaiting, StateEscalated, StateResolved, StateClosed}
-	StatesOfInternal = []string{StateNew, StateInProgreso, StateWaiting, StateResolved}
+	StatesOfMain     = []string{StateNew, StateAssigned, StateInProgreso, StateWaiting, StateEscalated, StateResolved, StateClosed}
+	StatesOfInternal = []string{StateNew, StateAssigned, StateInProgreso, StateWaiting, StateResolved}
 )
 
 // Ticket list filters.

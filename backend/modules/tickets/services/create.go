@@ -144,6 +144,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 	if err != nil {
 		return CreateResult{}, err
 	}
+	initialState := stateForAssignee(responsable)
 
 	var (
 		ticket        repositories.Ticket
@@ -167,7 +168,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 			NumberSeq:     secuencia,
 			Subject:       subject,
 			Description:   description,
-			State:         repositories.StateNew,
+			State:         initialState,
 			Priority:      priority,
 			CategoryID:    idOfCategoryPtr(category, true),
 			SubcategoryID: idOfSubcategory(subcategory),
@@ -198,7 +199,7 @@ func (s *Service) Create(input CreateInput, actor auth.Identity) (CreateResult, 
 			&actor.ID,
 			"created",
 			"",
-			repositories.StateNew,
+			initialState,
 			"",
 		)); err != nil {
 			return err
@@ -457,6 +458,15 @@ func idOf(account *auth.Account) *int64 {
 	}
 
 	return &account.ID
+}
+
+// stateForAssignee chooses the starting state: a ticket with a responsible person is assigned but
+// not started; without one it starts as new.
+func stateForAssignee(assignee *auth.Account) string {
+	if assignee == nil {
+		return repositories.StateNew
+	}
+	return repositories.StateAssigned
 }
 
 // categoryForRequest resolves the category chosen by the requester. Development only accepts a

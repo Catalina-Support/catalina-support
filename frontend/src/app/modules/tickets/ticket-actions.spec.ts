@@ -323,6 +323,19 @@ describe('ActionsOfTicket', () => {
     expect(options(host)[0].textContent?.trim()).toBe('Cerrado');
   });
 
+  it('an assigned main ticket can be started, escalated or closed by Support', () => {
+    const host = montar({ ...NEW, state: 'assigned' }, 'support').nativeElement as HTMLElement;
+
+    expect(states(host)).toEqual(['in_progress', 'escalated', 'closed']);
+  });
+
+  it('an assigned Development ticket can be started or closed by Development', () => {
+    const host = montar({ ...NEW, requestType: 'development', state: 'assigned' }, 'development')
+      .nativeElement as HTMLElement;
+
+    expect(states(host)).toEqual(['in_progress', 'closed']);
+  });
+
   it('Development has read-only access to a main Incident ticket', () => {
     const host = montar(NEW, 'development').nativeElement as HTMLElement;
 

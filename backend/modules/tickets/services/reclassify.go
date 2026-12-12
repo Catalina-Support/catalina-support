@@ -122,6 +122,7 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 		if err != nil {
 			return err
 		}
+		initialState := stateForAssignee(responsable)
 		nuevo, err = s.tickets.CreateTicket(tx, repositories.CreateTicketInput{
 			Number:           compuesto,
 			RequestType:      kind.Code,
@@ -130,7 +131,7 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 			NumberSeq:        secuencia,
 			Subject:          previous.Subject,
 			Description:      previous.Description,
-			State:            repositories.StateNew,
+			State:            initialState,
 			Priority:         previous.Priority,
 			CategoryID:       idOfCategoryPtr(category, true),
 			SubcategoryID:    input.SubcategoryID,
@@ -196,13 +197,13 @@ func (s *Service) Reclassify(number string, input ReclassifyInput, actor auth.Id
 		}
 
 		if err := s.conversation.AddHistory(tx, repositories.Anotar(
-			repositories.DestinationOfMain(nuevo.ID), &actor.ID, "created", "", repositories.StateNew, "",
+			repositories.DestinationOfMain(nuevo.ID), &actor.ID, "created", "", initialState, "",
 		)); err != nil {
 			return err
 		}
 		inputHistory := repositories.Anotar(
 			repositories.DestinationOfMain(nuevo.ID), &actor.ID, "reclasificado_desde",
-			"", repositories.StateNew, "viene del ticket "+previous.Number,
+			"", initialState, "viene del ticket "+previous.Number,
 		)
 		inputHistory.CommentID = &comment.ID
 		if err := s.conversation.AddHistory(tx, inputHistory); err != nil {

@@ -471,6 +471,7 @@ export const EN: Texts = {
 
   estados: {
     new: 'New',
+    assigned: 'Assigned',
     in_progress: 'In progress',
     waiting: 'Waiting',
     escalated: 'Escalated',
@@ -480,6 +481,7 @@ export const EN: Texts = {
 
   estadosDelUsuario: {
     new: 'Received',
+    assigned: 'Assigned',
     in_progress: 'In progress',
     waiting: 'Waiting for you',
     escalated: 'In progress',

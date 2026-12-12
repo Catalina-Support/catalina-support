@@ -71,6 +71,9 @@ Rules that the matrix cannot express:
 7. **Development has no internal ticket.** Its flow has only a main ticket. The Incident internal
    ticket is the escalation of an Incident and ends in `resuelto`; closing the main ticket sets its
    shared `closed_at`. The main ticket cannot be closed while its internal ticket is unresolved.
+8. **`asignado` is a lifecycle state, not a permission.** It means that the ticket has a responsible
+   person but work has not started. It is reached by assignment, and it does not change who can
+   read, comment or modify the ticket.
 
 ## 4. The three entry paths
 

@@ -334,7 +334,7 @@ func localizedValue(kind, key, language, fallback string) string {
 	}
 	values := map[string]map[string][2]string{
 		"type":     {"main": {"Main", "Principal"}, "internal": {"Internal", "Interno"}},
-		"state":    {"new": {"New", "Nuevo"}, "in_progress": {"In progress", "En progreso"}, "waiting": {"Waiting", "Esperando"}, "escalated": {"Escalated", "Escalado"}, "resolved": {"Resolved", "Resuelto"}, "closed": {"Closed", "Cerrado"}},
+		"state":    {"new": {"New", "Nuevo"}, "assigned": {"Assigned", "Asignado"}, "in_progress": {"In progress", "En progreso"}, "waiting": {"Waiting", "Esperando"}, "escalated": {"Escalated", "Escalado"}, "resolved": {"Resolved", "Resuelto"}, "closed": {"Closed", "Cerrado"}},
 		"priority": {"critical": {"Critical", "Crítica"}, "high": {"High", "Alta"}, "medium": {"Medium", "Media"}, "low": {"Low", "Baja"}},
 		"category": {"other": {"Other", "Otras"}},
 		"assignee": {"unassigned": {"Unassigned", "Sin responsable"}},

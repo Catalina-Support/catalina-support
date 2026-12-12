@@ -419,13 +419,13 @@ sidebar, aligned to the right**, and **in the footer of the entry screen**
   startup: thus the menu and the entry screen have it **without a second call** and without a session,
   because the entry is painted before anyone signs in. **A product version is not a secret**,
   and it says nothing about anyone.
-- **It is shown as `v1.3`**: the `v` is added by the interface, and the value the backend stores and publishes
-  is `1.3`.
+- **It is shown as `v1.4`**: the `v` is added by the interface, and the value the backend stores and publishes
+  is `1.4`.
 - **The `dev` suffix is decided by `environmentDevelopment`, not by the software version.** Outside
-  production it is shown as `v1.3 · dev`; in production it is only `v1.3`, with no dot or suffix.
+  production it is shown as `v1.3 · dev`; in production it is only `v1.4`, with no dot or suffix.
 - **No build date**: it would change on every build, and two installations with the same code
   would say different things. What needs to be known —which version is installed— is said by the number.
-- **The application version is 1.3**. Version 1.3 adds the Development assignment and notification
+- **The application version is 1.3**. Version 1.4 adds the `assigned` state and keeps the Development assignment and notification
   settings in `v1.3.sql`; the database keeps `v1.2.sql` and then applies `v1.3.sql`.
   there will be a `1.0` version to state.
 

@@ -26,7 +26,10 @@ from the start. They are not incidents waiting for triage. The requester opens a
 | From | To | Who | Type |
 | --- | --- | --- | --- |
 | — | `nuevo` | Requester or Development | Manual |
+| `nuevo` | `asignado` | Automatic or Development | First assignment |
+| `asignado` | `en progreso` | Development | Manual |
 | `nuevo` | `en progreso` | Development | Manual |
+| `asignado` | `cerrado` | Development or Administrator | Manual |
 | `en progreso` | `en espera` | Development | Manual |
 | `en espera` | `en progreso` | Development, or automatically when the requester comments | Manual/Auto |
 | `en progreso` | `resuelto` | Development | Manual |
@@ -37,6 +40,7 @@ from the start. They are not incidents waiting for triage. The requester opens a
 | `cerrado` | `en progreso` | Development | Manual |
 
 There is no `escalado`, no internal ticket, no `devuelto` and no `cierre_principal` in this flow.
+`asignado` means that a Development technician already has the ticket but work has not started.
 Closing does not have an internal-pending guard because there is no internal ticket.
 
 ## 4. Conversation and permissions

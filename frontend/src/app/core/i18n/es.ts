@@ -480,6 +480,7 @@ export const ES = {
   // the filters whenever the viewer works with tickets.
   estados: {
     new: 'Nuevo',
+    assigned: 'Asignado',
     in_progress: 'En progreso',
     waiting: 'Esperando',
     escalated: 'Escalado',
@@ -491,6 +492,7 @@ export const ES = {
   // "In progress", because they do not need to know it has gone to Development (interfaz-y-experiencia, 3.5).
   estadosDelUsuario: {
     new: 'Recibido',
+    assigned: 'Asignado',
     in_progress: 'En curso',
     waiting: 'Esperándote',
     escalated: 'En curso',

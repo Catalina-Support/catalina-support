@@ -26,6 +26,7 @@ export class Status {
 
     const variants: Record<string, string> = {
       nuevo: 'border-primario text-primario',
+      assigned: 'border-primario bg-primario/5 text-primario',
       'in_progress': 'border-aviso bg-aviso-suave text-aviso',
       'waiting': 'border-borde bg-superficie-suave text-apagado',
       escalado: 'border-peligro bg-peligro-suave text-peligro',

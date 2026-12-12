@@ -505,3 +505,62 @@ func TestCapabilitiesFollowTheMatrix(t *testing.T) {
 		})
 	}
 }
+
+// TestAssignedStateTransitions covers the new phase: a ticket with a responsible person can be
+// started, closed or escalated according to its flow, but it has not started yet.
+func TestAssignedStateTransitions(t *testing.T) {
+	service := &Service{}
+
+	mainCases := []struct {
+		who      auth.Identity
+		from, to string
+		expected bool
+	}{
+		{support, repositories.StateAssigned, repositories.StateInProgreso, true},
+		{development, repositories.StateAssigned, repositories.StateInProgreso, false},
+		{administrator, repositories.StateAssigned, repositories.StateInProgreso, true},
+		{support, repositories.StateAssigned, repositories.StateClosed, true},
+		{user, repositories.StateAssigned, repositories.StateClosed, true},
+		{development, repositories.StateAssigned, repositories.StateClosed, false},
+	}
+	for _, caso := range mainCases {
+		ticket := newTicket(caso.from, user.ID)
+		if got := canHacerlo(service, caso.who, ticket, false, caso.from, caso.to); got != caso.expected {
+			t.Fatalf("principal %s → %s con %s: se esperaba %v y salió %v",
+				caso.from, caso.to, caso.who.Role, caso.expected, got)
+		}
+	}
+
+	internalCases := []struct {
+		who      auth.Identity
+		from, to string
+		expected bool
+	}{
+		{development, repositories.StateAssigned, repositories.StateInProgreso, true},
+		{support, repositories.StateAssigned, repositories.StateInProgreso, false},
+		{administrator, repositories.StateAssigned, repositories.StateInProgreso, true},
+	}
+	for _, caso := range internalCases {
+		if got := canHacerlo(service, caso.who, repositories.Ticket{State: caso.from}, true, caso.from, caso.to); got != caso.expected {
+			t.Fatalf("interno %s → %s con %s: se esperaba %v y salió %v",
+				caso.from, caso.to, caso.who.Role, caso.expected, got)
+		}
+	}
+
+	if service.canRelocateInternalWithResult(development, repositories.StateAssigned, repositories.StateResolved, ResolutionTrabajo) {
+		t.Fatal("un interno asignado no puede resolverse como trabajo sin empezar")
+	}
+	if !service.canRelocateInternalWithResult(development, repositories.StateAssigned, repositories.StateResolved, ResolutionReturned) {
+		t.Fatal("un interno asignado puede devolverse sin empezar")
+	}
+}
+
+func TestStateForAssignee(t *testing.T) {
+	if got := stateForAssignee(nil); got != repositories.StateNew {
+		t.Fatalf("sin responsable se esperaba %q y salió %q", repositories.StateNew, got)
+	}
+	account := &auth.Account{ID: 1}
+	if got := stateForAssignee(account); got != repositories.StateAssigned {
+		t.Fatalf("con responsable se esperaba %q y salió %q", repositories.StateAssigned, got)
+	}
+}

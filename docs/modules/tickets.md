@@ -150,7 +150,7 @@ has only its own columns, with none for padding.
 | `number_seq` | `int` | Sequential **per year** |
 | `subject` | `text` | Subject. Required |
 | `description` | `text` | Description. Required |
-| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
+| `state` | `text` | `nuevo`, `asignado`, `en progreso`, `en espera`, `escalado`, `resuelto`, `cerrado` |
 | `requester_id` | `bigint` | The person who needs the attention |
 | `created_by_id` | `bigint` | The person who created it. May not be the requester |
 | `assignee_id` | `bigint` | Assignee. **Set when the ticket is dispatched**, and remains null only if there was no active technician |
@@ -167,7 +167,7 @@ has only its own columns, with none for padding.
 | `id` | `bigserial` | |
 | `ticket_id` | `bigint` | Its main ticket. **Unique**: this is what guarantees one internal ticket per main ticket |
 | `number` | `text` | `INT-ACME-2026-0042`. **Unique** |
-| `state` | `text` | `nuevo`, `en progreso`, `en espera`, `resuelto`. Closing is **not** a state of its own |
+| `state` | `text` | `nuevo`, `asignado`, `en progreso`, `en espera`, `resuelto`. Closing is **not** a state of its own |
 | `escalation_reason` | `text` | Why it was escalated. Required, and not edited |
 | `created_by_id` | `bigint` | The person who escalated it |
 | `assignee_id` | `bigint` | Assignee in Development |
@@ -653,8 +653,10 @@ The new keys are `tickets.subcategory.required` (422), `notFound` (404), `inacti
 
 ### 2.4 Constraints
 
-- `tickets.state` only admits the six states of the main ticket; `internal_tickets.state`, the five
+- `tickets.state` only admits the seven states of the main ticket; `internal_tickets.state`, the five
   of the internal ticket. **The internal ticket cannot be `escalado`**: the internal ticket *is* the escalation.
+- `asignado` means **the ticket has a responsible person but work has not started**. It is reached by
+  assignment, not by choosing it in the state dropdown.
 - `internal_tickets.ticket_id` is **unique**: a single internal ticket per main ticket, guaranteed by the database
   and not by the code.
 - In `ticket_comments`, `ticket_attachments`, and `ticket_history`, **exactly one** of the two
@@ -692,13 +694,28 @@ change.
 
 ## 3. Transitions
 
+### 3.0 The `asignado` state
+
+- `nuevo`: created without a responsible person.
+- `asignado`: has a responsible person, but no work has started.
+- `en progreso`: the work has started.
+- The first assignment changes `nuevo` to `asignado`; reassignment does not move a ticket that is
+  already in `en progreso`, `en espera`, `resuelto` or `cerrado`.
+- Reopening returns to `en progreso`, not to `asignado`: reopening resumes work.
+- `asignado` is not a manual option in the state dropdown; it is the result of assignment.
+
 ### 3.1 Main ticket
 
 | From | To | Who | Effects |
 | --- | --- | --- | --- |
-| — | `nuevo` | User (their own) or Support (on behalf of another) | The number is assigned; **it is dispatched by shifts**; `creado` history; email **to the assigned technician** |
-| `nuevo` | `en progreso` | Support | When assigning it to someone or when starting |
+| — | `nuevo` | User (their own) or Support (on behalf of another) | The number is assigned; if there is no responsible person it is `nuevo`, and if distribution assigns one it is `asignado`; `creado` history; email **to the assigned technician** |
+| `nuevo` | `asignado` | Support or automatic distribution | First assignment. It is not chosen in the state dropdown |
+| `asignado` | `en progreso` | Support | Work starts |
+| `nuevo` | `en progreso` | Support | When starting without a previous assignment |
 | `nuevo` | `escalado` | Support | Creates the internal ticket. Requires a reason. Email to Development |
+| `asignado` | `escalado` | Support | Creates the internal ticket without starting. Requires a reason |
+| `asignado` | `cerrado` | Support or the user (their own) | Close without starting |
+| `nuevo` | `cerrado` | Support or the user (their own) | Close without starting |
 | `en progreso` | `en espera` | Support | Support asks the user for information. **Email to the user** |
 | `en espera` | `en progreso` | Support or the user (upon replying) | |
 | `en progreso` | `escalado` | Support | Creates the internal ticket. Requires a reason. Email to Development |
@@ -732,7 +749,9 @@ Rules that come out of the table:
 | From | To | Who | Effects |
 | --- | --- | --- | --- |
 | — | `nuevo` | System | Created by the escalation of the main ticket, with its reason |
-| `nuevo` | `en progreso` | Development | When assigning it or when starting |
+| `nuevo` | `asignado` | System or Development | Automatic or first assignment; not selected as a state |
+| `asignado` | `en progreso` | Development | Work starts |
+| `nuevo` | `en progreso` | Development | When starting without a previous assignment |
 | `en progreso` | `en espera` | Development | Development needs something from Support. The main ticket moves to `en progreso` if it was `escalado` (rule 2). **Email to Support** |
 | `en espera` | `en progreso` | Support or Development | Support replies |
 | `en progreso` | `resuelto` | Development | Result `trabajo`. **The main ticket returns to `en progreso`** if it was `escalado` (rule 5). **Notice to Support** |

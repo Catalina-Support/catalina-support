@@ -346,7 +346,11 @@ Variants outside the minimal journey:
 | Action | Requester | Support | Development | Administrator | Automatic |
 | --- | --- | --- | --- | --- | --- |
 | Create the main ticket | ✅ | ✅ (on behalf of another) | ✅ | ✅ (on behalf of another) | — |
+| `nuevo → asignado` | — | ✅ (asignación) | — | ✅ (asignación) | Automático/manual |
+| `asignado → en progreso` | — | ✅ | — | ✅ | — |
 | `nuevo → en progreso` | — | ✅ | — | ✅ | — |
+| `asignado → escalado` | — | ✅ | — | ✅ | — |
+| `asignado → cerrado` | ✅ (su propio) | ✅ | — | ✅ | — |
 | `en progreso → en espera` | — | ✅ | — | ✅ | — |
 | `en espera → en progreso` | — | ✅ | — | ✅ | ✅ when the requester comments |
 | Escalate | — | ✅ | — | ✅ | — |

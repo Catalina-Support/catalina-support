@@ -256,6 +256,7 @@ plain language:
 | Internal state | What the user sees |
 | --- | --- |
 | `nuevo` | Received |
+| `asignado` | Assigned |
 | `en progreso` | In progress |
 | `en espera` | Waiting for you |
 | `escalado` | In progress *(the user has no reason to know it has gone to Development)* |
@@ -531,7 +532,8 @@ here: nothing that competes with the data.
 | State | Intention |
 | --- | --- |
 | `nuevo` | Draws attention: it has just arrived |
-| `en progreso` | Neutral: someone has it |
+| `asignado` | Has a responsible person, but work has not started |
+| `en progreso` | Neutral: someone is working on it |
 | `en espera` | Amber: blocked, waiting for someone |
 | `escalado` | Different from everything else: it is with another team |
 | `resuelto` | Soft green: done, pending closure |
