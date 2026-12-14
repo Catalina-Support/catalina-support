@@ -17,10 +17,10 @@ inglés/español.
 - Las pruebas usan nombres técnicos y comentarios en inglés; sus descripciones visibles de interfaz
   pueden estar en español.
 
-## Regla — Versión 1.0
+## Regla — Versión 2.0
 
-El proyecto se mantiene en la versión **1.0** salvo instrucción explícita del responsable para
-cambiarla.
+El proyecto se mantiene en la versión **2.0** desde la entrega de Kanban, por instrucción explícita
+del responsable (2026-12-12).
 
 - Los renombrados, refactorizaciones y correcciones internas **no cambian la versión**.
 - No se crean migraciones nuevas sólo para un renombrado o una corrección de código: el cambio se
@@ -119,6 +119,7 @@ completo.
 | `docs/purpose-and-scope.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
 | `docs/users-and-permissions.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
 | `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
+| `docs/modules/kanban.md` | **as-built**: tablero de Desarrollo y soporte interno del módulo de tickets |
 | `docs/modules/categories.md` | **as-built**: catálogo único de categorías con marca de sistema |
 | `docs/modules/tags.md` | **as-built**: etiquetas globales y por categoría de desarrollo, dentro de Categorías |
 | `docs/incident-flow.md` | **as-built**: recorrido de Incidente y prioridad crítica |
@@ -182,7 +183,7 @@ y **`v1.0.2.sql`** añade **las subcategorías**: la tabla `ticket_subcategories
 tickets), las dos tablas auxiliares de IA y **las once tablas de los tickets**—, y en desarrollo se
 suma uno de los juegos opcionales
 **`v1.0_seed_en.sql`** o **`v1.0_seed_es.sql`**, mediante `./scripts/dev-seed-en.sh`,
-`./scripts/dev-seed-es.sh`, `seed-en` o `seed-es`. Hay **cuatro módulos en marcha**:
+`./scripts/dev-seed-es.sh`, `seed-en` o `seed-es`. Hay **cinco módulos en marcha**:
 
 **Las migraciones se aplican automáticamente antes de la aplicación** (2026-10-20): un comando Go
 de una sola ejecución descubre únicamente `vMAJOR.MINOR.PATCH.sql`, ordena SemVer, toma un advisory
@@ -208,6 +209,7 @@ siguen fuera y son opcionales.
   cuatro papeles, **y sus pantallas**: las listas —**Mis tickets**, **Tickets principales** y **Tickets
   internos**, más la bandeja del Administrador—, el alta, el detalle con la **vista doble** y el
   escalado. Son las segundas pantallas de producto.
+- **`kanban` entero, backend y pantallas** (2.0): el tablero de Desarrollo y de los incidentes internos, con sus columnas, filtros, arrastre validado y menú accesible. No tiene tablas: lee y mueve con el servicio de `tickets`; su documento es `docs/modules/kanban.md`.
 - **`users` entero, backend y pantallas**: el alta, el reenvío del enlace, la lista con filtros, la
   ficha, los cambios (con el límite de Soporte), el perfil propio, desactivar, reactivar y el cambio
   de origen, **y sus tres pantallas** —la lista, la ficha y el perfil propio—, que además traen las
@@ -239,7 +241,7 @@ propio, el favicon usa el logo claro personalizado o el claro de fábrica. El **
 logo, el icono y el color se guardan en la instalación (módulo `settings`), con su endpoint público porque la
 entrada se pinta antes de entrar.
 
-**La instalación dice qué versión es**: una constante del backend (`shared/version`, hoy `1.0.4`) que viaja en **la marca pública** y se lee **en la fila de salir del menú lateral, a la derecha, y en el pie de la pantalla de entrada** —decisión del responsable, 2026-09-25, que eligió el pie de la entrada además del menú—.
+**La instalación dice qué versión es**: una constante del backend (`shared/version`, hoy `2.0`) que viaja en **la marca pública** y se lee **en la fila de salir del menú lateral, a la derecha, y en el pie de la pantalla de entrada** —decisión del responsable, 2026-09-25, que eligió el pie de la entrada además del menú—.
 
 **La pantalla de Configuración está entera**: **el nombre de la instalación**, **cómo se entra** —el
 método de entrada, el directorio de la organización y Keycloak, con sus dos botones de «Probar la

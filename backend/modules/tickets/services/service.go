@@ -623,7 +623,9 @@ func NormalizeFilters(filters repositories.Filters) repositories.Filters {
 		}
 	}
 	filters.Priorities = valids
-	if filters.Order != "updated" {
+	switch filters.Order {
+	case "updated", "board":
+	default:
 		filters.Order = "priority"
 	}
 

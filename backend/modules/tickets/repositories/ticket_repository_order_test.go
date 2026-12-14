@@ -113,3 +113,46 @@ func TestClosedInternalsGoLast(t *testing.T) {
 		t.Fatalf("el interno cerrado debe quedar al final: %+v", found)
 	}
 }
+
+// TestBoardOrderUsesPriorityThenUpdated checks the order the Kanban board promises: priority first,
+// then the most recently updated card.
+func TestBoardOrderUsesPriorityThenUpdated(t *testing.T) {
+	_, tickets, tx := repositorioOfTest(t)
+
+	var requesterID, categoryID int64
+	if err := tx.Raw(`SELECT requester_id, category_id FROM tickets WHERE category_id IS NOT NULL LIMIT 1`).
+		Row().Scan(&requesterID, &categoryID); err != nil || requesterID == 0 || categoryID == 0 {
+		t.Skip("no hay un ticket con solicitante y categoría para preparar el caso")
+	}
+
+	old := time.Now().Add(-3 * time.Hour)
+	insert := func(number string, seq int, priority string, updated time.Time) {
+		t.Helper()
+		if err := tx.Exec(`
+			INSERT INTO tickets
+				(number, request_type, number_year, number_seq, subject, description, state, priority,
+				 requester_id, created_by_id, category_id, created_at, updated_at)
+			VALUES (?, 'incident', 2026, ?, ?, 'descripción', 'in_progress', ?, ?, ?, ?, ?, ?)`,
+			number, seq, "board-"+number, priority,
+			requesterID, requesterID, categoryID, old, updated).Error; err != nil {
+			t.Fatalf("no se pudo insertar %s: %v", number, err)
+		}
+	}
+
+	insert("ORDB-2026-0001", 9301, PriorityMedium, old.Add(10*time.Minute))
+	insert("ORDB-2026-0002", 9302, PriorityCritical, old)
+	insert("ORDB-2026-0003", 9303, PriorityMedium, old.Add(5*time.Minute))
+
+	found, _, err := tickets.List(Filters{Query: "ORDB-2026-", Order: "board", Page: 1, PerPage: 20})
+	if err != nil {
+		t.Fatalf("List falló: %v", err)
+	}
+	if len(found) != 3 {
+		t.Fatalf("se esperaban 3 tickets y llegaron %d", len(found))
+	}
+	if found[0].Number != "ORDB-2026-0002" ||
+		found[1].Number != "ORDB-2026-0001" ||
+		found[2].Number != "ORDB-2026-0003" {
+		t.Fatalf("orden del tablero = %+v", found)
+	}
+}

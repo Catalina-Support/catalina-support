@@ -87,6 +87,14 @@ export const routes: Routes = [
               import('./modules/dashboard/dashboard-page').then((m) => m.DashboardPage),
           },
           {
+            // The Development board: its own module and API prefix. Support without the Admin
+            // capability has no entry here (docs/modules/kanban.md, section 2).
+            path: 'kanban',
+            canActivate: [withRole('development', 'administrator')],
+            loadComponent: () =>
+              import('./modules/kanban/kanban-page').then((m) => m.KanbanPage),
+          },
+          {
             // The inbox: **"mine"** for the user, Support and Development —assigned, watched, opened
             // or commented—. The pure Administrator does not use it: `/tickets` is their only list.
             path: 'my-tickets',

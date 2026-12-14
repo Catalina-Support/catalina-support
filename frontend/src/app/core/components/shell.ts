@@ -57,7 +57,7 @@ export class Shell {
   );
 
   protected readonly isListOperational = computed(() =>
-    ['/dashboard', '/my-tickets', '/tickets', '/users'].includes(this.routeActive()),
+    ['/dashboard', '/kanban', '/my-tickets', '/tickets', '/users'].includes(this.routeActive()),
   );
 
   /** The Dashboard uses more width: 16 px of shell margin instead of the usual 40. */

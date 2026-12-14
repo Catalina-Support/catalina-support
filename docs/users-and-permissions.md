@@ -31,6 +31,8 @@ created (section 9).
 | See **all** Incident main tickets | — | ✅ | ✅ (read-only) | ✅ |
 | See **all** Incident internal tickets | — | ✅ (read-only) | ✅ | ✅ |
 | See **all** Development tickets | — | ✅ (read-only) | ✅ | ✅ |
+| See the **Kanban** board | — | — | ✅ | ✅ |
+| Move cards on the **Kanban** board | — | — | ✅ | ✅ |
 | Create their own ticket | ✅ | ✅ | ✅ | ✅ |
 | Create a ticket **on behalf of another user** | — | ✅ | ✅ | ✅ |
 | Comment and attach on an Incident main ticket | ✅ (their own) | ✅ | ✅ (read-only) | ✅ |
@@ -68,10 +70,11 @@ Rules that the matrix cannot express:
    ticket scope of an Administrator while keeping their operating identity for creation and display.
 6. **Being a watcher is not being the assignee.** A ticket has at most one assignee and many watchers;
    watching only adds visibility and notices, never permissions.
-7. **Development has no internal ticket.** Its flow has only a main ticket. The Incident internal
+7. **Kanban is the Development board.** Development and the Administrator see Development tickets and internal Incident tickets there; Support without the Admin capability has no route or API access. The board does not create a new write permission: the tickets module keeps deciding each movement, and any Development user may move any card, as in the matrix above.
+8. **Development has no internal ticket.** Its flow has only a main ticket. The Incident internal
    ticket is the escalation of an Incident and ends in `resuelto`; closing the main ticket sets its
    shared `closed_at`. The main ticket cannot be closed while its internal ticket is unresolved.
-8. **`asignado` is a lifecycle state, not a permission.** It means that the ticket has a responsible
+9. **`asignado` is a lifecycle state, not a permission.** It means that the ticket has a responsible
    person but work has not started. It is reached by assignment, and it does not change who can
    read, comment or modify the ticket.
 
@@ -570,3 +573,9 @@ groups and sees, in this order: Dashboard, My tickets, Tickets, Classification, 
 >    **Support and the administrators** can trigger, and section 7 records the three ways of touching a
 >    password: creation, one's own change and the reset (which sends email and never assigns a
 >    password by hand).
+
+> **Version 2.0 amendment, implemented on 2026-12-12.** Adds the **Kanban** board for Development and
+> the Administrator, including Support+Admin and Development+Admin. The board does not create a new
+> permission: it reads and moves through the tickets module, and any Development user may move any
+> board card. Support without the Admin capability has no route or API access. The Administrator sees
+> the Development board, not the Support queue.

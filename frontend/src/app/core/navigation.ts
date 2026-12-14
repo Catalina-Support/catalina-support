@@ -23,7 +23,7 @@ export interface EntryOfMenu {
   readonly keyByRole?: Partial<Record<Role, MenuKey>>;
   /** Which icon it carries when the menu is collapsed: the component draws them itself. */
   readonly icon:
-    'dashboard' | 'tickets' | 'principales' | 'categorias' | 'usuarios' | 'configuracion';
+    'dashboard' | 'kanban' | 'tickets' | 'principales' | 'categorias' | 'usuarios' | 'configuracion';
   readonly roles: readonly Role[];
 }
 
@@ -60,6 +60,13 @@ export const ENTRIES: readonly EntryOfMenu[] = [
     key: 'tickets',
     icon: 'principales',
     roles: ['support', 'development', 'administrator'],
+  },
+  {
+    // The board sits immediately below Tickets, as the owner requested on 2026-12-12.
+    route: '/kanban',
+    key: 'kanban',
+    icon: 'kanban',
+    roles: ['development', 'administrator'],
   },
   {
     // **"Categories and tags" is a `tickets` screen** (decision 64): the catalogue is ticket

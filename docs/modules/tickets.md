@@ -2418,3 +2418,37 @@ and is consumed only once; it is not passed through the URL.
 > User's own requests remain there. **Tickets** is the complete list and includes assigned tickets.
 > The **New ticket** button lives in Tickets, except for the User, who keeps it in My tickets. The
 > Administrator has no personal queue and uses Tickets.
+
+## 36. Kanban support (2.0)
+
+The Kanban board is a separate module (`docs/modules/kanban.md`) and has no tables. It reads and
+moves through this module; the state model and the permission matrix do not change.
+
+The tickets service gained these **internal** filters and helpers for the board. They are not part
+of the public ticket API and do not change any existing endpoint:
+
+- `AssigneeID *int64`: filters by assignee without the Support inbox rule that forces Incident-only.
+  It is what makes the board's “Mine” work for a Support account with the Admin capability.
+- `SkipSummaries bool`: skips the two AI summaries on board queries, which do not show them.
+- `Order = "board"`: priority and then `updated_at DESC`, with a stable tie-breaker.
+- `BoardMoves(ticket, actor)`: the movements the board may offer, computed from the same transition
+  rules and permissions as the ticket detail. It is a view, not a second rule set: the real move
+  still goes through `MoveWithResolution`, `Reopen` or `Assign`.
+- `KanbanClosed(filters, actor)`: returns one page of closed tickets from the board families in the
+  board order. It supports the Closed column's incremental loading and the full matching count.
+
+The adapter that translates between the two modules lives in `backend/main.go`, the only place where
+they know each other. The board's scope is Development main tickets and internal Incident tickets;
+an Incident main ticket is rejected even for a Support+Admin account.
+
+Version 2.0 also adds two read indexes in `v2.0.sql`; no table or column changes.
+
+### 36.1 Verification
+
+- `BoardMoves` has a matrix test per type, role and state.
+- The repository tests cover the board order; the Kanban service tests cover the closed pagination.
+- The Kanban service and controller tests cover scope, roles, filters, validation and delegation.
+- The interface test creates a Development ticket, moves it from the card menu and checks the state
+  through the API.
+
+> **Version 2.0, implemented on 2026-12-12.** The board module and its internal support in tickets.

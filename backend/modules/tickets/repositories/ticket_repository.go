@@ -70,10 +70,16 @@ type Filters struct {
 	// Tag limits to the tickets that carry that tag, already normalized. On an internal ticket too the
 	// tag is the main ticket's (decision 67).
 	Tag string
+	// AssigneeID limits to the tickets assigned to one account. It is the board's “Mine”: unlike
+	// `Mine`, it does not apply the Support inbox rule that forces Incident-only.
+	AssigneeID *int64
 	// Unassigned limits to tickets without an assignee.
 	Unassigned bool
 	// HasAttachments limits to tickets with at least one attachment.
 	HasAttachments bool
+	// SkipSummaries avoids the AI summary lookup on list queries that do not display it, such as
+	// the Kanban board.
+	SkipSummaries bool
 	// SLAAttention limits by active SLA: risk or expired.
 	SLAAttention string
 	// SLAHours and SLANotice1 are the configured thresholds by priority.
@@ -339,9 +345,15 @@ func (r *TicketRepository) List(filters Filters) ([]Ticket, int64, error) {
 	var tickets []Ticket
 	consulta := withFiltersOfTicket(r.db.Model(&Ticket{}), filters).
 		Order("CASE WHEN state = 'closed' THEN 1 ELSE 0 END ASC")
-	if filters.Order == "updated" {
+	switch filters.Order {
+	case "updated":
 		consulta = consulta.Order("updated_at DESC")
-	} else {
+	case "board":
+		consulta = consulta.
+			Order("CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC").
+			Order("updated_at DESC").
+			Order("id ASC")
+	default:
 		consulta = consulta.Order("CASE priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC").Order("created_at ASC").Order("id ASC")
 	}
 	err := consulta.
@@ -366,9 +378,15 @@ func (r *TicketRepository) ListInternals(filters Filters) ([]InternalTicket, int
 	consulta := withFiltersOfInternal(r.db.Model(&InternalTicket{}), filters).
 		Select("internal_tickets.*").
 		Order("CASE WHEN internal_tickets.closed_at IS NOT NULL THEN 1 ELSE 0 END ASC")
-	if filters.Order == "updated" {
+	switch filters.Order {
+	case "updated":
 		consulta = consulta.Order("internal_tickets.updated_at DESC")
-	} else {
+	case "board":
+		consulta = consulta.
+			Order("CASE tickets.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC").
+			Order("internal_tickets.updated_at DESC").
+			Order("internal_tickets.id ASC")
+	default:
 		consulta = consulta.Order("CASE tickets.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END ASC").Order("tickets.created_at ASC").Order("internal_tickets.id ASC")
 	}
 	err := consulta.
@@ -487,6 +505,9 @@ func withFiltersOfTicket(consulta *gorm.DB, filters Filters) *gorm.DB {
 	}
 	if filters.RequestType != "" {
 		consulta = consulta.Where("request_type = ?", filters.RequestType)
+	}
+	if filters.AssigneeID != nil {
+		consulta = consulta.Where("assignee_id = ?", *filters.AssigneeID)
 	}
 	if filters.Unassigned {
 		consulta = consulta.Where("assignee_id IS NULL")
@@ -609,6 +630,9 @@ func withFiltersOfInternal(consulta *gorm.DB, filters Filters) *gorm.DB {
 
 	if filters.RequestType != "" {
 		consulta = consulta.Where("tickets.request_type = ?", filters.RequestType)
+	}
+	if filters.AssigneeID != nil {
+		consulta = consulta.Where("internal_tickets.assignee_id = ?", *filters.AssigneeID)
 	}
 	consulta = withSLAFilter(consulta, filters, "internal_tickets.ticket_id", "tickets.priority", "tickets.request_type", "tickets.state")
 	if filters.State != "" {

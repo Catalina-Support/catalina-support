@@ -94,8 +94,8 @@ The order matters: when two clash, the one higher up wins.
 | --- | --- |
 | **User** | My tickets |
 | **Support** | My tickets · Tickets · Users |
-| **Development** | My tickets · Tickets |
-| **Administrator** | Tickets · **Categorías** · Users · Settings |
+| **Development** | My tickets · Tickets · **Kanban** |
+| **Administrator** | Tickets · **Kanban** · **Categorías** · Users · Settings |
 
 **The menu shows only the entries each role can use**, and **the controls do not count**: the profile, **the language**, the theme and sign out go at the bottom and are the same for everyone.
 **They were four until 2026-09-27**, when the screen now called **“Categorías”** entered with the categories: it is a
@@ -377,6 +377,36 @@ rule (section 4.4).
   Below, the **“send me a test”** button, which sends the real email to the address of whoever asks for it.
 - **Restoring the factory text** is in each template, and the notice that an essential placeholder is missing
   **does not prevent saving**: there are legitimate notices without a link.
+
+### 3.9 The Kanban board
+
+The Development board is a screen of the **`kanban` module**, at `/kanban`, with its own entry in the
+menu for Development and the Administrator. The Administrator sees the same Development board, not
+the Support queue. Support without the Admin capability has no entry.
+
+- **The columns are the states**: Pending (`new` + `assigned`), In progress, Waiting, Resolved and
+  Closed. Pending merges the two pre-work states and is a source column: it never accepts a drop.
+  Closed is always visible, shows every closed ticket that matches the filters and loads them
+  incrementally as the column is scrolled; it is read-only for internal tickets.
+- **The card is compact**: type, number, subject, priority, assignee, tags, the parent number on
+  internal cards and the inherited SLA only on internal cards. The card opens the ticket detail; it
+  does not carry comments or attachments.
+- **The board uses the same wide content width as the Tickets lists**, and is drawn horizontally
+  with fixed-width columns and horizontal scroll; on mobile the columns keep a readable width and the
+  card menu is the primary way to move a card.
+- **A card is dragged only to a state the backend sent in its `moves`**. Dropping elsewhere shows a
+  message and makes no request. Moves that need a comment or a resolution open the confirmation
+  window; the rest are applied directly. The **More actions** menu offers the same moves for touch
+  and keyboard users, plus Open ticket and Assign.
+- **The filters are Type, Mine, Priority and Search**, and they live in the URL. The default is all
+  team tickets; the board does not poll and refreshes manually or when the tab becomes visible.
+- **The four active columns show up to 25 cards** and the column's total; the rest is consulted in
+  Tickets. **Closed** shows its full matching total and loads its pages incrementally on scroll,
+  with a **Load more** button as the keyboard fallback. There is no manual ordering in 2.0: priority
+  and last update decide.
+- **New development ticket** opens the existing creation screen with Development preselected and
+  returns to the board. The button is hidden when the Type filter is Internal, because the board
+  cannot create internal Incident tickets: those are born from an escalation.
 
 ## 4. The four approaches
 
@@ -2455,7 +2485,11 @@ at `y: 0–59`, closed, and returned on reload.
 ## Document control
 
 > **State:** as-built
-> **Last updated:** 2026-11-23
+> **Last updated:** 2026-12-14
+>
+> **Version 2.0, implemented on 2026-12-12; width alignment and Closed infinite scroll on 2026-12-14.**
+> Section 3.9 adds the Kanban board, records that it uses the same wide content width as the Tickets
+> lists and says that Closed is always visible with incremental loading.
 >
 > **Version 1.0.3, implemented and verified on 2026-11-23.** Section 15 extends the toast to all
 > backend results in the product and section 53 defines the ticket quick view and the double-scroll
@@ -3052,3 +3086,9 @@ at `y: 0–59`, closed, and returned on reload.
 > Administrator, including assigned tickets. The **New ticket** button moved from My tickets to
 > Tickets for Support, Development and the Administrator; the User keeps it in My tickets because it
 > is their only ticket module. The Administrator operates every ticket and can create tickets.
+
+> **Version 2.0 amendment, implemented on 2026-12-12.** Adds the **Kanban** menu entry for Development
+> and the Administrator, with its board at `/kanban`: five active columns, the closed archive behind
+> a filter, compact cards, type/mine/priority/search filters, valid-only drag and the card menu for
+> touch and keyboard. The board creates Development tickets from the existing form and does not carry
+> comments or attachments.

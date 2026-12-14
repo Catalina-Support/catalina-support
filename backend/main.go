@@ -29,6 +29,8 @@ import (
 	authservices "catalina-support/backend/modules/auth/services"
 	dashboardcontrollers "catalina-support/backend/modules/dashboard/controllers"
 	dashboardservices "catalina-support/backend/modules/dashboard/services"
+	kanbancontrollers "catalina-support/backend/modules/kanban/controllers"
+	kanbanservices "catalina-support/backend/modules/kanban/services"
 	"catalina-support/backend/modules/mail/controllers"
 	"catalina-support/backend/modules/mail/repositories"
 	"catalina-support/backend/modules/mail/services"
@@ -185,6 +187,209 @@ func summaryOfEngine(summary aiservices.Summary) ticketservices.Summary {
 	}
 }
 
+// kanbanTickets is the adapter between the Kanban board and the tickets module. It is the only
+// place where the two know each other; the Kanban service declares an interface and this type
+// implements it without the module importing tickets.
+type kanbanTickets struct {
+	tickets *ticketservices.Service
+}
+
+func (k kanbanTickets) List(filters kanbanservices.ListFilters, actor auth.Identity) (kanbanservices.Page, error) {
+	query := ticketrepositories.Filters{
+		Type:          ticketservices.TypeMain,
+		State:         filters.State,
+		RequestType:   filters.RequestType,
+		AssigneeID:    filters.AssigneeID,
+		Query:         filters.Search,
+		Order:         "board",
+		SkipSummaries: true,
+		Page:          1,
+		PerPage:       filters.Limit,
+	}
+	if filters.Internal {
+		query.Type = ticketservices.TypeInternal
+	}
+	if filters.Priority != "" {
+		query.Priorities = []string{filters.Priority}
+	}
+
+	page, err := k.tickets.List(query, actor)
+	if err != nil {
+		return kanbanservices.Page{}, kanbanError(err)
+	}
+
+	cards := make([]kanbanservices.Card, 0, len(page.Tickets))
+	for _, ticket := range page.Tickets {
+		cards = append(cards, kanbanCard(ticket, actor))
+	}
+	return kanbanservices.Page{Cards: cards, Total: page.Total}, nil
+}
+
+func (k kanbanTickets) Closed(filters kanbanservices.ListFilters, actor auth.Identity) (kanbanservices.Page, error) {
+	query := ticketrepositories.Filters{
+		AssigneeID:    filters.AssigneeID,
+		Query:         filters.Search,
+		Order:         "board",
+		SkipSummaries: true,
+		Page:          1,
+		PerPage:       filters.Limit,
+	}
+	switch filters.Scope {
+	case "development":
+		query.Type = ticketservices.TypeMain
+	case "internal":
+		query.Type = ticketservices.TypeInternal
+	}
+	if filters.Priority != "" {
+		query.Priorities = []string{filters.Priority}
+	}
+
+	page, err := k.tickets.KanbanClosed(query, actor)
+	if err != nil {
+		return kanbanservices.Page{}, kanbanError(err)
+	}
+
+	cards := make([]kanbanservices.Card, 0, len(page.Tickets))
+	for _, ticket := range page.Tickets {
+		cards = append(cards, kanbanCard(ticket, actor))
+	}
+	return kanbanservices.Page{Cards: cards, Total: page.Total}, nil
+}
+
+func (k kanbanTickets) Assignees(actor auth.Identity) ([]kanbanservices.Person, error) {
+	all, err := k.tickets.Assignees(actor)
+	if err != nil {
+		return nil, kanbanError(err)
+	}
+
+	accounts := all["interno"]
+	people := make([]kanbanservices.Person, 0, len(accounts))
+	for _, account := range accounts {
+		people = append(people, kanbanservices.Person{ID: account.ID, Name: account.Name, LastName: account.LastName})
+	}
+	return people, nil
+}
+
+func (k kanbanTickets) Move(number string, input kanbanservices.MoveInput, actor auth.Identity) (kanbanservices.Card, error) {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return kanbanservices.Card{}, err
+	}
+	ticket, err := k.tickets.MoveWithResolution(number, input.To, input.Comment, input.Resolution, actor)
+	if err != nil {
+		return kanbanservices.Card{}, kanbanError(err)
+	}
+	return kanbanCard(ticket, actor), nil
+}
+
+func (k kanbanTickets) Reopen(number string, actor auth.Identity) (kanbanservices.Card, error) {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return kanbanservices.Card{}, err
+	}
+	ticket, err := k.tickets.Reopen(number, actor)
+	if err != nil {
+		return kanbanservices.Card{}, kanbanError(err)
+	}
+	return kanbanCard(ticket, actor), nil
+}
+
+func (k kanbanTickets) Assign(number string, assigneeID int64, actor auth.Identity) (kanbanservices.Card, error) {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return kanbanservices.Card{}, err
+	}
+	ticket, err := k.tickets.Assign(number, assigneeID, actor)
+	if err != nil {
+		return kanbanservices.Card{}, kanbanError(err)
+	}
+	return kanbanCard(ticket, actor), nil
+}
+
+// boardTicket rejects a number that is not part of the board: a Development main ticket or an
+// internal Incident ticket. Without this, a Support+Admin could use /api/kanban to operate an
+// Incident main ticket that the board does not show.
+func (k kanbanTickets) boardTicket(number string, actor auth.Identity) (ticketservices.Ticket, error) {
+	detail, err := k.tickets.ByNumber(number, actor)
+	if err != nil {
+		return ticketservices.Ticket{}, kanbanError(err)
+	}
+	ticket := detail.Ticket
+	if ticket.Internal {
+		if ticket.RequestType != "incident" {
+			return ticketservices.Ticket{}, kanbanservices.ErrForbidden
+		}
+		return ticket, nil
+	}
+	if ticket.RequestType != "development" {
+		return ticketservices.Ticket{}, kanbanservices.ErrForbidden
+	}
+	return ticket, nil
+}
+
+func kanbanCard(ticket ticketservices.Ticket, actor auth.Identity) kanbanservices.Card {
+	card := kanbanservices.Card{
+		Number:      ticket.Number,
+		Internal:    ticket.Internal,
+		RequestType: ticket.RequestType,
+		Subject:     ticket.Subject,
+		State:       ticket.State,
+		Priority:    ticket.Priority,
+		Tags:        append([]string{}, ticket.Tags...),
+		Parent:      ticket.Parent,
+		UpdatedAt:   ticket.UpdatedAt,
+	}
+	if ticket.Assignee != nil {
+		card.Assignee = &kanbanservices.Person{ID: ticket.Assignee.ID, Name: ticket.Assignee.Name, LastName: ticket.Assignee.LastName}
+	}
+	if ticket.SLA != nil {
+		card.SLA = &kanbanservices.SLA{
+			TotalSeconds:     ticket.SLA.TotalSeconds,
+			RemainingSeconds: ticket.SLA.RemainingSeconds,
+			Notice1Seconds:   ticket.SLA.Notice1Seconds,
+			Notice2Seconds:   ticket.SLA.Notice2Seconds,
+			Notice1Sent:      ticket.SLA.Notice1Sent,
+			Notice2Sent:      ticket.SLA.Notice2Sent,
+			Paused:           ticket.SLA.Paused,
+			Finalized:        ticket.SLA.Finalized,
+			PausedReason:     ticket.SLA.PausedReason,
+		}
+	}
+	for _, move := range ticketservices.BoardMoves(ticket, actor) {
+		card.Moves = append(card.Moves, kanbanservices.Move{
+			To:              move.State,
+			RequiresComment: move.RequiresComment,
+			Resolutions:     append([]string{}, move.Resolutions...),
+			Reopen:          move.Reopen,
+		})
+	}
+	return card
+}
+
+func kanbanError(err error) error {
+	switch {
+	case errors.Is(err, ticketservices.ErrTicketNotFound), errors.Is(err, ticketrepositories.ErrTicketNotFound):
+		return kanbanservices.ErrNotFound
+	case errors.Is(err, ticketservices.ErrForbidden):
+		return kanbanservices.ErrForbidden
+	case errors.Is(err, ticketservices.ErrTransitionNotAllowed):
+		return kanbanservices.ErrTransition
+	case errors.Is(err, ticketservices.ErrStateUnknown):
+		return kanbanservices.ErrState
+	case errors.Is(err, ticketservices.ErrClosed):
+		return kanbanservices.ErrClosed
+	case errors.Is(err, ticketservices.ErrCierreWithoutComment):
+		return kanbanservices.ErrClosingComment
+	case errors.Is(err, ticketservices.ErrCommentRequired):
+		return kanbanservices.ErrComment
+	case errors.Is(err, ticketservices.ErrDevolucionWithoutComment):
+		return kanbanservices.ErrReturnComment
+	case errors.Is(err, ticketservices.ErrResolutionUnknown):
+		return kanbanservices.ErrResolution
+	case errors.Is(err, ticketservices.ErrAssigneeUnknown):
+		return kanbanservices.ErrAssignee
+	default:
+		return kanbanservices.ErrUnavailable
+	}
+}
+
 func main() {
 	if err := run(); err != nil {
 		logs.LogError(err.Error())
@@ -336,6 +541,10 @@ func run() error {
 	}
 	dashboardService := dashboardservices.NewService(ticketrepositories.NewReportRepository(db))
 	dashboardController := dashboardcontrollers.NewDashboardController(dashboardService, settingsService.TimeZone, settingsService.Language)
+
+	// Kanban reads and moves through the tickets service; it has no tables of its own.
+	kanbanService := kanbanservices.NewService(kanbanTickets{tickets: ticketsService})
+	kanbanController := kanbancontrollers.NewKanbanController(kanbanService)
 
 	// The AI engine writes the reason and the last action of each ticket. The installation requires a
 	// tested configuration; a later outage does not prevent viewing or working with tickets.
@@ -566,6 +775,14 @@ func run() error {
 	attachmentLimit := rateLimiter.Middleware("attachment-bytes", int64(cfg.AttachmentBytesPerDay), 24*time.Hour, middleware.IPKey, middleware.ContentLengthCost)
 	mux.Handle("POST /api/tickets/{number}/attachments", attachmentLimit(authenticated(http.HandlerFunc(ticketsController.Upload))))
 	mux.Handle("GET /api/tickets/{number}/attachments/{id}", authenticated(http.HandlerFunc(ticketsController.Download)))
+
+	// Kanban. The service checks the role; the tickets service still checks every movement.
+	mux.Handle("GET /api/kanban/board", authenticated(http.HandlerFunc(kanbanController.Board)))
+	mux.Handle("GET /api/kanban/closed", authenticated(http.HandlerFunc(kanbanController.Closed)))
+	mux.Handle("GET /api/kanban/assignees", authenticated(http.HandlerFunc(kanbanController.Assignees)))
+	mux.Handle("POST /api/kanban/{number}/move", authenticated(http.HandlerFunc(kanbanController.Move)))
+	mux.Handle("POST /api/kanban/{number}/assign", authenticated(http.HandlerFunc(kanbanController.Assign)))
+	mux.Handle("POST /api/kanban/{number}/reopen", authenticated(http.HandlerFunc(kanbanController.Reopen)))
 
 	// The installation settings and its brand. What an administrator sees goes behind `admin`.
 	mux.Handle("GET /api/settings", admin(http.HandlerFunc(settingsController.Show)))

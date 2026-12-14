@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 export const BOUNDARY_EXCEPTIONS = Object.freeze([]);
 
 const MODULE_API_PREFIX = Object.freeze({
+  kanban: 'kanban',
   mail: 'mail',
   tickets: 'tickets',
   users: 'users',

@@ -9,6 +9,7 @@ import { Component, input } from '@angular/core';
  */
 export type IconName =
   | 'dashboard'
+  | 'kanban'
   | 'tickets'
   | 'principales'
   | 'internos'
@@ -58,6 +59,9 @@ export type IconName =
       @switch (name()) {
         @case ('dashboard') {
           <path d="M4 19V9M10 19V4M16 19v-7M22 19H2" />
+        }
+        @case ('kanban') {
+          <path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z" />
         }
         @case ('tickets') {
           <path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z" />

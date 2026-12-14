@@ -89,3 +89,15 @@ test('una excepción exige origen, destino y motivo', async (context) => {
     1,
   );
 });
+
+test('kanban only calls its own API prefix', async (context) => {
+  const root = await fixture({
+    'modules/kanban/page.ts': "const one = '/api/kanban/board';\nconst two = '/api/tickets/DEV-1';",
+  });
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const violations = await checkBoundaries({ appRoot: root });
+  assert.deepEqual(
+    violations.map(({ rule, origin, destination }) => ({ rule, origin, destination })),
+    [{ rule: 'api-prefix', origin: 'kanban', destination: 'tickets' }],
+  );
+});

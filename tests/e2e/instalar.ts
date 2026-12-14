@@ -185,9 +185,10 @@ export async function instalar(): Promise<void> {
       data: { name: 'Impresoras' },
     });
     expect(categoria.status(), await categoria.text()).toBe(201);
+    const { category } = (await categoria.json()) as { category: { id: number } };
     const etiqueta = await api.post('/api/tickets/tags', {
       headers,
-      data: { tag: 'correo' },
+      data: { tag: 'correo', categoryId: category.id },
     });
     expect(etiqueta.status(), await etiqueta.text()).toBe(201);
     console.log(

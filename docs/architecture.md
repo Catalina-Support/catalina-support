@@ -151,8 +151,9 @@ backend
 └── tests                     # pruebas de contrato y reglas
 ```
 
-The six product modules are `ai`, `auth`, `mail`, `settings`, `tickets` and `users`; `dashboard` is
-the reporting surface and `auth_external` isolates the directory and OIDC protocols. Each module
+The product modules are `ai`, `auth`, `kanban`, `mail`, `settings`, `tickets` and `users`; `dashboard` is
+the reporting surface and `auth_external` isolates the directory and OIDC protocols. `kanban` has no
+tables of its own: it reads and moves through the `tickets` service. Each module
 declares a `router() -> Router<AppState>`; `http.rs` merges those routers and applies the common
 layers. Cross-module dependencies are declared as traits and connected once in `wiring.rs`, so no
 module reaches into another module's repository.
@@ -212,6 +213,7 @@ frontend
 │       ├── shared           # UI y utilidades reutilizables, sin lógica de negocio
 │       │   └── components   # los componentes propios (botón, campo, aviso, tarjeta…)
 │       └── modules
+│           ├── kanban        # board screen, service and pure column rules
 │           └── <módulo>     # pages, components, services, models, <módulo>.routes.ts
 ```
 

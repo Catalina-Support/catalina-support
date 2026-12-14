@@ -25,6 +25,7 @@ written without an approved document first.
 | `environments.md` | **as-built** | `v1.0.sql` migration and version 1.0 |
 | `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
 | `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation and shared close |
+| `modules/kanban.md` | **as-built** | Development Kanban board, version 2.0 |
 | `modules/categories.md` | **as-built** | Single category catalog with the system mark |
 | `modules/tags.md` | **as-built** | Global and per-development-category tags, maintained inside Categories |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |
@@ -660,3 +661,6 @@ row must be added or updated there in the same change.
 > and the numbers in the table are set with that rule, because until today
 > some added up and others did not; and `modules/mail.md` and `modules/users.md` move to **as-built**, which was
 > what corresponded to them since their code exists.
+
+> **Version 2.0, implemented on 2026-12-12.** Adds `modules/kanban.md` and the Development board. The
+> document is `as-built`; `v2.0.sql` only adds two read indexes and records the version.

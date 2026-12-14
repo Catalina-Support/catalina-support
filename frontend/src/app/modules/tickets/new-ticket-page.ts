@@ -116,13 +116,14 @@ export class NewTicketPage implements OnInit {
     return role === 'support' || role === 'development' || role === 'administrator';
   });
 
-  /** The module that opened the form: Tickets for the operational team, My tickets for the User. */
-  protected readonly backRoute = computed(() =>
-    this.route.snapshot.queryParamMap.get('from') === 'general' ||
-    this.session.user()?.role !== 'user'
+  /** The module that opened the form: Tickets, My tickets, or the Kanban board. */
+  protected readonly backRoute = computed(() => {
+    const from = this.route.snapshot.queryParamMap.get('from');
+    if (from === 'kanban') return '/kanban';
+    return from === 'general' || this.session.user()?.role !== 'user'
       ? '/tickets'
-      : '/my-tickets',
-  );
+      : '/my-tickets';
+  });
 
   protected optionsOfRequesterOrigin(): readonly SelectOption[] {
     const texts = this.t().tickets;
@@ -447,8 +448,13 @@ export class NewTicketPage implements OnInit {
       // attachments by name: the ticket was created with the references already in place, and the attachment just
       // uploaded is found by that name. Before this the description was saved twice
       // and the second save changed nothing.
-      // And if everything went well, it goes to the ticket: that is what whoever just created it wants to see.
-      await this.router.navigate(['/tickets', number]);
+      // And if everything went well, it goes back to the board that opened the form, or to the
+      // ticket detail when the form was opened from Tickets.
+      if (this.route.snapshot.queryParamMap.get('from') === 'kanban') {
+        await this.router.navigate(['/kanban']);
+      } else {
+        await this.router.navigate(['/tickets', number]);
+      }
     } catch (error) {
       this.notices.show({ variant: 'error', text: this.texts.error(errorKey(error)) });
     } finally {
@@ -461,7 +467,12 @@ export class NewTicketPage implements OnInit {
       const response = await this.tickets.types();
       this.types.set(response.types);
       const available = this.typesAvailable();
-      const preferred = available.find((type) => type.isDefault) ?? available[0];
+      const requested = this.route.snapshot.queryParamMap.get('type');
+      const requestedType =
+        requested === 'incident' || requested === 'development'
+          ? available.find((type) => type.code === requested)
+          : undefined;
+      const preferred = requestedType ?? available.find((type) => type.isDefault) ?? available[0];
       if (preferred) this.typeChosen.set(preferred.code);
     } catch {
       // The backend decides the default type if the list cannot be loaded.

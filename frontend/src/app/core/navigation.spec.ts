@@ -10,6 +10,7 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/kanban',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -29,16 +30,29 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/kanban',
       '/tickets/categories',
     ]);
 
     expect(entriesFor('administrator').map((entry) => entry.route)).toEqual([
       '/dashboard',
       '/tickets',
+      '/kanban',
       '/tickets/categories',
       '/users',
       '/settings',
     ]);
+  });
+
+  it('Kanban belongs to Development and the Administrator, including the accumulated Admin', () => {
+    const entry = ENTRIES.find((candidate) => candidate.route === '/kanban');
+    expect(entry?.key).toBe('kanban');
+    expect(entry?.roles).toEqual(['development', 'administrator']);
+    expect(entriesFor('development').map((candidate) => candidate.route)).toContain('/kanban');
+    expect(entriesFor('administrator').map((candidate) => candidate.route)).toContain('/kanban');
+    expect(entriesFor('support', true).map((candidate) => candidate.route)).toContain('/kanban');
+    expect(entriesFor('support').map((candidate) => candidate.route)).not.toContain('/kanban');
+    expect(entriesFor('user').map((candidate) => candidate.route)).not.toContain('/kanban');
   });
 
   it('Development sees Categories only to manage tags', () => {
@@ -87,6 +101,7 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/kanban',
       '/tickets/categories',
       '/users',
       '/settings',
@@ -96,6 +111,7 @@ describe('entriesFor', () => {
       '/dashboard',
       '/my-tickets',
       '/tickets',
+      '/kanban',
       '/tickets/categories',
       '/users',
       '/settings',

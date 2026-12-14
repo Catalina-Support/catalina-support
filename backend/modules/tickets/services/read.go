@@ -209,8 +209,11 @@ func (s *Service) listOfMain(filters repositories.Filters, summaryInternal bool)
 	}
 
 	// The two AI engine fields are attached here, **once for the whole page**: one query
-	// for the entire list, not one per row (docs/modules/ai.md, decision 9).
-	s.attachSummaries(accounts, summaryInternal)
+	// for the entire list, not one per row (docs/modules/ai.md, decision 9). The Kanban board
+	// does not show them and asks to skip the lookup.
+	if !filters.SkipSummaries {
+		s.attachSummaries(accounts, summaryInternal)
+	}
 
 	return Page{Tickets: accounts, Total: total, Page: filters.Page, PerPage: filters.PerPage}, nil
 }
@@ -280,8 +283,10 @@ func (s *Service) listOfInternals(filters repositories.Filters) (Page, error) {
 
 	// **Internal tickets also carry their two fields**: the “Summary” is written from the escalation
 	// reason and the “Last action” from the most recent movement, both with the internal ticket's own number.
-	// Without this line, both columns came out empty in the internal list.
-	s.attachSummaries(tickets, true)
+	// Without this line, both columns came out empty in the internal list. The Kanban board skips them.
+	if !filters.SkipSummaries {
+		s.attachSummaries(tickets, true)
+	}
 
 	return Page{Tickets: tickets, Total: total, Page: filters.Page, PerPage: filters.PerPage}, nil
 }
