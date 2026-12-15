@@ -36,6 +36,11 @@ BEGIN;
 -- summaries in theirs—, so it is cleaned by hand, here and in the same place where the
 -- tickets are deleted. **At the end of this file they are recreated, already written, for the sample data.**
 DELETE FROM ai_insights;
+-- Signed story evidence uses RESTRICT on purpose. The development seeder wipes the sample data,
+-- so it removes the evidence rows first, in dependency order, before deleting the tickets.
+DELETE FROM ticket_story_signatures;
+DELETE FROM ticket_story_documents;
+DELETE FROM ticket_stories;
 -- Tags hang from the ticket and go with it (ON DELETE CASCADE), but they are deleted first to
 -- make it clear that this file recreates them. **The tag catalog is deleted too**:
 -- this file leaves the environment in a known state and registers them again with the tickets.
@@ -827,6 +832,91 @@ INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
 VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM users WHERE email = 'user4@demo.com'), '<p>¿La exportación podría incluir también el estado de la factura?</p>', (date_trunc('day', now()) - interval '6 days' + interval '10 hours 0 minutes'));
 INSERT INTO ticket_comments (ticket_id, author_id, body, created_at)
 VALUES ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'), (SELECT id FROM users WHERE email = 'dev3@demo.com'), '<p>Sí, la exportación ya incluye estado e impuestos. Está lista para revisar.</p>', (date_trunc('day', now()) - interval '4 days' + interval '14 hours 0 minutes'));
+
+-- ============================================================================
+-- 4 ter. User stories for the Development tickets
+-- ============================================================================
+-- Every Development sample ticket carries between two and five stories. They are plain
+-- text, have no signatures and therefore stay editable; the done flags show progress on
+-- the board. Development tickets have no SLA, so there is no SLA row for these tickets.
+
+INSERT INTO ticket_stories (ticket_id, sequence, title, role, want, reason, acceptance_criteria, done, created_by_id, updated_by_id, created_at, updated_at)
+VALUES
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'),
+     1,
+     'Recorrer el checkout con el teclado', 'Persona que compra con teclado', 'Recorrer todo el checkout con Tab sin perder el foco.', 'Necesito completar la compra sin usar el ratón.', 'El foco sigue el orden visible, nunca desaparece y el botón de pago se alcanza con Tab.', false,
+     (SELECT id FROM users WHERE email = 'dev1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+     (date_trunc('day', now()) - interval '2 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '2 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'),
+     2,
+     'Anunciar el control enfocado', 'Persona que usa lector de pantalla', 'Escuchar qué control tiene el foco después de cada Tab.', 'Necesito saber dónde estoy antes de escribir o confirmar.', 'La etiqueta accesible del control enfocado se anuncia una sola vez.', false,
+     (SELECT id FROM users WHERE email = 'dev1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+     (date_trunc('day', now()) - interval '2 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '2 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0001'),
+     3,
+     'Confirmar el pedido sin ratón', 'Persona que compra con teclado', 'Activar el botón de pago con Enter y con Space.', 'Necesito terminar la compra igual que quien usa el ratón.', 'El botón responde a Enter y Space y muestra el estado de procesamiento.', true,
+     (SELECT id FROM users WHERE email = 'dev1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+     (date_trunc('day', now()) - interval '2 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '2 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'),
+     1,
+     'Recibir un aviso cuando cambie el envío', 'Cliente que sigue un envío', 'Recibir una notificación push cuando el estado del envío cambie.', 'Necesito enterarme sin abrir la aplicación.', 'Cada cambio de estado genera una notificación con el número de envío y el estado nuevo.', true,
+     (SELECT id FROM users WHERE email = 'dev2@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
+     (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'),
+     2,
+     'Abrir el envío desde la notificación', 'Cliente que sigue un envío', 'Tocar la notificación y abrir el detalle del envío.', 'Quiero ver el estado completo sin buscar el pedido.', 'La notificación abre el envío correcto.', false,
+     (SELECT id FROM users WHERE email = 'dev2@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
+     (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'),
+     3,
+     'Silenciar los avisos que no quiero', 'Cliente que sigue varios envíos', 'Silenciar las notificaciones por tipo de envío.', 'No quiero recibir avisos que no me interesan.', 'Si el tipo de envío está silenciado, no se envía la notificación push.', false,
+     (SELECT id FROM users WHERE email = 'dev2@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
+     (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0002'),
+     4,
+     'Registrar este teléfono para los avisos', 'Cliente que inicia sesión en la aplicación', 'Guardar este dispositivo para recibir notificaciones push.', 'Necesito que los avisos lleguen a este teléfono.', 'El token del dispositivo se registra una vez y se actualiza si cambia.', true,
+     (SELECT id FROM users WHERE email = 'dev2@demo.com'), (SELECT id FROM users WHERE email = 'dev2@demo.com'),
+     (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes'), (date_trunc('day', now()) - interval '5 days' + interval '11 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'),
+     1,
+     'Exportar las facturas del mes', 'Contador', 'Descargar un CSV con las facturas del mes elegido.', 'Necesito conciliar las facturas sin revisarlas una por una.', 'El CSV contiene las facturas del rango y su total.', true,
+     (SELECT id FROM users WHERE email = 'dev3@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+     (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'),
+     2,
+     'Ver el desglose de impuestos', 'Contador', 'Ver la base, el IVA y el total de cada factura.', 'Necesito revisar los impuestos antes de cerrar el mes.', 'Cada fila incluye la base, el impuesto y el total.', true,
+     (SELECT id FROM users WHERE email = 'dev3@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+     (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'),
+     3,
+     'Ver el estado de cada factura', 'Contador', 'Ver si cada factura está pagada, pendiente o anulada.', 'Necesito saber qué importes todavía se pueden cobrar.', 'La columna de estado coincide con el estado de la factura.', true,
+     (SELECT id FROM users WHERE email = 'dev3@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+     (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'),
+     4,
+     'Abrir el archivo con acentos', 'Analista de datos', 'Abrir el CSV en UTF-8 sin perder acentos ni la letra ñ.', 'Necesito que los nombres y conceptos se lean bien.', 'El archivo declara UTF-8 y conserva acentos y ñ.', true,
+     (SELECT id FROM users WHERE email = 'dev3@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+     (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0003'),
+     5,
+     'Elegir el mes de la exportación', 'Contador', 'Elegir un mes y descargar solo ese rango de facturas.', 'No quiero procesar facturas de otros meses.', 'El archivo incluye solo las facturas del mes elegido y muestra su total.', true,
+     (SELECT id FROM users WHERE email = 'dev3@demo.com'), (SELECT id FROM users WHERE email = 'dev3@demo.com'),
+     (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '11 days' + interval '10 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0004'),
+     1,
+     'Pedir el enlace de recuperación', 'Cliente del portal', 'Pedir un enlace de recuperación con mi correo electrónico.', 'Necesito volver a entrar sin llamar a Soporte.', 'El portal confirma el envío sin revelar si el correo existe.', true,
+     (SELECT id FROM users WHERE email = 'dev1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+     (date_trunc('day', now()) - interval '19 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '19 days' + interval '10 hours 0 minutes')),
+    ((SELECT id FROM tickets WHERE number = 'DEV-2026-0004'),
+     2,
+     'Definir una contraseña nueva', 'Cliente del portal', 'Abrir el enlace y definir una contraseña nueva.', 'Necesito recuperar el acceso a mi cuenta.', 'El enlace caduca en una hora y la contraseña nueva permite entrar.', true,
+     (SELECT id FROM users WHERE email = 'dev1@demo.com'), (SELECT id FROM users WHERE email = 'dev1@demo.com'),
+     (date_trunc('day', now()) - interval '19 days' + interval '10 hours 0 minutes'), (date_trunc('day', now()) - interval '19 days' + interval '10 hours 0 minutes'));
+
+INSERT INTO ticket_story_counters (ticket_id, last_sequence)
+SELECT ticket_id, MAX(sequence) FROM ticket_stories GROUP BY ticket_id
+ON CONFLICT (ticket_id) DO UPDATE SET
+    last_sequence = GREATEST(ticket_story_counters.last_sequence, EXCLUDED.last_sequence);
 
 -- ============================================================================
 -- 5. The numbering counter

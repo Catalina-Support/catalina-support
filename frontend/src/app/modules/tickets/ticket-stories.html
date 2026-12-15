@@ -3,7 +3,6 @@
     <div class="flex flex-wrap items-start gap-3">
       <div class="min-w-0 flex-1">
         <h3 class="text-sm font-semibold text-texto">{{ t().tickets.historias }}</h3>
-        <p class="text-xs text-apagado">{{ t().tickets.historiasAyuda }}</p>
       </div>
 
       @if (canCreate()) {
@@ -52,13 +51,31 @@
             </div>
 
             <p class="text-xs text-apagado">
+              {{ t().tickets.historiaCodigo }}: <span class="font-mono text-texto">{{ story.code }}</span>
+            </p>
+
+            <p class="text-xs text-apagado">
               {{ t().tickets.historiaVersion }} v{{ story.currentDocumentVersion || 0 }} · {{ when(story.updatedAt) }}
             </p>
 
-            @if (story.description) {
+            @if (story.role) {
               <div>
-                <p class="text-xs font-medium text-apagado">{{ t().tickets.historiaDescripcion }}</p>
-                <p class="whitespace-pre-line text-sm text-texto">{{ story.description }}</p>
+                <p class="text-xs font-medium text-apagado">{{ t().tickets.historiaComo }}</p>
+                <p class="whitespace-pre-line text-sm text-texto">{{ story.role }}</p>
+              </div>
+            }
+
+            @if (story.want) {
+              <div>
+                <p class="text-xs font-medium text-apagado">{{ t().tickets.historiaQuiero }}</p>
+                <p class="whitespace-pre-line text-sm text-texto">{{ story.want }}</p>
+              </div>
+            }
+
+            @if (story.reason) {
+              <div>
+                <p class="text-xs font-medium text-apagado">{{ t().tickets.historiaPorque }}</p>
+                <p class="whitespace-pre-line text-sm text-texto">{{ story.reason }}</p>
               </div>
             }
 
@@ -224,13 +241,29 @@
         [value]="formTitle()"
         (valueChange)="formTitle.set($event)"
       />
-      <app-text-area
-        [identificador]="'historia-descripcion-' + ticket().number"
-        [label]="t().tickets.historiaDescripcion"
-        [rows]="5"
+      <app-field
+        [identificador]="'historia-rol-' + ticket().number"
+        [label]="t().tickets.historiaComo"
+        [maximum]="20000"
         [disabled]="working()"
-        [value]="formDescription()"
-        (valueChange)="formDescription.set($event)"
+        [value]="formRole()"
+        (valueChange)="formRole.set($event)"
+      />
+      <app-text-area
+        [identificador]="'historia-quiero-' + ticket().number"
+        [label]="t().tickets.historiaQuiero"
+        [rows]="3"
+        [disabled]="working()"
+        [value]="formWant()"
+        (valueChange)="formWant.set($event)"
+      />
+      <app-text-area
+        [identificador]="'historia-porque-' + ticket().number"
+        [label]="t().tickets.historiaPorque"
+        [rows]="3"
+        [disabled]="working()"
+        [value]="formReason()"
+        (valueChange)="formReason.set($event)"
       />
       <app-text-area
         [identificador]="'historia-criterios-' + ticket().number"
@@ -405,10 +438,11 @@
   >
     @if (viewer(); as view) {
       <div class="flex flex-col gap-3">
+        <p class="text-sm text-apagado">{{ t().tickets.historiaFirmaPaginaAviso }}</p>
         <iframe
           [src]="view.frame"
           [title]="view.name"
-          class="h-[75vh] w-full rounded-md border border-borde"
+          class="mx-auto h-[75vh] w-full max-w-3xl rounded-md border border-borde"
         ></iframe>
         <div class="flex flex-wrap justify-end gap-2">
           <app-button

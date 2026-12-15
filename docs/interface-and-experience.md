@@ -413,8 +413,10 @@ the Support queue. Support without the Admin capability has no entry.
 
 The ticket detail has a **User stories** block in the right column, below the **What the ticket is
 about** card. It is only painted on Development main tickets. Each story is a compact card with its
-title, the Hecha/No hecha box, description, acceptance criteria, and the signature state of the
-requester and the developer.
+title, the code (`DEV-2026-0001-01`), the Hecha/No hecha box, **Como (rol)**,
+**Quiero (requerimiento)**, **Porque (justificación)**, **Criterio de aceptación**, and the signature
+state of the requester and the developer. The creation and edit window has one field for each of
+those labels plus the title; the code is assigned by the server and is not edited.
 
 - **Development and the Administrator** can create, edit, mark done/not done and delete a story
   while it has no signatures. The requester reads and signs; they do not edit. The **New story**
@@ -432,10 +434,13 @@ requester and the developer.
   local date/time, certificate subject, issuer, serial, SHA-256 fingerprint and validity, plus
   Download when the actor is allowed. Revoked signatures remain with the Administrator, the date and
   the comment.
-- **Ver PDF** opens the unsigned preview in the large viewer; the signed PDF is downloaded as a
-  file. The preview has empty signature boxes. Each signed PDF contains a QR in each signature
-  appearance with the signer, role and exact signing time; the UI explains that the QR is a summary,
-  not a public verification link.
+- **Ver PDF** opens the unsigned preview in the large viewer, fitted to the page so the portrait
+  sheet is visible, and states that the signature section follows the story body and moves to the
+  last page when it does not fit; the signed PDF is downloaded as a file. The preview has empty
+  signature areas with the current requester and assignee names. Each signed PDF contains a QR in
+  each signature appearance with the signer, role and exact signing time; the QR also shows the
+  signer name and date/time to its right. The UI explains that the QR is a summary, not a public
+  verification link.
 - Support can read the story and see signature metadata. Support without a current requester,
   assignee or signer role cannot download the signed PDF: the file is limited to those people and
   the Administrator.
@@ -2517,12 +2522,13 @@ at `y: 0–59`, closed, and returned on reload.
 ## Document control
 
 > **State:** as-built
-> **Last updated:** 2026-12-14
+> **Last updated:** 2026-12-15
 >
-> **Version 2.0, implemented on 2026-12-12; width alignment, Closed infinite scroll and user stories on 2026-12-14.**
+> **Version 2.0, implemented on 2026-12-12; user stories on 2026-12-14; structured story content on 2026-12-15.**
 > Section 3.9 adds the Kanban board, records that it uses the same wide content width as the Tickets
 > lists and says that Closed is always visible with incremental loading. Section 3.10 adds the
-> user-story section, its signed PDF, certificate data, QR and administrative revocation.
+> user-story block in the right column, with the Como/Quiero/Porque structure and singular acceptance
+> criterion, its signed PDF, certificate data, QR and administrative revocation.
 >
 > **Version 1.0.3, implemented and verified on 2026-11-23.** Section 15 extends the toast to all
 > backend results in the product and section 53 defines the ticket quick view and the double-scroll

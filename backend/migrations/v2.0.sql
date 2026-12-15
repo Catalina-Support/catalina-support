@@ -19,8 +19,11 @@ COMMENT ON INDEX internal_tickets_board_scope_idx IS
 CREATE TABLE IF NOT EXISTS ticket_stories (
     id                  bigserial   PRIMARY KEY,
     ticket_id           bigint      NOT NULL REFERENCES tickets (id) ON DELETE CASCADE,
+    sequence            integer     NOT NULL,
     title               text        NOT NULL,
-    description         text        NOT NULL DEFAULT '',
+    role                text        NOT NULL DEFAULT '',
+    want                text        NOT NULL DEFAULT '',
+    reason              text        NOT NULL DEFAULT '',
     acceptance_criteria text        NOT NULL DEFAULT '',
     done                boolean     NOT NULL DEFAULT false,
     -- The factory account is not in `users`; a null actor means the administrator without a row.
@@ -28,11 +31,54 @@ CREATE TABLE IF NOT EXISTS ticket_stories (
     updated_by_id       bigint      REFERENCES users (id) ON DELETE SET NULL,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT ticket_stories_title_not_empty CHECK (btrim(title) <> '')
+    CONSTRAINT ticket_stories_title_not_empty CHECK (btrim(title) <> ''),
+    CONSTRAINT ticket_stories_sequence_positive CHECK (sequence > 0)
 );
 
+-- The initial version of a story used a free-form `description`. Existing development databases
+-- receive the structured fields and lose that old column; fresh databases already have the new
+-- columns from the CREATE above.
+ALTER TABLE ticket_stories ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT '';
+ALTER TABLE ticket_stories ADD COLUMN IF NOT EXISTS want text NOT NULL DEFAULT '';
+ALTER TABLE ticket_stories ADD COLUMN IF NOT EXISTS reason text NOT NULL DEFAULT '';
+ALTER TABLE ticket_stories DROP COLUMN IF EXISTS description;
+
+-- Every story receives a per-ticket sequence. Existing rows are numbered in insertion order.
+ALTER TABLE ticket_stories ADD COLUMN IF NOT EXISTS sequence integer;
+WITH numbered_stories AS (
+    SELECT id, row_number() OVER (PARTITION BY ticket_id ORDER BY id) AS next_sequence
+    FROM ticket_stories
+    WHERE sequence IS NULL
+)
+UPDATE ticket_stories s
+SET sequence = n.next_sequence
+FROM numbered_stories n
+WHERE s.id = n.id;
+ALTER TABLE ticket_stories ALTER COLUMN sequence SET NOT NULL;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'ticket_stories_sequence_positive'
+    ) THEN
+        ALTER TABLE ticket_stories ADD CONSTRAINT ticket_stories_sequence_positive CHECK (sequence > 0);
+    END IF;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS ticket_stories_ticket_sequence_idx
+    ON ticket_stories (ticket_id, sequence);
 CREATE INDEX IF NOT EXISTS ticket_stories_ticket_idx
     ON ticket_stories (ticket_id, id);
+
+-- The counter is independent of the rows: deleting an unsigned story does not reuse its code.
+CREATE TABLE IF NOT EXISTS ticket_story_counters (
+    ticket_id       bigint  PRIMARY KEY REFERENCES tickets (id) ON DELETE CASCADE,
+    last_sequence   integer NOT NULL DEFAULT 0,
+    CONSTRAINT ticket_story_counters_positive CHECK (last_sequence >= 0)
+);
+INSERT INTO ticket_story_counters (ticket_id, last_sequence)
+SELECT ticket_id, MAX(sequence) FROM ticket_stories GROUP BY ticket_id
+ON CONFLICT (ticket_id) DO UPDATE SET
+    last_sequence = GREATEST(ticket_story_counters.last_sequence, EXCLUDED.last_sequence);
 
 COMMENT ON TABLE ticket_stories IS
     'User stories for Development tickets. Content is locked while any current signature exists.';
@@ -47,13 +93,18 @@ CREATE TABLE IF NOT EXISTS ticket_story_documents (
     content_hash            char(64)    NOT NULL,
     base_pdf_stored_name    text        NOT NULL UNIQUE,
     base_pdf_hash           char(64)    NOT NULL,
-    -- 1-based page that carries the two signature boxes; the page count depends on the story.
+    -- 1-based page that carries the two signature areas; the page count depends on the story.
     signature_page          integer     NOT NULL,
+    -- Top of the signature area in fpdf millimetres from the page top; it follows the story body.
+    signature_top           double precision NOT NULL DEFAULT 90.0,
     created_at              timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT ticket_story_documents_version_unique UNIQUE (story_id, version),
     CONSTRAINT ticket_story_documents_version_positive CHECK (version > 0),
     CONSTRAINT ticket_story_documents_page_positive CHECK (signature_page > 0)
 );
+
+-- Documents created before the signature area followed the story body keep the old fixed position.
+ALTER TABLE ticket_story_documents ADD COLUMN IF NOT EXISTS signature_top double precision NOT NULL DEFAULT 90.0;
 
 CREATE INDEX IF NOT EXISTS ticket_story_documents_story_idx
     ON ticket_story_documents (story_id, version DESC);

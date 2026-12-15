@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -131,7 +132,12 @@ func (c *TicketController) SignStory(w http.ResponseWriter, r *http.Request) {
 	const maxCertificateBody = services.MaxStoryCertificateBytes + 1<<20
 	r.Body = http.MaxBytesReader(w, r.Body, maxCertificateBody)
 	if err := r.ParseMultipartForm(maxCertificateBody); err != nil {
-		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "tickets.story.signature.tooBig")
+		var maxBytesError *http.MaxBytesError
+		if errors.As(err, &maxBytesError) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "tickets.story.signature.tooBig")
+			return
+		}
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.invalid")
 		return
 	}
 	if r.MultipartForm != nil {
@@ -211,7 +217,9 @@ func (c *TicketController) StorySignatureFile(w http.ResponseWriter, r *http.Req
 func storyInputOf(input dtos.StoryRequest) services.StoryInput {
 	return services.StoryInput{
 		Title:              input.Title,
-		Description:        input.Description,
+		Role:               input.Role,
+		Want:               input.Want,
+		Reason:             input.Reason,
 		AcceptanceCriteria: input.AcceptanceCriteria,
 	}
 }

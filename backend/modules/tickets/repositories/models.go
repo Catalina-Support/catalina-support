@@ -268,8 +268,11 @@ func (TicketType) TableName() string { return "ticket_types" }
 type Story struct {
 	ID                 int64     `gorm:"primaryKey"`
 	TicketID           int64     `gorm:"column:ticket_id"`
+	Sequence           int       `gorm:"column:sequence"`
 	Title              string    `gorm:"column:title"`
-	Description        string    `gorm:"column:description"`
+	Role               string    `gorm:"column:role"`
+	Want               string    `gorm:"column:want"`
+	Reason             string    `gorm:"column:reason"`
 	AcceptanceCriteria string    `gorm:"column:acceptance_criteria"`
 	Done               bool      `gorm:"column:done"`
 	CreatedByID        *int64    `gorm:"column:created_by_id"`
@@ -292,6 +295,7 @@ type StoryDocument struct {
 	BasePDFStoredName string    `gorm:"column:base_pdf_stored_name"`
 	BasePDFHash       string    `gorm:"column:base_pdf_hash"`
 	SignaturePage     int       `gorm:"column:signature_page"`
+	SignatureTop      float64   `gorm:"column:signature_top"`
 	CreatedAt         time.Time `gorm:"column:created_at"`
 }
 

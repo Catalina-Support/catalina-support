@@ -39,6 +39,9 @@ interface ViewerFile {
   readonly name: string;
 }
 
+/** Open the PDF fitted to the viewer so a portrait page is not cropped into a wide strip. */
+const PDF_VIEW = '#view=Fit&page=1';
+
 /**
  * The user stories of a Development ticket: documentation, progress and signed PDF evidence.
  *
@@ -69,7 +72,9 @@ export class TicketStories implements OnDestroy {
   protected readonly formOpen = signal(false);
   protected readonly editingId = signal<number | null>(null);
   protected readonly formTitle = signal('');
-  protected readonly formDescription = signal('');
+  protected readonly formRole = signal('');
+  protected readonly formWant = signal('');
+  protected readonly formReason = signal('');
   protected readonly formAcceptanceCriteria = signal('');
   protected readonly formError = signal('');
 
@@ -148,7 +153,9 @@ export class TicketStories implements OnDestroy {
   protected openCreate(): void {
     this.editingId.set(null);
     this.formTitle.set('');
-    this.formDescription.set('');
+    this.formRole.set('');
+    this.formWant.set('');
+    this.formReason.set('');
     this.formAcceptanceCriteria.set('');
     this.formError.set('');
     this.formOpen.set(true);
@@ -157,7 +164,9 @@ export class TicketStories implements OnDestroy {
   protected openEdit(story: UserStory): void {
     this.editingId.set(story.id);
     this.formTitle.set(story.title);
-    this.formDescription.set(story.description);
+    this.formRole.set(story.role);
+    this.formWant.set(story.want);
+    this.formReason.set(story.reason);
     this.formAcceptanceCriteria.set(story.acceptanceCriteria);
     this.formError.set('');
     this.formOpen.set(true);
@@ -171,7 +180,9 @@ export class TicketStories implements OnDestroy {
   protected async saveForm(): Promise<void> {
     const input: StoryInput = {
       title: this.formTitle(),
-      description: this.formDescription(),
+      role: this.formRole(),
+      want: this.formWant(),
+      reason: this.formReason(),
       acceptanceCriteria: this.formAcceptanceCriteria(),
     };
     if (!input.title.trim()) {
@@ -367,7 +378,7 @@ export class TicketStories implements OnDestroy {
   protected openInTab(): void {
     const viewer = this.viewer();
     if (viewer) {
-      window.open(viewer.url, '_blank', 'noopener');
+      window.open(viewer.url + PDF_VIEW, '_blank', 'noopener');
     }
   }
 
@@ -402,7 +413,7 @@ export class TicketStories implements OnDestroy {
     const url = URL.createObjectURL(blob);
     this.viewer.set({
       url,
-      frame: this.sanitizer.bypassSecurityTrustResourceUrl(url),
+      frame: this.sanitizer.bypassSecurityTrustResourceUrl(url + PDF_VIEW),
       blob,
       name,
     });

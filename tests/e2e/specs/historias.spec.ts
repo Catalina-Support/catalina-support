@@ -86,15 +86,20 @@ test.describe('User stories and electronic signatures', () => {
     await page.getByRole('button', { name: 'Nueva historia' }).click();
     const creating = page.getByRole('dialog', { name: 'Nueva historia' });
     await creating.getByLabel('Título').fill(storyTitle);
-    await creating.getByLabel('Descripción').fill('Documento de prueba con acentos: ñandú.');
+    await creating.getByLabel('Como (rol)').fill('Analista de reportes');
+    await creating.getByLabel('Quiero (requerimiento)').fill('Descargar el reporte: ñandú.');
     await creating
-      .getByLabel('Criterios de aceptación')
+      .getByLabel('Porque (justificación)')
+      .fill('Necesito revisar los datos mensualmente.');
+    await creating
+      .getByLabel('Criterio de aceptación')
       .fill('El PDF se firma y la historia queda bloqueada.');
     await creating.getByRole('button', { name: 'Guardar' }).click();
     await expect(creating).toBeHidden();
 
     const story = page.locator('[data-historia]').filter({ hasText: storyTitle });
     await expect(story).toBeVisible();
+    await expect(story).toContainText(`${number}-01`);
     await story.getByRole('checkbox').check();
     await expect(story).toContainText('Hecha');
 

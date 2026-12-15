@@ -2087,12 +2087,13 @@ and is consumed only once; it is not passed through the URL.
 > **Version 1.0.** Adds request types, the Development main-only flow, independent numbering and Administrator reclassification.
 >
 > **Status:** as-built
-> **Last updated:** 2026-12-14
+> **Last updated:** 2026-12-15
 >
-> **Version 2.0, implemented and verified on 2026-12-14.** Adds user stories to Development main
-> tickets, generated story PDFs, PKCS#12 signatures from the server, QR stamps, document versions
-> and administrator revocation. The board continues to be a separate module and now receives only
-> the story progress on each card.
+> **Version 2.0, implemented and verified on 2026-12-14; story content structured on 2026-12-15.**
+> Adds user stories to Development main tickets, generated story PDFs, PKCS#12 signatures from the
+> server, QR stamps, document versions and administrator revocation. On 2026-12-15 the free-form
+> description became the `Como / Quiero / Porque` fields plus the singular acceptance criterion, and
+> the block moved to the right column below **What the ticket is about**.
 >
 > **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket no longer has its
 > own close: it ends in `resuelto`, and closing the main ticket sets `closed_at` on the internal one.
@@ -2471,11 +2472,19 @@ or attachments. Incident and internal tickets have no stories.
 
 `v2.0.sql` adds:
 
-- **`ticket_stories`**: ticket, title, description, acceptance criteria, `done`, audit actors and
-  timestamps. The title is limited to 200 characters; description and acceptance criteria to 20,000
-  each. Stories are ordered by id and have no manual reorder.
+- **`ticket_stories`**: ticket, a per-ticket `sequence`, title, role (`Como`), want (`Quiero`),
+  reason (`Porque`), acceptance criterion (`Criterio de aceptación`), `done`, audit actors and
+  timestamps. The title is limited to 200 characters; role, want, reason and acceptance criterion to
+  20,000 each. The initial free-form `description` was replaced by the three structured fields;
+  `v2.0.sql` adds them to an existing table and drops the old column. Stories are ordered by id and
+  have no manual reorder.
+- **`ticket_story_counters`**: the last sequence used by each Development ticket. The counter is
+  independent of the story rows, so deleting an unsigned story does not make its code available
+  again.
 - **`ticket_story_documents`**: one generated PDF version per signing round. It stores the canonical
-  content snapshot, its SHA-256, the base PDF and hash, the signature page and the version number.
+  content snapshot, its SHA-256, the base PDF and hash, the signature page, the top of the signature
+  area and the version number. The top lets a new signature land where the base PDF drew the
+  section; older documents keep the previous fixed position at 90 mm.
 - **`ticket_story_signatures`**: one signature per document and role (`requester` or `developer`),
   the signer, certificate subject, issuer, serial, SHA-256 fingerprint and validity, the cumulative
   signed PDF and hash, signing time and revocation data.
@@ -2488,6 +2497,11 @@ revoked; old documents and signed PDFs remain in place.
 The factory account is not in `users`, so story audit actors are nullable; a signature signer is
 always a real account.
 
+Every story also has a human-readable code: the Development ticket number followed by its
+per-ticket sequence, for example `DEV-2026-0001-01`. The sequence is assigned when the story is
+created, is unique per ticket and is included in the signed content and the PDF. Editing the story
+does not change the code, and deleting an unsigned story does not reuse it.
+
 ### 37.2 Permissions and lock
 
 - Anyone who can see the ticket can read its stories and their signature metadata. The preview PDF
@@ -2497,8 +2511,8 @@ always a real account.
   can sign, regardless of whether the account is local, AD or Keycloak; the certificate and its
   password are the signature credential, not the account password.
 - Deleting is only possible before any document or signature exists.
-- With a current signature, title, description, acceptance criteria, `done` and deletion are
-  blocked. The missing role can still sign the same PDF. The role is captured when the signature is
+- With a current signature, title, role, want, reason, acceptance criterion, `done` and deletion
+  are blocked. The missing role can still sign the same PDF. The role is captured when the signature is
   made: a later assignment change does not invalidate it. To require a new approval, the
   Administrator revokes the current signatures.
 - The Administrator revokes all current signatures with one mandatory comment. The story is then
@@ -2511,11 +2525,21 @@ always a real account.
 
 ### 37.3 PDF, PKCS#12 and QR
 
-- The server generates a PDF with the ticket, story, title, status, description, acceptance
-  criteria, dates, document version and two signature boxes. DejaVu Sans regular and bold are
-  embedded so accents survive; their license is kept next to the font files. The visible labels
-  follow the installation language; dates use the installation time zone.
-- Signing receives `multipart/form-data` with `file` (`.p12` or `.pfx`, up to 5 MiB) and its
+- The server generates an **A4 portrait** PDF. The header carries the **story title**, the subtitle
+  `Historia de usuario · Versión del documento: vN` and the **installation logo** at the top right;
+  with no custom logo it uses the factory light logo. The body keeps the ticket, the **story code**
+  (`Código`), status, dates and the structured content. The old app-name heading, the repeated title
+  field and the generated-by footer are gone. The signature section follows the story body on the same page
+  when it fits; otherwise it starts a new page. It has no enclosing frame: each area is a
+  horizontal line with the QR above it and, below it, the role and the signer name. The QR also
+  shows the signer name and signing time to its right, close to the code and aligned with its
+  bottom.
+  In the unsigned preview the role appears
+  with the current requester and assignee names, instead of a generic pending label. The role and
+  name are closer together, and the QR, line, role and name form one vertical block. DejaVu Sans
+  regular and bold are embedded so accents survive; their license is kept next to the font files.
+  The visible labels follow the installation language; dates use the installation time zone.
+- Signing receives `multipart/form-data` with `file` (`.p12` or `.pfx`, up to 20 MiB) and its
   password. The file is read in memory, optionally scanned by the configured antivirus, and never
   written under `FILES_PATH` or logged. The password is only the PKCS#12 password.
 - The certificate must open, contain a private key matching the leaf certificate, be valid at
@@ -2527,11 +2551,12 @@ always a real account.
   first, so the final file contains both. If the same account is requester and assignee, one request
   adds both role signatures. After each signature the server verifies the cryptographic integrity
   with the embedded certificate; roots and revocation are deliberately not trusted.
-- Each signature appearance contains the signer's name, role, signing time and a QR image. The QR
-  text contains application, ticket, story, role, signer, ISO 8601 date/time with offset, document
-  version and certificate SHA-256 fingerprint. The QR is generated before signing, embedded in the
-  signature appearance and therefore covered by the signature. The preview has no QR; the signed
-  PDF does. A second signer adds a second QR. No public verification URL is created.
+- Each signature appearance has the QR above a horizontal line, with the role and the signer's
+  name below it; it has no frame. The QR text contains application, ticket, story, role, signer,
+  ISO 8601 date/time with offset, document version and certificate SHA-256 fingerprint. The QR is
+  generated before signing, embedded in the signature appearance and therefore covered by the
+  signature. The preview has no QR; the signed PDF does. A second signer adds a second QR. No
+  public verification URL is created.
 - On success the cumulative signed PDF is stored; on any failure the files created by the request
   are removed. Signing is rate-limited per account (10 attempts per minute).
 - Signing is server-side by owner decision: the private key travels to the backend for the
@@ -2577,8 +2602,29 @@ the English equivalent) and nothing about signatures.
 - The Playwright spec `historias.spec.ts` runs on PC and mobile: a developer creates a story, marks
   it done, signs it; the requester signs the same story; an administrator revokes with a comment;
   both signed roles and the lock are checked, and the Kanban card shows `1/1 historias`.
+- On 2026-12-15 the signature section follows the story body when it fits, has no frame and stacks
+  QR, line, role and signer name. The preview explains that the section can move to the last page
+  and shows the names of the people who will sign. The signed QR stamp also shows the signer name
+  and date/time to its right. PDF tests assert the portrait media box, the same-page placement, the
+  fallback page and the separate signature positions.
+- On 2026-12-15 the PDF header shows the story title and the version after `Historia de usuario`,
+  keeps the company logo at the top right and no longer prints `Catalina-Support` as a heading or
+  the generated-by footer. The logo comes from the installation at signing time; if it is missing
+  or cannot be read as a raster image, the factory logo is used.
+- On 2026-12-15 each story received its per-ticket code, shown in the story card and the PDF
+  (`Código`). The seeders assign sequences 1 to n per Development ticket; the code tests cover the
+  first story, the next sequence and the no-reuse rule after deleting an unsigned story.
+- On 2026-12-15 the story form and PDF switched from the free-form description to the
+  **Como (rol)**, **Quiero (requerimiento)**, **Porque (justificación)** and singular **Criterio de
+  aceptación** fields. The backend tests, the story component test, the production build, the
+  migration and the PC/mobile `historias.spec.ts` passed after the change.
+- Both seeders give every Development sample ticket between two and five stories: `DEV-2026-0001`
+  has 3 (1 done), `DEV-2026-0002` has 4 (2 done), `DEV-2026-0003` has 5 (5 done) and
+  `DEV-2026-0004` has 2 (2 done). The 14 stories have no signatures. The seeders create no SLA
+  metrics for Development tickets.
 - `v2.0.sql` was reapplied in development after a verified backup; the isolated tests environment
   recreated the migration and applied the same version.
 
-> **Version 2.0, implemented on 2026-12-12 and extended on 2026-12-14.** The board module, its
-> internal support in tickets, user stories, signed PDFs, QR stamps and their verification.
+> **Version 2.0, implemented on 2026-12-12 and extended on 2026-12-14 and 2026-12-15.** The board
+> module, its internal support in tickets, user stories, signed PDFs, QR stamps, the structured
+> story content and their verification.

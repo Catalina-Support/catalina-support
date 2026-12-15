@@ -18,7 +18,7 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-const MaxStoryCertificateBytes = 5 << 20
+const MaxStoryCertificateBytes = 20 << 20
 
 var (
 	documentSigningEKU = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 36}

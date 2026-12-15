@@ -246,6 +246,11 @@ type TimeZoneProvider interface {
 	TimeZone() string
 }
 
+// StoryLogoProvider is the installation logo used in generated story PDFs.
+type StoryLogoProvider interface {
+	LogoForPDF() ([]byte, error)
+}
+
 // WritingAssistant is the ai module's generator as seen from tickets. Tickets keeps the permission and
 // the case data; the engine only receives the minimum context already authorized.
 type WritingAssistant interface {
@@ -451,6 +456,7 @@ type Service struct {
 	config     Configuration
 	language   GlobalLanguage
 	timeZone   TimeZoneProvider
+	logo       StoryLogoProvider
 	// insights is the AI engine, and **it can be nil**: without it the two summaries remain without text
 	// and everything else works the same (docs/modules/ai.md, decision 2).
 	insights          Insights
@@ -493,6 +499,9 @@ func (s *Service) SetGlobalLanguage(language GlobalLanguage) { s.language = lang
 
 // SetTimeZone connects the installation time zone used by generated PDFs and QR stamps.
 func (s *Service) SetTimeZone(timeZone TimeZoneProvider) { s.timeZone = timeZone }
+
+// SetStoryLogo connects the installation logo used by generated story PDFs.
+func (s *Service) SetStoryLogo(logo StoryLogoProvider) { s.logo = logo }
 
 // SetStories connects the story repository. Tests that do not exercise stories can leave it nil.
 func (s *Service) SetStories(stories *repositories.StoryRepository) { s.stories = stories }

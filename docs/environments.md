@@ -418,7 +418,7 @@ deployment piecemeal and fills *migrations/* with scraps.
 | File | What it carries | Where it is applied |
 | --- | --- | --- |
 | *v1.0.sql* | The complete consolidated schema, including the SLA settings, notification log and mail templates: tables, indexes, constraints, settings, mail templates, subcategories, comment visibility, shared internal close, request types, systems and reclassification | **Development and production** |
-| *v1.0_seed_en.sql* or *v1.0_seed_es.sql* | The **example data**: eleven accounts (five requesters, three Support and three Development), 29 tickets with their history —assignments, reassignments, comments, escalations with their internal ticket, attachments—, **six subcategories** (General and Printers have none), the numbering counter and **the demo summaries** of all of them | **Only development**, with *docker compose -f dev.yml run --rm seed-en|seed-es* (*scripts/dev-seed-en.sh* or *scripts/dev-seed-es.sh* on Linux and macOS) |
+| *v1.0_seed_en.sql* or *v1.0_seed_es.sql* | The **example data**: eleven accounts (five requesters, three Support and three Development), 29 tickets with their history —assignments, reassignments, comments, escalations with their internal ticket, attachments—, **six subcategories** (General and Printers have none), the numbering counter, **the demo summaries** and **14 user stories across the four Development tickets** (3, 4, 5 and 2, sequences 1 to n per ticket) | **Only development**, with *docker compose -f dev.yml run --rm seed-en|seed-es* (*scripts/dev-seed-en.sh* or *scripts/dev-seed-es.sh* on Linux and macOS) |
 
 **The script deletes and recreates the AI engine summaries** (*ai_insights*): the table is kept **by
 ticket number**, and the example data **re-issues the same numbers**, so an old row would stick to a
@@ -1096,7 +1096,11 @@ settings when changing the set. The resolved Compose configuration contains only
 > **Version 1.0.** Adds *v1.0.sql*: request types, independent numbering, *previous_ticket_id* and the *reclasificado* events.
 >
 > **State:** as-built
-> **Last updated:** 2026-11-24
+> **Last updated:** 2026-12-15
+>
+> **Version 2.0 amendment, 2026-12-15.** Both seeders add between two and five user stories to
+> each Development sample ticket: 3, 4, 5 and 2 stories, 14 in total. The seeders do not add SLA
+> metrics for Development tickets; SLA remains only for Incident main tickets.
 >
 > **Version 1.0, implemented and verified on 2026-11-24.** The schema adds *v1.0.sql*: the
 > internal ticket loses the *cerrado* state, gains *resolution_kind*, and gains the *devuelto* event;

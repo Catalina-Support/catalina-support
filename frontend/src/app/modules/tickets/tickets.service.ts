@@ -299,8 +299,11 @@ export interface StorySignature {
 export interface UserStory {
   readonly id: number;
   readonly ticketId: number;
+  readonly code: string;
   readonly title: string;
-  readonly description: string;
+  readonly role: string;
+  readonly want: string;
+  readonly reason: string;
   readonly acceptanceCriteria: string;
   readonly done: boolean;
   readonly locked: boolean;
@@ -316,7 +319,9 @@ export interface UserStory {
 /** The content of a user story that is created or edited. */
 export interface StoryInput {
   readonly title: string;
-  readonly description: string;
+  readonly role: string;
+  readonly want: string;
+  readonly reason: string;
   readonly acceptanceCriteria: string;
 }
 

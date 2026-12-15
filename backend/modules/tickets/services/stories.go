@@ -53,7 +53,9 @@ func (s *Service) StoryProgress(numbers []string) (map[string]StoryProgress, err
 // StoryInput is what the screen sends when creating or editing a story.
 type StoryInput struct {
 	Title              string
-	Description        string
+	Role               string
+	Want               string
+	Reason             string
 	AcceptanceCriteria string
 }
 
@@ -96,8 +98,11 @@ type StoryList struct {
 type Story struct {
 	ID                     int64
 	TicketID               int64
+	Code                   string
 	Title                  string
-	Description            string
+	Role                   string
+	Want                   string
+	Reason                 string
 	AcceptanceCriteria     string
 	Done                   bool
 	Locked                 bool
@@ -186,7 +191,9 @@ func (s *Service) CreateStory(number string, input StoryInput, actor auth.Identi
 	story := repositories.Story{
 		TicketID:           main.ID,
 		Title:              input.Title,
-		Description:        input.Description,
+		Role:               input.Role,
+		Want:               input.Want,
+		Reason:             input.Reason,
 		AcceptanceCriteria: input.AcceptanceCriteria,
 		CreatedByID:        storyActorID(actor),
 		UpdatedByID:        storyActorID(actor),
@@ -198,6 +205,11 @@ func (s *Service) CreateStory(number string, input StoryInput, actor auth.Identi
 		if err := s.lockOpenStoryTicket(tx, main.ID); err != nil {
 			return err
 		}
+		sequence, err := s.stories.NextSequence(tx, main.ID)
+		if err != nil {
+			return err
+		}
+		story.Sequence = sequence
 		return s.stories.CreateStory(tx, &story)
 	})
 	if err != nil {
@@ -236,7 +248,9 @@ func (s *Service) EditStory(number string, id int64, input StoryInput, actor aut
 		}
 
 		story.Title = input.Title
-		story.Description = input.Description
+		story.Role = input.Role
+		story.Want = input.Want
+		story.Reason = input.Reason
 		story.AcceptanceCriteria = input.AcceptanceCriteria
 		story.UpdatedByID = storyActorID(actor)
 		story.UpdatedAt = s.now()
@@ -334,16 +348,19 @@ func (s *Service) StoryPDF(number string, id int64, actor auth.Identity) ([]byte
 		return nil, err
 	}
 
+	requesterName, developerName := s.storySignerNames(main)
 	file, err := generateStoryPDF(
 		main.Number,
-		story.ID,
-		storyContentOf(story),
+		storyContentOf(story, storyCode(main.Number, story.Sequence)),
 		story.Done,
 		story.CreatedAt,
 		story.UpdatedAt,
 		0,
 		s.languageGlobal(),
 		s.timeZoneName(),
+		requesterName,
+		developerName,
+		s.storyLogo(),
 	)
 	if err != nil {
 		return nil, err
@@ -423,14 +440,14 @@ func (s *Service) SignStory(number string, id int64, file io.Reader, filename, p
 			if hasLatest {
 				version = latest.Version + 1
 			}
-			content := storyContentOf(lockedStory)
+			content := storyContentOf(lockedStory, storyCode(lockedTicket.Number, lockedStory.Sequence))
 			snapshot, contentHash, err := contentSnapshot(content)
 			if err != nil {
 				return err
 			}
+			requesterName, developerName := s.storySignerNames(lockedTicket)
 			generated, err := generateStoryPDF(
 				lockedTicket.Number,
-				lockedStory.ID,
 				content,
 				lockedStory.Done,
 				lockedStory.CreatedAt,
@@ -438,6 +455,9 @@ func (s *Service) SignStory(number string, id int64, file io.Reader, filename, p
 				version,
 				s.languageGlobal(),
 				s.timeZoneName(),
+				requesterName,
+				developerName,
+				s.storyLogo(),
 			)
 			if err != nil {
 				return err
@@ -458,6 +478,7 @@ func (s *Service) SignStory(number string, id int64, file io.Reader, filename, p
 				BasePDFStoredName: baseStored,
 				BasePDFHash:       baseHash,
 				SignaturePage:     generated.SignaturePage,
+				SignatureTop:      generated.SignatureTop,
 				CreatedAt:         now,
 			}
 			if err := s.stories.CreateDocument(tx, &document); err != nil {
@@ -473,7 +494,7 @@ func (s *Service) SignStory(number string, id int64, file io.Reader, filename, p
 				return err
 			}
 			appearance := signatureAppearance(role, actor.FullName(), signedAt, qrPNG, qrHash, texts)
-			x, y := storySignaturePosition(role)
+			x, y := storySignaturePosition(role, document.SignatureTop)
 			signed, err := signStoryPDFBytes(pdfBytes, document.SignaturePage, certificate, appearance, x, y, actor.FullName(), texts.SignatureReason)
 			if err != nil {
 				return err
@@ -653,6 +674,31 @@ func (s *Service) storyHasCurrentSignatures(tx *gorm.DB, storyID int64) (bool, e
 	return s.stories.HasCurrentSignatures(tx, storyID)
 }
 
+func (s *Service) storySignerNames(ticket repositories.Ticket) (string, string) {
+	if s.accounts == nil {
+		return "", ""
+	}
+	ids := []int64{ticket.RequesterID}
+	if ticket.AssigneeID != nil {
+		ids = append(ids, *ticket.AssigneeID)
+	}
+	accounts, err := s.accounts.ByIDs(ids)
+	if err != nil {
+		return "", ""
+	}
+	requester := ""
+	if account, ok := accounts[ticket.RequesterID]; ok {
+		requester = account.FullName()
+	}
+	developer := ""
+	if ticket.AssigneeID != nil {
+		if account, ok := accounts[*ticket.AssigneeID]; ok {
+			developer = account.FullName()
+		}
+	}
+	return requester, developer
+}
+
 func (s *Service) storyTicket(number string, actor auth.Identity) (repositories.Ticket, error) {
 	main, isInternal, _, err := s.byNumber(number)
 	if err != nil {
@@ -766,6 +812,14 @@ func storyRolesFor(actor auth.Identity, ticket repositories.Ticket) []string {
 	return roles
 }
 
+// storyCode is the human-readable identifier: the ticket number and the per-ticket sequence.
+func storyCode(ticketNumber string, sequence int) string {
+	if sequence <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s-%02d", ticketNumber, sequence)
+}
+
 func buildStories(ticket repositories.Ticket, actor auth.Identity, stories []repositories.Story, documents []repositories.StoryDocument, signatures []repositories.StorySignature, accounts map[int64]auth.Account, administrator bool) []Story {
 	documentsByStory := make(map[int64][]repositories.StoryDocument)
 	for _, document := range documents {
@@ -796,8 +850,11 @@ func buildStories(ticket repositories.Ticket, actor auth.Identity, stories []rep
 		output := Story{
 			ID:                     story.ID,
 			TicketID:               story.TicketID,
+			Code:                   storyCode(ticket.Number, story.Sequence),
 			Title:                  story.Title,
-			Description:            story.Description,
+			Role:                   story.Role,
+			Want:                   story.Want,
+			Reason:                 story.Reason,
 			AcceptanceCriteria:     story.AcceptanceCriteria,
 			Done:                   story.Done,
 			CurrentDocumentVersion: latest.Version,
@@ -908,7 +965,9 @@ func validatedStoryInput(input StoryInput) (StoryInput, error) {
 	if utf8.RuneCountInString(input.Title) > maxStoryTitleRunes {
 		return StoryInput{}, ErrStoryTitleTooLong
 	}
-	if utf8.RuneCountInString(input.Description) > maxStoryContentRunes ||
+	if utf8.RuneCountInString(input.Role) > maxStoryContentRunes ||
+		utf8.RuneCountInString(input.Want) > maxStoryContentRunes ||
+		utf8.RuneCountInString(input.Reason) > maxStoryContentRunes ||
 		utf8.RuneCountInString(input.AcceptanceCriteria) > maxStoryContentRunes {
 		return StoryInput{}, ErrStoryContentTooLong
 	}

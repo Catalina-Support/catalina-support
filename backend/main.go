@@ -578,6 +578,7 @@ func run() error {
 	ticketsService.SetConfiguration(ticketSettings{settings: settingsService})
 	ticketsService.SetGlobalLanguage(installationsOfTheSettings{settings: settingsService})
 	ticketsService.SetTimeZone(installationsOfTheSettings{settings: settingsService})
+	ticketsService.SetStoryLogo(installationsOfTheSettings{settings: settingsService})
 	if cfg.AntivirusAddress != "" {
 		ticketsService.SetAttachmentScanner(ticketservices.ClamAVScanner{Address: cfg.AntivirusAddress})
 	}
@@ -1046,6 +1047,8 @@ func (i installationsOfTheSettings) AddressPublic() string {
 }
 
 func (i installationsOfTheSettings) TimeZone() string { return i.settings.TimeZone() }
+
+func (i installationsOfTheSettings) LogoForPDF() ([]byte, error) { return i.settings.LogoForPDF() }
 
 func (i installationsOfTheSettings) Language() (string, error) { return i.settings.Language() }
 

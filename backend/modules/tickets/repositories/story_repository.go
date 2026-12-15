@@ -67,6 +67,30 @@ func (r *StoryRepository) storyByID(db *gorm.DB, id int64, lock bool) (Story, er
 	return story, nil
 }
 
+// NextSequence returns the next per-ticket story sequence.
+func (r *StoryRepository) NextSequence(tx *gorm.DB, ticketID int64) (int, error) {
+	var last int
+	if err := tx.Raw(
+		`SELECT GREATEST(
+			COALESCE((SELECT last_sequence FROM ticket_story_counters WHERE ticket_id = ?), 0),
+			COALESCE((SELECT MAX(sequence) FROM ticket_stories WHERE ticket_id = ?), 0)
+		)`, ticketID, ticketID,
+	).Scan(&last).Error; err != nil {
+		return 0, err
+	}
+
+	next := last + 1
+	if err := tx.Exec(
+		`INSERT INTO ticket_story_counters (ticket_id, last_sequence) VALUES (?, ?)
+		 ON CONFLICT (ticket_id) DO UPDATE SET last_sequence = EXCLUDED.last_sequence`,
+		ticketID, next,
+	).Error; err != nil {
+		return 0, err
+	}
+
+	return next, nil
+}
+
 // CreateStory inserts a story.
 func (r *StoryRepository) CreateStory(tx *gorm.DB, story *Story) error {
 	return tx.Create(story).Error

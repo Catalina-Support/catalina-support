@@ -9,7 +9,9 @@ import (
 // StoryRequest creates or edits a story's documented content.
 type StoryRequest struct {
 	Title              string `json:"title"`
-	Description        string `json:"description"`
+	Role               string `json:"role"`
+	Want               string `json:"want"`
+	Reason             string `json:"reason"`
 	AcceptanceCriteria string `json:"acceptanceCriteria"`
 }
 
@@ -52,8 +54,11 @@ type StorySignatureResponse struct {
 type StoryResponse struct {
 	ID                     int64                     `json:"id"`
 	TicketID               int64                     `json:"ticketId"`
+	Code                   string                    `json:"code"`
 	Title                  string                    `json:"title"`
-	Description            string                    `json:"description"`
+	Role                   string                    `json:"role"`
+	Want                   string                    `json:"want"`
+	Reason                 string                    `json:"reason"`
 	AcceptanceCriteria     string                    `json:"acceptanceCriteria"`
 	Done                   bool                      `json:"done"`
 	Locked                 bool                      `json:"locked"`
@@ -85,8 +90,11 @@ func NewStoryResponse(story services.Story) StoryResponse {
 	return StoryResponse{
 		ID:                     story.ID,
 		TicketID:               story.TicketID,
+		Code:                   story.Code,
 		Title:                  story.Title,
-		Description:            story.Description,
+		Role:                   story.Role,
+		Want:                   story.Want,
+		Reason:                 story.Reason,
 		AcceptanceCriteria:     story.AcceptanceCriteria,
 		Done:                   story.Done,
 		Locked:                 story.Locked,

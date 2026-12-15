@@ -3,6 +3,7 @@ package services
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -52,9 +53,22 @@ func TestStoryLifecycleAndSignatures(t *testing.T) {
 	requesterActor := auth.Identity{ID: requester.ID, Name: requester.Name, LastName: requester.LastName, Email: requester.Email, Role: auth.RoleUser, IsActive: true}
 	administrator := auth.Identity{ID: assignee.ID, Name: assignee.Name, LastName: assignee.LastName, Email: assignee.Email, Role: auth.RoleDevelopment, IsAdmin: true, IsActive: true}
 
+	existing, err := servicio.stories.ListByTicket(ticket.ID)
+	if err != nil {
+		t.Fatalf("ListByTicket failed: %v", err)
+	}
+	maxSequence := 0
+	for _, item := range existing {
+		if item.Sequence > maxSequence {
+			maxSequence = item.Sequence
+		}
+	}
+
 	story, err := servicio.CreateStory(ticket.Number, StoryInput{
 		Title:              "Documentar la exportación",
-		Description:        "La historia describe el requisito con acentos: ñandú.",
+		Role:               "Analista",
+		Want:               "Descargar el reporte con acentos: ñandú.",
+		Reason:             "Necesito revisar los datos mensualmente.",
 		AcceptanceCriteria: "El archivo se descarga y contiene el reporte.",
 	}, developer)
 	if err != nil {
@@ -62,6 +76,29 @@ func TestStoryLifecycleAndSignatures(t *testing.T) {
 	}
 	if story.Locked || !story.Capabilities.CanSign {
 		t.Fatalf("new story capabilities = %+v, locked = %v", story.Capabilities, story.Locked)
+	}
+	firstCode := fmt.Sprintf("%s-%02d", ticket.Number, maxSequence+1)
+	if story.Code != firstCode {
+		t.Fatalf("story code = %q, want %q", story.Code, firstCode)
+	}
+	second, err := servicio.CreateStory(ticket.Number, StoryInput{Title: "Segunda historia"}, developer)
+	if err != nil {
+		t.Fatalf("second CreateStory failed: %v", err)
+	}
+	secondCode := fmt.Sprintf("%s-%02d", ticket.Number, maxSequence+2)
+	if second.Code != secondCode {
+		t.Fatalf("second story code = %q, want %q", second.Code, secondCode)
+	}
+	if err := servicio.DeleteStory(ticket.Number, second.ID, developer); err != nil {
+		t.Fatalf("delete second story failed: %v", err)
+	}
+	third, err := servicio.CreateStory(ticket.Number, StoryInput{Title: "Tercera historia"}, developer)
+	if err != nil {
+		t.Fatalf("third CreateStory failed: %v", err)
+	}
+	thirdCode := fmt.Sprintf("%s-%02d", ticket.Number, maxSequence+3)
+	if third.Code != thirdCode {
+		t.Fatalf("third story code = %q, want %q", third.Code, thirdCode)
 	}
 
 	if _, err := servicio.SetStoryDone(ticket.Number, story.ID, true, developer); err != nil {

@@ -61,10 +61,12 @@ func TestStoryPDFSignsBothRolesWithQR(t *testing.T) {
 
 	content := StoryContent{
 		Title:              "Exportar reportes",
-		Description:        "La interfaz debe permitir descargar el reporte mensual.",
+		Role:               "Analista de reportes",
+		Want:               "Descargar el reporte mensual.",
+		Reason:             "Necesito revisar los datos sin pedir una consulta manual.",
 		AcceptanceCriteria: "El botón aparece para Desarrollo y el archivo se descarga.",
 	}
-	file, err := generateStoryPDF("DEV-2026-0001", 12, content, true, now, now, 1, "es", "America/Guayaquil")
+	file, err := generateStoryPDF("DEV-2026-0001", content, true, now, now, 1, "es", "America/Guayaquil", "Ana Pérez", "Luis Gómez", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +78,7 @@ func TestStoryPDFSignsBothRolesWithQR(t *testing.T) {
 		t.Fatal(err)
 	}
 	requesterApp := signatureAppearance("requester", "Ana Pérez", now, requesterQR, requesterHash, texts)
-	x, y := storySignaturePosition("requester")
+	x, y := storySignaturePosition("requester", file.SignatureTop)
 	first, err := signStoryPDFBytes(file.Bytes, file.SignaturePage, material, requesterApp, x, y, "Ana Pérez", texts.SignatureReason)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +93,7 @@ func TestStoryPDFSignsBothRolesWithQR(t *testing.T) {
 		t.Fatal(err)
 	}
 	developerApp := signatureAppearance("developer", "Ana Pérez", now, developerQR, developerHash, texts)
-	x, y = storySignaturePosition("developer")
+	x, y = storySignaturePosition("developer", file.SignatureTop)
 	second, err := signStoryPDFBytes(first, file.SignaturePage, material, developerApp, x, y, "Ana Pérez", texts.SignatureReason)
 	if err != nil {
 		t.Fatal(err)
@@ -112,6 +114,49 @@ func TestStoryPDFSignsBothRolesWithQR(t *testing.T) {
 		if !strings.Contains(decoded, "Firmante: Ana Pérez") || !strings.Contains(decoded, "Fecha y hora: "+now.Format(time.RFC3339)) {
 			t.Fatalf("QR content = %q", decoded)
 		}
+	}
+}
+
+func TestStoryPDFIsPortraitAndPlacesTheSignatureSectionAfterTheBody(t *testing.T) {
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	file, err := generateStoryPDF("DEV-2026-0001", StoryContent{
+		Code:  "DEV-2026-0001-01",
+		Title: "Exportar reportes",
+		Role:  "Analista",
+		Want:  "Descargar el reporte.",
+	}, false, now, now, 0, "es", "UTC", "Ana Pérez", "Luis Gómez", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.SignaturePage != 1 {
+		t.Fatalf("signature page = %d, want the signature section on the content page", file.SignaturePage)
+	}
+	if file.SignatureTop < storyPDFMargin || file.SignatureTop+storySignatureBoxH > storyPageHeight-storyPDFMargin {
+		t.Fatalf("signature top = %v, outside the page", file.SignatureTop)
+	}
+	if !bytes.Contains(file.Bytes, []byte("/MediaBox [0 0 595.28 841.89]")) {
+		t.Fatal("story PDF is not A4 portrait")
+	}
+	if !bytes.Contains(file.Bytes, []byte("/Count 1")) {
+		t.Fatal("a short story and its signature section should share one page")
+	}
+}
+
+func TestStoryPDFMovesTheSignatureSectionToANewPageWhenItDoesNotFit(t *testing.T) {
+	now := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	file, err := generateStoryPDF("DEV-2026-0001", StoryContent{
+		Code:  "DEV-2026-0001-01",
+		Title: "Historia larga",
+		Want:  strings.Repeat("Texto largo para ocupar varias páginas. ", 200),
+	}, false, now, now, 0, "es", "UTC", "Ana Pérez", "Luis Gómez", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.SignaturePage < 2 {
+		t.Fatalf("signature page = %d, want a fresh page after a long story", file.SignaturePage)
+	}
+	if file.SignatureTop < storyPDFMargin || file.SignatureTop+storySignatureBoxH > storyPageHeight-storyPDFMargin {
+		t.Fatalf("signature top = %v, outside the page", file.SignatureTop)
 	}
 }
 

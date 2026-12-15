@@ -20,8 +20,11 @@ const TICKET: Ticket = {
 const STORY: UserStory = {
   id: 7,
   ticketId: 10,
+  code: 'DEV-2026-0001-01',
   title: 'Export the monthly report',
-  description: 'The interface must allow downloading the report.',
+  role: 'Report analyst',
+  want: 'Download the monthly report.',
+  reason: 'I need to review the data without asking for a manual query.',
   acceptanceCriteria: 'The button is available and the file downloads.',
   done: false,
   locked: false,
@@ -85,8 +88,13 @@ describe('TicketStories', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Export the monthly report');
+    expect(host.textContent).toContain('Código: DEV-2026-0001-01');
     expect(host.textContent).toContain('Firmar historia');
     expect(host.textContent).toContain('Pendiente');
+    expect(host.textContent).toContain('Como (rol)');
+    expect(host.textContent).toContain('Quiero (requerimiento)');
+    expect(host.textContent).toContain('Porque (justificación)');
+    expect(host.textContent).toContain('Criterio de aceptación');
   });
 
   it('does not offer creation when the server says the actor cannot create', async () => {

@@ -1,4 +1,4 @@
-// Package assets embeds the fonts used by the generated story PDFs.
+// Package assets embeds the fonts and factory logo used by the generated story PDFs.
 package assets
 
 import _ "embed"
@@ -12,3 +12,8 @@ var DejaVuSans []byte
 //
 //go:embed fonts/DejaVuSans-Bold.ttf
 var DejaVuSansBold []byte
+
+// LogoLight is the factory logo used for light backgrounds, such as the generated story PDF.
+//
+//go:embed logo-catalina-support-light.png
+var LogoLight []byte
