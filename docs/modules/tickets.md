@@ -1777,7 +1777,8 @@ send their internal notice. In addition, a new private note notifies by email th
 watchers of the main ticket, without duplicates and without sending it to the author. The email
 contains number, subject, author, link and the plain text of the comment, with line breaks
 preserved; it never contains attachments. The requester is explicitly excluded from the recipient
-set, even if they appear as the assignee or a watcher.
+set, even if they appear as the assignee or a watcher. Every account with the User role is also
+excluded from a private comment notice, whether it is the requester or another observer.
 
 The User's search excludes private text; the authorized search of Support and Development does
 consider it. If the main ticket is escalated, its private notes remain only on the main ticket:
@@ -2654,8 +2655,8 @@ fallback.
   addresses are excluded.
 - **Private comment on a main ticket.** It uses the private template and notifies the active
   assignee and the main observers, excluding the author and the requester by explicit account ID.
-  The requester never receives a private comment notice, even if they appear in the assignee or
-  observer sets. The public comment notice is not sent.
+  Every account with the User role is excluded from this private notice, even if it is not the
+  requester and appears as the assignee or an observer. The public comment notice is not sent.
 - **Public comment on an internal ticket.** It notifies only the assignee on the other side and
   the internal observers; it never expands to a whole team. A Support author notifies the active
   internal assignee (Development); a Development author notifies the active main assignee

@@ -263,14 +263,17 @@ func TestCommentNoticeStaffToRequesterAndDeveloper(t *testing.T) {
 	}
 }
 
-func TestPrivateCommentNoticeIncludesCommentAndExcludesRequester(t *testing.T) {
+func TestPrivateCommentNoticeExcludesRequesterAndUserObservers(t *testing.T) {
 	service, tx, accounts := servicioOfObservers(t)
 	developer := createAccountToComment(t, tx, auth.RoleDevelopment)
 	observer := createAccountToComment(t, tx, auth.RoleSupport)
+	otherUser := createAccountToComment(t, tx, auth.RoleUser)
 	number, mainID, requester := createCommentTicket(t, tx, "development", &developer)
 	seedCommentMention(t, tx, "ticket_id", mainID, developer, requester)
 	seedCommentMention(t, tx, "ticket_id", mainID, developer, observer)
+	seedCommentMention(t, tx, "ticket_id", mainID, developer, otherUser)
 	accounts[developer.ID], accounts[observer.ID], accounts[requester.ID] = developer, observer, requester
+	accounts[otherUser.ID] = otherUser
 	service.SetAccounts(accounts)
 
 	mail := &commentMail{}

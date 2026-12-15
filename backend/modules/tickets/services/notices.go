@@ -195,9 +195,9 @@ func (s *Service) avisarPersonal(template string, data map[string]string, people
 	}
 }
 
-// avisarCommentPrivate notifies the staff following the main ticket. The requester and the author
-// are explicitly left out, even if either appears in the assignee or observer sets. The email
-// carries the comment text but never attachments.
+// avisarCommentPrivate notifies the staff following the main ticket. The requester, the author and
+// every account with the User role are explicitly left out, even if one appears in the assignee or
+// observer sets. The email carries the comment text but never attachments.
 func (s *Service) avisarCommentPrivate(main repositories.Ticket, actor auth.Identity, body string) {
 	if s.mailer == nil {
 		return
@@ -212,7 +212,7 @@ func (s *Service) avisarCommentPrivate(main repositories.Ticket, actor auth.Iden
 
 	recipients := make([]auth.Account, 0, len(people))
 	for _, person := range people {
-		if person.ID != actor.ID && person.ID != main.RequesterID {
+		if person.ID != actor.ID && person.ID != main.RequesterID && person.Role != auth.RoleUser {
 			recipients = append(recipients, person)
 		}
 	}

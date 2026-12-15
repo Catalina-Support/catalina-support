@@ -457,8 +457,9 @@ the comment.
 
 The private notice is sent only for a new private note on the main ticket. The recipients are the
 active assignee and the current technical watchers, without duplicates. The author is excluded even
-if they belong to those sets, and the requester is explicitly excluded by account ID, even if they
-appear as assignee or watcher. The public comment template is not sent for a private comment.
+if they belong to those sets, the requester is explicitly excluded by account ID, and every account
+with the User role is excluded from this notice even when it is another observer. The public
+comment template is not sent for a private comment.
 
 The email contains number, subject, author name, link and the comment text. It never contains
 attachments. A mention also keeps its specific notice; the private notice still deduplicates its
