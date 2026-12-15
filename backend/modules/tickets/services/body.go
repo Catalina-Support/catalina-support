@@ -282,6 +282,60 @@ func TextPlano(body string) string {
 	}
 }
 
+// CommentTextForEmail turns a sanitized comment body into readable plain text for a mail
+// template. Paragraphs, list items and explicit line breaks become newlines. The mail renderer
+// still escapes the resulting text, so the email never receives unescaped HTML.
+func CommentTextForEmail(body string) string {
+	var text strings.Builder
+	tokenizer := html.NewTokenizer(strings.NewReader(body))
+
+	for {
+		switch tokenizer.Next() {
+		case html.ErrorToken:
+			return normalizeEmailText(text.String())
+		case html.TextToken:
+			text.Write(tokenizer.Text())
+		case html.StartTagToken, html.SelfClosingTagToken:
+			name, _ := tokenizer.TagName()
+			switch string(name) {
+			case "br":
+				text.WriteString("\n")
+			case "p", "div":
+				text.WriteString("\n")
+			case "li":
+				text.WriteString("\n- ")
+			}
+		case html.EndTagToken:
+			name, _ := tokenizer.TagName()
+			switch string(name) {
+			case "p", "div":
+				text.WriteString("\n")
+			}
+		}
+	}
+}
+
+// normalizeEmailText trims line edges and collapses repeated blank lines, preserving the
+// paragraph separation that the mail template renders with white-space: pre-line.
+func normalizeEmailText(text string) string {
+	lines := strings.Split(text, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			if len(out) > 0 && out[len(out)-1] != "" {
+				out = append(out, "")
+			}
+			continue
+		}
+		out = append(out, line)
+	}
+	for len(out) > 0 && out[len(out)-1] == "" {
+		out = out[:len(out)-1]
+	}
+	return strings.Join(out, "\n")
+}
+
 // TextLikeHtml converts plain text to HTML by escaping what HTML eats —`&`, `<`, and `>`—, and
 // leaving line breaks as they are.
 //

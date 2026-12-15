@@ -130,10 +130,10 @@ the notices Support decides to write to them.
 - **Escalation** from main to internal with a reason, reopening of the internal ticket and return to
   Support.
 - **The two lifecycles** of section 4, with their synchronization rules.
-- **Email notices** for the seven events in the table below, and for no others.
-- **The texts of the ten emails are edited from the application** (the seven ticket notices and the
-  three account ones), with preview and a test to the email of whoever edits them: emails are the
-  voice of the institution and their text is changed by whoever is in charge.
+- **Email notices** for the events in the table below.
+- **The texts of the email templates are edited from the application**, with preview and a test to
+  the email of whoever edits them: emails are the voice of the institution and their text is
+  changed by whoever is in charge.
 - **Automatic distribution of new tickets** among Support technicians, **by shift**, and the ability
   to reassign them afterwards.
 - **Basic search and filters**: by status, by text in subject or description and by number.
@@ -152,7 +152,7 @@ the notices Support decides to write to them.
   running: create Support and Development. Its password comes from configuration, so there is no
   need to create the first account by hand. Detail is in `docs/users-and-permissions.md`.
 
-The email notices are these, and no others:
+The main email notices are these:
 
 | Event | To whom |
 | --- | --- |
@@ -163,6 +163,7 @@ The email notices are these, and no others:
 | **The ticket returns to Support** (Development resolved the internal ticket, or closed it without resolving) | **To Technical Support** |
 | The ticket is resolved | To the user |
 | The ticket is closed | To the user |
+| A comment is added to a ticket | The responsible staff or the requester, depending on who comments; never the requester for a private comment |
 
 The escalation notice is sent **also when a ticket that already had an internal ticket is
 re-escalated**: the work has appeared again, and that is what the notice means.

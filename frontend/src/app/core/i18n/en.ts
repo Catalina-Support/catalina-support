@@ -60,7 +60,7 @@ export const EN: Texts = {
       'The language of the whole installation: interface, dates, emails, and AI-generated text.',
     traduccionTitulo: 'Review language change',
     traduccionAyuda:
-      'Review and correct all seventeen templates before applying the language to the whole installation.',
+      'Review and correct all eighteen templates before applying the language to the whole installation.',
     traduccionCosto:
       'The external provider may charge for 22 requests: a conservative estimate of 12,000 input tokens and 8,000 output tokens. You can accept or edit the templates manually.',
     traducirConfirmando: 'Accept cost and translate',
@@ -71,7 +71,7 @@ export const EN: Texts = {
     aplicarIdioma: 'Apply language',
     correos: 'The emails',
     correosAyuda:
-      'The seventeen emails the application sends, in the language of the installation, are edited on their own screen: it belongs to the mail module, and from here you only get to it.',
+      'The eighteen emails the application sends, in the language of the installation, are edited on their own screen: it belongs to the mail module, and from here you only get to it.',
     editarCorreos: 'Edit the emails',
     region: 'Time zone',
     regionAyuda:
@@ -696,7 +696,7 @@ export const EN: Texts = {
     sinResultados: 'No emails match.',
     titulo: 'The emails',
     descripcion:
-      'The seventeen emails the application sends, in the language of the installation. The text is the voice of the institution, and whoever is in charge changes it.',
+      'The eighteen emails the application sends, in the language of the installation. The text is the voice of the institution, and whoever is in charge changes it.',
     queCorreo: 'Which email',
     editado: 'This email has your text, not the factory one.',
     deFabrica: 'This email carries the factory text.',
@@ -746,6 +746,7 @@ export const EN: Texts = {
     'ticket.mentioned': 'You were mentioned in a ticket',
     'ticket.priorityCritical': 'Critical priority, to Support',
     'ticket.privateComment': 'Private comment for the team',
+    'ticket.commented': 'New comment on a ticket',
     'ticket.slaNotice1': 'SLA approaching, to the assignee',
     'ticket.slaNotice2': 'SLA approaching, to the team',
     'ticket.slaExpired': 'SLA expired, to the team',
@@ -1415,11 +1416,11 @@ export const EN: Texts = {
     'ai.invalid': 'The summary engine answered something we cannot read.',
     'mail.translation.costConfirmationRequired':
       'Confirm the possible provider cost or edit the templates manually.',
-    'mail.translation.incomplete': 'Review all seventeen templates before applying the language.',
+    'mail.translation.incomplete': 'Review all eighteen templates before applying the language.',
     'mail.translation.protectedChanged':
       'The translation changed HTML or a marker. Correct that template manually.',
     'settings.language.reviewRequired':
-      'Review all seventeen templates before applying the language.',
+      'Review all eighteen templates before applying the language.',
     'settings.language.locked':
       'The language is fixed when the installation is completed and cannot be changed.',
     'tickets.mention.notAllowed': 'You cannot mention anyone in this ticket.',
@@ -1627,7 +1628,7 @@ export const EN: Texts = {
     'tickets.tag.categoryRequired': 'The tag must belong to a system category.',
 
     'mail.template.notFound': 'That template does not exist.',
-    'mail.template.unknownKey': 'That is not one of the seventeen emails.',
+    'mail.template.unknownKey': 'That is not one of the eighteen emails.',
     'mail.language.unknown': 'That language does not exist.',
     'mail.subject.required': 'The subject cannot be empty.',
     'mail.body.required': 'The body cannot be empty.',

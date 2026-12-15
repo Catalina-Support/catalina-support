@@ -151,3 +151,42 @@ CREATE INDEX IF NOT EXISTS ticket_story_signatures_document_idx
 
 COMMENT ON TABLE ticket_story_signatures IS
     'PDF signatures for user stories. Revoked rows remain, with their comment and signed PDF.';
+
+-- Comment notices, version 2.0. The public template is new; the private template keeps its key
+-- and recipient logic, but now carries the comment text. Factory text changes are applied only
+-- where the current text still matches the previous factory text, so administrator customizations
+-- are preserved.
+INSERT INTO mail_templates (key, language, subject, body, default_subject, default_body) VALUES
+('ticket.commented', 'es',
+ 'Nuevo comentario en {{number}}',
+ '<p>{{author}} comentó en el ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Abrir el ticket</a></p>',
+ 'Nuevo comentario en {{number}}',
+ '<p>{{author}} comentó en el ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Abrir el ticket</a></p>'),
+('ticket.commented', 'en',
+ 'New comment on {{number}}',
+ '<p>{{author}} added a comment to ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Open the ticket</a></p>',
+ 'New comment on {{number}}',
+ '<p>{{author}} added a comment to ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Open the ticket</a></p>')
+ON CONFLICT (key, language) DO NOTHING;
+
+UPDATE mail_templates
+SET body = '<p>{{author}} añadió un comentario privado en el ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Abrir el ticket</a></p>',
+    updated_at = now()
+WHERE key = 'ticket.privateComment'
+  AND language = 'es'
+  AND body = '<p>{{author}} añadió un comentario privado en el ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><p><a href="{{link}}">Abrir el ticket</a></p>';
+
+UPDATE mail_templates
+SET body = '<p>{{author}} added a private comment to ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Open the ticket</a></p>',
+    updated_at = now()
+WHERE key = 'ticket.privateComment'
+  AND language = 'en'
+  AND body = '<p>{{author}} added a private comment to ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><p><a href="{{link}}">Open the ticket</a></p>';
+
+UPDATE mail_templates
+SET default_body = '<p>{{author}} añadió un comentario privado en el ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Abrir el ticket</a></p>'
+WHERE key = 'ticket.privateComment' AND language = 'es';
+
+UPDATE mail_templates
+SET default_body = '<p>{{author}} added a private comment to ticket <strong>{{number}}</strong>.</p><p>{{subject}}</p><div style="white-space: pre-line">{{comment}}</div><p><a href="{{link}}">Open the ticket</a></p>'
+WHERE key = 'ticket.privateComment' AND language = 'en';

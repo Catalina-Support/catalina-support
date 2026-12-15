@@ -206,7 +206,7 @@ siguen fuera y son opcionales.
   cuenta se crea, se vincula o se pone al día en el primer acceso. **La cuenta de fábrica entra
   siempre**, sea cual sea el método: es la puerta que permite volver a cambiarlo.
 - **`tickets` entero, backend y pantallas**: las tablas, la numeración sin carreras, el reparto
-  por turnos —configurable por tipo—, sus endpoints, los ocho avisos por correo y los permisos de los
+  por turnos —configurable por tipo—, sus endpoints, los avisos por correo y los permisos de los
   cuatro papeles, **y sus pantallas**: las listas —**Mis tickets**, **Tickets principales** y **Tickets
   internos**, más la bandeja del Administrador—, el alta, el detalle con la **vista doble**, el
   escalado y, desde 2.0, las **historias de usuario con PDF firmado y QR**. Son las segundas

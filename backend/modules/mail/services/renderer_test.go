@@ -108,3 +108,46 @@ func renderAll(key, subject, body string, data map[string]string) (string, strin
 	}
 	return renderedSubject, renderedBody, nil
 }
+
+func TestValidateCommentTemplatesAcceptTheCommentText(t *testing.T) {
+	body := "<p>{{author}}</p><p>{{subject}}</p><div>{{comment}}</div><p><a href=\"{{link}}\">{{number}}</a></p>"
+	if err := Validate("ticket.commented", "Nuevo comentario en {{number}}", body); err != nil {
+		t.Fatalf("ticket.commented debería aceptar sus marcadores: %v", err)
+	}
+	if err := Validate("ticket.privateComment", "Nuevo comentario privado en {{number}}", body); err != nil {
+		t.Fatalf("ticket.privateComment debería aceptar el comentario: %v", err)
+	}
+	if err := Validate("ticket.commented", "Nuevo comentario en {{number}}", "<p>{{name}}</p>"); err == nil {
+		t.Fatal("ticket.commented no tiene el marcador name y debería rechazarlo")
+	}
+}
+
+func TestRenderCommentBodyEscapesTheCommentAndKeepsBreaks(t *testing.T) {
+	_, body, err := renderAll("ticket.commented", "Nuevo comentario en {{number}}", "<div>{{comment}}</div>", map[string]string{
+		"number":  "DEV-2026-0001",
+		"subject": "Asunto",
+		"author":  "Ana",
+		"comment": "uno\n\n<b>dos</b>",
+		"link":    "https://example.test/tickets/DEV-2026-0001",
+	})
+	if err != nil {
+		t.Fatalf("no debería fallar: %v", err)
+	}
+	if strings.Contains(body, "<b>dos</b>") {
+		t.Fatalf("el comentario no se ha escapado: %s", body)
+	}
+	if !strings.Contains(body, "uno\n\n&lt;b&gt;dos&lt;/b&gt;") {
+		t.Fatalf("se esperaban el texto escapado y los saltos: %q", body)
+	}
+}
+
+func TestExampleDataCoversEveryMarkerOfTheCatalog(t *testing.T) {
+	for _, key := range Keys {
+		data := ExampleData(key, "https://example.test/tickets/ACME-2026-0042")
+		for _, marker := range markersFor[key] {
+			if _, there := data[marker.Name]; !there {
+				t.Errorf("ExampleData does not cover %s of %s", marker.Name, key)
+			}
+		}
+	}
+}

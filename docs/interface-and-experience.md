@@ -1215,11 +1215,11 @@ card.
 
 ### 16.4 Review of the language change
 
-The review presents the seventeen templates as a list of pending items. Opening one shows origin and
+The review presents the eighteen templates as a list of pending items. Opening one shows origin and
 draft side by side on PC and stacked on mobile, with subject, body and placeholders. If a custom
 destination already exists, it appears as a third version and the Administrator chooses to keep it, use the
 draft or combine them in the editor. It is not replaced silently. **Apply language** is only enabled
-when all twelve are valid; cancelling discards the drafts and returns to the persisted language.
+when all eighteen are valid; cancelling discards the drafts and returns to the persisted language.
 
 After confirming, the entire interface adopts the new language. Previous summaries are kept and
 remain visible in the language in which they were written. New ones and those requested again are

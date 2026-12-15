@@ -106,7 +106,9 @@ exists to ask for something: there are no reminders or deadlines.
 
 **The state does change by itself when the user writes**: a new requester comment on a main ticket
 in `en espera` moves it back to `en progreso` in the same transaction and records the requester as
-the history actor. No extra email is sent for that reactivation.
+the history actor. The new comment also sends the comment notice to the staff responsible for the
+ticket —Support, or Development on a Development ticket—; the automatic reactivation itself adds
+no separate email.
 
 ### 4.3 It cannot be resolved: it is escalated
 
@@ -157,11 +159,13 @@ what it passes on to the user.
 awaited is Development's business, and the user does not have to see the ticket as "escalated"
 forever.
 
-**Email**: **to Support**, "Development needs something in INT-ACME-2026-0042". It is the only notice that
-warns inward at level 2, and without it the ticket can sit waiting for someone who does not
-know it is their turn.
+**Email**: **to Support**, "Development needs something in INT-ACME-2026-0042". It is the state
+notice that warns inward at level 2: without it the ticket can sit waiting for someone who does not
+know it is their turn. Independent of the state, a new comment on the internal ticket notifies the
+other-side assignee and the internal observers.
 
-4. When Support replies, the internal one returns to `en progreso`.
+4. When Support replies, the internal one returns to `en progreso`; the reply also sends the
+   internal comment notice to Development.
 5. Development **resolves** the internal one, with a comment that explains what was done. That comment is
    read by Support, not the user: it lives in the internal ticket.
 

@@ -176,3 +176,27 @@ func TestVideoExtensions(t *testing.T) {
 		t.Fatalf("el svg debería descargarse siempre y se sirve como %q", disposicion)
 	}
 }
+
+func TestCommentTextForEmail(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"paragraphs", "<p>Hola</p><p>Mundo</p>", "Hola\n\nMundo"},
+		{"line break", "<p>Hola<br>Mundo</p>", "Hola\nMundo"},
+		{"list", "<ul><li>Uno</li><li>Dos</li></ul>", "- Uno\n- Dos"},
+		{"link text", `<p>Mira <a href="https://example.test">esto</a></p>`, "Mira esto"},
+		{"image ignored", `<p>Texto</p><img src="https://example.test/imagen.png">`, "Texto"},
+		{"empty", "<p></p>", ""},
+		{"entities", "<p>A &amp; B &lt; C</p>", "A & B < C"},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := CommentTextForEmail(test.body); got != test.want {
+				t.Fatalf("CommentTextForEmail(%q) = %q, se esperaba %q", test.body, got, test.want)
+			}
+		})
+	}
+}

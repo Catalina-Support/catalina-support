@@ -166,6 +166,7 @@ const (
 	// (docs/modules/tickets.md, section 5).
 	EmailTicketEtiquetado      = "ticket.mentioned"
 	EmailTicketPriorityCritica = "ticket.priorityCritical"
+	EmailTicketCommented       = "ticket.commented"
 	EmailCommentPrivate        = "ticket.privateComment"
 )
 

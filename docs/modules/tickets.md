@@ -1680,10 +1680,11 @@ empty and will later receive attachments. Editing or deleting comments, uploadin
 commenting as a watcher, Support, Development, or Administrator, and commenting on the internal ticket do not cause
 the transition. Nor is a main ticket changed that has already stopped being `en espera`.
 
-No additional email is sent for the automatic change: only the notices that
-already correspond to the comment are preserved. The HTTP contract remains the same and returns the comment; the
-screen rereads the detail through its normal flow to show the current state. The transition requests
-**Last action** again only once and does not change permissions, states, or routes.
+The new comment sends the comment notice described in section 38. That email is independent
+of the automatic change; the change itself adds no separate state-transition email. The HTTP
+contract remains the same and returns the comment; the screen rereads the detail through its
+normal flow to show the current state. The transition requests **Last action** again only once
+and does not change permissions, states, or routes.
 
 The tests against PostgreSQL cover the correct requester and the history actor, another
 identity, the comment without a body, the internal thread, and later editing. The transaction includes
@@ -1696,7 +1697,9 @@ flow does not incorporate any additional email call.
 The owner decided on 2026-10-20: a single transaction (1A), any new comment even if
 empty (2A), history attributed to the requester (3A), no additional email (4A), exact match
 with `requester_id` (5A), no transition when editing (6A), locking and concurrent rereading
-(7A), and HTTP contract unchanged (8A). No open decisions remain.
+(7A), and HTTP contract unchanged (8A). No open decisions remain. The email part of 4A was
+superseded by the 2026-12-15 comment-notification amendment in section 38; the state transaction
+itself still ends without an email call.
 
 ## 28. Operational data for reporting
 
@@ -1771,8 +1774,10 @@ or warning. Logical deletion preserves the current rules.
 
 Mentions work the same: they validate active technicians or developers, add watchers, and
 send their internal notice. In addition, a new private note notifies by email the assignee and the
-watchers of the main ticket, without duplicates and without sending it to the author. The email contains
-number, subject, author, and link; never body or attachments. The requester is not a recipient.
+watchers of the main ticket, without duplicates and without sending it to the author. The email
+contains number, subject, author, link and the plain text of the comment, with line breaks
+preserved; it never contains attachments. The requester is explicitly excluded from the recipient
+set, even if they appear as the assignee or a watcher.
 
 The User's search excludes private text; the authorized search of Support and Development does
 consider it. If the main ticket is escalated, its private notes remain only on the main ticket:
@@ -2094,6 +2099,10 @@ and is consumed only once; it is not passed through the URL.
 > server, QR stamps, document versions and administrator revocation. On 2026-12-15 the free-form
 > description became the `Como / Quiero / Porque` fields plus the singular acceptance criterion, and
 > the block moved to the right column below **What the ticket is about**.
+
+> **Version 2.0, comment notification amendment of 2026-12-15.** Adds `ticket.commented` and extends
+> `ticket.privateComment` with the comment text. Private comment notices explicitly exclude the
+> requester. Internal-ticket notices reach only the other-side assignee and internal observers.
 >
 > **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket no longer has its
 > own close: it ends in `resuelto`, and closing the main ticket sets `closed_at` on the internal one.
@@ -2624,6 +2633,60 @@ the English equivalent) and nothing about signatures.
   metrics for Development tickets.
 - `v2.0.sql` was reapplied in development after a verified backup; the isolated tests environment
   recreated the migration and applied the same version.
+
+
+## 38. Comment notifications (2.0)
+
+**Implemented and verified on 2026-12-15.**
+
+A new comment now sends an email notice. The new template is `ticket.commented`; a private comment
+keeps `ticket.privateComment`, extended to include the comment text. The email carries the comment
+as escaped plain text, preserving line breaks, and never carries attachments. When the comment has
+no text (an attachment-only comment), the comment block shows a localized "Sin texto" / "No text"
+fallback.
+
+### 38.1 Recipients
+
+- **Public comment on a main ticket.** It notifies the requester (unless the requester is the
+  author), the responsible staff and the main observers. Responsible staff is the active main
+  assignee; if there is no active assignee, it is the active Support team for an Incident or the
+  active Development team for a Development ticket. The author, inactive accounts and duplicate
+  addresses are excluded.
+- **Private comment on a main ticket.** It uses the private template and notifies the active
+  assignee and the main observers, excluding the author and the requester by explicit account ID.
+  The requester never receives a private comment notice, even if they appear in the assignee or
+  observer sets. The public comment notice is not sent.
+- **Public comment on an internal ticket.** It notifies only the assignee on the other side and
+  the internal observers; it never expands to a whole team. A Support author notifies the active
+  internal assignee (Development); a Development author notifies the active main assignee
+  (Support); an Administrator notifies both. If the other-side assignee is missing or inactive,
+  only the internal observers receive it. The internal creator is included only when they are the
+  assignee or an observer.
+- **Mentions.** `ticket.mentioned` remains a separate notice; the comment notice can also reach a
+  mentioned account, exactly as the private comment notice can coexist with a mention.
+
+The author is always excluded, duplicates are removed by account, and inactive accounts do not
+receive mail. A comment added as part of a state movement does not send this notice: the state
+movement has its own notice. Editing or deleting a comment sends none. A closed ticket rejects the
+comment and sends none.
+
+### 38.2 Template and delivery
+
+`ticket.commented` has the markers `number`, `subject`, `author`, `comment` and `link`; `comment`,
+`number` and `link` are essential. The private template gains the same `comment` marker. The
+comment is passed as plain text; the mail renderer escapes it. The default bodies use a
+`white-space: pre-line` block so the line breaks stay visible. The email uses the global language
+and the public ticket address. Delivery is asynchronous; a mail failure does not undo the comment,
+and a missing mailer in tests sends nothing.
+
+The new template raises the catalog to eighteen keys and thirty-six rows. The migration
+`v2.0.sql` adds the two `ticket.commented` rows and updates the factory text of
+`ticket.privateComment`; it does not overwrite an administrator's customized text.
+
+**Verification, 2026-12-15.** The full backend suite and `go vet` passed; the 331 frontend tests,
+the production frontend build and the Playwright scenarios for the new comment notifications, the
+private comment notice and the mail editor passed. `v2.0.sql` was reapplied in development and in
+the isolated tests environment after a verified backup.
 
 > **Version 2.0, implemented on 2026-12-12 and extended on 2026-12-14 and 2026-12-15.** The board
 > module, its internal support in tickets, user stories, signed PDFs, QR stamps, the structured

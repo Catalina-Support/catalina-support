@@ -394,6 +394,7 @@ func ExampleData(key, link string) map[string]string {
 		"priority":  "Alta",
 		"remaining": "2 horas",
 		"author":    "Ana Pérez",
+		"comment":   "¿Puedes revisar esto, por favor?",
 	}
 }
 

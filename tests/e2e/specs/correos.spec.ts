@@ -56,8 +56,8 @@ test.describe('The email editor', () => {
     await page.getByRole('link', { name: 'Editar los correos' }).click();
     await expect(page).toHaveURL(/\/mail$/);
 
-    // The **seventeen** emails, including the private comments template, in the active language.
-    await expect(page.getByRole('navigation', { name: 'Qué correo' }).getByRole('button')).toHaveCount(17);
+    // The **eighteen** emails, including both comment templates, in the active language.
+    await expect(page.getByRole('navigation', { name: 'Qué correo' }).getByRole('button')).toHaveCount(18);
 
     const texto = marca();
     const asunto = `Aviso de prueba ${texto}: {{number}}`;

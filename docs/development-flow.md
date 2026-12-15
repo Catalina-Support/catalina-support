@@ -51,6 +51,10 @@ Closing does not have an internal-pending guard because there is no internal tic
 - Development can assign a Development technician, move states, resolve, close and reopen. The Administrator can do the same and also create tickets.
 - Only Development closes or reopens the ticket. When Development is waiting for an answer, a new
   requester comment moves the ticket back to `en progreso`.
+- A new public comment sends the comment notice: a requester comment notifies the assigned
+  Development technician (or the active Development team when there is no active assignee) and the
+  main observers; a staff comment notifies the requester and the responsible staff. A private note
+  uses the private notice and never reaches the requester.
 
 ## 5. Reclassification
 

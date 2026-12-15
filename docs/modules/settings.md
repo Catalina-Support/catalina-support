@@ -759,20 +759,20 @@ and `POST /api/mail/language/*` no longer exist. Settings shows the language as 
 mail editor has one version per template. The historical paragraphs below describe the superseded
 behaviour and are kept only as decision memory.
 
-`settings` coordinates, but does not translate templates. It asks `mail` for drafts of the seventeen templates
+`settings` coordinates, but does not translate templates. It asks `mail` for drafts of the eighteen templates
 starting from the currently active version. `mail` protects HTML and placeholders, `ai` translates only the text
 and `mail` validates that no new placeholders appear and existing ones are not altered. If the destination was not
 customized, the screen compares source and draft. If it already had changes, it shows three
 versions: active source, AI draft and existing customized destination. The Administrator chooses
 one, or combines and corrects the text; it is never silently overwritten.
 
-On confirmation, a transaction saves the seventeen destinations and the global language. If a translation is missing,
+On confirmation, a transaction saves the eighteen destinations and the global language. If a translation is missing,
 a placeholder changed or any write fails, nothing changes. Existing summaries are not part of
 this operation: they are preserved and remain visible with their source language; only new ones or
 those requested again use the new global language.
 
 With an external provider, the screen asks for financial confirmation exclusively to translate the
-templates. If it is rejected, it does not call the provider and allows manually editing the seventeen destinations; manual
+templates. If it is rejected, it does not call the provider and allows manually editing the eighteen destinations; manual
 editing is always available. With a local engine or own server it generates drafts without that
 financial confirmation.
 

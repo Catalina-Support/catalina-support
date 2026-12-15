@@ -78,10 +78,19 @@ var markersFor = map[string][]Marker{
 		{Name: "priority"},
 		{Name: "link", Essential: true},
 	},
+	// Public comment notice and its private counterpart both carry the comment text.
+	"ticket.commented": {
+		{Name: "number", Essential: true},
+		{Name: "subject"},
+		{Name: "author"},
+		{Name: "comment", Essential: true},
+		{Name: "link", Essential: true},
+	},
 	"ticket.privateComment": {
 		{Name: "number", Essential: true},
 		{Name: "subject"},
 		{Name: "author"},
+		{Name: "comment", Essential: true},
 		{Name: "link", Essential: true},
 	},
 	"ticket.slaNotice1": {
@@ -129,7 +138,7 @@ var markersFor = map[string][]Marker{
 // Languages are the languages in which each template exists.
 var Languages = []string{"es", "en"}
 
-// Keys are the seventeen keys, in the order shown in the editor.
+// Keys are the eighteen keys, in the order shown in the editor.
 var Keys = []string{
 	"ticket.created",
 	"ticket.escalated",
@@ -141,6 +150,7 @@ var Keys = []string{
 	"ticket.mentioned",
 	"ticket.priorityCritical",
 	"ticket.privateComment",
+	"ticket.commented",
 	"ticket.slaNotice1",
 	"ticket.slaNotice2",
 	"ticket.slaExpired",

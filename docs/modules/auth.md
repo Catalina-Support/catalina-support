@@ -396,7 +396,7 @@ noticed the next day:
 **`auth` does not send emails: it asks `mail` for them**, which is where the texts live. Here it only says
 when they are requested and what they carry; the text, the placeholders and the sending belong to `docs/modules/mail.md`.
 
-Three, and no more. They are **something different from the seven ticket notices**
+Three, and no more. They are **something different from the ticket notices**
 (`docs/purpose-and-scope.md`):
 
 | Email | When | Link expiry |

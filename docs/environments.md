@@ -1462,7 +1462,7 @@ manual production backup, `update.sh`, health and sign-in check.
 
 ## 29. Version 2.0, the Kanban board and user-story evidence
 
-> **As-built on 2026-12-12; extended on 2026-12-14.**
+> **As-built on 2026-12-12; extended on 2026-12-14 and 2026-12-15.**
 
 Version **2.0** adds the Kanban board, user stories and their signed PDF evidence, and keeps the
 production fixes from 1.3 and 1.4. The story tables are additive; no existing table or column
@@ -1472,6 +1472,9 @@ changes.
   DESC)` and `internal_tickets (state, updated_at DESC)`, plus three tables for stories:
   `ticket_stories`, `ticket_story_documents` and `ticket_story_signatures`. The normal migration
   runner records the version in `schema_migrations`.
+- The same `v2.0.sql` adds the `ticket.commented` mail template in Spanish and English and updates
+  the factory text of `ticket.privateComment` to include the comment. Existing customized mail
+  templates are not overwritten.
 - The migration runner creates and verifies the pre-migration backup before applying `v2.0.sql`; the
   script is idempotent and can be repeated while `Development=true`.
 - The backend constant `shared/version` reads `2.0`. The brand and the sign-out row show `v2.0` in

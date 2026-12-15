@@ -65,7 +65,27 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 		return Comment{}, err
 	}
 
-	destination, convertido, err := s.destinationOf(main, isInternal, actor)
+	// The internal ticket is read once and reused for closure, destination and the comment
+	// notice. The main ticket's destination needs no internal row.
+	var internal repositories.InternalTicket
+	if isInternal {
+		var there bool
+		internal, there, err = s.tickets.InternalByTicket(main.ID)
+		if err != nil {
+			return Comment{}, err
+		}
+		if !there {
+			return Comment{}, ErrTicketNotFound
+		}
+	}
+
+	var destination repositories.Destination
+	var convertido Ticket
+	if isInternal {
+		destination, convertido, err = s.destinationOfInternal(main, internal, actor)
+	} else {
+		destination, convertido, err = s.destinationOf(main, false, actor)
+	}
 	if err != nil {
 		return Comment{}, err
 	}
@@ -88,14 +108,8 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 	}
 
 	// The internal ticket's closure is shared: it marks `closed_at` when the main ticket is closed.
-	if isInternal {
-		internal, _, err := s.tickets.InternalByTicket(main.ID)
-		if err != nil {
-			return Comment{}, err
-		}
-		if internal.ClosedAt != nil {
-			return Comment{}, ErrClosed
-		}
+	if isInternal && internal.ClosedAt != nil {
+		return Comment{}, ErrClosed
 	}
 
 	// **The mention is valid in any ticket body** (docs/modules/tickets.md, decision 58): the
@@ -115,10 +129,14 @@ func (s *Service) CommentWithVisibility(number, body, visibility string, actor a
 		return Comment{}, err
 	}
 
-	// Whoever was just tagged receives their notice, **once per person** and without anyone's text.
+	// Whoever was just tagged receives their notice, **once per person**. The general comment
+	// notice carries the comment text and never its attachments; the private notice is staff-only
+	// and explicitly excludes the requester.
 	s.notifyTagged(number, main.Subject, menciones)
 	if visibility == VisibilityPrivate {
-		s.avisarCommentPrivate(main, actor)
+		s.avisarCommentPrivate(main, actor, text)
+	} else {
+		s.avisarCommentPublic(main, internal, isInternal, actor, text)
 	}
 
 	// Commenting changes the last thing that happened, so **the last action is rewritten**
@@ -415,18 +433,7 @@ func (s *Service) destinationOf(main repositories.Ticket, isInternal bool, actor
 			return repositories.Destination{}, Ticket{}, err
 		}
 
-		if actor.Role == auth.RoleUser {
-			return repositories.Destination{}, Ticket{}, ErrTicketNotFound
-		}
-
-		byID, err := s.accounts.ByIDs([]int64{main.RequesterID, main.CreatedByID, internal.CreatedByID})
-		if err != nil {
-			return repositories.Destination{}, Ticket{}, err
-		}
-
-		// The category and tags are not needed to decide a permission: here only who
-		// it is and whose ticket it is are checked (`canView` and `canComment`), so they are not read.
-		return repositories.DestinationOfInternal(internal.ID), s.toTicketInternal(internal, main, byID, nil, nil, nil), nil
+		return s.destinationOfInternal(main, internal, actor)
 	}
 
 	byID, err := s.accounts.ByIDs([]int64{main.RequesterID, main.CreatedByID})
@@ -441,6 +448,23 @@ func (s *Service) destinationOf(main repositories.Ticket, isInternal bool, actor
 	}
 
 	return repositories.DestinationOfMain(main.ID), convertido, nil
+}
+
+// destinationOfInternal builds the internal destination and permission view from an internal
+// ticket already loaded by the caller. It keeps the same permission checks as destinationOf.
+func (s *Service) destinationOfInternal(main repositories.Ticket, internal repositories.InternalTicket, actor auth.Identity) (repositories.Destination, Ticket, error) {
+	if actor.Role == auth.RoleUser {
+		return repositories.Destination{}, Ticket{}, ErrTicketNotFound
+	}
+
+	byID, err := s.accounts.ByIDs([]int64{main.RequesterID, main.CreatedByID, internal.CreatedByID})
+	if err != nil {
+		return repositories.Destination{}, Ticket{}, err
+	}
+
+	// The category and tags are not needed to decide a permission: here only who
+	// it is and whose ticket it is are checked (`canView` and `canComment`), so they are not read.
+	return repositories.DestinationOfInternal(internal.ID), s.toTicketInternal(internal, main, byID, nil, nil, nil), nil
 }
 
 // destinationByTicket builds the destination from the main ticket and whether it is its internal one.

@@ -2842,9 +2842,14 @@ test.describe('Public and private comments', () => {
     await expect(page.locator('.cuerpo-con-adjuntos').filter({ hasText: 'Nota interna: no se le puede contar esto al usuario.' }).last()).toBeVisible();
     await expect(page.locator('span').filter({ hasText: 'Privado' }).first()).toBeVisible();
 
-    // The private email reaches the other Support person, without the private text in the body.
+    // The private email reaches the other Support person with the private text, and not the requester.
     const correoPrivado = await esperarMensaje(request, otroSoporte.email, `Nuevo comentario privado en ${numero}`);
-    expect(correoPrivado).not.toContain('Nota interna: no se le puede contar esto al usuario.');
+    expect(correoPrivado).toContain('Nota interna: no se le puede contar esto al usuario.');
+    const buzon = await request.get(`${BUZON}/api/v1/messages?limit=50`);
+    const mensajes = (await buzon.json()) as { messages: { Subject: string; To: { Address: string }[] }[] };
+    const privado = mensajes.messages.find((mensaje) => mensaje.Subject === `Nuevo comentario privado en ${numero}`);
+    expect(privado, 'el aviso privado tiene que estar en el buzón').toBeTruthy();
+    expect(privado!.To.map((destino) => destino.Address)).toEqual([otroSoporte.email]);
 
     // The user's detail does not receive the private body nor paint it.
     await entrarComo(page, ana.email);

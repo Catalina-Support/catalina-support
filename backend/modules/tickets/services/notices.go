@@ -7,7 +7,7 @@ import (
 	"catalina-support/backend/shared/auth"
 )
 
-// The eight email notices (docs/incident-flow.md and docs/purpose-and-scope.md, section 5).
+// The ticket email notices (docs/incident-flow.md and docs/purpose-and-scope.md, section 5).
 //
 // **Email is a notice, not the action**: if a notice does not go out, what the flow records has already happened.
 // That is why they all run in the background and none can bring down the action that triggers them
@@ -173,6 +173,10 @@ func (s *Service) avisarTOSupport(template, number string, main repositories.Tic
 // also be an observer, and cannot receive the same
 // email twice (docs/modules/tickets.md, decision 61).
 func (s *Service) avisarPersonal(template string, data map[string]string, people []auth.Account) {
+	if s.mailer == nil {
+		return
+	}
+
 	addresses := []string{}
 	visto := map[int64]bool{}
 
@@ -191,9 +195,14 @@ func (s *Service) avisarPersonal(template string, data map[string]string, people
 	}
 }
 
-// avisarCommentPrivate notifies only the staff already following the main ticket. The requester and the
-// author are left out, and the email does not contain the body nor mention attachments.
-func (s *Service) avisarCommentPrivate(main repositories.Ticket, actor auth.Identity) {
+// avisarCommentPrivate notifies the staff following the main ticket. The requester and the author
+// are explicitly left out, even if either appears in the assignee or observer sets. The email
+// carries the comment text but never attachments.
+func (s *Service) avisarCommentPrivate(main repositories.Ticket, actor auth.Identity, body string) {
+	if s.mailer == nil {
+		return
+	}
+
 	people := s.observersOf(repositories.DestinationOfMain(main.ID))
 	if main.AssigneeID != nil {
 		if responsable, err := s.accounts.ByID(*main.AssigneeID); err == nil {
@@ -203,16 +212,117 @@ func (s *Service) avisarCommentPrivate(main repositories.Ticket, actor auth.Iden
 
 	recipients := make([]auth.Account, 0, len(people))
 	for _, person := range people {
+		if person.ID != actor.ID && person.ID != main.RequesterID {
+			recipients = append(recipients, person)
+		}
+	}
+	s.avisarPersonal(EmailCommentPrivate, s.commentNoticeData(main.Number, main.Subject, actor, body), recipients)
+}
+
+// avisarCommentPublic notifies the counterpart of a new public comment. On a main ticket it
+// reaches the requester and the responsible staff plus observers; on an internal ticket it
+// reaches only the other-side assignee and the internal observers. There is no team fallback
+// for internal comments. The author and duplicate accounts are removed by avisarPersonal.
+func (s *Service) avisarCommentPublic(main repositories.Ticket, internal repositories.InternalTicket, isInternal bool, actor auth.Identity, body string) {
+	if s.mailer == nil {
+		return
+	}
+
+	number := main.Number
+	people := []auth.Account{}
+
+	if isInternal {
+		number = internal.Number
+		people = append(people, s.internalCommentAssignees(main, internal, actor)...)
+		people = append(people, s.observersOf(repositories.DestinationOfInternal(internal.ID))...)
+	} else {
+		if requester, err := s.accounts.ByID(main.RequesterID); err == nil {
+			people = append(people, requester)
+		} else {
+			logs.LogWarning("no se ha podido avisar del comentario del ticket " + number + ": su solicitante no está")
+		}
+		people = append(people, s.commentResponsibleStaff(main)...)
+		people = append(people, s.observersOf(repositories.DestinationOfMain(main.ID))...)
+	}
+
+	recipients := make([]auth.Account, 0, len(people))
+	for _, person := range people {
 		if person.ID != actor.ID {
 			recipients = append(recipients, person)
 		}
 	}
-	s.avisarPersonal(EmailCommentPrivate, map[string]string{
-		"number":  main.Number,
-		"subject": main.Subject,
+	s.avisarPersonal(EmailTicketCommented, s.commentNoticeData(number, main.Subject, actor, body), recipients)
+}
+
+// commentResponsibleStaff returns the active assignee or, when there is none, the active team
+// of the main ticket's flow. That team fallback is only for main tickets.
+func (s *Service) commentResponsibleStaff(main repositories.Ticket) []auth.Account {
+	if main.AssigneeID != nil {
+		if person, err := s.accounts.ByID(*main.AssigneeID); err == nil && person.IsActive {
+			return []auth.Account{person}
+		} else if err != nil {
+			logs.LogWarning("no se ha podido leer al responsable del ticket " + main.Number + ": " + err.Error())
+		}
+	}
+
+	role := auth.RoleSupport
+	if main.RequestType == "development" {
+		role = auth.RoleDevelopment
+	}
+	team, err := s.accounts.ActiveByRole(role)
+	if err != nil {
+		logs.LogWarning("no se ha podido leer al equipo para avisar del comentario del ticket " + main.Number + ": " + err.Error())
+		return nil
+	}
+	return team
+}
+
+// internalCommentAssignees returns only the other-side assignee for an internal comment.
+// It never expands to a team and never adds the internal creator unless that person is the
+// assignee or an observer.
+func (s *Service) internalCommentAssignees(main repositories.Ticket, internal repositories.InternalTicket, actor auth.Identity) []auth.Account {
+	var ids []*int64
+	switch actor.Role {
+	case auth.RoleSupport:
+		ids = []*int64{internal.AssigneeID}
+	case auth.RoleDevelopment:
+		ids = []*int64{main.AssigneeID}
+	case auth.RoleAdministrator:
+		ids = []*int64{internal.AssigneeID, main.AssigneeID}
+	}
+
+	people := make([]auth.Account, 0, len(ids))
+	for _, id := range ids {
+		if id == nil {
+			continue
+		}
+		person, err := s.accounts.ByID(*id)
+		if err != nil {
+			logs.LogWarning("no se ha podido leer al asignado para avisar del comentario interno: " + err.Error())
+			continue
+		}
+		people = append(people, person)
+	}
+	return people
+}
+
+// commentNoticeData builds the markers shared by the public and private comment templates.
+func (s *Service) commentNoticeData(number, subject string, actor auth.Identity, body string) map[string]string {
+	comment := CommentTextForEmail(body)
+	if comment == "" {
+		comment = "(sin texto)"
+		if s.languageGlobal() == "en" {
+			comment = "(no text)"
+		}
+	}
+
+	return map[string]string{
+		"number":  number,
+		"subject": subject,
 		"author":  actor.FullName(),
-		"link":    s.enlaceOfTicket(main.Number),
-	}, recipients)
+		"comment": comment,
+		"link":    s.enlaceOfTicket(number),
+	}
 }
 
 func (s *Service) languageGlobal() string {

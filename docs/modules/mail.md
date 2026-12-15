@@ -2,7 +2,7 @@
 
 ## 1. Scope of this document
 
-It tells **how the `mail` module is built**: the template table, the markers, the seventeen
+It tells **how the `mail` module is built**: the template table, the markers, the eighteen
 default emails with their texts, the sending, the endpoints and the editor of the Settings
 screen.
 
@@ -21,7 +21,7 @@ a technical message to the ephemeral address written to also check the sender, t
 SMTP content (§17).
 
 **Amended 2026-12-02:** a sealed installation has one active language. The mail table keeps
-seventeen active rows (one per key); the `language` column remains only as an internal transition
+eighteen active rows (one per key); the `language` column remains only as an internal transition
 detail. `GET /api/mail/templates` returns one row per key, the editor has one column, and the
 `POST /api/mail/language/*` routes were removed. The setup keeps the chosen language version and
 deletes the other; the migration does the same for an already sealed installation.
@@ -37,7 +37,7 @@ tickets: **it receives a template, a language, some recipients and some data, an
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | `bigserial` | |
-| `key` | `text` | Which of the seventeen emails: `ticket.created`, `auth.recovery`… |
+| `key` | `text` | Which of the eighteen emails: `ticket.created`, `auth.recovery`… |
 | `language` | `text` | Internal transition value; after setup only the installation language remains |
 | `subject` | `text` | The current subject, with its markers |
 | `body` | `text` | The current **HTML** of the body, with its markers |
@@ -46,10 +46,10 @@ tickets: **it receives a template, a language, some recipients and some data, an
 | `updated_at` | `timestamptz` | When it was last edited |
 | `updated_by_id` | `bigint` | Who edited it. Null while the factory text remains, and also when the factory account `admin` edits it, which is not in the accounts table |
 
-**Unique per (`key`, `language`)**: seventeen active rows after setup, one per email, in the
+**Unique per (`key`, `language`)**: eighteen active rows after setup, one per email, in the
 installation language. Before sealing, the factory seed keeps both languages temporarily.
 
-- **The thirty-four texts are seeded in the migration**, with `INSERT ... ON CONFLICT DO NOTHING`. That
+- **The thirty-six texts are seeded in the migration**, with `INSERT ... ON CONFLICT DO NOTHING`. That
   matters: being idempotent, **reapplying the migration does not overwrite what an administrator has
   edited**. If a factory text ever has to be changed, it will be with a new migration that says
   so, not by rewriting the seed.
@@ -84,7 +84,7 @@ They are written with double braces and in lowercase: `{{numero}}`, `{{enlace}}`
   `PUBLIC_APP_URL` remains **as a fallback**, never with a host written in the text: the same
   text has to work in development and in production.
 
-## 5. The seventeen default emails
+## 5. The eighteen default emails
 
 These are the texts that are seeded. **They are reviewed here, which is where they can be corrected without touching
 code.**
@@ -268,7 +268,7 @@ context than its own key:
 | Key | When | Code |
 | --- | --- | --- |
 | `mail.template.notFound` | The template (key + language) is not in the table | **404** |
-| `mail.template.unknownKey` | That key is not any of the seventeen emails | **404** |
+| `mail.template.unknownKey` | That key is not any of the eighteen emails | **404** |
 | `mail.language.unknown` | The language is not `es` or `en` | **404** |
 | `mail.subject.required` | The subject is empty | **422** |
 | `mail.body.required` | The body is empty | **422** |
@@ -431,18 +431,39 @@ restorable and previewable catalog as the other eleven. After adding the private
 thirty-four rows; the backend and end-to-end tests checked a single message even if the ticket goes down and back to
 critical.
 
-## 15. Private comment notice
+## 15. Comment notices (2.0)
 
-The catalog adds a thirteenth editable key in the two global languages to notify a
-new private note on the main ticket. The recipients are the assignee and the current technical
-watchers, active and without duplicates; the author is excluded even if they belong to those sets. The
-requester is never a recipient.
+The catalog has two comment templates. `ticket.commented` is the public comment notice and
+`ticket.privateComment` is the private one. Both include the comment text as escaped plain text,
+preserve line breaks, and never include attachments. A comment with no text shows the localized
+fallback "Sin texto" / "No text" in the comment block.
 
-The email contains number, subject, author name and link to the main ticket. It does not contain body,
-fragments, mentions or attachments. It uses the public address and the same rules of send, preview,
-restoration and test as the current catalog. A mention also keeps its specific notice,
-but the deduplication of the private notice avoids two copies of this new template for the same account.
-A mail failure does not revert the comment.
+### 15.1 Public comment notice
+
+`ticket.commented` has the markers `number`, `subject`, `author`, `comment` and `link`; `comment`,
+`number` and `link` are essential. A public comment on a main ticket notifies the requester (unless
+the requester is the author), the responsible staff and the main observers. Responsible staff is
+the active main assignee, or the active Support/Development team when there is no active assignee.
+
+On a main ticket, a staff author notifies the requester and the responsible staff; the author,
+inactive accounts and duplicate addresses are excluded. On an internal ticket, a Support author
+notifies the active internal assignee, a Development author notifies the active main assignee, and
+an Administrator notifies both; internal observers are added, there is no fallback to a whole team,
+and the requester is not a recipient. The email uses the global language, the public address, and
+the same send, preview, restoration and test rules as the catalog. A mail failure does not revert
+the comment.
+
+### 15.2 Private comment notice
+
+The private notice is sent only for a new private note on the main ticket. The recipients are the
+active assignee and the current technical watchers, without duplicates. The author is excluded even
+if they belong to those sets, and the requester is explicitly excluded by account ID, even if they
+appear as assignee or watcher. The public comment template is not sent for a private comment.
+
+The email contains number, subject, author name, link and the comment text. It never contains
+attachments. A mention also keeps its specific notice; the private notice still deduplicates its
+own recipients. The template was extended with the `comment` marker in version 2.0, and the
+migration updates its factory text without overwriting an administrator's customized text.
 
 ## 16. SMTP modes and controlled unencrypted authentication
 
@@ -544,7 +565,12 @@ bounded technical logs.
 ## Document control
 
 > **State:** as-built
-> **Last updated:** 2026-11-03
+> **Last updated:** 2026-12-15
+>
+> **Version 2.0 amendment, 2026-12-15.** Adds the eighteenth template, `ticket.commented`, and extends
+> `ticket.privateComment` with the comment text. The catalog has thirty-six rows. Private comment
+> notices explicitly exclude the requester; internal-ticket notices reach only the other-side
+> assignee and internal observers.
 >
 > **QA correction, 2026-11-03.** The editor said «Los diez correos» even though there were seventeen, and the
 > `auth.accountCreated` template appeared as a raw key because it had no label. The texts are corrected

@@ -61,7 +61,7 @@ export const ES = {
       'El idioma de toda la instalación: interfaz, fechas, correos y textos generados por IA.',
     traduccionTitulo: 'Revisar el cambio de idioma',
     traduccionAyuda:
-      'Revisa y corrige las diecisiete plantillas antes de aplicar el idioma a toda la instalación.',
+      'Revisa y corrige las dieciocho plantillas antes de aplicar el idioma a toda la instalación.',
     traduccionCosto:
       'El proveedor externo puede cobrar 22 solicitudes: estimación conservadora de 12 000 tokens de entrada y 8 000 de salida. Puedes aceptarlo o editar las plantillas manualmente.',
     traducirConfirmando: 'Aceptar costo y traducir',
@@ -72,7 +72,7 @@ export const ES = {
     aplicarIdioma: 'Aplicar idioma',
     correos: 'Los correos',
     correosAyuda:
-      'Los diecisiete correos que manda la aplicación, en el idioma de la instalación, se editan en su propia pantalla: es del módulo de correo, y aquí sólo se llega a ella.',
+      'Los dieciocho correos que manda la aplicación, en el idioma de la instalación, se editan en su propia pantalla: es del módulo de correo, y aquí sólo se llega a ella.',
     editarCorreos: 'Editar los correos',
     region: 'Región horaria',
     regionAyuda:
@@ -711,7 +711,7 @@ export const ES = {
     sinResultados: 'No hay correos que coincidan.',
     titulo: 'Los correos',
     descripcion:
-      'Los diecisiete correos que manda la aplicación, en el idioma de la instalación. El texto es la voz de la institución, y lo cambia quien manda.',
+      'Los dieciocho correos que manda la aplicación, en el idioma de la instalación. El texto es la voz de la institución, y lo cambia quien manda.',
     queCorreo: 'Qué correo',
     editado: 'Este correo tiene tu texto, no el de fábrica.',
     deFabrica: 'Este correo lleva el texto de fábrica.',
@@ -749,7 +749,7 @@ export const ES = {
     cargando: 'Cargando los correos…',
   },
 
-  // The seventeen emails, as named on the screen. It is a section of its own because the text type
+  // The eighteen emails, as named on the screen. It is a section of its own because the text type
   // allows only one level of keys.
   plantillas: {
     'auth.accountCreated': 'Alta de una cuenta desde un ticket',
@@ -763,6 +763,7 @@ export const ES = {
     'ticket.mentioned': 'Te han etiquetado en un ticket',
     'ticket.priorityCritical': 'Prioridad crítica, a Soporte',
     'ticket.privateComment': 'Comentario privado para el equipo',
+    'ticket.commented': 'Nuevo comentario en un ticket',
     'ticket.slaNotice1': 'SLA próximo a vencer, al responsable',
     'ticket.slaNotice2': 'SLA próximo a vencer, al equipo',
     'ticket.slaExpired': 'SLA caducado, al equipo',
@@ -1460,11 +1461,11 @@ export const ES = {
     'ai.invalid': 'El motor de resúmenes contestó algo que no se entiende.',
     'mail.translation.costConfirmationRequired':
       'Confirma el posible costo del proveedor o edita las plantillas manualmente.',
-    'mail.translation.incomplete': 'Revisa las diecisiete plantillas antes de aplicar el idioma.',
+    'mail.translation.incomplete': 'Revisa las dieciocho plantillas antes de aplicar el idioma.',
     'mail.translation.protectedChanged':
       'La traducción alteró el HTML o un marcador. Corrige esa plantilla manualmente.',
     'settings.language.reviewRequired':
-      'Revisa las diecisiete plantillas antes de aplicar el idioma.',
+      'Revisa las dieciocho plantillas antes de aplicar el idioma.',
     'settings.language.locked':
       'El idioma se fija al completar la instalación y no se puede cambiar.',
     'tickets.mention.notAllowed': 'No puedes etiquetar a nadie en este ticket.',
@@ -1677,7 +1678,7 @@ export const ES = {
     'tickets.tag.categoryRequired': 'La etiqueta debe pertenecer a una categoría de sistema.',
 
     'mail.template.notFound': 'Esa plantilla no existe.',
-    'mail.template.unknownKey': 'Ese correo no es ninguno de los diecisiete.',
+    'mail.template.unknownKey': 'Ese correo no es ninguno de los dieciocho.',
     'mail.language.unknown': 'Ese idioma no existe.',
     'mail.subject.required': 'El asunto no puede estar vacío.',
     'mail.body.required': 'El cuerpo no puede estar vacío.',
