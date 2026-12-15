@@ -43,6 +43,7 @@ export interface KanbanCard {
   readonly sla?: KanbanSla;
   readonly updatedAt: string;
   readonly moves: readonly KanbanMove[];
+  readonly storyProgress?: { readonly done: number; readonly total: number };
 }
 
 export interface KanbanColumn {

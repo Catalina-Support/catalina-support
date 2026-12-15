@@ -125,6 +125,12 @@
 
                 <p class="mt-2 line-clamp-3 text-sm font-medium text-texto">{{ card.subject }}</p>
 
+                @if (card.storyProgress; as progress) {
+                  <p class="mt-2 text-xs text-apagado">
+                    {{ progress.done }}/{{ progress.total }} {{ t().stories }}
+                  </p>
+                }
+
                 @if (card.tags.length) {
                   <div class="mt-2 flex flex-wrap gap-1">
                     @for (tag of card.tags; track tag) {

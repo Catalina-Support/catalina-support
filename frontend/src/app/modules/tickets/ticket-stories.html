@@ -1,0 +1,429 @@
+@if (isDevelopment(ticket())) {
+  <section class="flex flex-col gap-3 rounded-lg border border-borde bg-superficie p-4" data-historias>
+    <div class="flex flex-wrap items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <h3 class="text-sm font-semibold text-texto">{{ t().tickets.historias }}</h3>
+        <p class="text-xs text-apagado">{{ t().tickets.historiasAyuda }}</p>
+      </div>
+
+      @if (canCreate()) {
+        <app-button
+          class="shrink-0"
+          [text]="t().tickets.nuevaHistoria"
+          [disabled]="working()"
+          (clicked)="openCreate()"
+        />
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="text-sm text-apagado">{{ t().tickets.cargandoHistorias }}</p>
+    } @else if (loadError()) {
+      <p class="text-sm text-peligro" role="alert">{{ loadError() }}</p>
+    } @else if (!stories().length) {
+      <p class="text-sm text-apagado">{{ t().tickets.sinHistorias }}</p>
+    } @else {
+      <div class="flex flex-col gap-3">
+        @for (story of stories(); track story.id) {
+          <article
+            class="flex flex-col gap-3 rounded-lg border border-borde bg-superficie-suave p-3"
+            [attr.data-historia]="story.id"
+          >
+            <div class="flex flex-wrap items-start gap-2">
+              <label class="flex min-h-9 items-center gap-2 text-sm text-texto">
+                <input
+                  type="checkbox"
+                  [checked]="story.done"
+                  [disabled]="!story.capabilities.canToggleDone || working()"
+                  (change)="toggleDone(story, $any($event.target).checked)"
+                />
+                {{ story.done ? t().tickets.historiaHecha : t().tickets.historiaNoHecha }}
+              </label>
+
+              <h4 class="min-w-0 flex-1 text-sm font-semibold text-texto">{{ story.title }}</h4>
+
+              @if (story.locked) {
+                <span
+                  class="rounded border border-borde-fuerte bg-superficie px-2 py-0.5 text-xs font-medium text-texto"
+                >
+                  {{ t().tickets.historiaBloqueada }}
+                </span>
+              }
+            </div>
+
+            <p class="text-xs text-apagado">
+              {{ t().tickets.historiaVersion }} v{{ story.currentDocumentVersion || 0 }} · {{ when(story.updatedAt) }}
+            </p>
+
+            @if (story.description) {
+              <div>
+                <p class="text-xs font-medium text-apagado">{{ t().tickets.historiaDescripcion }}</p>
+                <p class="whitespace-pre-line text-sm text-texto">{{ story.description }}</p>
+              </div>
+            }
+
+            @if (story.acceptanceCriteria) {
+              <div>
+                <p class="text-xs font-medium text-apagado">{{ t().tickets.historiaCriterios }}</p>
+                <p class="whitespace-pre-line text-sm text-texto">{{ story.acceptanceCriteria }}</p>
+              </div>
+            }
+
+            <div class="flex flex-wrap gap-3 text-xs text-apagado">
+              <span>
+                {{ t().tickets.historiaFirmaSolicitante }}:
+                {{
+                  story.signedByRequester
+                    ? t().tickets.historiaFirmaCompleta
+                    : t().tickets.historiaFirmaPendiente
+                }}
+              </span>
+              <span>
+                {{ t().tickets.historiaFirmaDesarrollador }}:
+                {{
+                  story.signedByDeveloper
+                    ? t().tickets.historiaFirmaCompleta
+                    : t().tickets.historiaFirmaPendiente
+                }}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <app-button
+                variant="secundario"
+                [text]="t().tickets.historiaVerPDF"
+                [disabled]="working()"
+                (clicked)="openPreview(story)"
+              />
+              @if (story.capabilities.canEdit) {
+                <app-button
+                  variant="secundario"
+                  [text]="t().tickets.editar"
+                  [disabled]="working()"
+                  (clicked)="openEdit(story)"
+                />
+              }
+              @if (story.capabilities.canSign) {
+                <app-button
+                  [text]="t().tickets.historiaFirmar"
+                  [disabled]="working()"
+                  (clicked)="openSign(story)"
+                />
+              }
+              @if (story.capabilities.canRevoke) {
+                <app-button
+                  variant="peligro"
+                  [text]="t().tickets.historiaRevocar"
+                  [disabled]="working()"
+                  (clicked)="openRevoke(story)"
+                />
+              }
+              @if (story.capabilities.canDelete) {
+                <app-button
+                  variant="peligro"
+                  [text]="t().tickets.historiaEliminar"
+                  [disabled]="working()"
+                  (clicked)="openDelete(story)"
+                />
+              }
+            </div>
+
+            @if (story.signatures.length) {
+              <div class="flex flex-col gap-2">
+                <p class="text-xs font-semibold text-texto">{{ t().tickets.historiaFirmas }}</p>
+
+                @for (group of signatureGroups(story); track group.version) {
+                  <div class="flex flex-col gap-2">
+                    <p class="text-xs font-medium text-apagado">
+                      {{ t().tickets.historiaVersion }} v{{ group.version }}
+                    </p>
+
+                    @for (signature of group.signatures; track signature.id) {
+                      <div class="rounded-md border border-borde bg-superficie p-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="text-xs font-semibold text-texto">
+                            {{ roleLabel(signature.signerRole) }}
+                          </span>
+                          <span class="text-xs text-texto">{{ personName(signature.signer) }}</span>
+                          <span class="text-xs text-apagado">{{ when(signature.signedAt) }}</span>
+
+                          @if (signature.revokedAt) {
+                            <span
+                              class="rounded border border-borde-fuerte px-2 py-0.5 text-xs font-medium text-texto"
+                            >
+                              {{ t().tickets.historiaFirmaRevocada }}
+                            </span>
+                          }
+
+                          @if (signature.canDownload) {
+                            <app-button
+                              class="ml-auto"
+                              variant="secundario"
+                              [compact]="true"
+                              [text]="t().tickets.historiaFirmaDescargar"
+                              [disabled]="working()"
+                              (clicked)="downloadSignature(story, signature)"
+                            />
+                          }
+                        </div>
+
+                        <details class="mt-2">
+                          <summary class="cursor-pointer text-xs font-medium text-texto">
+                            {{ t().tickets.historiaFirmaCertificado }}
+                          </summary>
+                          <dl class="mt-2 grid gap-1 text-xs text-apagado sm:grid-cols-[auto_1fr] sm:gap-x-3">
+                            <dt class="font-medium">{{ t().tickets.historiaFirmaCertificadoTitular }}</dt>
+                            <dd class="break-all text-texto">{{ signature.certificateSubject }}</dd>
+                            <dt class="font-medium">{{ t().tickets.historiaFirmaCertificadoEmisor }}</dt>
+                            <dd class="break-all text-texto">{{ signature.certificateIssuer }}</dd>
+                            <dt class="font-medium">{{ t().tickets.historiaFirmaCertificadoSerie }}</dt>
+                            <dd class="break-all text-texto">{{ signature.certificateSerial }}</dd>
+                            <dt class="font-medium">{{ t().tickets.historiaFirmaCertificadoHuella }}</dt>
+                            <dd class="break-all text-texto">{{ signature.certificateThumbprint }}</dd>
+                            <dt class="font-medium">{{ t().tickets.historiaFirmaCertificadoVigencia }}</dt>
+                            <dd class="text-texto">
+                              {{ when(signature.certificateValidFrom) }} – {{ when(signature.certificateValidTo) }}
+                            </dd>
+                          </dl>
+                        </details>
+
+                        @if (signature.revokedAt) {
+                          <p class="mt-2 text-xs text-apagado">
+                            {{ t().tickets.historiaFirmaRevocadaPor }}
+                            {{ revokedByName(signature) }} · {{ when(signature.revokedAt) }}:
+                            {{ signature.revocationComment }}
+                          </p>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="text-xs text-apagado">{{ t().tickets.historiaSinFirmas }}</p>
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  @if (formOpen()) {
+  <app-dialog
+    [title]="editingId() === null ? t().tickets.nuevaHistoria : t().tickets.editarHistoria"
+    [labelClose]="t().tickets.cerrar"
+    [open]="formOpen()"
+    (closed)="closeForm()"
+  >
+    <div class="flex flex-col gap-3">
+      <app-field
+        [identificador]="'historia-titulo-' + ticket().number"
+        [label]="t().tickets.historiaTitulo"
+        [maximum]="200"
+        [disabled]="working()"
+        [value]="formTitle()"
+        (valueChange)="formTitle.set($event)"
+      />
+      <app-text-area
+        [identificador]="'historia-descripcion-' + ticket().number"
+        [label]="t().tickets.historiaDescripcion"
+        [rows]="5"
+        [disabled]="working()"
+        [value]="formDescription()"
+        (valueChange)="formDescription.set($event)"
+      />
+      <app-text-area
+        [identificador]="'historia-criterios-' + ticket().number"
+        [label]="t().tickets.historiaCriterios"
+        [rows]="5"
+        [disabled]="working()"
+        [value]="formAcceptanceCriteria()"
+        (valueChange)="formAcceptanceCriteria.set($event)"
+      />
+      @if (formError()) {
+        <p class="text-sm text-peligro" role="alert">{{ formError() }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeForm()"
+        />
+        <app-button
+          [text]="t().tickets.guardar"
+          [disabled]="working()"
+          [working]="working()"
+          [textWorking]="t().tickets.historiaGuardando"
+          (clicked)="saveForm()"
+        />
+      </div>
+    </div>
+  </app-dialog>
+  }
+
+  @if (deleting() !== null) {
+  <app-dialog
+    [title]="t().tickets.historiaEliminarTitulo"
+    [labelClose]="t().tickets.cerrar"
+    [open]="deleting() !== null"
+    (closed)="closeDelete()"
+  >
+    <div class="flex flex-col gap-3">
+      <p class="text-sm text-texto">{{ t().tickets.historiaEliminarAyuda }}</p>
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeDelete()"
+        />
+        <app-button
+          variant="peligro"
+          [text]="t().tickets.historiaEliminar"
+          [disabled]="working()"
+          (clicked)="confirmDelete()"
+        />
+      </div>
+    </div>
+  </app-dialog>
+  }
+
+  @if (signing() !== null) {
+  <app-dialog
+    [title]="t().tickets.historiaFirmarTitulo"
+    [labelClose]="t().tickets.cerrar"
+    [open]="signing() !== null"
+    (closed)="closeSign()"
+  >
+    @if (signing(); as story) {
+      <div class="flex flex-col gap-3">
+        <p class="text-sm font-medium text-texto">{{ story.title }}</p>
+        <p class="text-sm text-apagado">{{ t().tickets.historiaFirmarAyuda }}</p>
+
+        <div class="flex flex-col gap-1">
+          <label [for]="'historia-firma-archivo-' + ticket().number" class="text-sm font-medium text-texto">
+            {{ t().tickets.historiaFirmaArchivo }}
+          </label>
+          <input
+            #signFileInput
+            [id]="'historia-firma-archivo-' + ticket().number"
+            type="file"
+            accept=".p12,.pfx"
+            [disabled]="working()"
+            (change)="chooseSignFile($event)"
+            class="min-h-11 rounded-md border border-borde-fuerte bg-superficie px-3 py-2 text-sm text-texto file:mr-3 file:rounded file:border-0 file:bg-superficie-suave file:px-3 file:py-1 file:text-sm file:text-texto"
+          />
+          <p class="text-xs text-apagado">{{ t().tickets.historiaFirmaArchivoAyuda }}</p>
+        </div>
+
+        <app-field
+          [identificador]="'historia-firma-password-' + ticket().number"
+          [label]="t().tickets.historiaFirmaContrasena"
+          type="password"
+          autocomplete="off"
+          [disabled]="working()"
+          [value]="signPassword()"
+          (valueChange)="signPassword.set($event)"
+        />
+
+        <p class="text-xs text-apagado">{{ t().tickets.historiaFirmaCredenciales }}</p>
+        <p class="text-xs text-apagado">{{ t().tickets.historiaFirmaCertificadoAviso }}</p>
+        <p class="text-xs text-apagado">{{ t().tickets.historiaFirmaQRAviso }}</p>
+
+        @if (signError()) {
+          <p class="text-sm text-peligro" role="alert">{{ signError() }}</p>
+        }
+
+        <div class="flex flex-wrap justify-end gap-2">
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.cancelar"
+            [disabled]="working()"
+            (clicked)="closeSign()"
+          />
+          <app-button
+            [text]="t().tickets.historiaFirmar"
+            [disabled]="working()"
+            [working]="working()"
+            [textWorking]="t().tickets.historiaFirmando"
+            (clicked)="confirmSign()"
+          />
+        </div>
+      </div>
+    }
+  </app-dialog>
+  }
+
+  @if (revoking() !== null) {
+  <app-dialog
+    [title]="t().tickets.historiaRevocarTitulo"
+    [labelClose]="t().tickets.cerrar"
+    [open]="revoking() !== null"
+    (closed)="closeRevoke()"
+  >
+    <div class="flex flex-col gap-3">
+      <p class="text-sm text-texto">{{ t().tickets.historiaRevocarAyuda }}</p>
+      <app-text-area
+        [identificador]="'historia-revocar-comentario-' + ticket().number"
+        [label]="t().tickets.historiaRevocarComentario"
+        [rows]="3"
+        [disabled]="working()"
+        [value]="revokeComment()"
+        (valueChange)="revokeComment.set($event)"
+      />
+      @if (revokeError()) {
+        <p class="text-sm text-peligro" role="alert">{{ revokeError() }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2">
+        <app-button
+          variant="secundario"
+          [text]="t().tickets.cancelar"
+          [disabled]="working()"
+          (clicked)="closeRevoke()"
+        />
+        <app-button
+          variant="peligro"
+          [text]="t().tickets.historiaRevocar"
+          [disabled]="working()"
+          [working]="working()"
+          [textWorking]="t().tickets.historiaRevocando"
+          (clicked)="confirmRevoke()"
+        />
+      </div>
+    </div>
+  </app-dialog>
+  }
+
+  @if (viewer() !== null) {
+  <app-dialog
+    size="grande"
+    [title]="viewer()?.name ?? t().tickets.vistaPrevia"
+    [labelClose]="t().tickets.cerrar"
+    [open]="viewer() !== null"
+    (closed)="closeViewer()"
+  >
+    @if (viewer(); as view) {
+      <div class="flex flex-col gap-3">
+        <iframe
+          [src]="view.frame"
+          [title]="view.name"
+          class="h-[75vh] w-full rounded-md border border-borde"
+        ></iframe>
+        <div class="flex flex-wrap justify-end gap-2">
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.descargar"
+            (clicked)="downloadOfViewer()"
+          />
+          <app-button
+            variant="secundario"
+            [text]="t().tickets.abrirEnPestana"
+            (clicked)="openInTab()"
+          />
+        </div>
+      </div>
+    }
+  </app-dialog>
+  }
+}

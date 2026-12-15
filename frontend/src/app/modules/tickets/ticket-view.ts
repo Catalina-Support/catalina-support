@@ -54,6 +54,7 @@ import {
 } from './tags';
 import { ModalLabels } from './tags-modal';
 import { SlaAccount } from './sla-account';
+import { TicketStories } from './ticket-stories';
 import { PendingAttachments, type PendingAttachment } from './pending-attachments';
 import { ImproveWriting } from './improve-writing';
 import {
@@ -161,6 +162,7 @@ interface Pending {
     Status,
     ModalLabels,
     SlaAccount,
+    TicketStories,
     ImproveWriting,
     RouterLink,
     Select,

@@ -23,6 +23,7 @@ const DEV: KanbanCard = {
   assignee: ADA,
   tags: ['reports'],
   updatedAt: '2026-12-12T12:00:00Z',
+  storyProgress: { done: 2, total: 5 },
   moves: [
     { to: 'in_progress', requiresComment: false, resolutions: [], reopen: false },
     { to: 'resolved', requiresComment: true, resolutions: [], reopen: false },
@@ -196,6 +197,11 @@ describe('KanbanPage', () => {
     expect(host().textContent).toContain('INT-2026-0001');
     expect(host().querySelector('[data-columna="closed"]')).not.toBeNull();
     expect(host().querySelectorAll('[data-columna]').length).toBe(5);
+  });
+
+  it('shows the story progress on the Development card', async () => {
+    await mount();
+    expect(host().querySelector('[data-ticket="DEV-2026-0001"]')?.textContent).toContain('2/5 stories');
   });
 
   it('loads more closed tickets incrementally from the column', async () => {

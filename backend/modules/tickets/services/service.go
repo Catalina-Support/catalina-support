@@ -88,6 +88,25 @@ var (
 	ErrWritingUnavailable        = errors.New("tickets.writing.unavailable")
 	ErrWritingInvalid            = errors.New("tickets.writing.invalid")
 	ErrAttachmentMissing         = errors.New("tickets.attachment.notFound")
+	ErrStoryUnavailable          = errors.New("tickets.story.unavailable")
+	ErrStoryNotFound             = errors.New("tickets.story.notFound")
+	ErrStorySignatureNotFound    = errors.New("tickets.story.signature.notFound")
+	ErrStoryTitleRequired        = errors.New("tickets.story.title.required")
+	ErrStoryTitleTooLong         = errors.New("tickets.story.title.tooLong")
+	ErrStoryContentTooLong       = errors.New("tickets.story.content.tooLong")
+	ErrStoryLocked               = errors.New("tickets.story.locked")
+	ErrStoryHasSignatures        = errors.New("tickets.story.hasSignatures")
+	ErrStorySignatureInvalid     = errors.New("tickets.story.signature.invalid")
+	ErrStorySignaturePassword    = errors.New("tickets.story.signature.password")
+	ErrStorySignatureExpired     = errors.New("tickets.story.signature.expired")
+	ErrStorySignatureUnsupported = errors.New("tickets.story.signature.unsupported")
+	ErrStorySignatureTooBig      = errors.New("tickets.story.signature.tooBig")
+	ErrStorySignatureAlready     = errors.New("tickets.story.signature.alreadySigned")
+	ErrStorySignatureNone        = errors.New("tickets.story.signature.none")
+	ErrStorySignatureBlank       = errors.New("tickets.story.signature.passwordRequired")
+	ErrStorySignatureUnsafe      = errors.New("tickets.story.signature.unsafe")
+	ErrStorySignatureScan        = errors.New("tickets.story.signature.scanUnavailable")
+	ErrStoryRevocationComment    = errors.New("tickets.story.revocation.commentRequired")
 	// Categories and tags (docs/modules/tickets.md, section 2.3.2, decisions 64 to 68).
 	// `required` is a ticket that arrives without a category —it cannot exist—, `notFound` a category that
 	// is not in the catalog, and `inactive` a retired one, which already-created tickets keep but
@@ -220,6 +239,11 @@ type Configuration interface {
 
 type GlobalLanguage interface {
 	Language() (string, error)
+}
+
+// TimeZoneProvider is the installation time zone, used by generated PDFs and QR stamps.
+type TimeZoneProvider interface {
+	TimeZone() string
 }
 
 // WritingAssistant is the ai module's generator as seen from tickets. Tickets keeps the permission and
@@ -418,6 +442,7 @@ type Page struct {
 type Service struct {
 	tickets      *repositories.TicketRepository
 	conversation *repositories.ConversationRepository
+	stories      *repositories.StoryRepository
 	// categories is the category catalog and the tags: it is declared through an interface so that the
 	// service tests can fake it without a database, like `Accounts`.
 	categories Catalog
@@ -425,6 +450,7 @@ type Service struct {
 	mailer     Mailer
 	config     Configuration
 	language   GlobalLanguage
+	timeZone   TimeZoneProvider
 	// insights is the AI engine, and **it can be nil**: without it the two summaries remain without text
 	// and everything else works the same (docs/modules/ai.md, decision 2).
 	insights          Insights
@@ -464,6 +490,12 @@ func (s *Service) SetMailer(mailer Mailer) { s.mailer = mailer }
 func (s *Service) SetConfiguration(config Configuration) { s.config = config }
 
 func (s *Service) SetGlobalLanguage(language GlobalLanguage) { s.language = language }
+
+// SetTimeZone connects the installation time zone used by generated PDFs and QR stamps.
+func (s *Service) SetTimeZone(timeZone TimeZoneProvider) { s.timeZone = timeZone }
+
+// SetStories connects the story repository. Tests that do not exercise stories can leave it nil.
+func (s *Service) SetStories(stories *repositories.StoryRepository) { s.stories = stories }
 
 func (s *Service) SetWritingAssistant(writing WritingAssistant) { s.writing = writing }
 

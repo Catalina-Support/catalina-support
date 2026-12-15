@@ -103,19 +103,26 @@ type SLA struct {
 }
 
 // Card is one ticket on the board.
+// StoryProgress is the done/total count of a Development ticket's user stories.
+type StoryProgress struct {
+	Done  int
+	Total int
+}
+
 type Card struct {
-	Number      string
-	Internal    bool
-	RequestType string
-	Subject     string
-	State       string
-	Priority    string
-	Assignee    *Person
-	Tags        []string
-	Parent      string
-	SLA         *SLA
-	UpdatedAt   time.Time
-	Moves       []Move
+	Number        string
+	Internal      bool
+	RequestType   string
+	Subject       string
+	State         string
+	Priority      string
+	Assignee      *Person
+	Tags          []string
+	Parent        string
+	SLA           *SLA
+	UpdatedAt     time.Time
+	Moves         []Move
+	StoryProgress *StoryProgress
 }
 
 // Page is one family-state query result.

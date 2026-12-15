@@ -267,6 +267,59 @@ export interface DetailOfTicket {
   readonly observers?: readonly Observer[];
 }
 
+/** Capabilities the server exposes for one user story. */
+export interface StoryCapabilities {
+  readonly canEdit: boolean;
+  readonly canDelete: boolean;
+  readonly canToggleDone: boolean;
+  readonly canSign: boolean;
+  readonly canRevoke: boolean;
+}
+
+/** One electronic signature of a story PDF. */
+export interface StorySignature {
+  readonly id: number;
+  readonly documentVersion: number;
+  readonly signer?: Person;
+  readonly signerRole: 'requester' | 'developer';
+  readonly certificateSubject: string;
+  readonly certificateIssuer: string;
+  readonly certificateSerial: string;
+  readonly certificateThumbprint: string;
+  readonly certificateValidFrom: string;
+  readonly certificateValidTo: string;
+  readonly signedAt: string;
+  readonly revokedAt?: string;
+  readonly revokedBy?: Person;
+  readonly revocationComment?: string;
+  readonly canDownload: boolean;
+}
+
+/** A user story as the ticket detail reads it. */
+export interface UserStory {
+  readonly id: number;
+  readonly ticketId: number;
+  readonly title: string;
+  readonly description: string;
+  readonly acceptanceCriteria: string;
+  readonly done: boolean;
+  readonly locked: boolean;
+  readonly signedByRequester: boolean;
+  readonly signedByDeveloper: boolean;
+  readonly currentDocumentVersion: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly signatures: readonly StorySignature[];
+  readonly capabilities: StoryCapabilities;
+}
+
+/** The content of a user story that is created or edited. */
+export interface StoryInput {
+  readonly title: string;
+  readonly description: string;
+  readonly acceptanceCriteria: string;
+}
+
 /** A page of the inbox. */
 export interface PageOfTickets {
   readonly tickets: readonly Ticket[];
@@ -827,6 +880,83 @@ export class TicketsService {
   download(number: string, id: number): Promise<Blob> {
     return firstValueFrom(
       this.http.get(`/api/tickets/${number}/attachments/${id}`, { responseType: 'blob' }),
+    );
+  }
+
+  /** The user stories of a Development ticket and whether the actor may create another. */
+  stories(number: string): Promise<{ stories: UserStory[]; canCreate: boolean }> {
+    return firstValueFrom(
+      this.http.get<{ stories: UserStory[]; canCreate: boolean }>(`/api/tickets/${number}/stories`),
+    );
+  }
+
+  createStory(number: string, input: StoryInput): Promise<{ story: UserStory }> {
+    return firstValueFrom(
+      this.http.post<{ story: UserStory }>(`/api/tickets/${number}/stories`, input),
+    );
+  }
+
+  editStory(
+    number: string,
+    id: number,
+    input: StoryInput,
+  ): Promise<{ story: UserStory }> {
+    return firstValueFrom(
+      this.http.patch<{ story: UserStory }>(`/api/tickets/${number}/stories/${id}`, input),
+    );
+  }
+
+  setStoryDone(number: string, id: number, done: boolean): Promise<{ story: UserStory }> {
+    return firstValueFrom(
+      this.http.post<{ story: UserStory }>(`/api/tickets/${number}/stories/${id}/done`, { done }),
+    );
+  }
+
+  deleteStory(number: string, id: number): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/tickets/${number}/stories/${id}`));
+  }
+
+  /** The unsigned PDF preview of the story's current content. */
+  storyPDF(number: string, id: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`/api/tickets/${number}/stories/${id}/pdf`, { responseType: 'blob' }),
+    );
+  }
+
+  /** Signs the story PDF with the PKCS#12 certificate and its password. */
+  signStory(
+    number: string,
+    id: number,
+    file: File,
+    password: string,
+  ): Promise<{ story: UserStory }> {
+    const data = new FormData();
+    data.append('file', file, file.name);
+    data.append('password', password);
+    return firstValueFrom(
+      this.http.post<{ story: UserStory }>(`/api/tickets/${number}/stories/${id}/sign`, data),
+    );
+  }
+
+  revokeStorySignatures(
+    number: string,
+    id: number,
+    comment: string,
+  ): Promise<{ story: UserStory }> {
+    return firstValueFrom(
+      this.http.post<{ story: UserStory }>(
+        `/api/tickets/${number}/stories/${id}/signatures/revoke`,
+        { comment },
+      ),
+    );
+  }
+
+  /** The cumulative signed PDF of one signature. */
+  storySignatureFile(number: string, id: number, signatureId: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`/api/tickets/${number}/stories/${id}/signatures/${signatureId}/file`, {
+        responseType: 'blob',
+      }),
     );
   }
 }

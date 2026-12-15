@@ -11,16 +11,19 @@ import (
 
 // Data access errors. The service translates them into API keys.
 var (
-	ErrTicketNotFound       = errors.New("tickets.notFound")
-	ErrCommentNotFound      = errors.New("tickets.comment.notFound")
-	ErrAttachmentNotFound   = errors.New("tickets.attachment.notFound")
-	ErrObserverNotFound     = errors.New("tickets.observer.notFound")
-	ErrCategoryNotFound     = errors.New("tickets.category.notFound")
-	ErrCategoryDuplicate    = errors.New("tickets.category.duplicate")
-	ErrSubcategoryNotFound  = errors.New("tickets.subcategory.notFound")
-	ErrSubcategoryDuplicate = errors.New("tickets.subcategory.duplicate")
-	ErrTagNotFound          = errors.New("tickets.tag.notFound")
-	ErrTagDuplicate         = errors.New("tickets.tag.duplicate")
+	ErrTicketNotFound         = errors.New("tickets.notFound")
+	ErrCommentNotFound        = errors.New("tickets.comment.notFound")
+	ErrAttachmentNotFound     = errors.New("tickets.attachment.notFound")
+	ErrObserverNotFound       = errors.New("tickets.observer.notFound")
+	ErrCategoryNotFound       = errors.New("tickets.category.notFound")
+	ErrCategoryDuplicate      = errors.New("tickets.category.duplicate")
+	ErrSubcategoryNotFound    = errors.New("tickets.subcategory.notFound")
+	ErrSubcategoryDuplicate   = errors.New("tickets.subcategory.duplicate")
+	ErrTagNotFound            = errors.New("tickets.tag.notFound")
+	ErrTagDuplicate           = errors.New("tickets.tag.duplicate")
+	ErrStoryNotFound          = errors.New("tickets.story.notFound")
+	ErrStoryDocumentNotFound  = errors.New("tickets.story.document.notFound")
+	ErrStorySignatureNotFound = errors.New("tickets.story.signature.notFound")
 )
 
 // Ticket is a main ticket.
@@ -259,3 +262,62 @@ type TicketType struct {
 func (TicketType) TableName() string { return "ticket_types" }
 
 // System is a Development system, with its own tags.
+
+// Story is a user story of a Development ticket. Its content is plain text; `done` is the only
+// workflow state. A story is locked while it has any current signature.
+type Story struct {
+	ID                 int64     `gorm:"primaryKey"`
+	TicketID           int64     `gorm:"column:ticket_id"`
+	Title              string    `gorm:"column:title"`
+	Description        string    `gorm:"column:description"`
+	AcceptanceCriteria string    `gorm:"column:acceptance_criteria"`
+	Done               bool      `gorm:"column:done"`
+	CreatedByID        *int64    `gorm:"column:created_by_id"`
+	UpdatedByID        *int64    `gorm:"column:updated_by_id"`
+	CreatedAt          time.Time `gorm:"column:created_at"`
+	UpdatedAt          time.Time `gorm:"column:updated_at"`
+}
+
+// TableName fixes the table name, which is not inferred from the type.
+func (Story) TableName() string { return "ticket_stories" }
+
+// StoryDocument is one generated PDF version of a story. It keeps the exact content snapshot
+// that the signatures attest to.
+type StoryDocument struct {
+	ID                int64     `gorm:"primaryKey"`
+	StoryID           int64     `gorm:"column:story_id"`
+	Version           int       `gorm:"column:version"`
+	ContentSnapshot   string    `gorm:"column:content_snapshot"`
+	ContentHash       string    `gorm:"column:content_hash"`
+	BasePDFStoredName string    `gorm:"column:base_pdf_stored_name"`
+	BasePDFHash       string    `gorm:"column:base_pdf_hash"`
+	SignaturePage     int       `gorm:"column:signature_page"`
+	CreatedAt         time.Time `gorm:"column:created_at"`
+}
+
+// TableName fixes the table name, which is not inferred from the type.
+func (StoryDocument) TableName() string { return "ticket_story_documents" }
+
+// StorySignature is one electronic signature on a story document. `SignedPDFStoredName` is the
+// cumulative PDF as of this signature; the second signature contains the first one.
+type StorySignature struct {
+	ID                    int64      `gorm:"primaryKey"`
+	DocumentID            int64      `gorm:"column:document_id"`
+	SignerID              int64      `gorm:"column:signer_id"`
+	SignerRole            string     `gorm:"column:signer_role"`
+	CertificateSubject    string     `gorm:"column:certificate_subject"`
+	CertificateIssuer     string     `gorm:"column:certificate_issuer"`
+	CertificateSerial     string     `gorm:"column:certificate_serial"`
+	CertificateThumbprint string     `gorm:"column:certificate_thumbprint"`
+	CertificateValidFrom  time.Time  `gorm:"column:certificate_valid_from"`
+	CertificateValidTo    time.Time  `gorm:"column:certificate_valid_to"`
+	SignedPDFStoredName   string     `gorm:"column:signed_pdf_stored_name"`
+	SignedPDFHash         string     `gorm:"column:signed_pdf_hash"`
+	SignedAt              time.Time  `gorm:"column:signed_at"`
+	RevokedAt             *time.Time `gorm:"column:revoked_at"`
+	RevokedByID           *int64     `gorm:"column:revoked_by_id"`
+	RevocationComment     *string    `gorm:"column:revocation_comment"`
+}
+
+// TableName fixes the table name, which is not inferred from the type.
+func (StorySignature) TableName() string { return "ticket_story_signatures" }

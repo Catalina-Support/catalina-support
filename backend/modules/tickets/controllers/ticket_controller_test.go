@@ -130,3 +130,43 @@ func TestFailureOfSubcategories(t *testing.T) {
 		})
 	}
 }
+
+// TestFailureOfStoryErrors: the story keys are part of the contract with the ticket screen.
+func TestFailureOfStoryErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		code int
+		key  string
+	}{
+		{"unavailable", services.ErrStoryUnavailable, http.StatusNotFound, "tickets.story.unavailable"},
+		{"title required", services.ErrStoryTitleRequired, http.StatusUnprocessableEntity, "tickets.story.titleRequired"},
+		{"locked", services.ErrStoryLocked, http.StatusUnprocessableEntity, "tickets.story.locked"},
+		{"signature invalid", services.ErrStorySignatureInvalid, http.StatusUnprocessableEntity, "tickets.story.signature.invalid"},
+		{"signature password", services.ErrStorySignaturePassword, http.StatusUnprocessableEntity, "tickets.story.signature.password"},
+		{"signature expired", services.ErrStorySignatureExpired, http.StatusUnprocessableEntity, "tickets.story.signature.expired"},
+		{"signature unsupported", services.ErrStorySignatureUnsupported, http.StatusUnprocessableEntity, "tickets.story.signature.unsupported"},
+		{"signature too big", services.ErrStorySignatureTooBig, http.StatusRequestEntityTooLarge, "tickets.story.signature.tooBig"},
+		{"signature already", services.ErrStorySignatureAlready, http.StatusUnprocessableEntity, "tickets.story.signature.alreadySigned"},
+		{"signature none", services.ErrStorySignatureNone, http.StatusUnprocessableEntity, "tickets.story.signature.none"},
+		{"revocation comment", services.ErrStoryRevocationComment, http.StatusUnprocessableEntity, "tickets.story.revocation.commentRequired"},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			controller := &TicketController{}
+			response := httptest.NewRecorder()
+			controller.fail(response, test.err)
+			if response.Code != test.code {
+				t.Fatalf("code = %d, want %d", response.Code, test.code)
+			}
+			var body map[string]string
+			if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+				t.Fatalf("response is not JSON: %v", err)
+			}
+			if body["error"] != test.key {
+				t.Fatalf("key = %q, want %q", body["error"], test.key)
+			}
+		})
+	}
+}

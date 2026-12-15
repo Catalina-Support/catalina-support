@@ -118,7 +118,7 @@ completo.
 | `docs/demo-accounts.md` | **as-built**: cuentas de demo creadas por los seeders |
 | `docs/purpose-and-scope.md` | **as-built**: Dashboard exclusivamente estadístico sin evaluación ni SLA |
 | `docs/users-and-permissions.md` | **as-built**: alcance de reportería por papel y Admin acumulativo |
-| `docs/modules/tickets.md` | **as-built**: prioridad transaccional desde el ticket interno |
+| `docs/modules/tickets.md` | **as-built**: prioridad transaccional, historias de usuario y firma electrónica de PDF |
 | `docs/modules/kanban.md` | **as-built**: tablero de Desarrollo y soporte interno del módulo de tickets |
 | `docs/modules/categories.md` | **as-built**: catálogo único de categorías con marca de sistema |
 | `docs/modules/tags.md` | **as-built**: etiquetas globales y por categoría de desarrollo, dentro de Categorías |
@@ -177,10 +177,11 @@ La migración **`v1.0.0.sql`** está aplicada, **`v1.0.1.sql`** añade la planti
 y **`v1.0.2.sql`** añade **las subcategorías**: la tabla `ticket_subcategories` y la columna
 `tickets.subcategory_id`; **`v1.0.3.sql`** admite el evento `comment_visibility_changed` en
 `ticket_history` y **`v1.0.4.sql`** convierte el cierre del interno en `closed_at`, añade
-`resolution_kind` y el evento `devuelto`. El esquema reúne **veintidós tablas** —`mail_templates` y sus
+`resolution_kind` y el evento `devuelto`. El esquema reúne las tablas —`mail_templates` y sus
 **veintiocho** plantillas, `users`, `password_tokens`, **las cinco tablas de configuración de una fila**
 (la instalación con **el nombre y el método de entrada**, la IA, el directorio, Keycloak y los
-tickets), las dos tablas auxiliares de IA y **las once tablas de los tickets**—, y en desarrollo se
+tickets), las dos tablas auxiliares de IA y **las tablas de los tickets, incluidas las tres de
+historias de usuario y firmas**—, y en desarrollo se
 suma uno de los juegos opcionales
 **`v1.0_seed_en.sql`** o **`v1.0_seed_es.sql`**, mediante `./scripts/dev-seed-en.sh`,
 `./scripts/dev-seed-es.sh`, `seed-en` o `seed-es`. Hay **cinco módulos en marcha**:
@@ -204,11 +205,12 @@ siguen fuera y son opcionales.
   el fragmento de la dirección. En los dos caminos de directorio **nadie da de alta a nadie**: la
   cuenta se crea, se vincula o se pone al día en el primer acceso. **La cuenta de fábrica entra
   siempre**, sea cual sea el método: es la puerta que permite volver a cambiarlo.
-- **`tickets` entero, backend y pantallas**: las once tablas, la numeración sin carreras, el reparto
+- **`tickets` entero, backend y pantallas**: las tablas, la numeración sin carreras, el reparto
   por turnos —configurable por tipo—, sus endpoints, los ocho avisos por correo y los permisos de los
   cuatro papeles, **y sus pantallas**: las listas —**Mis tickets**, **Tickets principales** y **Tickets
-  internos**, más la bandeja del Administrador—, el alta, el detalle con la **vista doble** y el
-  escalado. Son las segundas pantallas de producto.
+  internos**, más la bandeja del Administrador—, el alta, el detalle con la **vista doble**, el
+  escalado y, desde 2.0, las **historias de usuario con PDF firmado y QR**. Son las segundas
+  pantallas de producto.
 - **`kanban` entero, backend y pantallas** (2.0): el tablero de Desarrollo y de los incidentes internos, con sus columnas, filtros, arrastre validado y menú accesible. No tiene tablas: lee y mueve con el servicio de `tickets`; su documento es `docs/modules/kanban.md`.
 - **`users` entero, backend y pantallas**: el alta, el reenvío del enlace, la lista con filtros, la
   ficha, los cambios (con el límite de Soporte), el perfil propio, desactivar, reactivar y el cambio

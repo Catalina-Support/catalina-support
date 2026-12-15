@@ -24,8 +24,8 @@ written without an approved document first.
 | `first-start.md` | **as-built** (8 previous amendments) | Missing local catalog without a false server-down |
 | `environments.md` | **as-built** | `v1.0.sql` migration and version 1.0 |
 | `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
-| `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation and shared close |
-| `modules/kanban.md` | **as-built** | Development Kanban board, version 2.0 |
+| `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation, shared close; 2.0 user stories and signed PDF evidence |
+| `modules/kanban.md` | **as-built** | Development Kanban board, version 2.0, with story progress |
 | `modules/categories.md` | **as-built** | Single category catalog with the system mark |
 | `modules/tags.md` | **as-built** | Global and per-development-category tags, maintained inside Categories |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |

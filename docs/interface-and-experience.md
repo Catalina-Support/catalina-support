@@ -389,7 +389,8 @@ the Support queue. Support without the Admin capability has no entry.
   Closed is always visible, shows every closed ticket that matches the filters and loads them
   incrementally as the column is scrolled; it is read-only for internal tickets.
 - **The card is compact**: type, number, subject, priority, assignee, tags, the parent number on
-  internal cards and the inherited SLA only on internal cards. The card opens the ticket detail; it
+  internal cards and the inherited SLA only on internal cards. Development cards with stories also
+  show the read-only progress, for example `2/5 historias`. The card opens the ticket detail; it
   does not carry comments or attachments.
 - **The board uses the same wide content width as the Tickets lists**, and is drawn horizontally
   with fixed-width columns and horizontal scroll; on mobile the columns keep a readable width and the
@@ -407,6 +408,37 @@ the Support queue. Support without the Admin capability has no entry.
 - **New development ticket** opens the existing creation screen with Development preselected and
   returns to the board. The button is hidden when the Type filter is Internal, because the board
   cannot create internal Incident tickets: those are born from an escalation.
+
+### 3.10 User stories inside a Development ticket
+
+The ticket detail has a **User stories** block in the right column, below the **What the ticket is
+about** card. It is only painted on Development main tickets. Each story is a compact card with its
+title, the Hecha/No hecha box, description, acceptance criteria, and the signature state of the
+requester and the developer.
+
+- **Development and the Administrator** can create, edit, mark done/not done and delete a story
+  while it has no signatures. The requester reads and signs; they do not edit. The **New story**
+  button is hidden when the server says the actor cannot create on that ticket.
+- **A story with a current signature is locked**: its content, its done box and deletion are
+  disabled. The missing role can still sign; the Administrator sees **Revoke signatures** and must
+  write a comment. After revoking all current signatures, the story is editable and the signed
+  versions remain in the history.
+- **Signing** opens a window with the title, an explanation of the server-side operation and two
+  fields: the `.p12`/`.pfx` file and its password. It never asks for the account password. The
+  window says that the file and password are not stored and that the system does not validate a
+  trust chain or add a trusted timestamp. If the same account is requester and developer, one
+  action signs both roles.
+- **The signature list** is grouped by document version. Each signature shows the signer, role,
+  local date/time, certificate subject, issuer, serial, SHA-256 fingerprint and validity, plus
+  Download when the actor is allowed. Revoked signatures remain with the Administrator, the date and
+  the comment.
+- **Ver PDF** opens the unsigned preview in the large viewer; the signed PDF is downloaded as a
+  file. The preview has empty signature boxes. Each signed PDF contains a QR in each signature
+  appearance with the signer, role and exact signing time; the UI explains that the QR is a summary,
+  not a public verification link.
+- Support can read the story and see signature metadata. Support without a current requester,
+  assignee or signer role cannot download the signed PDF: the file is limited to those people and
+  the Administrator.
 
 ## 4. The four approaches
 
@@ -2487,9 +2519,10 @@ at `y: 0–59`, closed, and returned on reload.
 > **State:** as-built
 > **Last updated:** 2026-12-14
 >
-> **Version 2.0, implemented on 2026-12-12; width alignment and Closed infinite scroll on 2026-12-14.**
+> **Version 2.0, implemented on 2026-12-12; width alignment, Closed infinite scroll and user stories on 2026-12-14.**
 > Section 3.9 adds the Kanban board, records that it uses the same wide content width as the Tickets
-> lists and says that Closed is always visible with incremental loading.
+> lists and says that Closed is always visible with incremental loading. Section 3.10 adds the
+> user-story section, its signed PDF, certificate data, QR and administrative revocation.
 >
 > **Version 1.0.3, implemented and verified on 2026-11-23.** Section 15 extends the toast to all
 > backend results in the product and section 53 defines the ticket quick view and the double-scroll

@@ -33,19 +33,25 @@ type MoveResponse struct {
 	Reopen          bool     `json:"reopen"`
 }
 
+type StoryProgressResponse struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
 type CardResponse struct {
-	Number      string          `json:"number"`
-	Internal    bool            `json:"internal"`
-	RequestType string          `json:"requestType"`
-	Subject     string          `json:"subject"`
-	State       string          `json:"state"`
-	Priority    string          `json:"priority"`
-	Assignee    *PersonResponse `json:"assignee,omitempty"`
-	Tags        []string        `json:"tags"`
-	Parent      string          `json:"parent,omitempty"`
-	SLA         *SLAResponse    `json:"sla,omitempty"`
-	UpdatedAt   time.Time       `json:"updatedAt"`
-	Moves       []MoveResponse  `json:"moves"`
+	Number        string                 `json:"number"`
+	Internal      bool                   `json:"internal"`
+	RequestType   string                 `json:"requestType"`
+	Subject       string                 `json:"subject"`
+	State         string                 `json:"state"`
+	Priority      string                 `json:"priority"`
+	Assignee      *PersonResponse        `json:"assignee,omitempty"`
+	Tags          []string               `json:"tags"`
+	Parent        string                 `json:"parent,omitempty"`
+	SLA           *SLAResponse           `json:"sla,omitempty"`
+	UpdatedAt     time.Time              `json:"updatedAt"`
+	Moves         []MoveResponse         `json:"moves"`
+	StoryProgress *StoryProgressResponse `json:"storyProgress,omitempty"`
 }
 
 type ColumnResponse struct {
@@ -134,6 +140,12 @@ func NewCardResponse(card services.Card) CardResponse {
 	}
 	if card.Assignee != nil {
 		response.Assignee = &PersonResponse{ID: card.Assignee.ID, Name: card.Assignee.Name, LastName: card.Assignee.LastName}
+	}
+	if card.StoryProgress != nil {
+		response.StoryProgress = &StoryProgressResponse{
+			Done:  card.StoryProgress.Done,
+			Total: card.StoryProgress.Total,
+		}
 	}
 	if card.SLA != nil {
 		response.SLA = &SLAResponse{

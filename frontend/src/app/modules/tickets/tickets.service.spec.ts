@@ -374,6 +374,40 @@ describe('TicketsService', () => {
     await expect(request).resolves.toEqual({ main: [], internal: [] });
   });
 
+
+  it('signs a story of a Development ticket and downloads its signed PDF', async () => {
+    const file = new File(['pkcs12'], 'firma.p12', { type: 'application/pkcs12' });
+
+    const signing = tickets.signStory('DEV-2026-0001', 7, file, 'secreto');
+    const upload = http.expectOne({
+      url: '/api/tickets/DEV-2026-0001/stories/7/sign',
+      method: 'POST',
+    });
+    expect(upload.request.body instanceof FormData).toBe(true);
+    expect((upload.request.body as FormData).get('file')).toBeInstanceOf(File);
+    expect((upload.request.body as FormData).get('password')).toBe('secreto');
+    upload.flush({ story: { id: 7 } });
+    await expect(signing).resolves.toEqual({ story: { id: 7 } });
+
+    const download = tickets.storySignatureFile('DEV-2026-0001', 7, 12);
+    const fileRequest = http.expectOne({
+      url: '/api/tickets/DEV-2026-0001/stories/7/signatures/12/file',
+      method: 'GET',
+    });
+    expect(fileRequest.request.responseType).toBe('blob');
+    fileRequest.flush(new Blob(['signed']));
+    await expect(download).resolves.toBeInstanceOf(Blob);
+
+    const preview = tickets.storyPDF('DEV-2026-0001', 7);
+    const previewRequest = http.expectOne({
+      url: '/api/tickets/DEV-2026-0001/stories/7/pdf',
+      method: 'GET',
+    });
+    expect(previewRequest.request.responseType).toBe('blob');
+    previewRequest.flush(new Blob(['preview']));
+    await expect(preview).resolves.toBeInstanceOf(Blob);
+  });
+
   it('an attachment is uploaded with its comment, and downloaded as data', async () => {
     const file = new File(['un pdf'], 'prueba.pdf', { type: 'application/pdf' });
 

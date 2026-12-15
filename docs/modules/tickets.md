@@ -2087,7 +2087,12 @@ and is consumed only once; it is not passed through the URL.
 > **Version 1.0.** Adds request types, the Development main-only flow, independent numbering and Administrator reclassification.
 >
 > **Status:** as-built
-> **Last updated:** 2026-11-24
+> **Last updated:** 2026-12-14
+>
+> **Version 2.0, implemented and verified on 2026-12-14.** Adds user stories to Development main
+> tickets, generated story PDFs, PKCS#12 signatures from the server, QR stamps, document versions
+> and administrator revocation. The board continues to be a separate module and now receives only
+> the story progress on each card.
 >
 > **Version 1.0, implemented and verified on 2026-11-24.** The internal ticket no longer has its
 > own close: it ends in `resuelto`, and closing the main ticket sets `closed_at` on the internal one.
@@ -2441,7 +2446,8 @@ The adapter that translates between the two modules lives in `backend/main.go`, 
 they know each other. The board's scope is Development main tickets and internal Incident tickets;
 an Incident main ticket is rejected even for a Support+Admin account.
 
-Version 2.0 also adds two read indexes in `v2.0.sql`; no table or column changes.
+Version 2.0 also adds two read indexes and the three story tables described in section 37 in
+`v2.0.sql`; no existing table or column changes.
 
 ### 36.1 Verification
 
@@ -2451,4 +2457,128 @@ Version 2.0 also adds two read indexes in `v2.0.sql`; no table or column changes
 - The interface test creates a Development ticket, moves it from the card menu and checks the state
   through the API.
 
-> **Version 2.0, implemented on 2026-12-12.** The board module and its internal support in tickets.
+
+
+## 37. User stories and signed PDF evidence (2.0)
+
+**Implemented and verified on 2026-12-14.**
+
+A Development main ticket can carry several user stories. They are plain-text documentation with
+one workflow mark, **Hecha** or **No hecha**; they do not replace the ticket description, comments
+or attachments. Incident and internal tickets have no stories.
+
+### 37.1 Tables and versions
+
+`v2.0.sql` adds:
+
+- **`ticket_stories`**: ticket, title, description, acceptance criteria, `done`, audit actors and
+  timestamps. The title is limited to 200 characters; description and acceptance criteria to 20,000
+  each. Stories are ordered by id and have no manual reorder.
+- **`ticket_story_documents`**: one generated PDF version per signing round. It stores the canonical
+  content snapshot, its SHA-256, the base PDF and hash, the signature page and the version number.
+- **`ticket_story_signatures`**: one signature per document and role (`requester` or `developer`),
+  the signer, certificate subject, issuer, serial, SHA-256 fingerprint and validity, the cumulative
+  signed PDF and hash, signing time and revocation data.
+
+A signature is current while `revoked_at` is null. The partial unique index allows at most one
+current signature per document and role. A story with any current signature is locked. A new
+document version is created when a new signing round starts after the previous signatures were
+revoked; old documents and signed PDFs remain in place.
+
+The factory account is not in `users`, so story audit actors are nullable; a signature signer is
+always a real account.
+
+### 37.2 Permissions and lock
+
+- Anyone who can see the ticket can read its stories and their signature metadata. The preview PDF
+  is also available to them.
+- Development and the Administrator create, edit, mark done/not done and delete stories. The
+  requester reads and signs; the assigned developer signs. Any authenticated requester or assignee
+  can sign, regardless of whether the account is local, AD or Keycloak; the certificate and its
+  password are the signature credential, not the account password.
+- Deleting is only possible before any document or signature exists.
+- With a current signature, title, description, acceptance criteria, `done` and deletion are
+  blocked. The missing role can still sign the same PDF. The role is captured when the signature is
+  made: a later assignment change does not invalidate it. To require a new approval, the
+  Administrator revokes the current signatures.
+- The Administrator revokes all current signatures with one mandatory comment. The story is then
+  unlocked; the next signature creates a new document version. There is no per-signature revocation.
+- Signed PDF download: current requester, current assignee, the Administrator and the signers of
+  that document. Support who does not hold one of those roles sees the story and metadata but not
+  the signed PDF.
+- Story actions require an open ticket; closed tickets are read-only. There is no gating: the
+  ticket can be resolved or closed without signatures.
+
+### 37.3 PDF, PKCS#12 and QR
+
+- The server generates a PDF with the ticket, story, title, status, description, acceptance
+  criteria, dates, document version and two signature boxes. DejaVu Sans regular and bold are
+  embedded so accents survive; their license is kept next to the font files. The visible labels
+  follow the installation language; dates use the installation time zone.
+- Signing receives `multipart/form-data` with `file` (`.p12` or `.pfx`, up to 5 MiB) and its
+  password. The file is read in memory, optionally scanned by the configured antivirus, and never
+  written under `FILES_PATH` or logged. The password is only the PKCS#12 password.
+- The certificate must open, contain a private key matching the leaf certificate, be valid at
+  signing time and have a digital-signature key usage with an accepted extended key usage
+  (email protection, client authentication or document signing). The system records the certificate
+  data. It does not validate a trust chain, require the certificate email to match the account,
+  add a trusted timestamp or claim qualified-signature status.
+- The first signature is applied to the base PDF; the second is an incremental signature over the
+  first, so the final file contains both. If the same account is requester and assignee, one request
+  adds both role signatures. After each signature the server verifies the cryptographic integrity
+  with the embedded certificate; roots and revocation are deliberately not trusted.
+- Each signature appearance contains the signer's name, role, signing time and a QR image. The QR
+  text contains application, ticket, story, role, signer, ISO 8601 date/time with offset, document
+  version and certificate SHA-256 fingerprint. The QR is generated before signing, embedded in the
+  signature appearance and therefore covered by the signature. The preview has no QR; the signed
+  PDF does. A second signer adds a second QR. No public verification URL is created.
+- On success the cumulative signed PDF is stored; on any failure the files created by the request
+  are removed. Signing is rate-limited per account (10 attempts per minute).
+- Signing is server-side by owner decision: the private key travels to the backend for the
+  operation and is not retained.
+
+### 37.4 Endpoints
+
+| Method and route | Use |
+| --- | --- |
+| `GET /api/tickets/{number}/stories` | Stories, versions, signatures and capabilities. |
+| `POST /api/tickets/{number}/stories` | Create a story. |
+| `PATCH /api/tickets/{number}/stories/{id}` | Edit content; refused while locked. |
+| `DELETE /api/tickets/{number}/stories/{id}` | Delete a story without signatures. |
+| `POST /api/tickets/{number}/stories/{id}/done` | Set or clear `done`; refused while locked. |
+| `GET /api/tickets/{number}/stories/{id}/pdf` | Generate the unsigned preview. |
+| `POST /api/tickets/{number}/stories/{id}/sign` | Sign the PDF with `file` and `password`. |
+| `POST /api/tickets/{number}/stories/{id}/signatures/revoke` | Revoke all current signatures with `comment`; Administrator only. |
+| `GET /api/tickets/{number}/stories/{id}/signatures/{signatureId}/file` | Download the cumulative signed PDF of one signature. |
+
+The list also returns `canCreate`; it is true only for Development or the Administrator on an open
+ticket, and the screen uses it to hide the creation button. Story errors use keys under
+`tickets.story.*`; the story API is part of the tickets module, so the frontend still calls only its
+own `/api/tickets/**` prefix.
+
+### 37.5 Kanban integration
+
+The Kanban card receives `storyProgress: { done, total }` for Development tickets with stories
+(`docs/modules/kanban.md`, section 4.3). It is computed in one grouped query for the board page and
+also travels with card responses from move, reopen and assign. The board shows `2/5 historias` (or
+the English equivalent) and nothing about signatures.
+
+### 37.6 Verification
+
+- Backend tests cover the full story lifecycle against the database: create, done, both role
+  signatures, lock, revocation, edit, a new document version, progress and the fact that the `.p12`
+  is not stored.
+- PDF tests generate a self-signed test certificate, sign both roles over one PDF, verify both
+  signatures and decode the QR to check signer, role, date/time, ticket, story, version and
+  certificate fingerprint.
+- Controller tests cover the story error keys and codes.
+- Frontend tests cover the story service routes, the story component, the unsigned preview request
+  and the Kanban progress.
+- The Playwright spec `historias.spec.ts` runs on PC and mobile: a developer creates a story, marks
+  it done, signs it; the requester signs the same story; an administrator revokes with a comment;
+  both signed roles and the lock are checked, and the Kanban card shows `1/1 historias`.
+- `v2.0.sql` was reapplied in development after a verified backup; the isolated tests environment
+  recreated the migration and applied the same version.
+
+> **Version 2.0, implemented on 2026-12-12 and extended on 2026-12-14.** The board module, its
+> internal support in tickets, user stories, signed PDFs, QR stamps and their verification.

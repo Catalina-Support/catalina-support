@@ -1456,16 +1456,18 @@ pre-migration backup before applying `v1.4.sql`; run `scripts/backup-db.sh prod`
 update the demo and does not create tags or releases. The normal release sequence is: CI green,
 manual production backup, `update.sh`, health and sign-in check.
 
-## 29. Version 2.0 and the Kanban board
+## 29. Version 2.0, the Kanban board and user-story evidence
 
-> **As-built on 2026-12-12.**
+> **As-built on 2026-12-12; extended on 2026-12-14.**
 
-Version **2.0** adds the Kanban board and keeps the production fixes from 1.3 and 1.4. The data
-model does not change: there are no new tables and no new columns.
+Version **2.0** adds the Kanban board, user stories and their signed PDF evidence, and keeps the
+production fixes from 1.3 and 1.4. The story tables are additive; no existing table or column
+changes.
 
 - **`v2.0.sql`** adds two read indexes for the board: `tickets (request_type, state, updated_at
-  DESC)` and `internal_tickets (state, updated_at DESC)`. The normal migration runner records the
-  version in `schema_migrations`.
+  DESC)` and `internal_tickets (state, updated_at DESC)`, plus three tables for stories:
+  `ticket_stories`, `ticket_story_documents` and `ticket_story_signatures`. The normal migration
+  runner records the version in `schema_migrations`.
 - The migration runner creates and verifies the pre-migration backup before applying `v2.0.sql`; the
   script is idempotent and can be repeated while `Development=true`.
 - The backend constant `shared/version` reads `2.0`. The brand and the sign-out row show `v2.0` in
@@ -1473,9 +1475,14 @@ model does not change: there are no new tables and no new columns.
 - `scripts/update.sh` and `scripts/prod-build.sh` do not change: the `migrate` container applies the
   pending file before the backend starts, and the backend is restarted after it.
 - The board has no deployment of its own: it is the same backend and the same static frontend. Nginx
-  passes `/api/kanban/**` unchanged, like the rest of the API.
-- The test suite adds `tests/e2e/specs/kanban.spec.ts`; the isolated environment must be rebuilt
-  after the version change so its `migrate` image knows 2.0.
+  passes `/api/kanban/**` unchanged, like the rest of the API. Story endpoints live under
+  `/api/tickets/**`.
+- Story PDFs use the embedded DejaVu Sans fonts and the Go modules `codeberg.org/go-pdf/fpdf`,
+  `github.com/digitorus/pdfsign`, `software.sslmate.com/src/go-pkcs12` and
+  `github.com/boombuler/barcode`. The `.p12` and its password are not stored; signed PDFs are stored
+  under `FILES_PATH`.
+- The test suite adds `tests/e2e/specs/kanban.spec.ts` and `tests/e2e/specs/historias.spec.ts`; the
+  isolated environment must be rebuilt after the version change so its `migrate` image knows 2.0.
 
 The normal release sequence remains: CI green, manual production backup, `update.sh`, health and
 sign-in check, and a browser check of `/kanban` with a Development account and an Administrator.

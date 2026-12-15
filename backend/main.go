@@ -218,9 +218,9 @@ func (k kanbanTickets) List(filters kanbanservices.ListFilters, actor auth.Ident
 		return kanbanservices.Page{}, kanbanError(err)
 	}
 
-	cards := make([]kanbanservices.Card, 0, len(page.Tickets))
-	for _, ticket := range page.Tickets {
-		cards = append(cards, kanbanCard(ticket, actor))
+	cards, err := k.cards(page.Tickets, actor)
+	if err != nil {
+		return kanbanservices.Page{}, err
 	}
 	return kanbanservices.Page{Cards: cards, Total: page.Total}, nil
 }
@@ -249,9 +249,9 @@ func (k kanbanTickets) Closed(filters kanbanservices.ListFilters, actor auth.Ide
 		return kanbanservices.Page{}, kanbanError(err)
 	}
 
-	cards := make([]kanbanservices.Card, 0, len(page.Tickets))
-	for _, ticket := range page.Tickets {
-		cards = append(cards, kanbanCard(ticket, actor))
+	cards, err := k.cards(page.Tickets, actor)
+	if err != nil {
+		return kanbanservices.Page{}, err
 	}
 	return kanbanservices.Page{Cards: cards, Total: page.Total}, nil
 }
@@ -278,7 +278,7 @@ func (k kanbanTickets) Move(number string, input kanbanservices.MoveInput, actor
 	if err != nil {
 		return kanbanservices.Card{}, kanbanError(err)
 	}
-	return kanbanCard(ticket, actor), nil
+	return k.card(ticket, actor)
 }
 
 func (k kanbanTickets) Reopen(number string, actor auth.Identity) (kanbanservices.Card, error) {
@@ -289,7 +289,7 @@ func (k kanbanTickets) Reopen(number string, actor auth.Identity) (kanbanservice
 	if err != nil {
 		return kanbanservices.Card{}, kanbanError(err)
 	}
-	return kanbanCard(ticket, actor), nil
+	return k.card(ticket, actor)
 }
 
 func (k kanbanTickets) Assign(number string, assigneeID int64, actor auth.Identity) (kanbanservices.Card, error) {
@@ -300,7 +300,7 @@ func (k kanbanTickets) Assign(number string, assigneeID int64, actor auth.Identi
 	if err != nil {
 		return kanbanservices.Card{}, kanbanError(err)
 	}
-	return kanbanCard(ticket, actor), nil
+	return k.card(ticket, actor)
 }
 
 // boardTicket rejects a number that is not part of the board: a Development main ticket or an
@@ -324,7 +324,44 @@ func (k kanbanTickets) boardTicket(number string, actor auth.Identity) (ticketse
 	return ticket, nil
 }
 
-func kanbanCard(ticket ticketservices.Ticket, actor auth.Identity) kanbanservices.Card {
+func (k kanbanTickets) cards(tickets []ticketservices.Ticket, actor auth.Identity) ([]kanbanservices.Card, error) {
+	numbers := make([]string, 0, len(tickets))
+	for _, ticket := range tickets {
+		numbers = append(numbers, ticket.Number)
+	}
+	progress, err := k.tickets.StoryProgress(numbers)
+	if err != nil {
+		return nil, err
+	}
+
+	cards := make([]kanbanservices.Card, 0, len(tickets))
+	for _, ticket := range tickets {
+		var story *ticketservices.StoryProgress
+		if value, exists := progress[ticket.Number]; exists {
+			copy := value
+			story = &copy
+		}
+		cards = append(cards, kanbanCard(ticket, actor, story))
+	}
+
+	return cards, nil
+}
+
+func (k kanbanTickets) card(ticket ticketservices.Ticket, actor auth.Identity) (kanbanservices.Card, error) {
+	progress, err := k.tickets.StoryProgress([]string{ticket.Number})
+	if err != nil {
+		return kanbanservices.Card{}, err
+	}
+	var story *ticketservices.StoryProgress
+	if value, exists := progress[ticket.Number]; exists {
+		copy := value
+		story = &copy
+	}
+
+	return kanbanCard(ticket, actor, story), nil
+}
+
+func kanbanCard(ticket ticketservices.Ticket, actor auth.Identity, story *ticketservices.StoryProgress) kanbanservices.Card {
 	card := kanbanservices.Card{
 		Number:      ticket.Number,
 		Internal:    ticket.Internal,
@@ -338,6 +375,9 @@ func kanbanCard(ticket ticketservices.Ticket, actor auth.Identity) kanbanservice
 	}
 	if ticket.Assignee != nil {
 		card.Assignee = &kanbanservices.Person{ID: ticket.Assignee.ID, Name: ticket.Assignee.Name, LastName: ticket.Assignee.LastName}
+	}
+	if story != nil && story.Total > 0 {
+		card.StoryProgress = &kanbanservices.StoryProgress{Done: story.Done, Total: story.Total}
 	}
 	if ticket.SLA != nil {
 		card.SLA = &kanbanservices.SLA{
@@ -532,10 +572,12 @@ func run() error {
 		ticketrepositories.NewCategoryRepository(db),
 		cfg.FilesPath,
 	)
+	ticketsService.SetStories(ticketrepositories.NewStoryRepository(db))
 	ticketsService.SetAccounts(usersService)
 	ticketsService.SetMailer(mailService)
 	ticketsService.SetConfiguration(ticketSettings{settings: settingsService})
 	ticketsService.SetGlobalLanguage(installationsOfTheSettings{settings: settingsService})
+	ticketsService.SetTimeZone(installationsOfTheSettings{settings: settingsService})
 	if cfg.AntivirusAddress != "" {
 		ticketsService.SetAttachmentScanner(ticketservices.ClamAVScanner{Address: cfg.AntivirusAddress})
 	}
@@ -775,6 +817,18 @@ func run() error {
 	attachmentLimit := rateLimiter.Middleware("attachment-bytes", int64(cfg.AttachmentBytesPerDay), 24*time.Hour, middleware.IPKey, middleware.ContentLengthCost)
 	mux.Handle("POST /api/tickets/{number}/attachments", attachmentLimit(authenticated(http.HandlerFunc(ticketsController.Upload))))
 	mux.Handle("GET /api/tickets/{number}/attachments/{id}", authenticated(http.HandlerFunc(ticketsController.Download)))
+	// User stories of Development tickets. The story rules, signatures and PDF evidence live in
+	// `tickets`; the routes only require a session and the service checks the ticket and the actor.
+	mux.Handle("GET /api/tickets/{number}/stories", authenticated(http.HandlerFunc(ticketsController.Stories)))
+	mux.Handle("POST /api/tickets/{number}/stories", authenticated(http.HandlerFunc(ticketsController.CreateStory)))
+	mux.Handle("PATCH /api/tickets/{number}/stories/{id}", authenticated(http.HandlerFunc(ticketsController.EditStory)))
+	mux.Handle("DELETE /api/tickets/{number}/stories/{id}", authenticated(http.HandlerFunc(ticketsController.DeleteStory)))
+	mux.Handle("POST /api/tickets/{number}/stories/{id}/done", authenticated(http.HandlerFunc(ticketsController.StoryDone)))
+	mux.Handle("GET /api/tickets/{number}/stories/{id}/pdf", authenticated(http.HandlerFunc(ticketsController.StoryPDFPreview)))
+	mux.Handle("GET /api/tickets/{number}/stories/{id}/signatures/{signatureId}/file", authenticated(http.HandlerFunc(ticketsController.StorySignatureFile)))
+	signatureLimit := rateLimiter.Middleware("story-signature", 10, time.Minute, middleware.AccountKey, nil)
+	mux.Handle("POST /api/tickets/{number}/stories/{id}/sign", authenticatedLimited(http.HandlerFunc(ticketsController.SignStory), signatureLimit))
+	mux.Handle("POST /api/tickets/{number}/stories/{id}/signatures/revoke", authenticated(http.HandlerFunc(ticketsController.RevokeStorySignatures)))
 
 	// Kanban. The service checks the role; the tickets service still checks every movement.
 	mux.Handle("GET /api/kanban/board", authenticated(http.HandlerFunc(kanbanController.Board)))

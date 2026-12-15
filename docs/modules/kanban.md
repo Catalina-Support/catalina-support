@@ -100,6 +100,8 @@ Each card carries:
 - The ticket tags.
 - On internal cards, the main ticket number and the inherited SLA clock. Development tickets have
   no SLA and show no clock.
+- On Development cards with user stories, `2/5 historias` / `2/5 stories`: the done/total story
+  progress. It is read-only on the board.
 - On hover or keyboard focus, the **More actions** button.
 
 The card does not carry the description, comments, attachments or AI summaries. Clicking it opens
@@ -249,6 +251,7 @@ A card:
     "pausedReason": ""
   },
   "updatedAt": "2026-12-12T14:00:00Z",
+  "storyProgress": { "done": 2, "total": 5 },
   "moves": [
     { "to": "waiting",  "requiresComment": false, "resolutions": [], "reopen": false },
     { "to": "resolved", "requiresComment": true,  "resolutions": ["work", "returned"], "reopen": false }
@@ -256,10 +259,13 @@ A card:
 }
 ```
 
-- `assignee`, `parent` and `sla` are omitted when not applicable. `sla` exists only on internal
-  tickets; `parent` only on internal tickets.
+- `assignee`, `parent`, `sla` and `storyProgress` are omitted when not applicable. `sla` and
+  `parent` exist only on internal tickets; `storyProgress` only on Development tickets with
+  stories.
 - `tags` and `moves` are always arrays, never `null`.
 - `total` counts every matching ticket in that column, not only the returned cards.
+- `storyProgress` is the same read-only count in board and card responses (move, reopen, assign).
+  The board computes it in one grouped query for the page.
 
 ### `GET /api/kanban/closed`
 
@@ -366,8 +372,9 @@ replacement.
 ## 9. Version 2.0 and schema
 
 - The application version becomes **2.0**.
-- The data model does not change: no tables and no columns are added.
-- `v2.0.sql` adds two read indexes for the board:
+- The board still has no tables of its own. `v2.0.sql` adds the three story tables owned by the
+  tickets module, described in `docs/modules/tickets.md`, section 37.
+- `v2.0.sql` also adds two read indexes for the board:
   - `tickets (request_type, state, updated_at DESC)`
   - `internal_tickets (state, updated_at DESC)`
 - The migration is applied by the normal migration runner and is recorded in `schema_migrations`.
@@ -379,7 +386,8 @@ replacement.
 2. The Administrator sees Development plus internal Incident tickets, never Support's main queue.
 3. The five columns appear in order; Closed is always visible and its total counts every matching closed ticket.
 4. Pending contains `new` and `assigned` cards and shows the assignee or “Unassigned”.
-5. Cards carry the agreed fields; SLA appears only on internal cards.
+5. Cards carry the agreed fields; SLA appears only on internal cards and Development cards with
+   stories show their done/total progress.
 6. The default order is priority and last update; the four active columns are capped at 25 cards,
    while Closed loads pages incrementally and shows its full total.
 7. Type, Mine, Priority and Search filter the board and live in the URL.
@@ -468,3 +476,6 @@ Known limits are those in section 11 and are intentional for 2.0.
 
 > **State:** as-built
 > **Last updated:** 2026-12-14
+>
+> **Version 2.0, extended on 2026-12-14.** Cards now show the done/total story progress of
+> Development tickets; the board still does not read or sign stories.

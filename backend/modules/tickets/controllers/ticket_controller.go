@@ -934,6 +934,45 @@ func (c *TicketController) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, services.ErrTicketNotFound), errors.Is(err, repositories.ErrTicketNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "tickets.notFound")
+	case errors.Is(err, services.ErrStoryUnavailable):
+		httpx.WriteError(w, http.StatusNotFound, "tickets.story.unavailable")
+	case errors.Is(err, services.ErrStoryNotFound), errors.Is(err, repositories.ErrStoryNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "tickets.story.notFound")
+	case errors.Is(err, services.ErrStorySignatureNotFound), errors.Is(err, repositories.ErrStorySignatureNotFound),
+		errors.Is(err, repositories.ErrStoryDocumentNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "tickets.story.signature.notFound")
+	case errors.Is(err, services.ErrStoryTitleRequired):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.titleRequired")
+	case errors.Is(err, services.ErrStoryTitleTooLong):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.titleTooLong")
+	case errors.Is(err, services.ErrStoryContentTooLong):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.contentTooLong")
+	case errors.Is(err, services.ErrStoryLocked):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.locked")
+	case errors.Is(err, services.ErrStoryHasSignatures):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.hasSignatures")
+	case errors.Is(err, services.ErrStorySignatureInvalid):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.invalid")
+	case errors.Is(err, services.ErrStorySignaturePassword):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.password")
+	case errors.Is(err, services.ErrStorySignatureBlank):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.passwordRequired")
+	case errors.Is(err, services.ErrStorySignatureExpired):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.expired")
+	case errors.Is(err, services.ErrStorySignatureUnsupported):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.unsupported")
+	case errors.Is(err, services.ErrStorySignatureTooBig):
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "tickets.story.signature.tooBig")
+	case errors.Is(err, services.ErrStorySignatureUnsafe):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.unsafe")
+	case errors.Is(err, services.ErrStorySignatureScan):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "tickets.story.signature.scanUnavailable")
+	case errors.Is(err, services.ErrStorySignatureAlready):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.alreadySigned")
+	case errors.Is(err, services.ErrStorySignatureNone):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.signature.none")
+	case errors.Is(err, services.ErrStoryRevocationComment):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.story.revocation.commentRequired")
 	case errors.Is(err, services.ErrCommentNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "tickets.comment.notFound")
 	case errors.Is(err, services.ErrAttachmentMissing):

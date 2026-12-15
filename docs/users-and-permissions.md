@@ -33,6 +33,11 @@ created (section 9).
 | See **all** Development tickets | — | ✅ (read-only) | ✅ | ✅ |
 | See the **Kanban** board | — | — | ✅ | ✅ |
 | Move cards on the **Kanban** board | — | — | ✅ | ✅ |
+| See user stories on Development tickets | ✅ (their own) | ✅ (read-only) | ✅ | ✅ |
+| Edit user stories on Development tickets | — | — | ✅ | ✅ |
+| Sign a user story | ✅ (as requester) | ✅ (as requester) | ✅ (as assignee) | ✅ (as requester or assignee) |
+| Revoke current story signatures | — | — | — | ✅ |
+| Download signed story PDFs | ✅ (as requester) | ✅ (as requester or signer) | ✅ (as assignee or signer) | ✅ |
 | Create their own ticket | ✅ | ✅ | ✅ | ✅ |
 | Create a ticket **on behalf of another user** | — | ✅ | ✅ | ✅ |
 | Comment and attach on an Incident main ticket | ✅ (their own) | ✅ | ✅ (read-only) | ✅ |
@@ -77,6 +82,12 @@ Rules that the matrix cannot express:
 9. **`asignado` is a lifecycle state, not a permission.** It means that the ticket has a responsible
    person but work has not started. It is reached by assignment, and it does not change who can
    read, comment or modify the ticket.
+10. **User stories belong to Development main tickets.** They are visible with the ticket, but only
+    Development and the Administrator edit them. Signing uses a PKCS#12 certificate and its own
+    password, not the account password; any account origin can sign. The Administrator revokes all
+    current signatures with a comment. Signed PDFs are restricted to the current requester,
+    current assignee, the Administrator and the people who signed that document. A story with
+    signatures cannot be deleted; a closed ticket has read-only stories.
 
 ## 4. The three entry paths
 
@@ -440,7 +451,7 @@ groups and sees, in this order: Dashboard, My tickets, Tickets, Classification, 
 > **Version 1.0.** Development tickets are not visible to Support; the Administrator reclassifies.
 >
 > **State:** as-built
-> **Last updated:** 2026-12-11
+> **Last updated:** 2026-12-14
 >
 > **Version 1.4 amendment, implemented on 2026-12-11.** The permission matrix is the one in section 3:
 > Support writes only Incident main tickets and has read-only access, with comments and attachments,
@@ -579,3 +590,8 @@ groups and sees, in this order: Dashboard, My tickets, Tickets, Classification, 
 > permission: it reads and moves through the tickets module, and any Development user may move any
 > board card. Support without the Admin capability has no route or API access. The Administrator sees
 > the Development board, not the Support queue.
+
+> **Version 2.0, story amendment of 2026-12-14.** Development and the Administrator edit user stories;
+> the requester and assignee sign their own role. Signing uses a PKCS#12 certificate and its password,
+> not the account password, and does not depend on the account origin. Only the Administrator revokes
+> current signatures. Signed PDFs remain restricted; Support sees the story and metadata, not the file.
