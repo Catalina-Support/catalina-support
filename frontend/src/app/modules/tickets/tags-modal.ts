@@ -1,10 +1,10 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, effect, inject, input, output, signal } from '@angular/core';
 
 import { TranslationService } from '../../core/i18n/translation.service';
 import { Notice } from '../../shared/components/notice';
 import { Button } from '../../shared/components/button';
-import { Field } from '../../shared/components/field';
 import { Dialog } from '../../shared/components/dialog';
+import { TagChecklist } from '../../shared/components/tag-checklist';
 import { errorKey } from '../../shared/errors';
 import { TicketsService, type Tag } from './tickets.service';
 
@@ -28,7 +28,7 @@ import { TicketsService, type Tag } from './tickets.service';
  */
 @Component({
   selector: 'app-tags-modal',
-  imports: [Notice, Button, Field, Dialog],
+  imports: [Notice, Button, Dialog, TagChecklist],
   templateUrl: './tags-modal.html',
 })
 export class ModalLabels {
@@ -54,10 +54,8 @@ export class ModalLabels {
 
   /** The whole catalog, as the API returns it: each tag with its ticket count. */
   protected readonly catalog = signal<readonly Tag[]>([]);
-  /** What is written in the search box: it filters by name, without going to the server. */
-  protected readonly searching = signal('');
   /** The ones checked right now, which is what is sent when saving. */
-  protected readonly marked = signal<ReadonlySet<string>>(new Set());
+  protected readonly marked = signal<readonly string[]>([]);
   protected readonly loading = signal(false);
   protected readonly error = signal('');
 
@@ -81,33 +79,9 @@ export class ModalLabels {
     return this.texts.texts();
   }
 
-  /** The catalog filtered **by name** with what is written. Empty, it is shown whole. */
-  protected readonly filtered = computed<readonly Tag[]>(() => {
-    const text = this.searching().trim().toLowerCase();
-    if (!text) {
-      return this.catalog();
-    }
-
-    return this.catalog().filter((label) => label.tag.toLowerCase().includes(text));
-  });
-
-  /** Checks or unchecks a tag: several can be touched before saving. */
-  protected toggle(tag: string, marked: boolean): void {
-    this.marked.update((current) => {
-      const copy = new Set(current);
-      if (marked) {
-        copy.add(tag);
-      } else {
-        copy.delete(tag);
-      }
-
-      return copy;
-    });
-  }
-
   /** Sends the whole list of checked ones: the record saves it in a single `PATCH`. */
   protected saveTheMarked(): void {
-    this.save.emit([...this.marked()]);
+    this.save.emit(this.marked());
   }
 
   protected close(): void {
@@ -115,11 +89,10 @@ export class ModalLabels {
   }
 
   private async fetchTheCatalog(): Promise<void> {
-    this.searching.set('');
     this.error.set('');
     this.loading.set(true);
     // Those the ticket already carries come checked: what is sent when saving is what remains.
-    this.marked.set(new Set(this.labels()));
+    this.marked.set([...this.labels()]);
 
     try {
       const category = this.categoryId();

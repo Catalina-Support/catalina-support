@@ -37,20 +37,28 @@ const (
 // Errors travel as keys, like the rest of the API. The adapter translates the tickets module's
 // errors to these sentinels so the controller does not depend on that module.
 var (
-	ErrForbidden       = errors.New("auth.forbidden")
-	ErrInvalidScope    = errors.New("kanban.filter.type")
-	ErrInvalidPriority = errors.New("kanban.filter.priority")
-	ErrInvalidRequest  = errors.New("kanban.request.invalid")
-	ErrNotFound        = errors.New("tickets.notFound")
-	ErrTransition      = errors.New("tickets.transition.notAllowed")
-	ErrState           = errors.New("tickets.state.unknown")
-	ErrClosed          = errors.New("tickets.closed")
-	ErrClosingComment  = errors.New("tickets.cierre.sinComentario")
-	ErrComment         = errors.New("tickets.comment.required")
-	ErrReturnComment   = errors.New("tickets.devolution.commentRequired")
-	ErrResolution      = errors.New("tickets.resolution.unknown")
-	ErrAssignee        = errors.New("tickets.assignee.unknown")
-	ErrUnavailable     = errors.New("kanban.unavailable")
+	ErrForbidden         = errors.New("auth.forbidden")
+	ErrInvalidScope      = errors.New("kanban.filter.type")
+	ErrInvalidPriority   = errors.New("kanban.filter.priority")
+	ErrInvalidRequest    = errors.New("kanban.request.invalid")
+	ErrNotFound          = errors.New("tickets.notFound")
+	ErrTransition        = errors.New("tickets.transition.notAllowed")
+	ErrState             = errors.New("tickets.state.unknown")
+	ErrClosed            = errors.New("tickets.closed")
+	ErrClosingComment    = errors.New("tickets.cierre.sinComentario")
+	ErrComment           = errors.New("tickets.comment.required")
+	ErrReturnComment     = errors.New("tickets.devolution.commentRequired")
+	ErrResolution        = errors.New("tickets.resolution.unknown")
+	ErrAssignee          = errors.New("tickets.assignee.unknown")
+	ErrPriority          = errors.New("tickets.priority.unknown")
+	ErrTagRequired       = errors.New("tickets.tag.required")
+	ErrTagTooLong        = errors.New("tickets.tag.tooLong")
+	ErrTagUnknown        = errors.New("tickets.etiqueta.desconocida")
+	ErrTagForbidden      = errors.New("tickets.tag.forbidden")
+	ErrTagCategory       = errors.New("tickets.tag.category")
+	ErrMentionNotAllowed = errors.New("tickets.mention.notAllowed")
+	ErrObserverNotFound  = errors.New("tickets.observer.notFound")
+	ErrUnavailable       = errors.New("kanban.unavailable")
 )
 
 // Query is what the board screen asks for.
@@ -79,6 +87,39 @@ type Person struct {
 	ID       int64
 	Name     string
 	LastName string
+}
+
+// Watcher is an observer or an eligible observer candidate.
+type Watcher struct {
+	ID       int64
+	Name     string
+	LastName string
+	Email    string
+	Role     string
+}
+
+// Tag is one option from the ticket category's tag catalog.
+type Tag struct {
+	Tag     string
+	Tickets int64
+}
+
+// QuickCapabilities says which quick actions the backend authorizes for the current ticket.
+type QuickCapabilities struct {
+	Assign    bool
+	Priority  bool
+	Tags      bool
+	Observers bool
+}
+
+// QuickActions is the fresh context loaded by the quick-actions modal.
+type QuickActions struct {
+	Card         Card
+	Capabilities QuickCapabilities
+	Assignees    []Person
+	Observers    []Watcher
+	People       []Watcher
+	Tags         []Tag
 }
 
 // Move is a movement the screen may offer for one card.
@@ -172,6 +213,11 @@ type Source interface {
 	Move(number string, input MoveInput, actor auth.Identity) (Card, error)
 	Reopen(number string, actor auth.Identity) (Card, error)
 	Assign(number string, assigneeID int64, actor auth.Identity) (Card, error)
+	Actions(number string, actor auth.Identity) (QuickActions, error)
+	Priority(number, priority string, actor auth.Identity) (Card, string, error)
+	Tags(number string, tags []string, actor auth.Identity) (Card, error)
+	AddObserver(number string, accountID int64, actor auth.Identity) error
+	RemoveObserver(number string, accountID int64, actor auth.Identity) error
 }
 
 // Service is the board.
@@ -439,4 +485,69 @@ func (s *Service) Assign(number string, assigneeID int64, actor auth.Identity) (
 		return Card{}, ErrAssignee
 	}
 	return s.source.Assign(number, assigneeID, actor)
+}
+
+// Actions returns the fresh context for the quick-actions modal.
+func (s *Service) Actions(number string, actor auth.Identity) (QuickActions, error) {
+	if !CanUse(actor) {
+		return QuickActions{}, ErrForbidden
+	}
+	if strings.TrimSpace(number) == "" {
+		return QuickActions{}, ErrInvalidRequest
+	}
+	return s.source.Actions(number, actor)
+}
+
+// Priority changes the ticket priority through the tickets service.
+func (s *Service) Priority(number, priority string, actor auth.Identity) (Card, string, error) {
+	if !CanUse(actor) {
+		return Card{}, "", ErrForbidden
+	}
+	if strings.TrimSpace(number) == "" {
+		return Card{}, "", ErrInvalidRequest
+	}
+	priority = strings.ToLower(strings.TrimSpace(priority))
+	if !validPriority(priority) {
+		return Card{}, "", ErrPriority
+	}
+	return s.source.Priority(number, priority, actor)
+}
+
+// Tags replaces the ticket's tags with a list from its category catalog.
+func (s *Service) Tags(number string, tags []string, actor auth.Identity) (Card, error) {
+	if !CanUse(actor) {
+		return Card{}, ErrForbidden
+	}
+	if strings.TrimSpace(number) == "" {
+		return Card{}, ErrInvalidRequest
+	}
+	return s.source.Tags(number, tags, actor)
+}
+
+// AddObserver adds one eligible person to the selected thread's observers.
+func (s *Service) AddObserver(number string, accountID int64, actor auth.Identity) error {
+	if !CanUse(actor) {
+		return ErrForbidden
+	}
+	if strings.TrimSpace(number) == "" {
+		return ErrInvalidRequest
+	}
+	if accountID <= 0 {
+		return ErrMentionNotAllowed
+	}
+	return s.source.AddObserver(number, accountID, actor)
+}
+
+// RemoveObserver removes one person from the selected thread's observers.
+func (s *Service) RemoveObserver(number string, accountID int64, actor auth.Identity) error {
+	if !CanUse(actor) {
+		return ErrForbidden
+	}
+	if strings.TrimSpace(number) == "" {
+		return ErrInvalidRequest
+	}
+	if accountID <= 0 {
+		return ErrObserverNotFound
+	}
+	return s.source.RemoveObserver(number, accountID, actor)
 }

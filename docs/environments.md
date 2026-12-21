@@ -1096,7 +1096,10 @@ settings when changing the set. The resolved Compose configuration contains only
 > **Version 1.0.** Adds *v1.0.sql*: request types, independent numbering, *previous_ticket_id* and the *reclasificado* events.
 >
 > **State:** as-built
-> **Last updated:** 2026-12-15
+> **Last updated:** 2026-12-20
+>
+> **Version 2.1 amendment, 2026-12-20.** Adds the Kanban quick-actions modal and ticket-number-only
+> navigation. `v2.1.sql` records the version without changing the schema.
 >
 > **Version 2.0 amendment, 2026-12-15.** Both seeders add between two and five user stories to
 > each Development sample ticket: 3, 4, 5 and 2 stories, 14 in total. The seeders do not add SLA
@@ -1493,3 +1496,22 @@ changes.
 
 The normal release sequence remains: CI green, manual production backup, `update.sh`, health and
 sign-in check, and a browser check of `/kanban` with a Development account and an Administrator.
+
+
+## 30. Version 2.1, quick actions on the Kanban board
+
+> **As-built on 2026-12-20.**
+
+Version **2.1** keeps the 2.0 board and adds a quick-actions modal to each card, with ticket-number-only
+navigation from the card.
+
+- **`v2.1.sql`** is a version-only migration: it records 2.1 in `schema_migrations` and makes no
+  table, column or data change. The application version in `shared/version` reads `2.1`.
+- The normal migration runner applies it after 2.0, with the usual pre-migration backup. A database
+  at 2.0 receives only the version register; a fresh installation applies 2.0 and then 2.1.
+- The board still has no tables. Quick actions delegate to the tickets service, which keeps the
+  same validation, history, permission and notification rules as the ticket detail.
+- `v2.1.sql` adds no mail templates, seed data, indexes or constraints; the mail catalog and the
+  seeders remain those of 2.0.
+- The release sequence does not change: CI green, manual production backup, `update.sh`, health and
+  sign-in check.

@@ -12,6 +12,7 @@ import { Switch, type SwitchOption } from '../../shared/components/switch';
 import { TextArea } from '../../shared/components/text-area';
 import { ToastService } from '../../shared/components/toast';
 import { errorKey } from '../../shared/errors';
+import { KanbanQuickActionsPanel } from './kanban-quick-actions';
 import { interpolate } from '../../shared/texts';
 import {
   BOARD_COLUMNS,
@@ -48,7 +49,7 @@ interface PendingMove {
 
 @Component({
   selector: 'app-kanban-page',
-  imports: [Button, Dialog, Field, Icon, Notice, Select, Switch, TextArea],
+  imports: [Button, Dialog, Field, Icon, KanbanQuickActionsPanel, Notice, Select, Switch, TextArea],
   templateUrl: './kanban-page.html',
   host: { class: 'block h-full min-h-0' },
 })
@@ -70,18 +71,12 @@ export class KanbanPage implements OnInit, OnDestroy {
   protected readonly dragOver = signal<ColumnKey | null>(null);
   private suppressClick = false;
 
-  protected readonly menuCard = signal<KanbanCard | null>(null);
+  protected readonly quickCard = signal<KanbanCard | null>(null);
   protected readonly pendingMove = signal<PendingMove | null>(null);
   protected readonly moveComment = signal('');
   protected readonly moveResolution = signal('');
   protected readonly moveWorking = signal(false);
   protected readonly moveError = signal('');
-
-  protected readonly assignCard = signal<KanbanCard | null>(null);
-  protected readonly assignees = signal<readonly KanbanPerson[] | null>(null);
-  protected readonly assigneeId = signal('');
-  protected readonly assignWorking = signal(false);
-  protected readonly assignError = signal('');
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   private lastRefresh = 0;
@@ -143,14 +138,6 @@ export class KanbanPage implements OnInit, OnDestroy {
       label: value === 'returned' ? this.t().returned : this.t().work,
     }));
   });
-
-  protected readonly assigneeOptions = computed<readonly SelectOption[]>(() =>
-    (this.assignees() ?? []).map((person) => ({
-      value: String(person.id),
-      label: `${person.name} ${person.lastName}`.trim(),
-      group: this.t().assignee,
-    })),
-  );
 
   constructor() {
     // The route is read once in ngOnInit; the component survives the query-param navigations
@@ -368,12 +355,16 @@ export class KanbanPage implements OnInit, OnDestroy {
     });
   }
 
-  protected openTicket(card: KanbanCard): void {
-    if (this.suppressClick) {
-      this.suppressClick = false;
-      return;
+  protected openTicket(card: KanbanCard, event?: Event): void {
+    if (event) {
+      if (this.suppressClick) {
+        this.suppressClick = false;
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
     }
-    this.closeMenu();
+    this.closeQuickActions();
     void this.router.navigate(['/tickets', card.number]);
   }
 
@@ -421,18 +412,22 @@ export class KanbanPage implements OnInit, OnDestroy {
     return card ? canDrop(card, column.definition) : false;
   }
 
-  protected openMenu(event: Event, card: KanbanCard): void {
+  protected openQuickActions(event: Event, card: KanbanCard): void {
     event.stopPropagation();
-    this.menuCard.set(card);
+    this.quickCard.set(card);
   }
 
-  protected closeMenu(): void {
-    this.menuCard.set(null);
+  protected closeQuickActions(): void {
+    this.quickCard.set(null);
   }
 
-  protected chooseFromMenu(card: KanbanCard, move: KanbanMove): void {
-    this.closeMenu();
-    this.beginMove(card, move);
+  protected quickActionsChanged(): void {
+    void this.load();
+  }
+
+  protected moveFromQuickActions(event: { card: KanbanCard; move: KanbanMove }): void {
+    this.closeQuickActions();
+    this.beginMove(event.card, event.move);
   }
 
   protected beginMove(card: KanbanCard, move: KanbanMove): void {
@@ -503,46 +498,6 @@ export class KanbanPage implements OnInit, OnDestroy {
     this.moveError.set('');
   }
 
-  protected assignFromMenu(card: KanbanCard): void {
-    this.closeMenu();
-    this.assignCard.set(card);
-    this.assignError.set('');
-    this.assigneeId.set(card.assignee ? String(card.assignee.id) : '');
-    if (this.assignees() === null) void this.loadAssignees();
-  }
-
-  protected closeAssign(): void {
-    if (this.assignWorking()) return;
-    this.assignCard.set(null);
-    this.assignError.set('');
-  }
-
-  private async loadAssignees(): Promise<void> {
-    try {
-      this.assignees.set(await this.kanban.assignees());
-    } catch (error) {
-      this.assignError.set(this.texts.error(errorKey(error)));
-    }
-  }
-
-  protected async confirmAssign(): Promise<void> {
-    const card = this.assignCard();
-    const id = Number(this.assigneeId());
-    if (!card || !Number.isFinite(id) || id <= 0) return;
-    this.assignWorking.set(true);
-    this.assignError.set('');
-    try {
-      await this.kanban.assign(card.number, id);
-      this.assignCard.set(null);
-      this.notices.show({ variant: 'exito', text: this.t().assigned });
-      await this.load();
-    } catch (error) {
-      this.assignError.set(this.texts.error(errorKey(error)));
-    } finally {
-      this.assignWorking.set(false);
-    }
-  }
-
   @HostListener('window:focus')
   protected onFocus(): void {
     this.refreshIfIdle();
@@ -555,7 +510,7 @@ export class KanbanPage implements OnInit, OnDestroy {
 
   private refreshIfIdle(): void {
     if (this.loading() || this.refreshing()) return;
-    if (this.dragging() || this.menuCard() || this.pendingMove() || this.assignCard()) return;
+    if (this.dragging() || this.quickCard() || this.pendingMove()) return;
     const now = Date.now();
     if (now - this.lastRefresh < 1500) return;
     this.lastRefresh = now;

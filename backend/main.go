@@ -303,6 +303,122 @@ func (k kanbanTickets) Assign(number string, assigneeID int64, actor auth.Identi
 	return k.card(ticket, actor)
 }
 
+func (k kanbanTickets) Actions(number string, actor auth.Identity) (kanbanservices.QuickActions, error) {
+	detail, err := k.tickets.ByNumber(number, actor)
+	if err != nil {
+		return kanbanservices.QuickActions{}, kanbanError(err)
+	}
+	if !isBoardTicket(detail.Ticket) {
+		return kanbanservices.QuickActions{}, kanbanservices.ErrForbidden
+	}
+	card, err := k.card(detail.Ticket, actor)
+	if err != nil {
+		return kanbanservices.QuickActions{}, err
+	}
+
+	accounts, err := k.tickets.Assignees(actor)
+	if err != nil {
+		return kanbanservices.QuickActions{}, kanbanError(err)
+	}
+	assignees := make([]kanbanservices.Person, 0, len(accounts["interno"]))
+	for _, account := range accounts["interno"] {
+		assignees = append(assignees, kanbanservices.Person{ID: account.ID, Name: account.Name, LastName: account.LastName})
+	}
+	people := make([]kanbanservices.Watcher, 0, len(accounts["principal"])+len(accounts["interno"]))
+	for _, group := range []string{"principal", "interno"} {
+		for _, account := range accounts[group] {
+			people = append(people, kanbanWatcher(account))
+		}
+	}
+	observers := make([]kanbanservices.Watcher, 0, len(detail.Observers))
+	for _, observer := range detail.Observers {
+		if observer.Account != nil {
+			observers = append(observers, kanbanWatcher(*observer.Account))
+		}
+	}
+	tags := []kanbanservices.Tag{}
+	if detail.Ticket.Category != nil {
+		catalog, err := k.tickets.CategoryTags(detail.Ticket.Category.ID)
+		if err != nil {
+			return kanbanservices.QuickActions{}, kanbanError(err)
+		}
+		for _, tag := range catalog {
+			tags = append(tags, kanbanservices.Tag{Tag: tag.Tag, Tickets: tag.Tickets})
+		}
+	}
+
+	closed := detail.Ticket.State == ticketrepositories.StateClosed
+	capabilities := kanbanservices.QuickCapabilities{
+		Assign:    detail.Capabilities.CanAssign && !closed,
+		Priority:  detail.Capabilities.CanChangePriority && !closed,
+		Tags:      detail.Capabilities.CanManageTags && !closed,
+		Observers: !closed && (actor.Role == auth.RoleSupport || actor.Role == auth.RoleDevelopment),
+	}
+	return kanbanservices.QuickActions{
+		Card:         card,
+		Capabilities: capabilities,
+		Assignees:    assignees,
+		Observers:    observers,
+		People:       people,
+		Tags:         tags,
+	}, nil
+}
+
+func (k kanbanTickets) Priority(number, priority string, actor auth.Identity) (kanbanservices.Card, string, error) {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return kanbanservices.Card{}, "", err
+	}
+	ticket, warning, err := k.tickets.ChangePriority(number, priority, actor)
+	if err != nil {
+		return kanbanservices.Card{}, "", kanbanError(err)
+	}
+	card, err := k.card(ticket, actor)
+	return card, warning, err
+}
+
+func (k kanbanTickets) Tags(number string, tags []string, actor auth.Identity) (kanbanservices.Card, error) {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return kanbanservices.Card{}, err
+	}
+	ticket, err := k.tickets.UpdateTags(number, tags, actor)
+	if err != nil {
+		return kanbanservices.Card{}, kanbanError(err)
+	}
+	return k.card(ticket, actor)
+}
+
+func (k kanbanTickets) AddObserver(number string, accountID int64, actor auth.Identity) error {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return err
+	}
+	_, err := k.tickets.AddObserver(number, accountID, actor)
+	return kanbanError(err)
+}
+
+func (k kanbanTickets) RemoveObserver(number string, accountID int64, actor auth.Identity) error {
+	if _, err := k.boardTicket(number, actor); err != nil {
+		return err
+	}
+	return kanbanError(k.tickets.RemoveObserver(number, accountID, actor))
+}
+
+func kanbanWatcher(account auth.Account) kanbanservices.Watcher {
+	return kanbanservices.Watcher{
+		ID:       account.ID,
+		Name:     account.Name,
+		LastName: account.LastName,
+		Email:    account.Email,
+		Role:     account.Role,
+	}
+}
+
+func isBoardTicket(ticket ticketservices.Ticket) bool {
+	if ticket.Internal {
+		return ticket.RequestType == "incident"
+	}
+	return ticket.RequestType == "development"
+}
+
 // boardTicket rejects a number that is not part of the board: a Development main ticket or an
 // internal Incident ticket. Without this, a Support+Admin could use /api/kanban to operate an
 // Incident main ticket that the board does not show.
@@ -312,13 +428,7 @@ func (k kanbanTickets) boardTicket(number string, actor auth.Identity) (ticketse
 		return ticketservices.Ticket{}, kanbanError(err)
 	}
 	ticket := detail.Ticket
-	if ticket.Internal {
-		if ticket.RequestType != "incident" {
-			return ticketservices.Ticket{}, kanbanservices.ErrForbidden
-		}
-		return ticket, nil
-	}
-	if ticket.RequestType != "development" {
+	if !isBoardTicket(ticket) {
 		return ticketservices.Ticket{}, kanbanservices.ErrForbidden
 	}
 	return ticket, nil
@@ -425,6 +535,22 @@ func kanbanError(err error) error {
 		return kanbanservices.ErrResolution
 	case errors.Is(err, ticketservices.ErrAssigneeUnknown):
 		return kanbanservices.ErrAssignee
+	case errors.Is(err, ticketservices.ErrPriorityUnknown):
+		return kanbanservices.ErrPriority
+	case errors.Is(err, ticketservices.ErrTagRequired):
+		return kanbanservices.ErrTagRequired
+	case errors.Is(err, ticketservices.ErrTagTooLong):
+		return kanbanservices.ErrTagTooLong
+	case errors.Is(err, ticketservices.ErrTagDesconocida):
+		return kanbanservices.ErrTagUnknown
+	case errors.Is(err, ticketservices.ErrTagForbidden):
+		return kanbanservices.ErrTagForbidden
+	case errors.Is(err, ticketservices.ErrTagCategory):
+		return kanbanservices.ErrTagCategory
+	case errors.Is(err, ticketservices.ErrMentionNotAllowed):
+		return kanbanservices.ErrMentionNotAllowed
+	case errors.Is(err, ticketservices.ErrObserverNotFound), errors.Is(err, ticketrepositories.ErrObserverNotFound):
+		return kanbanservices.ErrObserverNotFound
 	default:
 		return kanbanservices.ErrUnavailable
 	}
@@ -835,9 +961,14 @@ func run() error {
 	mux.Handle("GET /api/kanban/board", authenticated(http.HandlerFunc(kanbanController.Board)))
 	mux.Handle("GET /api/kanban/closed", authenticated(http.HandlerFunc(kanbanController.Closed)))
 	mux.Handle("GET /api/kanban/assignees", authenticated(http.HandlerFunc(kanbanController.Assignees)))
+	mux.Handle("GET /api/kanban/{number}/actions", authenticated(http.HandlerFunc(kanbanController.Actions)))
 	mux.Handle("POST /api/kanban/{number}/move", authenticated(http.HandlerFunc(kanbanController.Move)))
 	mux.Handle("POST /api/kanban/{number}/assign", authenticated(http.HandlerFunc(kanbanController.Assign)))
 	mux.Handle("POST /api/kanban/{number}/reopen", authenticated(http.HandlerFunc(kanbanController.Reopen)))
+	mux.Handle("PATCH /api/kanban/{number}/priority", authenticated(http.HandlerFunc(kanbanController.Priority)))
+	mux.Handle("PATCH /api/kanban/{number}/tags", authenticated(http.HandlerFunc(kanbanController.Tags)))
+	mux.Handle("POST /api/kanban/{number}/observers", authenticated(http.HandlerFunc(kanbanController.AddObserver)))
+	mux.Handle("DELETE /api/kanban/{number}/observers/{accountId}", authenticated(http.HandlerFunc(kanbanController.RemoveObserver)))
 
 	// The installation settings and its brand. What an administrator sees goes behind `admin`.
 	mux.Handle("GET /api/settings", admin(http.HandlerFunc(settingsController.Show)))

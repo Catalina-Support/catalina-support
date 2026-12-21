@@ -17,10 +17,10 @@ inglés/español.
 - Las pruebas usan nombres técnicos y comentarios en inglés; sus descripciones visibles de interfaz
   pueden estar en español.
 
-## Regla — Versión 2.0
+## Regla — Versión 2.1
 
-El proyecto se mantiene en la versión **2.0** desde la entrega de Kanban, por instrucción explícita
-del responsable (2026-12-12).
+El proyecto se mantiene en la versión **2.1** por instrucción explícita del responsable
+(2026-12-20).
 
 - Los renombrados, refactorizaciones y correcciones internas **no cambian la versión**.
 - No se crean migraciones nuevas sólo para un renombrado o una corrección de código: el cambio se

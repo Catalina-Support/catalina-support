@@ -14,6 +14,37 @@ type PersonResponse struct {
 	LastName string `json:"lastName"`
 }
 
+// WatcherResponse is an observer or an eligible observer candidate. Its email and role accompany
+// the display and search data without changing the compact assignee shape.
+type WatcherResponse struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	LastName string `json:"lastName"`
+	Email    string `json:"email"`
+	Role     string `json:"role"`
+}
+
+type TagResponse struct {
+	Tag     string `json:"tag"`
+	Tickets int64  `json:"tickets"`
+}
+
+type QuickCapabilitiesResponse struct {
+	Assign    bool `json:"assign"`
+	Priority  bool `json:"priority"`
+	Tags      bool `json:"tags"`
+	Observers bool `json:"observers"`
+}
+
+type QuickActionsResponse struct {
+	Card         CardResponse              `json:"card"`
+	Capabilities QuickCapabilitiesResponse `json:"capabilities"`
+	Assignees    []PersonResponse          `json:"assignees"`
+	Observers    []WatcherResponse         `json:"observers"`
+	People       []WatcherResponse         `json:"people"`
+	Tags         []TagResponse             `json:"tags"`
+}
+
 type SLAResponse struct {
 	TotalSeconds     int64  `json:"totalSeconds"`
 	RemainingSeconds int64  `json:"remainingSeconds"`
@@ -68,7 +99,8 @@ type BoardResponse struct {
 }
 
 type CardEnvelope struct {
-	Card CardResponse `json:"card"`
+	Card    CardResponse `json:"card"`
+	Warning string       `json:"warning,omitempty"`
 }
 
 type ClosedPageResponse struct {
@@ -94,6 +126,18 @@ type MoveRequest struct {
 // AssignRequest is the body of POST /api/kanban/{number}/assign.
 type AssignRequest struct {
 	AssigneeID int64 `json:"assigneeId"`
+}
+
+type PriorityRequest struct {
+	Priority string `json:"priority"`
+}
+
+type TagsRequest struct {
+	Tags []string `json:"tags"`
+}
+
+type ObserverRequest struct {
+	AccountID int64 `json:"accountId"`
 }
 
 func NewBoardResponse(board services.Board) BoardResponse {
@@ -182,5 +226,42 @@ func NewClosedPageResponse(page services.ClosedPage) ClosedPageResponse {
 		Offset:  page.Offset,
 		Limit:   page.Limit,
 		HasMore: page.HasMore,
+	}
+}
+
+func NewQuickActionsResponse(actions services.QuickActions) QuickActionsResponse {
+	assignees := make([]PersonResponse, 0, len(actions.Assignees))
+	for _, person := range actions.Assignees {
+		assignees = append(assignees, PersonResponse{ID: person.ID, Name: person.Name, LastName: person.LastName})
+	}
+	watchers := func(people []services.Watcher) []WatcherResponse {
+		response := make([]WatcherResponse, 0, len(people))
+		for _, person := range people {
+			response = append(response, WatcherResponse{
+				ID:       person.ID,
+				Name:     person.Name,
+				LastName: person.LastName,
+				Email:    person.Email,
+				Role:     person.Role,
+			})
+		}
+		return response
+	}
+	tags := make([]TagResponse, 0, len(actions.Tags))
+	for _, tag := range actions.Tags {
+		tags = append(tags, TagResponse{Tag: tag.Tag, Tickets: tag.Tickets})
+	}
+	return QuickActionsResponse{
+		Card: NewCardResponse(actions.Card),
+		Capabilities: QuickCapabilitiesResponse{
+			Assign:    actions.Capabilities.Assign,
+			Priority:  actions.Capabilities.Priority,
+			Tags:      actions.Capabilities.Tags,
+			Observers: actions.Capabilities.Observers,
+		},
+		Assignees: assignees,
+		Observers: watchers(actions.Observers),
+		People:    watchers(actions.People),
+		Tags:      tags,
 	}
 }

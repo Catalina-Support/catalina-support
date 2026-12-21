@@ -25,7 +25,7 @@ written without an approved document first.
 | `environments.md` | **as-built** | `v1.0.sql` migration and version 1.0 |
 | `modules/ai.md` | **as-built** | 1.0.3 Summary triggers and response-time measurement |
 | `modules/tickets.md` | **as-built** | 1.0 card queues, row navigation, shared close; 2.0 user stories and signed PDF evidence |
-| `modules/kanban.md` | **as-built** | Development Kanban board, version 2.0, with story progress |
+| `modules/kanban.md` | **as-built** | Development Kanban board, version 2.1, quick actions and ticket-number navigation |
 | `modules/categories.md` | **as-built** | Single category catalog with the system mark |
 | `modules/tags.md` | **as-built** | Global and per-development-category tags, maintained inside Categories |
 | `modules/dashboard.md` | **as-built** | Aggregated Dashboard, metrics, charts and localized XLSX |
@@ -664,3 +664,7 @@ row must be added or updated there in the same change.
 
 > **Version 2.0, implemented on 2026-12-12.** Adds `modules/kanban.md` and the Development board. The
 > document is `as-built`; `v2.0.sql` only adds two read indexes and records the version.
+>
+> **Version 2.1, implemented and verified on 2026-12-20.** Adds the quick-actions modal and makes only the ticket
+> number open the detail. The Kanban document is updated; `v2.1.sql` records the version without a
+> schema change.

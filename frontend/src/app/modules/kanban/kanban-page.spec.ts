@@ -9,6 +9,7 @@ import {
   type KanbanCard,
   type KanbanFilters,
   type KanbanPerson,
+  type KanbanQuickActions,
 } from './kanban.service';
 
 const ADA: KanbanPerson = { id: 4, name: 'Ada', lastName: 'Lovelace' };
@@ -67,6 +68,21 @@ const CLOSED_OLDER: KanbanCard = {
   number: 'DEV-2026-0003',
 };
 
+const ACTIONS: KanbanQuickActions = {
+  card: DEV,
+  capabilities: { assign: true, priority: true, tags: true, observers: true },
+  assignees: [ADA],
+  observers: [{ id: 9, name: 'Grace', lastName: 'Hopper', email: 'grace@example.test', role: 'support' }],
+  people: [
+    ADA,
+    { id: 10, name: 'Alan', lastName: 'Turing', email: 'alan@example.test', role: 'support' },
+  ].map((person) => ({ ...person, email: 'person@example.test', role: 'development' })),
+  tags: [
+    { tag: 'reports', tickets: 2 },
+    { tag: 'urgent', tickets: 0 },
+  ],
+};
+
 function board(_filters: KanbanFilters): KanbanBoard {
   const columns: { key: string; states: string[]; total: number; cards: KanbanCard[] }[] = [
     { key: 'pending', states: ['new', 'assigned'], total: 2, cards: [DEV, INTERNAL] },
@@ -84,6 +100,11 @@ interface Calls {
   readonly move: { number: string; move: unknown }[];
   readonly assign: { number: string; id: number }[];
   readonly reopen: string[];
+  readonly actions: string[];
+  readonly priority: { number: string; priority: string }[];
+  readonly tags: { number: string; tags: readonly string[] }[];
+  readonly addObserver: { number: string; id: number }[];
+  readonly removeObserver: { number: string; id: number }[];
 }
 
 function fakeService(calls: Calls) {
@@ -109,6 +130,26 @@ function fakeService(calls: Calls) {
       calls.reopen.push(number);
       return Promise.resolve(DEV);
     },
+    quickActions: (number: string) => {
+      calls.actions.push(number);
+      return Promise.resolve(ACTIONS);
+    },
+    changePriority: (number: string, priority: string) => {
+      calls.priority.push({ number, priority });
+      return Promise.resolve({ card: DEV });
+    },
+    saveTags: (number: string, tags: readonly string[]) => {
+      calls.tags.push({ number, tags });
+      return Promise.resolve(DEV);
+    },
+    addObserver: (number: string, id: number) => {
+      calls.addObserver.push({ number, id });
+      return Promise.resolve();
+    },
+    removeObserver: (number: string, id: number) => {
+      calls.removeObserver.push({ number, id });
+      return Promise.resolve();
+    },
   };
 }
 
@@ -128,7 +169,7 @@ describe('KanbanPage', () => {
   let paths: unknown[][];
 
   async function mount(): Promise<void> {
-    calls = { board: [], closed: [], move: [], assign: [], reopen: [] };
+    calls = { board: [], closed: [], move: [], assign: [], reopen: [], actions: [], priority: [], tags: [], addObserver: [], removeObserver: [] };
     paths = [];
     const navigate = (commands: unknown[]) => {
       paths.push(commands);
@@ -168,9 +209,20 @@ describe('KanbanPage', () => {
     return button!;
   }
 
-  function menuFirstCard(): void {
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function quickActionsFirstCard(): Promise<void> {
     const card = host().querySelector<HTMLElement>('[data-ticket="DEV-2026-0001"]');
     card!.querySelector<HTMLButtonElement>('button[aria-label="More actions"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -187,6 +239,23 @@ describe('KanbanPage', () => {
       (candidate) => candidate.textContent?.trim() === text,
     );
     expect(button, `button "${text}" in dialog`).toBeTruthy();
+    return button!;
+  }
+
+  function sectionWithHeading(heading: string): HTMLElement {
+    const section = [...openDialog().querySelectorAll<HTMLElement>('section')].find(
+      (candidate) => candidate.querySelector('h3')?.textContent?.trim() === heading,
+    );
+    expect(section, `section "${heading}"`).toBeTruthy();
+    return section!;
+  }
+
+  function buttonInSection(heading: string, text: string): HTMLButtonElement {
+    const section = sectionWithHeading(heading);
+    const button = [...section.querySelectorAll<HTMLButtonElement>('button')].find(
+      (candidate) => candidate.textContent?.trim() === text,
+    );
+    expect(button, `button "${text}" in section "${heading}"`).toBeTruthy();
     return button!;
   }
 
@@ -236,7 +305,7 @@ describe('KanbanPage', () => {
 
   it('moves a card from its menu without a dialog when no text is needed', async () => {
     await mount();
-    menuFirstCard();
+    await quickActionsFirstCard();
     expect(host().textContent).toContain('Open ticket');
     buttonWith('Move to… In progress').click();
     fixture.detectChanges();
@@ -248,7 +317,7 @@ describe('KanbanPage', () => {
 
   it('asks for the comment before resolving and rejects an empty one', async () => {
     await mount();
-    menuFirstCard();
+    await quickActionsFirstCard();
     buttonWith('Move to… Resolved').click();
     fixture.detectChanges();
 
@@ -272,23 +341,79 @@ describe('KanbanPage', () => {
     });
   });
 
-  it('assigns from the card menu', async () => {
+  it('assigns from the quick actions modal', async () => {
     await mount();
-    menuFirstCard();
-    buttonWith('Assign').click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await quickActionsFirstCard();
 
-    const select = host().querySelector<HTMLSelectElement>('#kanban-assignee')!;
+    const select = sectionWithHeading('Assignment').querySelector<HTMLSelectElement>(
+      '#kanban-quick-assignee',
+    )!;
     select.value = '4';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
-    buttonInOpenDialog('Confirm').click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    buttonInSection('Assignment', 'Save').click();
+    await settle();
 
     expect(calls.assign.at(-1)).toEqual({ number: 'DEV-2026-0001', id: 4 });
+  });
+
+  it('changes priority and the selected tags from the quick actions modal', async () => {
+    await mount();
+    await quickActionsFirstCard();
+
+    const priority = sectionWithHeading('Priority').querySelector<HTMLSelectElement>(
+      '#kanban-quick-priority',
+    )!;
+    priority.value = 'high';
+    priority.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    buttonInSection('Priority', 'Save').click();
+    await settle();
+    expect(calls.priority.at(-1)).toEqual({ number: 'DEV-2026-0001', priority: 'high' });
+
+    const urgent = sectionWithHeading('Tags').querySelector<HTMLInputElement>(
+      'input[aria-label="urgent"]',
+    )!;
+    urgent.checked = true;
+    urgent.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    buttonInSection('Tags', 'Save').click();
+    await settle();
+    expect(calls.tags.at(-1)).toEqual({ number: 'DEV-2026-0001', tags: ['reports', 'urgent'] });
+  });
+
+  it('adds and removes observers from the quick actions modal', async () => {
+    await mount();
+    await quickActionsFirstCard();
+    const observers = sectionWithHeading('Observers');
+
+    const add = [...observers.querySelectorAll<HTMLButtonElement>('button')].find((candidate) =>
+      candidate.getAttribute('aria-label')?.startsWith('Add observer: Alan Turing'),
+    )!;
+    add.click();
+    await settle();
+    expect(calls.addObserver.at(-1)).toEqual({ number: 'DEV-2026-0001', id: 10 });
+
+    const refreshed = sectionWithHeading('Observers');
+    const remove = [...refreshed.querySelectorAll<HTMLButtonElement>('button')].find((candidate) =>
+      candidate.getAttribute('aria-label')?.startsWith('Remove observer: Grace Hopper'),
+    )!;
+    remove.click();
+    await settle();
+    expect(calls.removeObserver.at(-1)).toEqual({ number: 'DEV-2026-0001', id: 9 });
+  });
+
+  it('opens the ticket only from the number link and gives it a pointer cursor', async () => {
+    await mount();
+    const card = host().querySelector<HTMLElement>('[data-ticket="DEV-2026-0001"]')!;
+    card.querySelector('p')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(paths).toHaveLength(0);
+
+    const link = card.querySelector<HTMLAnchorElement>('a')!;
+    expect(link.classList.contains('cursor-pointer')).toBe(true);
+    link.click();
+    expect(paths.at(-1)).toEqual(['/tickets', 'DEV-2026-0001']);
   });
 
   it('hides the create button when the filter is Internal', async () => {

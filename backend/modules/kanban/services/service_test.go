@@ -16,17 +16,25 @@ type listCall struct {
 }
 
 type sourceStub struct {
-	calls       []listCall
-	closedCalls []listCall
-	pages       map[string]Page
-	closedPage  Page
-	moveCard    Card
-	moveErr     error
-	reopenCard  Card
-	reopenErr   error
-	assignCard  Card
-	assignErr   error
-	people      []Person
+	calls             []listCall
+	closedCalls       []listCall
+	pages             map[string]Page
+	closedPage        Page
+	moveCard          Card
+	moveErr           error
+	reopenCard        Card
+	reopenErr         error
+	assignCard        Card
+	assignErr         error
+	people            []Person
+	actions           QuickActions
+	priorityCard      Card
+	priorityWarning   string
+	priorityErr       error
+	tagsCard          Card
+	tagsErr           error
+	addObserverErr    error
+	removeObserverErr error
 }
 
 func (s *sourceStub) List(filters ListFilters, actor auth.Identity) (Page, error) {
@@ -47,6 +55,21 @@ func (s *sourceStub) Move(string, MoveInput, auth.Identity) (Card, error) {
 func (s *sourceStub) Reopen(string, auth.Identity) (Card, error) { return s.reopenCard, s.reopenErr }
 func (s *sourceStub) Assign(string, int64, auth.Identity) (Card, error) {
 	return s.assignCard, s.assignErr
+}
+func (s *sourceStub) Actions(string, auth.Identity) (QuickActions, error) {
+	return s.actions, nil
+}
+func (s *sourceStub) Priority(string, string, auth.Identity) (Card, string, error) {
+	return s.priorityCard, s.priorityWarning, s.priorityErr
+}
+func (s *sourceStub) Tags(string, []string, auth.Identity) (Card, error) {
+	return s.tagsCard, s.tagsErr
+}
+func (s *sourceStub) AddObserver(string, int64, auth.Identity) error {
+	return s.addObserverErr
+}
+func (s *sourceStub) RemoveObserver(string, int64, auth.Identity) error {
+	return s.removeObserverErr
 }
 
 func TestBoardRejectsSupportWithoutAdmin(t *testing.T) {
@@ -241,5 +264,57 @@ func TestAssignAndReopenDelegateAndValidate(t *testing.T) {
 	card, err = service.Reopen("DEV-1", actor)
 	if err != nil || card.State != StateInProgress {
 		t.Fatalf("reopen = %+v, %v", card, err)
+	}
+}
+
+func TestActionsDelegatesAndValidatesRole(t *testing.T) {
+	source := &sourceStub{actions: QuickActions{Card: Card{Number: "DEV-1"}}}
+	service := NewService(source)
+
+	if _, err := service.Actions("DEV-1", auth.Identity{Role: auth.RoleSupport}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("support without admin should be forbidden: %v", err)
+	}
+	if _, err := service.Actions("", auth.Identity{Role: auth.RoleDevelopment}); !errors.Is(err, ErrInvalidRequest) {
+		t.Fatalf("empty number should be invalid: %v", err)
+	}
+	actions, err := service.Actions("DEV-1", auth.Identity{Role: auth.RoleDevelopment})
+	if err != nil || actions.Card.Number != "DEV-1" {
+		t.Fatalf("actions = %+v, %v", actions, err)
+	}
+}
+
+func TestPriorityValidatesAndDelegates(t *testing.T) {
+	source := &sourceStub{priorityCard: Card{Number: "DEV-1", Priority: "high"}, priorityWarning: "warn"}
+	service := NewService(source)
+	actor := auth.Identity{Role: auth.RoleDevelopment}
+
+	if _, _, err := service.Priority("DEV-1", "urgent", actor); !errors.Is(err, ErrPriority) {
+		t.Fatalf("invalid priority = %v", err)
+	}
+	card, warning, err := service.Priority("DEV-1", " HIGH ", actor)
+	if err != nil || card.Priority != "high" || warning != "warn" {
+		t.Fatalf("priority = %+v, %q, %v", card, warning, err)
+	}
+}
+
+func TestTagsAndObserversDelegateAndValidate(t *testing.T) {
+	source := &sourceStub{tagsCard: Card{Number: "DEV-1"}}
+	service := NewService(source)
+	actor := auth.Identity{Role: auth.RoleDevelopment}
+
+	if _, err := service.Tags("DEV-1", []string{"reports"}, actor); err != nil {
+		t.Fatalf("tags failed: %v", err)
+	}
+	if err := service.AddObserver("DEV-1", 0, actor); !errors.Is(err, ErrMentionNotAllowed) {
+		t.Fatalf("invalid observer id = %v", err)
+	}
+	if err := service.RemoveObserver("DEV-1", 0, actor); !errors.Is(err, ErrObserverNotFound) {
+		t.Fatalf("invalid remove observer id = %v", err)
+	}
+	if err := service.AddObserver("DEV-1", 4, actor); err != nil {
+		t.Fatalf("add observer failed: %v", err)
+	}
+	if err := service.RemoveObserver("DEV-1", 4, actor); err != nil {
+		t.Fatalf("remove observer failed: %v", err)
 	}
 }

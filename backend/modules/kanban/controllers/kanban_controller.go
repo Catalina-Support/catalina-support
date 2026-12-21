@@ -113,6 +113,74 @@ func (c *KanbanController) Reopen(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, dtos.CardEnvelope{Card: dtos.NewCardResponse(card)})
 }
 
+// Actions returns the context for the quick-actions modal.
+func (c *KanbanController) Actions(w http.ResponseWriter, r *http.Request) {
+	actions, err := c.service.Actions(r.PathValue("number"), auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, dtos.NewQuickActionsResponse(actions))
+}
+
+// Priority changes the priority from the quick-actions modal.
+func (c *KanbanController) Priority(w http.ResponseWriter, r *http.Request) {
+	var input dtos.PriorityRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "kanban.request.invalid")
+		return
+	}
+	card, warning, err := c.service.Priority(r.PathValue("number"), input.Priority, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, dtos.CardEnvelope{Card: dtos.NewCardResponse(card), Warning: warning})
+}
+
+// Tags replaces the ticket's tags from the quick-actions modal.
+func (c *KanbanController) Tags(w http.ResponseWriter, r *http.Request) {
+	var input dtos.TagsRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "kanban.request.invalid")
+		return
+	}
+	card, err := c.service.Tags(r.PathValue("number"), input.Tags, auth.MustFromContext(r.Context()))
+	if err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, dtos.CardEnvelope{Card: dtos.NewCardResponse(card)})
+}
+
+// AddObserver adds one eligible person to the selected thread's observers.
+func (c *KanbanController) AddObserver(w http.ResponseWriter, r *http.Request) {
+	var input dtos.ObserverRequest
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&input); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "kanban.request.invalid")
+		return
+	}
+	if err := c.service.AddObserver(r.PathValue("number"), input.AccountID, auth.MustFromContext(r.Context())); err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// RemoveObserver removes one person from the selected thread's observers.
+func (c *KanbanController) RemoveObserver(w http.ResponseWriter, r *http.Request) {
+	accountID, err := strconv.ParseInt(r.PathValue("accountId"), 10, 64)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "kanban.request.invalid")
+		return
+	}
+	if err := c.service.RemoveObserver(r.PathValue("number"), accountID, auth.MustFromContext(r.Context())); err != nil {
+		c.fail(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 func (c *KanbanController) fail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, services.ErrForbidden):
@@ -141,6 +209,22 @@ func (c *KanbanController) fail(w http.ResponseWriter, err error) {
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.resolution.unknown")
 	case errors.Is(err, services.ErrAssignee):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.assignee.unknown")
+	case errors.Is(err, services.ErrPriority):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.priority.unknown")
+	case errors.Is(err, services.ErrTagRequired):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.tag.required")
+	case errors.Is(err, services.ErrTagTooLong):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.tag.tooLong")
+	case errors.Is(err, services.ErrTagUnknown):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.etiqueta.desconocida")
+	case errors.Is(err, services.ErrTagForbidden):
+		httpx.WriteError(w, http.StatusForbidden, "tickets.tag.forbidden")
+	case errors.Is(err, services.ErrTagCategory):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.tag.category")
+	case errors.Is(err, services.ErrMentionNotAllowed):
+		httpx.WriteError(w, http.StatusUnprocessableEntity, "tickets.mention.notAllowed")
+	case errors.Is(err, services.ErrObserverNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "tickets.observer.notFound")
 	default:
 		httpx.WriteError(w, http.StatusInternalServerError, "kanban.unavailable")
 	}

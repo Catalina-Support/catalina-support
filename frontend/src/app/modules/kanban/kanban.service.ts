@@ -11,6 +11,32 @@ export interface KanbanPerson {
   readonly lastName: string;
 }
 
+export interface KanbanWatcher extends KanbanPerson {
+  readonly email: string;
+  readonly role: string;
+}
+
+export interface KanbanTag {
+  readonly tag: string;
+  readonly tickets: number;
+}
+
+export interface KanbanCapabilities {
+  readonly assign: boolean;
+  readonly priority: boolean;
+  readonly tags: boolean;
+  readonly observers: boolean;
+}
+
+export interface KanbanQuickActions {
+  readonly card: KanbanCard;
+  readonly capabilities: KanbanCapabilities;
+  readonly assignees: readonly KanbanPerson[];
+  readonly observers: readonly KanbanWatcher[];
+  readonly people: readonly KanbanWatcher[];
+  readonly tags: readonly KanbanTag[];
+}
+
 export interface KanbanSla {
   readonly totalSeconds: number;
   readonly remainingSeconds: number;
@@ -135,6 +161,41 @@ export class KanbanService {
       this.http.post<{ card: KanbanCard }>(`/api/kanban/${number}/assign`, { assigneeId }),
     );
     return response.card;
+  }
+
+  quickActions(number: string): Promise<KanbanQuickActions> {
+    return firstValueFrom(this.http.get<KanbanQuickActions>(`/api/kanban/${number}/actions`));
+  }
+
+  async changePriority(
+    number: string,
+    priority: Priority,
+  ): Promise<{ card: KanbanCard; warning?: string }> {
+    return firstValueFrom(
+      this.http.patch<{ card: KanbanCard; warning?: string }>(
+        `/api/kanban/${number}/priority`,
+        { priority },
+      ),
+    );
+  }
+
+  async saveTags(number: string, tags: readonly string[]): Promise<KanbanCard> {
+    const response = await firstValueFrom(
+      this.http.patch<{ card: KanbanCard }>(`/api/kanban/${number}/tags`, { tags }),
+    );
+    return response.card;
+  }
+
+  async addObserver(number: string, accountId: number): Promise<void> {
+    await firstValueFrom(
+      this.http.post<{ status: string }>(`/api/kanban/${number}/observers`, { accountId }),
+    );
+  }
+
+  async removeObserver(number: string, accountId: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<{ status: string }>(`/api/kanban/${number}/observers/${accountId}`),
+    );
   }
 
   async reopen(number: string): Promise<KanbanCard> {

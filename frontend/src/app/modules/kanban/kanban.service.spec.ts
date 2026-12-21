@@ -66,4 +66,46 @@ describe('KanbanService', () => {
     call.flush({ assignees: [{ id: 4, name: 'Ada', lastName: 'Lovelace' }] });
     await expect(request).resolves.toEqual([{ id: 4, name: 'Ada', lastName: 'Lovelace' }]);
   });
+
+  it('uses the quick-actions endpoints', async () => {
+    const actions = service.quickActions('DEV-1');
+    const actionsCall = http.expectOne('/api/kanban/DEV-1/actions');
+    expect(actionsCall.request.method).toBe('GET');
+    actionsCall.flush({
+      card: { number: 'DEV-1' },
+      capabilities: { assign: true, priority: true, tags: true, observers: true },
+      assignees: [],
+      observers: [],
+      people: [],
+      tags: [],
+    });
+    await expect(actions).resolves.toMatchObject({ card: { number: 'DEV-1' } });
+
+    const priority = service.changePriority('DEV-1', 'high');
+    const priorityCall = http.expectOne('/api/kanban/DEV-1/priority');
+    expect(priorityCall.request.method).toBe('PATCH');
+    expect(priorityCall.request.body).toEqual({ priority: 'high' });
+    priorityCall.flush({ card: { number: 'DEV-1' }, warning: 'tickets.priority.notificationFailed' });
+    await expect(priority).resolves.toMatchObject({ warning: 'tickets.priority.notificationFailed' });
+
+    const tags = service.saveTags('DEV-1', ['reports']);
+    const tagsCall = http.expectOne('/api/kanban/DEV-1/tags');
+    expect(tagsCall.request.method).toBe('PATCH');
+    expect(tagsCall.request.body).toEqual({ tags: ['reports'] });
+    tagsCall.flush({ card: { number: 'DEV-1' } });
+    await expect(tags).resolves.toMatchObject({ number: 'DEV-1' });
+
+    const add = service.addObserver('DEV-1', 7);
+    const addCall = http.expectOne('/api/kanban/DEV-1/observers');
+    expect(addCall.request.method).toBe('POST');
+    expect(addCall.request.body).toEqual({ accountId: 7 });
+    addCall.flush({ status: 'ok' });
+    await add;
+
+    const remove = service.removeObserver('DEV-1', 7);
+    const removeCall = http.expectOne('/api/kanban/DEV-1/observers/7');
+    expect(removeCall.request.method).toBe('DELETE');
+    removeCall.flush({ status: 'ok' });
+    await remove;
+  });
 });

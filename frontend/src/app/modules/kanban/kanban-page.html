@@ -106,18 +106,22 @@
                 [attr.draggable]="card.moves.length ? 'true' : null"
                 (dragstart)="startDrag($event, card)"
                 (dragend)="endDrag()"
-                (click)="openTicket(card)"
               >
                 <div class="flex items-center gap-2">
                   <span class="rounded bg-superficie-suave px-1.5 py-0.5 text-[11px] font-medium text-apagado">
                     {{ typeLabel(card) }}
                   </span>
-                  <span class="truncate text-xs font-medium text-apagado">{{ card.number }}</span>
+                  <a
+                    class="cursor-pointer truncate text-xs font-medium text-apagado hover:text-texto hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foco"
+                    [href]="'/tickets/' + card.number"
+                    draggable="false"
+                    (click)="openTicket(card, $event)"
+                  >{{ card.number }}</a>
                   <button
                     type="button"
                     class="ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-apagado hover:bg-superficie-suave hover:text-texto"
                     [attr.aria-label]="t().more"
-                    (click)="openMenu($event, card)"
+                    (click)="openQuickActions($event, card)"
                   >
                     <app-icon name="menu" />
                   </button>
@@ -181,21 +185,14 @@
   }
 </main>
 
-<app-dialog [title]="t().more" [open]="menuCard() !== null" (closed)="closeMenu()">
-  @if (menuCard(); as card) {
-    <div class="flex flex-col gap-2">
-      <app-button variant="secundario" [text]="t().open" (clicked)="openTicket(card)" />
-      <app-button variant="secundario" [text]="t().assign" (clicked)="assignFromMenu(card)" />
-      @for (move of card.moves; track move.to) {
-        <app-button
-          variant="secundario"
-          [text]="t().moveTo + ' ' + stateLabel(move.to)"
-          (clicked)="chooseFromMenu(card, move)"
-        />
-      }
-    </div>
-  }
-</app-dialog>
+<app-kanban-quick-actions
+  [open]="quickCard() !== null"
+  [card]="quickCard()"
+  (closed)="closeQuickActions()"
+  (changed)="quickActionsChanged()"
+  (moveChosen)="moveFromQuickActions($event)"
+  (openTicket)="openTicket($event)"
+/>
 
 <app-dialog [title]="moveTitle()" [open]="pendingMove() !== null" (closed)="closeMove()">
   @if (pendingMove(); as pending) {
@@ -233,44 +230,6 @@
           [textWorking]="t().moveWorking"
           [working]="moveWorking()"
           (clicked)="confirmMove()"
-        />
-      </div>
-    </div>
-  }
-</app-dialog>
-
-<app-dialog [title]="t().assignTitle" [open]="assignCard() !== null" (closed)="closeAssign()">
-  @if (assignCard(); as card) {
-    <div class="flex flex-col gap-4">
-      @if (assigneeOptions().length) {
-        <app-select
-          identificador="kanban-assignee"
-          [label]="t().assignee"
-          [options]="assigneeOptions()"
-          [value]="assigneeId()"
-          (valueChange)="assigneeId.set($event)"
-        />
-      } @else {
-        <p class="text-sm text-apagado">{{ t().noAssignees }}</p>
-      }
-
-      @if (assignError()) {
-        <app-notice variant="error" [text]="assignError()" />
-      }
-
-      <div class="flex flex-wrap justify-end gap-2">
-        <app-button
-          variant="secundario"
-          [text]="t().cancel"
-          [disabled]="assignWorking()"
-          (clicked)="closeAssign()"
-        />
-        <app-button
-          [text]="t().confirm"
-          [textWorking]="t().assignWorking"
-          [working]="assignWorking()"
-          [disabled]="!assigneeOptions().length"
-          (clicked)="confirmAssign()"
         />
       </div>
     </div>

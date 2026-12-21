@@ -1,0 +1,36 @@
+<app-field
+  [identificador]="idPrefix()"
+  [label]="labels().search"
+  [value]="searching()"
+  (valueChange)="searching.set($event)"
+/>
+
+@if (filtered().length) {
+  <ul class="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+    @for (label of filtered(); track label.tag) {
+      <li>
+        <label
+          class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-superficie-suave"
+        >
+          <input
+            type="checkbox"
+            class="h-4 w-4 rounded border-borde-fuerte accent-primario"
+            [checked]="isSelected(label.tag)"
+            [attr.aria-label]="label.tag"
+            (change)="toggle(label.tag, $any($event.target).checked)"
+          />
+          <span class="flex-1 text-sm text-texto">{{ label.tag }}</span>
+          <span class="text-xs text-apagado">
+            @if (label.tickets) {
+              {{ label.tickets }} {{ labels().total }}
+            } @else {
+              {{ labels().noTickets }}
+            }
+          </span>
+        </label>
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="text-sm text-apagado">{{ labels().noMatches }}</p>
+}

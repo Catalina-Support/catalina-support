@@ -390,15 +390,19 @@ the Support queue. Support without the Admin capability has no entry.
   incrementally as the column is scrolled; it is read-only for internal tickets.
 - **The card is compact**: type, number, subject, priority, assignee, tags, the parent number on
   internal cards and the inherited SLA only on internal cards. Development cards with stories also
-  show the read-only progress, for example `2/5 historias`. The card opens the ticket detail; it
-  does not carry comments or attachments.
+  show the read-only progress, for example `2/5 historias`. **Only the number** is a link to the
+  ticket detail, with a pointer cursor; the rest of the card does not navigate. It does not carry
+  comments or attachments.
 - **The board uses the same wide content width as the Tickets lists**, and is drawn horizontally
   with fixed-width columns and horizontal scroll; on mobile the columns keep a readable width and the
   card menu is the primary way to move a card.
 - **A card is dragged only to a state the backend sent in its `moves`**. Dropping elsewhere shows a
   message and makes no request. Moves that need a comment or a resolution open the confirmation
-  window; the rest are applied directly. The **More actions** menu offers the same moves for touch
-  and keyboard users, plus Open ticket and Assign.
+  window; the rest are applied directly. The **More actions** button opens a single **Quick
+  actions** modal for touch and keyboard users: assignment, status, priority, tags, observers and
+  opening the ticket. Assignment, priority, tags and observers save inline and keep the modal open;
+  a status move closes it. “Tag someone” adds or removes observers, not a comment mention. Closed
+  tickets hide editing actions.
 - **The filters are Type, Mine, Priority and Search**, and they live in the URL. The default is all
   team tickets; the board does not poll and refreshes manually or when the tab becomes visible.
 - **The four active columns show up to 25 cards** and the column's total; the rest is consulted in
@@ -3131,3 +3135,7 @@ at `y: 0–59`, closed, and returned on reload.
 > a filter, compact cards, type/mine/priority/search filters, valid-only drag and the card menu for
 > touch and keyboard. The board creates Development tickets from the existing form and does not carry
 > comments or attachments.
+>
+> **Version 2.1 amendment, implemented and verified on 2026-12-20.** Only the ticket number on a Kanban card opens
+> the detail. The card menu becomes a quick-actions modal with assignment, status, priority, tags,
+> observers and opening the ticket.

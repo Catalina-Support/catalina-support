@@ -104,8 +104,9 @@ Each card carries:
   progress. It is read-only on the board.
 - On hover or keyboard focus, the **More actions** button.
 
-The card does not carry the description, comments, attachments or AI summaries. Clicking it opens
-`/tickets/{number}`. A click that follows a drag does not open the detail.
+The card does not carry the description, comments, attachments or AI summaries. **Only the number
+opens `/tickets/{number}`**; it is a link with a pointer cursor. The rest of the card does not
+navigate. A click that follows a drag does not open the detail.
 
 ### 4.4 Drag and drop
 
@@ -121,15 +122,29 @@ The card does not carry the description, comments, attachments or AI summaries. 
 - After a failed move the board shows the translated error and reloads, so the card does not stay in
   a state the server did not accept.
 
-### 4.5 Card menu
+### 4.5 Quick actions modal
 
-The **More actions** button opens an accessible dialog with:
+The **More actions** button opens one accessible dialog titled **Quick actions**. It starts with a
+summary of the ticket and contains stacked sections in a scrollable body:
 
-- **Open ticket**: navigates to the ticket detail.
-- **Assign**: opens the assignee selector with the active Development accounts. The current assignee
-  is preselected. This is how a `new` card becomes `assigned` without leaving Pending.
-- **Move to…**: lists only the states in `card.moves`. Each choice follows the same rules as a drop.
-  This is the alternative for touch devices and keyboard users.
+- **Assign**: active Development accounts; the current assignee is preselected. This is how a `new`
+  card becomes `assigned` without leaving Pending. Save refreshes the context and the board.
+- **Status**: only the states in `card.moves`. Each choice follows the same rules as a drop. A move
+  that needs a comment or resolution closes the quick actions and opens the existing move dialog.
+- **Priority**: the four priority values; save refreshes the context and the board. A failed critical
+  priority notice is returned as a non-blocking warning.
+- **Tags**: searchable multi-select of the ticket category's catalog. It saves the complete list;
+  only existing tags can be chosen and no tag is created here.
+- **Observers**: the current observers can be removed, and active Support or Development accounts
+  that are not observing can be added. Changes are saved immediately. This is the quick way to
+  “tag someone”; it does not create a comment or a mention notice. User accounts are never offered.
+- **Open ticket**: navigates to the detail.
+
+Assignment, priority, tags and observers keep the modal open after saving so several actions can be
+done in one visit; a status move closes it. The modal shows inline errors and reloads the context
+and board after a failure. A closed ticket hides the editing sections; a closed Development ticket
+can still be reopened through Status, while a closed internal ticket is read-only. Permissions for
+each section come from the ticket capabilities. Actions that do not apply are hidden or disabled.
 
 ### 4.6 Move dialog
 
@@ -322,14 +337,65 @@ Response: `{ "card": { … } }`.
 
 No body. Response: `{ "card": { … } }`.
 
+### `GET /api/kanban/{number}/actions`
+
+Returns the fresh context for the quick-actions modal. The number must belong to the board families.
+
+```json
+{
+  "card": { "…": "same card shape" },
+  "capabilities": { "assign": true, "priority": true, "tags": true, "observers": true },
+  "assignees": [{ "id": 2, "name": "Ada", "lastName": "Lovelace" }],
+  "observers": [
+    { "id": 3, "name": "Grace", "lastName": "Hopper", "email": "grace@example.test", "role": "development" }
+  ],
+  "people": [
+    { "id": 3, "name": "Grace", "lastName": "Hopper", "email": "grace@example.test", "role": "development" },
+    { "id": 4, "name": "Alan", "lastName": "Turing", "email": "alan@example.test", "role": "support" }
+  ],
+  "tags": [{ "tag": "reports", "tickets": 12 }]
+}
+```
+
+- `assignees` contains active Development accounts.
+- `people` contains active Support and Development accounts eligible to observe; it never contains
+  User accounts.
+- `observers` contains the current observers of the selected thread, including legacy User observers
+  so they can be removed.
+- `tags` is the catalog of the ticket's category; the current tags travel in `card.tags`.
+- The response reuses the ticket detail, assignees and category-tag services. It does not expose
+  comments, attachments or history. Capabilities already account for the board role and a closed
+  ticket.
+
+### `PATCH /api/kanban/{number}/priority`
+
+Body: `{ "priority": "low|medium|high|critical" }`. Response: `{ "card": { … }, "warning": "…" }`;
+the warning is present only when a critical-priority notice could not be sent. The change has the
+same history and notice effects as the ticket detail.
+
+### `PATCH /api/kanban/{number}/tags`
+
+Body: `{ "tags": ["reports", "customer-portal"] }`. The complete list replaces the ticket's tags.
+Only catalog tags of the ticket's category are accepted; no tag is created. Response:
+`{ "card": { … } }`.
+
+### `POST /api/kanban/{number}/observers`
+
+Body: `{ "accountId": 3 }`. Adds an active Support or Development account as an observer of the
+selected thread; it is idempotent as in the ticket detail. Response: `{ "status": "ok" }`.
+
+### `DELETE /api/kanban/{number}/observers/{accountId}`
+
+Removes the account from that thread's observers. Response: `{ "status": "ok" }`.
+
 ### Error keys
 
 | Status | Key |
 | --- | --- |
 | 400 | `kanban.filter.type`, `kanban.filter.priority`, `kanban.request.invalid` |
-| 403 | `auth.forbidden` |
-| 404 | `tickets.notFound` |
-| 422 | `tickets.transition.notAllowed`, `tickets.state.unknown`, `tickets.cierre.sinComentario`, `tickets.comment.required`, `tickets.devolution.commentRequired`, `tickets.resolution.unknown`, `tickets.assignee.unknown`, `tickets.closed` |
+| 403 | `auth.forbidden`, `tickets.tag.forbidden` |
+| 404 | `tickets.notFound`, `tickets.observer.notFound` |
+| 422 | `tickets.transition.notAllowed`, `tickets.state.unknown`, `tickets.cierre.sinComentario`, `tickets.comment.required`, `tickets.devolution.commentRequired`, `tickets.resolution.unknown`, `tickets.assignee.unknown`, `tickets.closed`, `tickets.priority.unknown`, `tickets.tag.required`, `tickets.tag.tooLong`, `tickets.tag.category`, `tickets.etiqueta.desconocida`, `tickets.mention.notAllowed` |
 | 500 | `kanban.unavailable` |
 
 ## 8. Board movement matrix
@@ -369,16 +435,18 @@ truth for the screen.
 The tickets backend still validates every movement. The board matrix is a view of those rules, not a
 replacement.
 
-## 9. Version 2.0 and schema
+## 9. Version 2.0, version 2.1 and schema
 
-- The application version becomes **2.0**.
-- The board still has no tables of its own. `v2.0.sql` adds the three story tables owned by the
-  tickets module, described in `docs/modules/tickets.md`, section 37.
+- Version **2.0** introduced the board. The board still has no tables of its own. `v2.0.sql` adds
+  the three story tables owned by the tickets module, described in `docs/modules/tickets.md`,
+  section 37.
 - `v2.0.sql` also adds two read indexes for the board:
   - `tickets (request_type, state, updated_at DESC)`
   - `internal_tickets (state, updated_at DESC)`
-- The migration is applied by the normal migration runner and is recorded in `schema_migrations`.
-  A published database receives the usual pre-migration backup.
+- Version **2.1** adds quick actions and the ticket-number-only link. It does not change the schema:
+  `v2.1.sql` is a version-only migration that records 2.1 in `schema_migrations`.
+- The migration runner applies pending files in order and records each in `schema_migrations`. A
+  published database receives the usual pre-migration backup.
 
 ## 10. Acceptance criteria
 
@@ -399,20 +467,26 @@ replacement.
 12. An internal closed card is read-only; a Development closed card can be reopened.
 13. The create button opens the existing form with Development preselected and returns to the board.
 14. The board refreshes manually and on tab focus; it does not poll.
-15. Keyboard and touch users can do everything through the card menu.
-16. The version reads 2.0 and `v2.0.sql` is recorded.
+15. Keyboard and touch users can do everything through the quick-actions modal.
+16. The version reads 2.1 and `v2.1.sql` is recorded.
 17. Unit tests, boundary checks, build and the Kanban/Tickets interface tests pass.
+18. Only the ticket number navigates from a card; the rest of the card does not.
+19. The quick-actions modal supports assignment, status, priority, tags, observers and opening the ticket.
+20. The quick actions produce the same ticket state and history as the ticket detail.
+21. Closed tickets hide editing actions; a closed Development ticket can still be reopened and a closed internal ticket is read-only.
+22. Tags come from the catalog and no tag is created; observers are active Support/Development accounts, never Users.
 
-## 11. Out of scope for 2.0
+## 11. Out of scope for 2.0 and 2.1
 
 - Manual ordering or persisted card position.
 - Pagination for the four active columns (the Closed column loads incrementally).
 - Real-time updates, websockets or polling.
-- Comments, attachments, editing or escalation inside the card.
+- Comments, attachments, ticket-text editing or escalation inside the card.
 - Creating internal Incident tickets from the board.
 - Board access for Support without the Admin capability.
 - Swimlanes, WIP limits, bulk actions and export.
-- Native drag on touch; the menu is the accessible and mobile path.
+- Native drag on touch; the quick-actions modal is the accessible and mobile path.
+- Creating tags, deleting catalog tags, unassigning a ticket or turning “tag someone” into a comment mention.
 
 ## 12. Decision record
 
@@ -434,6 +508,17 @@ The project owner decided, in the review of 2026-12-12:
 14. On 2026-12-14 the owner changed the Closed column: always visible, full count and infinite
     scroll with incremental loading. No 30-day window remains.
 
+The project owner decided on 2026-12-20 for version 2.1:
+
+15. Only the ticket number opens the ticket detail; the rest of the card does not navigate.
+16. The hamburger opens one quick-actions modal with assignment, status, priority, tags, observers
+    and the open-ticket action.
+17. “Tag someone” uses the existing observer semantics and does not create a comment or a mention notice.
+18. The quick-actions modal stays open for inline changes and closes for a status move, navigation,
+    Escape or the close control.
+19. Tags are selected from the existing category catalog; no tag creation is added.
+20. The version of this delivery is 2.1, with a version-only `v2.1.sql` and no schema change.
+
 ## 13. Amendments
 
 - **2026-12-12.** Approved design written before implementation. The owner approved it through the
@@ -445,6 +530,8 @@ The project owner decided, in the review of 2026-12-12:
 - **2026-12-14.** Owner change: the Closed column is always visible, shows the full matching count and
   loads all closed tickets incrementally on scroll. The 30-day window and the “Show closed” filter
   were removed; the board gained `/api/kanban/closed`.
+- **2026-12-20.** Version 2.1: only the ticket number opens the detail and the card menu becomes a
+  quick-actions modal with assignment, status, priority, tags, observers and opening the ticket.
 
 ## 14. Implementation and verification
 
@@ -470,12 +557,31 @@ Verified on 2026-12-14:
   390 px confirmed the columns, cards, controls and horizontal scroll.
 - **Version**: the public brand reads `v2.0`.
 
-Known limits are those in section 11 and are intentional for 2.0.
+Version 2.1 was verified on 2026-12-20:
+
+- **Backend tests**: the full `go test ./...` suite and `go vet ./...` passed. New tests cover the
+  quick-actions context and validation, priority, tags, observers and their error keys.
+- **Frontend tests**: `npm test -- --watch=false` passed with 335 tests, including the expanded
+  Kanban page tests, the quick-actions service calls, the shared tag checklist and the ticket tags
+  modal.
+- **Build**: `npm run build` passed after the shared checklist extraction and the new modal.
+- **Migration**: `v2.1.sql` was applied in development and in the isolated tests environment after a
+  verified pre-migration backup; `schema_migrations` records 2.1. The script changes no schema.
+- **Interface**: the Playwright Kanban spec passed on PC and mobile for the number-only link, the
+  quick-actions modal, assignment, priority, tag add/remove, observer add/remove, the existing
+  status move and the closed-ticket read-only case. The invalid-drop case passed on PC.
+- **Version**: the public brand reads `v2.1`.
+
+Known limits are those in section 11 and are intentional for 2.1.
 
 ## Document control
 
 > **State:** as-built
-> **Last updated:** 2026-12-14
+> **Last updated:** 2026-12-20
+>
+> **Version 2.1, implemented and verified on 2026-12-20.** Only the ticket number opens the detail;
+> the card menu becomes a quick-actions modal for assignment, status, priority, tags, observers and
+> opening the ticket. `v2.1.sql` records the version without a schema change.
 >
 > **Version 2.0, extended on 2026-12-14.** Cards now show the done/total story progress of
 > Development tickets; the board still does not read or sign stories.

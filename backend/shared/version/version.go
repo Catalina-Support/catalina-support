@@ -5,8 +5,8 @@
 // What needs to be known —which version is installed— is said by the number.
 //
 // **It changes when a version is closed**, in the same work in which the repository is tagged: the
-// application version and the database schema version are the same thing. Version 2.0 adds the
-// Kanban board and its read indexes in `backend/migrations/v2.0.sql`.
+// application version and the database schema version are the same thing. Version 2.1 adds the
+// Kanban quick actions; `backend/migrations/v2.1.sql` records the version without a schema change.
 //
 // The format is **FEATURE.PATCH**: the first number identifies a feature and the second a
 // patch. It lives in `shared` because the module that publishes the brand reads it and anyone can read it.
@@ -14,7 +14,7 @@ package version
 
 // Version is the version of this installation, without the `v`: the interface adds the `v` when showing it
 // (docs/modules/settings.md, section 5.9).
-const Version = "2.0"
+const Version = "2.1"
 
 // Development distinguishes the still-open tree from a published, tagged version. When a
 // version is closed it turns false in the same change that creates the tag and updates SourceURL.

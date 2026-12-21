@@ -28,6 +28,17 @@ func (sourceStub) Reopen(string, auth.Identity) (services.Card, error) {
 func (sourceStub) Assign(string, int64, auth.Identity) (services.Card, error) {
 	return services.Card{}, nil
 }
+func (sourceStub) Actions(string, auth.Identity) (services.QuickActions, error) {
+	return services.QuickActions{}, nil
+}
+func (sourceStub) Priority(string, string, auth.Identity) (services.Card, string, error) {
+	return services.Card{}, "", nil
+}
+func (sourceStub) Tags(string, []string, auth.Identity) (services.Card, error) {
+	return services.Card{}, nil
+}
+func (sourceStub) AddObserver(string, int64, auth.Identity) error    { return nil }
+func (sourceStub) RemoveObserver(string, int64, auth.Identity) error { return nil }
 
 func requestWith(method, target, body string, actor auth.Identity) *http.Request {
 	var reader *strings.Reader
@@ -94,5 +105,38 @@ func TestAssignRejectsMissingAssignee(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Body.String(), "tickets.assignee.unknown") {
 		t.Fatalf("body = %s", recorder.Body.String())
+	}
+}
+
+func TestQuickActionBodiesRejectMalformedJSON(t *testing.T) {
+	controller := NewKanbanController(services.NewService(sourceStub{}))
+	actor := auth.Identity{Role: auth.RoleDevelopment}
+
+	for name, target := range map[string]struct {
+		method string
+		call   func(http.ResponseWriter, *http.Request)
+	}{
+		"priority": {http.MethodPatch, controller.Priority},
+		"tags":     {http.MethodPatch, controller.Tags},
+		"observer": {http.MethodPost, controller.AddObserver},
+	} {
+		t.Run(name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			target.call(recorder, requestWith(target.method, "/api/kanban/DEV-1/actions", "{", actor))
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
+			}
+		})
+	}
+}
+
+func TestRemoveObserverRejectsInvalidAccountID(t *testing.T) {
+	controller := NewKanbanController(services.NewService(sourceStub{}))
+	recorder := httptest.NewRecorder()
+	request := requestWith(http.MethodDelete, "/api/kanban/DEV-1/observers/not-an-id", "", auth.Identity{Role: auth.RoleDevelopment})
+	request.SetPathValue("accountId", "not-an-id")
+	controller.RemoveObserver(recorder, request)
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
 	}
 }
