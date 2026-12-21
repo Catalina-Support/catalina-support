@@ -40,7 +40,7 @@ services:
     volumes:
       - ./config/ldap:/ldifs:ro
     ports:
-      - 11005:389
+      - 127.0.0.1:11005:389
     networks:
       - catalina-support-dev
 

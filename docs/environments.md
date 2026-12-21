@@ -43,7 +43,9 @@ hostname was retired). The development server forwards */api* to the backend
 On a new database */setup* appears; after completing the
 wizard you log in with ***admin*/*admin***. The examples are optional and seal the installation
 (*README.md*, «Try it locally: empty installation»).
-Ports 11001 and 11002 remain published to debug without going through nginx. The development PWA
+The development ports are published only on **127.0.0.1**, so remote access goes through the SSH
+tunnel. In particular, the Vite server on 11001 must not be exposed on a public interface: it runs
+project code and its development import analysis is not a security boundary. The development PWA
 uses *localhost* as its secure context; plain HTTP on another host is not installable
 ([*docs/pwa.md*](pwa.md)).
 

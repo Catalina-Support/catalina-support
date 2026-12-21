@@ -50,7 +50,7 @@ services:
     volumes:
       - ./config/keycloak:/opt/keycloak/data/import:ro
     ports:
-      - 11006:8080
+      - 127.0.0.1:11006:8080
     networks:
       - catalina-support-dev
 

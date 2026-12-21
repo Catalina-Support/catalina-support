@@ -459,8 +459,9 @@ Details that matter:
   `healthcheck` of `pg_isready`, so that it does not start against a database that does not yet accept
   connections.
 - **Own ports**: `11001`-`11006` are used, different from those of Calibyou (`10001`-`10004`) so that
-  the two projects can be up at the same time. They are published **without a listen address**, as
-  they are in `dev.yml` and in `prod.yml`.
+  the two projects can be up at the same time. In development they are published **only on
+  `127.0.0.1`** and are reached through the SSH tunnel; the Vite server must not listen on a public
+  interface. Production keeps its own publication in `prod.yml`.
 - **`ldap` is the test directory** (`active-directory.yml`): OpenLDAP with **three people** in an LDIF
   of the repository (`config/ldap/01-personas.ldif`), one for each case of the AD path. **It does not
   save anything in a volume**: it is seeded from the repository at startup, so it is always as the
@@ -591,9 +592,9 @@ docker compose -f ai.yml up -d                  # motor requerido si se eligió 
 ```
 
 In development you enter through **https://dev.catalina-support.com** (nginx → containers).
-Ports 11001 and 11002 remain published to debug without going through nginx, and **11001 already
-forwards `/api` to the backend** with the `serve` proxy (`frontend/proxy.conf.json`), so **you can also
-enter `http://127.0.0.1:11001` without nginx**; 11002 is the backend directly.
+Ports 11001 and 11002 remain published only on **127.0.0.1** for debugging without nginx, and **11001
+already forwards `/api` to the backend** with the `serve` proxy (`frontend/proxy.conf.json`), so **you
+can also enter `http://127.0.0.1:11001` without nginx**; 11002 is the backend directly.
 
 ## 11. Development environment
 

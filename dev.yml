@@ -11,7 +11,8 @@ name: catalina-support-dev
 # Published ports are 11001-11006 (not Calibyou's 10001-10004) so both
 # projects can run at the same time; the last two —11005, the test directory and
 # 11006, Keycloak— are published by their own files (`active-directory.yml` and
-# `keycloak.yml`), which join this environment's network. They are published without a bind address.
+# `keycloak.yml`), which join this environment's network. Development ports are
+# bound to 127.0.0.1: the Vite server must not be exposed on a public interface.
 #
 # `mail` is the test mailbox: it collects all mail sent by the application and
 # shows it at http://127.0.0.1:11004. Without it, completing the creation of a local
@@ -32,7 +33,7 @@ services:
     # bundle does not import `/@vite/client`, so it does not depend on those URLs.
     command: ["npm", "start", "--", "--host", "0.0.0.0", "--port", "11001", "--prebundle=false", "--live-reload=false", "--hmr=false"]
     ports:
-      - 11001:11001
+      - 127.0.0.1:11001:11001
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
@@ -62,7 +63,7 @@ services:
       migrate:
         condition: service_completed_successfully
     ports:
-      - 11002:11002
+      - 127.0.0.1:11002:11002
     volumes:
       - ./backend:/app
       - ./_logs:/logs
@@ -83,7 +84,7 @@ services:
     container_name: dev_catalina_mail
     restart: always
     ports:
-      - 11004:8025
+      - 127.0.0.1:11004:8025
     environment:
       MP_MAX_MESSAGES: 200
       MP_SMTP_AUTH_ACCEPT_ANY: 1
@@ -98,7 +99,7 @@ services:
     env_file:
       - ./config/env/dev.env
     ports:
-      - 11003:11003
+      - 127.0.0.1:11003:11003
     volumes:
       - database:/var/lib/postgresql
     healthcheck:
